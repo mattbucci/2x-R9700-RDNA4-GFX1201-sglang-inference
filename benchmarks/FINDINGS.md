@@ -3568,6 +3568,23 @@ Width sweep on the explicit-plan prompt, on the patch 140 server, two runs per w
   runs finish in 27 to 39 minutes against 43 and 46 before it, but none of them compacted, so the gap cannot be
   credited to the patch.
 
+Code and test quality by agent count, from the final trees ([receipt](quality/fanout-shared-test-strength.json);
+mutation score = share of planted one-operator bugs in the run's own new Go code that its tests catch,
+[`mutation_score.py`](../evals/fanout/mutation_score.py), sort comparators excluded as equivalent):
+
+| Subagents | Runs | Hidden checks | Product lines added | Test lines added | Test functions | Mutation score per run | Pooled |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| 0 to 4 (`workflowz`, `orchestrate`) | 4 | 24/24 | 329 to 425 | 368 to 512 | 8 to 12 | 0.79 to 0.93 | 108/127, 0.85 |
+| 9 or 10 (plan at width 3) | 2 | 24/24 | 436 to 488 | 622 to 836 | 20 to 25 | 0.74, 0.82 | 60/77, 0.78 |
+| 12 (full plan, the 17/24 run excluded) | 5 | 24/24 | 373 to 439 | 807 to 923 | 20 to 28 | 0.79 to 0.97 | 142/157, 0.90 |
+
+- **More agents do not change correctness.** Every run passes the hidden suite and the product code is the same
+  size.
+- **More agents write about twice the tests**, because the plan gives tests their own owners and three reviewers.
+- **Test strength does not follow agent count reliably.** The per-run scores overlap across all three groups. The
+  full 12-agent plan pools highest, but the plan cut to 9 or 10 agents pools lowest, and five runs per group cannot
+  separate 0.85 from 0.90.
+
 ## Inkling 2: `tool_choice: "none"` keeps the tools and rules the call out (patch 140, 2026-11-28)
 
 Upstream removes the tools from the prompt under `tool_choice: "none"`. Two costs for an agent's compaction

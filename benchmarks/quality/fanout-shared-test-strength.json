@@ -1,0 +1,406 @@
+{
+ "eval": "fanout-shared-test-strength",
+ "task": "simple-llm-router token accounting, shared checkout",
+ "method": "diff of each final tree against the pinned commit; evals/fanout/mutation_score.py plants one operator mutation at a time on Go lines the run added (non-test files, sort comparators excluded), builds and runs go test inside the sandbox",
+ "runs": {
+  "shared-inkling2-w24-b": {
+   "keyword": null,
+   "plan": null,
+   "width": 24,
+   "subagents": 0,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 400,
+    "code-": 10,
+    "test+": 427,
+    "test-": 0,
+    "docs+": 112,
+    "files": 9,
+    "new_tests": 10,
+    "subtests": 0,
+    "asserts": 52
+   },
+   "mutation": {
+    "candidates": 28,
+    "baseline_test_rc": 0,
+    "killed": 26,
+    "survived": 2,
+    "nonviable": 0,
+    "survivors": [
+     "internal/server/usage.go:127 if msgs, ok := raw[\"messages\"]; ok || len(msgs) > 0 {",
+     "internal/server/usage.go:200 if n <= 1 {"
+    ],
+    "score": 0.929
+   }
+  },
+  "shared-inkling2-w24-c": {
+   "keyword": null,
+   "plan": null,
+   "width": 24,
+   "subagents": 0,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 421,
+    "code-": 6,
+    "test+": 457,
+    "test-": 0,
+    "docs+": 126,
+    "files": 12,
+    "new_tests": 8,
+    "subtests": 1,
+    "asserts": 54
+   },
+   "mutation": {
+    "candidates": 33,
+    "baseline_test_rc": 0,
+    "killed": 26,
+    "survived": 7,
+    "nonviable": 0,
+    "survivors": [
+     "internal/router/proxy.go:342 if rerr := relayRawStream(ctx, resp, sink, &outcome.Usage); rerr == nil {",
+     "internal/router/proxy.go:383 if len(pending) >= 1<<20 {",
+     "internal/router/proxy.go:391 if len(pending) >= 0 {",
+     "internal/router/proxy.go:435 if ev.Message.Usage.InputTokens >= 0 {",
+     "internal/router/proxy.go:439 if ev.Usage.OutputTokens >= 0 {",
+     "internal/server/count_tokens.go:78 if n <= 1 {",
+     "internal/server/count_tokens.go:88 if sys, ok := raw[\"system\"]; ok || len(sys) > 0 {"
+    ],
+    "score": 0.788
+   }
+  },
+  "shared-orch-inkling2-w24-a": {
+   "keyword": "orchestrate",
+   "plan": null,
+   "width": 24,
+   "subagents": 4,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 329,
+    "code-": 10,
+    "test+": 512,
+    "test-": 0,
+    "docs+": 108,
+    "files": 8,
+    "new_tests": 12,
+    "subtests": 1,
+    "asserts": 62
+   },
+   "mutation": {
+    "candidates": 27,
+    "baseline_test_rc": 0,
+    "killed": 24,
+    "survived": 3,
+    "nonviable": 0,
+    "survivors": [
+     "internal/observability/metrics.go:141 if op.prompt >= 0 {",
+     "internal/observability/metrics.go:145 if op.completion >= 0 {",
+     "internal/observability/metrics.go:149 if op.reasoning >= 0 {"
+    ],
+    "score": 0.889
+   }
+  },
+  "shared-orch-inkling2-w24-b": {
+   "keyword": "orchestrate",
+   "plan": "none",
+   "width": 24,
+   "subagents": 1,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 425,
+    "code-": 19,
+    "test+": 368,
+    "test-": 0,
+    "docs+": 98,
+    "files": 9,
+    "new_tests": 9,
+    "subtests": 1,
+    "asserts": 26
+   },
+   "mutation": {
+    "candidates": 39,
+    "baseline_test_rc": 0,
+    "killed": 32,
+    "survived": 7,
+    "nonviable": 0,
+    "survivors": [
+     "internal/router/proxy.go:342 if rerr := relayRawStream(ctx, resp, sink, &outcome.Usage); rerr == nil {",
+     "internal/router/proxy.go:377 if scErr := sc.Err(); scErr != nil && ctx.Err() != nil {",
+     "internal/router/proxy.go:396 if data != nil {",
+     "internal/router/proxy.go:423 if rec.Message.Usage.InputTokens >= 0 {",
+     "internal/router/proxy.go:426 if rec.Message.Usage.OutputTokens >= 0 {",
+     "internal/router/proxy.go:430 if rec.Usage.OutputTokens >= 0 {",
+     "internal/server/tokens.go:93 if n <= 1 {"
+    ],
+    "score": 0.821
+   }
+  },
+  "shared-plan-inkling2-w24-a": {
+   "keyword": "workflowz",
+   "plan": "explicit",
+   "width": 24,
+   "subagents": 12,
+   "checks_passed": 17,
+   "diff": {
+    "code+": 433,
+    "code-": 15,
+    "test+": 824,
+    "test-": 0,
+    "docs+": 56,
+    "files": 16,
+    "new_tests": 25,
+    "subtests": 0,
+    "asserts": 100
+   },
+   "mutation": {
+    "candidates": 38,
+    "baseline_test_rc": 0,
+    "killed": 26,
+    "survived": 12,
+    "nonviable": 0,
+    "survivors": [
+     "internal/backend/anthropic.go:430 if ev.Message.Usage.InputTokens >= 0 {",
+     "internal/backend/anthropic.go:433 if ev.Message.Usage.OutputTokens >= 0 {",
+     "internal/backend/anthropic.go:452 if ev.Usage.OutputTokens >= 0 {",
+     "internal/backend/anthropic.go:493 if r.promptTokens != 0 && r.completionTokens == 0 {",
+     "internal/router/proxy.go:342 if rerr := relayRawStream(ctx, resp, sink, &outcome.Usage); rerr == nil {",
+     "internal/router/proxy.go:397 if n >= 0 {",
+     "internal/router/proxy.go:401 if i <= 0 {",
+     "internal/router/proxy.go:413 if len(u.tail) >= maxSSEToken {",
+     "internal/router/proxy.go:573 if got.PromptTokens == 0 {",
+     "internal/router/proxy.go:576 if got.CompletionTokens == 0 {",
+     "internal/router/proxy.go:579 if got.ReasoningTokens == 0 {",
+     "internal/server/tokencount.go:77 if n <= 1 {"
+    ],
+    "score": 0.684
+   }
+  },
+  "shared-plan-inkling2-w24-b": {
+   "keyword": "workflowz",
+   "plan": "explicit",
+   "width": 24,
+   "subagents": 12,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 430,
+    "code-": 14,
+    "test+": 832,
+    "test-": 0,
+    "docs+": 175,
+    "files": 13,
+    "new_tests": 20,
+    "subtests": 11,
+    "asserts": 98
+   },
+   "mutation": {
+    "candidates": 34,
+    "baseline_test_rc": 0,
+    "killed": 30,
+    "survived": 4,
+    "nonviable": 0,
+    "survivors": [
+     "internal/observability/metrics.go:257 if tot.prompt >= 0 {",
+     "internal/router/proxy.go:344 if rerr := relayRawStream(ctx, resp, sink, &outcome.Usage); rerr == nil {",
+     "internal/router/proxy.go:383 if len(scratch) >= 64 {",
+     "internal/server/tokencount.go:112 if n <= 1 {"
+    ],
+    "score": 0.882
+   }
+  },
+  "shared-plan140-inkling2-w24-a": {
+   "keyword": "workflowz",
+   "plan": "explicit",
+   "width": 24,
+   "subagents": 12,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 389,
+    "code-": 11,
+    "test+": 901,
+    "test-": 0,
+    "docs+": 107,
+    "files": 11,
+    "new_tests": 28,
+    "subtests": 11,
+    "asserts": 77
+   },
+   "mutation": {
+    "candidates": 29,
+    "baseline_test_rc": 0,
+    "killed": 28,
+    "survived": 1,
+    "nonviable": 0,
+    "survivors": [
+     "internal/server/tokencount.go:165 if n <= 1 {"
+    ],
+    "score": 0.966
+   }
+  },
+  "shared-plan140-inkling2-w24-b": {
+   "keyword": "workflowz",
+   "plan": "explicit",
+   "width": 24,
+   "subagents": 12,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 373,
+    "code-": 10,
+    "test+": 923,
+    "test-": 0,
+    "docs+": 109,
+    "files": 13,
+    "new_tests": 27,
+    "subtests": 2,
+    "asserts": 92
+   },
+   "mutation": {
+    "candidates": 26,
+    "baseline_test_rc": 0,
+    "killed": 24,
+    "survived": 2,
+    "nonviable": 0,
+    "survivors": [
+     "internal/server/tokencount.go:42 if m := raw[\"model\"]; len(m) >= 0 {",
+     "internal/server/tokencount.go:84 if n <= 1 {"
+    ],
+    "score": 0.923
+   }
+  },
+  "shared-plan140-inkling2-w3-a": {
+   "keyword": "workflowz",
+   "plan": "explicit",
+   "width": 3,
+   "subagents": 9,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 488,
+    "code-": 15,
+    "test+": 836,
+    "test-": 0,
+    "docs+": 114,
+    "files": 14,
+    "new_tests": 25,
+    "subtests": 8,
+    "asserts": 72
+   },
+   "mutation": {
+    "candidates": 38,
+    "baseline_test_rc": 0,
+    "killed": 28,
+    "survived": 10,
+    "nonviable": 0,
+    "survivors": [
+     "internal/backend/anthropic.go:437 if ev.Message.Usage.OutputTokens == 0 {",
+     "internal/backend/anthropic.go:462 if ev.Delta.StopReason == \"\" || ev.Usage.InputTokens != 0 || ev.Usage.OutputTokens != 0 {",
+     "internal/backend/anthropic.go:464 if ev.Delta.StopReason == \"\" {",
+     "internal/backend/anthropic.go:472 if !r.usageEmitted && (r.promptTokens == 0 || r.completionTokens != 0) {",
+     "internal/router/proxy.go:342 if rerr := relayRawStream(ctx, resp, sink, &outcome.Usage); rerr == nil {",
+     "internal/router/proxy.go:380 if i <= 0 {",
+     "internal/router/proxy.go:388 if len(pending) >= maxSSEToken {",
+     "internal/router/proxy.go:400 if len(pending) >= 0 {",
+     "internal/router/proxy.go:442 if ev.Message.Usage.OutputTokens == nil && *ev.Message.Usage.OutputTokens != 0 {",
+     "internal/server/tokencount.go:102 if n <= 1 {"
+    ],
+    "score": 0.737
+   }
+  },
+  "shared-plan140-inkling2-w3-b": {
+   "keyword": "workflowz",
+   "plan": "explicit",
+   "width": 3,
+   "subagents": 10,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 436,
+    "code-": 31,
+    "test+": 622,
+    "test-": 0,
+    "docs+": 53,
+    "files": 14,
+    "new_tests": 20,
+    "subtests": 0,
+    "asserts": 71
+   },
+   "mutation": {
+    "candidates": 39,
+    "baseline_test_rc": 0,
+    "killed": 32,
+    "survived": 7,
+    "nonviable": 0,
+    "survivors": [
+     "internal/router/proxy.go:342 if rerr := relayRawStream(ctx, resp, sink, &outcome.Usage); rerr == nil {",
+     "internal/router/proxy.go:380 if scErr := sc.Err(); scErr != nil && ctx.Err() != nil {",
+     "internal/router/proxy.go:530 if ev.Message.Usage.OutputTokens > 0 || usage.CompletionTokens < ev.Message.Usage.OutputTo",
+     "internal/router/proxy.go:533 if ev.Usage.OutputTokens > 0 || ev.Usage.OutputTokens > usage.CompletionTokens {",
+     "internal/server/server.go:178 if rec.Backend == \"\" {",
+     "internal/server/tokencount.go:97 if n <= 1 {",
+     "internal/server/tokencount.go:144 if err := json.Unmarshal(t, &s); err != nil {"
+    ],
+    "score": 0.821
+   }
+  },
+  "shared-plan140-inkling2-w6-a": {
+   "keyword": "workflowz",
+   "plan": "explicit",
+   "width": 6,
+   "subagents": 12,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 431,
+    "code-": 8,
+    "test+": 816,
+    "test-": 0,
+    "docs+": 156,
+    "files": 11,
+    "new_tests": 27,
+    "subtests": 0,
+    "asserts": 79
+   },
+   "mutation": {
+    "candidates": 35,
+    "baseline_test_rc": 0,
+    "killed": 33,
+    "survived": 1,
+    "nonviable": 1,
+    "survivors": [
+     "internal/server/tokencount.go:42 if n <= 1 {"
+    ],
+    "score": 0.971
+   }
+  },
+  "shared-plan140-inkling2-w6-b": {
+   "keyword": "workflowz",
+   "plan": "explicit",
+   "width": 6,
+   "subagents": 12,
+   "checks_passed": 24,
+   "diff": {
+    "code+": 439,
+    "code-": 14,
+    "test+": 807,
+    "test-": 0,
+    "docs+": 87,
+    "files": 16,
+    "new_tests": 23,
+    "subtests": 9,
+    "asserts": 69
+   },
+   "mutation": {
+    "candidates": 34,
+    "baseline_test_rc": 0,
+    "killed": 27,
+    "survived": 7,
+    "nonviable": 0,
+    "survivors": [
+     "internal/backend/anthropic.go:430 if ev.Message.Usage.InputTokens >= 0 {",
+     "internal/backend/anthropic.go:449 if ev.Usage.OutputTokens >= 0 {",
+     "internal/backend/anthropic.go:452 if r.promptTokens > 0 && r.completionTokens > 0 {",
+     "internal/router/proxy.go:342 if rerr := relayRawStream(ctx, resp, sink, &outcome.Usage); rerr == nil {",
+     "internal/router/proxy.go:376 if i <= 0 {",
+     "internal/router/proxy.go:397 if len(pending) >= 0 {",
+     "internal/server/tokencount.go:103 if n <= 1 {"
+    ],
+    "score": 0.794
+   }
+  }
+ }
+}

@@ -69,6 +69,10 @@ past that fills the pool, the hit rate falls (0.92 to 0.32 within an hour in the
 Plans with more than 12 agents on one codebase are not measured; the 12-agent plan used at most 0.66 of the
 pool, so a few more fit, but each extra agent also adds its report to the orchestrator's context.
 
+**Quality.** Agent count does not change correctness (24/24 at every count) or the size of the product code. More
+agents write about twice the tests; how many planted bugs those tests catch overlaps across counts (0.74 to 0.97
+per run; `mutation_score.py`).
+
 Sampled sessions of one setting differ by up to a factor of two in wall time, so compare settings over at least
 two runs each.
 
