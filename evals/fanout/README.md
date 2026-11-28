@@ -51,8 +51,10 @@ pool call starts, not the total: phases overlap, so 11 agents ran at once at a s
 phase the orchestrator rewrites the plan into fewer, bigger agents (a setting of 3 turned 4 scouts and 5
 builders into 3 and 3), and the orchestrator's context grows to 200K. Settings of 6 and 24 measured the same.
 
-**Number of agents.** Use 8 to 12 agents per phase when they work on one codebase, and up to 24 at once only when
-each agent's task is small and independent. The limit is the server's cache: the agents running at once share a
+**Number of agents.** Use up to 12 agents when they work on one codebase, and up to 24 at once only when each
+agent's task is small and independent. There is no lower limit: `orchestrate` with 1 to 4 subagents and the plan
+cut to 3 per phase (9 or 10 subagents) passed 24/24 in the same or less time; fewer agents only means each one
+does more and reports more back. The limit is the server's cache: the agents running at once share a
 437K-token pool, and an agent whose cache is evicted re-reads its whole conversation on its next turn.
 
 | Agents at once | Context per agent | Result | Peak pool use | Cache hit |
