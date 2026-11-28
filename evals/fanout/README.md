@@ -22,6 +22,42 @@ the fan-out (queueing, cache reuse, time to first token).
 - Receipts: `benchmarks/quality/fanout-<tag>.json`. The pinned scaffold is `/data/tools/omp-18.12.2/omp` with
   `task.maxConcurrency` 32.
 
+## Recommended settings
+
+For agent teams and dynamic workflows in oh-my-pi on this rig. Measured on the shared token-accounting task and
+the 24-module task above ([findings](../benchmarks/FINDINGS.md)).
+
+**Server.** Inkling-2-Mini from `/data/tools/inkling2-prod/start.sh`: 32 slots (`MAX_RUNNING=32`, decode graphs
+to 32), `--swa-full-tokens-ratio 0.25`, `--strip-thinking-cache`, and patch 140 in the tree. The 1-slot DSpark
+presets queue every subagent behind one request. Patch 140 keeps oh-my-pi's compaction summary usable: without
+it a long orchestrator can come back from compaction having lost its task (17 of 24 checks in one run).
+
+**Prompt.** Pick by what you want to control:
+
+| Prompt | What oh-my-pi does | Checks passed | Wall | Prompt tokens |
+|---|---|:---:|:---:|:---:|
+| `orchestrate` + the spec | splits the work itself, 1 to 4 subagents | 24/24, 2 runs | 14 to 25 min | 6M to 10M |
+| `workflowz` + the spec + a written plan | runs your plan as written, 12 subagents | 24/24, 6 runs | 27 to 39 min | 14M to 26M |
+| `workflowz` + the spec alone | for one coupled feature, works alone, no subagents | 24/24, 2 runs | 23 to 26 min | 17M to 20M |
+
+`orchestrate` is the fastest and cheapest. A written plan takes about 1.5 times its wall and two to three times its
+tokens, because every agent reports back to the orchestrator, but it is the way to fix the split. A plan that worked:
+one named pool per phase (scout, build, review), every build worker owning a disjoint set of files, the shared
+types and function signatures written into the prompt, and the orchestrator owning the one file every unit
+touches. The plan text is `SHARED_PLAN` in [`run_fanout.py`](run_fanout.py).
+
+**`task.maxConcurrency`.** At least the largest phase of the plan; the default 32 is fine. It caps the agents one
+pool call starts, not the total: phases overlap, so 11 agents ran at once at a setting of 6. Below the largest
+phase the orchestrator rewrites the plan into fewer, bigger agents (a setting of 3 turned 4 scouts and 5
+builders into 3 and 3), and the orchestrator's context grows to 200K. Settings of 6 and 24 measured the same.
+
+**Team size.** Keep the agents that are live at once within the 437K-token full pool at ratio 0.25. Twelve agents
+near 35K each fit (cache hit 0.97). Twenty-four agents growing to 60K each need three times the pool: the cache
+hit rate fell to 0.32 and none of 24 finished in an hour; twelve at once finished 16 in 90 minutes.
+
+Sampled sessions of one setting differ by up to a factor of two in wall time, so compare settings over at least
+two runs each.
+
 ## Router tasks
 
 Two tasks on simple-llm-router (Go, pinned to commit `aa285b9`, staged offline at `/data/tools/simple-llm-router`

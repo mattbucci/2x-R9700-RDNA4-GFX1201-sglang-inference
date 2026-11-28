@@ -7,12 +7,10 @@ pipeline, and the receipts behind every number below. Multi-user throughput is s
 
 The focus is FP8 inference for coding and agentic workloads: Cohere North-Mini Code, Poolside Laguna XS.2,
 and the quality flagship Qwen3.8-27B-FP8. Open work and known issues are tracked in
-[GitHub issues](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues)
-(known limitations carry the `known-issue` label:
-[filtered list](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues?q=is%3Aissue+is%3Aopen+label%3Aknown-issue)); final
+[GitHub issues](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues) (label `known-issue`
+for known limitations); final
 experiment dispositions are in [benchmarks/FINDINGS.md](benchmarks/FINDINGS.md); the experiment queue is
-in [experiments/](experiments/README.md). The active performance programme is
-[closing the gap to vllm-radiance](#closing-the-gap-to-vllm-radiance).
+in [experiments/](experiments/README.md).
 
 ## Results
 
@@ -125,12 +123,16 @@ One oh-my-pi `workflowz` session, one subagent per module over 24 single-bug mod
 |---|:---:|:---:|:---:|
 | Inkling-2-Mini, 32 slots | 24, 24, 24, 24 | 9 to 18 | 0.3 to 0.4 |
 | Qwen3.8-27B-FP8 DSpark, 1 slot | 19, 22 | 30 (wall) | 214 |
-| Qwopus3.8-27B FP8 DSpark, 1 slot | 17 | 30 (wall) | 218 |
 | Flint-FP8, 8 slots, decode graphs to 8 | 11 | 30 (wall) | 110 |
-| Flint-FP8, 8 slots as shipped | 1 | 30 (wall) | 47 |
 
-For many parallel agents serve Inkling-2-Mini at 32 slots (`MAX_RUNNING=32`, decode graphs to 32,
-`--swa-full-tokens-ratio 0.25 --strip-thinking-cache`); the 1-slot presets stay the single-user depth choice.
+Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md#recommended-settings)):
+
+| Setting | Recommendation |
+|---|---|
+| Server | Inkling-2-Mini, `MAX_RUNNING=32`, `--swa-full-tokens-ratio 0.25 --strip-thinking-cache` |
+| Prompt | `orchestrate` + spec: fastest, fewest tokens; `workflowz` + spec + a written plan to fix the split |
+| `task.maxConcurrency` | at least the plan's largest phase; the default 32 is fine |
+| Team size | live agents' context within the 437K-token pool (e.g. 12 agents near 35K) |
 
 ### Closing the gap to vllm-radiance
 
@@ -235,7 +237,6 @@ calibration and pruning scripts; community quantizations are reference data, not
 ./scripts/launch.sh laguna
 
 python scripts/eval/validate_capabilities.py --port 23334
-bash scripts/bench/bench_256k_sweep.sh north-mini
 ```
 
 Common overrides:
@@ -243,7 +244,6 @@ Common overrides:
 ```bash
 CTX=262144 MEM=0.90 PORT=23335 ./scripts/launch.sh laguna
 MODEL=/path/to/checkpoint ./scripts/launch.sh qwen36-moe
-ENV_NAME=other-env SGLANG_DIR=/path/to/sglang ./scripts/launch.sh coder-30b
 GPU_IDS=0 TP=1 ./scripts/launch.sh coder-30b
 ```
 
