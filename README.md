@@ -132,7 +132,7 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 | Server | Inkling-2-Mini, `MAX_RUNNING=32`, `--swa-full-tokens-ratio 0.25 --strip-thinking-cache` |
 | Prompt | `orchestrate` + spec: fastest, fewest tokens; `workflowz` + spec + a written plan to fix the split |
 | `task.maxConcurrency` | at least the plan's largest phase; the default 32 is fine |
-| Team size | live agents' context within the 437K-token pool (e.g. 12 agents near 35K) |
+| Agents | 8 to 12 per phase on one codebase; up to 24 at once only for small independent tasks |
 
 ### Closing the gap to vllm-radiance
 

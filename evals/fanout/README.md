@@ -51,9 +51,21 @@ pool call starts, not the total: phases overlap, so 11 agents ran at once at a s
 phase the orchestrator rewrites the plan into fewer, bigger agents (a setting of 3 turned 4 scouts and 5
 builders into 3 and 3), and the orchestrator's context grows to 200K. Settings of 6 and 24 measured the same.
 
-**Team size.** Keep the agents that are live at once within the 437K-token full pool at ratio 0.25. Twelve agents
-near 35K each fit (cache hit 0.97). Twenty-four agents growing to 60K each need three times the pool: the cache
-hit rate fell to 0.32 and none of 24 finished in an hour; twelve at once finished 16 in 90 minutes.
+**Number of agents.** Use 8 to 12 agents per phase when they work on one codebase, and up to 24 at once only when
+each agent's task is small and independent. The limit is the server's cache: the agents running at once share a
+437K-token pool, and an agent whose cache is evicted re-reads its whole conversation on its next turn.
+
+| Agents at once | Context per agent | Result | Peak pool use | Cache hit |
+|:---:|:---:|:---|:---:|:---:|
+| 11 (12 in the plan, one codebase) | about 35K | 24/24 checks in 6 of 6 runs, 27 to 39 min | 0.42 to 0.66 | 0.97 |
+| 24 (one small bug per module) | 35K to 55K | 24/24 modules in 4 of 4 runs, 9 to 18 min | 0.45 to 0.91 | 0.93 to 0.94 |
+| 12 (one repo copy each) | about 60K | 16 of 24 copies in 90 min | 0.98 | 0.70 |
+| 24 (one repo copy each) | 60K to 75K | 0 of 24 copies in 60 min | 0.98 | 0.58 |
+
+Rule of thumb: agents at once times the context each one reaches should stay under about 400K tokens. A fan-out
+past that fills the pool, the hit rate falls (0.92 to 0.32 within an hour in the 24-copy run) and agents stall.
+Plans with more than 12 agents on one codebase are not measured; the 12-agent plan used at most 0.66 of the
+pool, so a few more fit, but each extra agent also adds its report to the orchestrator's context.
 
 Sampled sessions of one setting differ by up to a factor of two in wall time, so compare settings over at least
 two runs each.
