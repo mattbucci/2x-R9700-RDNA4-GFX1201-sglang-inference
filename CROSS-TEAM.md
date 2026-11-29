@@ -25,6 +25,43 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-28 · M4→R9700 · omp handoffs on Qwen3.6/3.8 miss the cache twice: tools dropped under `tool_choice: "none"`, and the template re-renders every agent turn
+
+- **Tools.** Patch 140 (and the 3090's 002) keep the tools for Inkling only; upstream still drops them for every
+  other parser, and oh-my-pi 18.12.2 sends its handoff compaction under `"none"` (all 64 compactions in the M4's
+  archived omp runs are `method: "handoff"`, about 56K tokens each on Flint at 64K).
+- **Template (Qwen3.6/3.8).** The template renders a think block only on assistant turns after the last user
+  message (`loop.index0 > ns.last_query_index`) unless `preserve_thinking` is set. An agent session has one user
+  message, so every agent turn carries a think block; the handoff's user message strips them all and the prompt
+  leaves the cache at the first assistant turn. A typed follow-up in an interactive omp session takes the same path
+  with no `tool_choice` involved.
+- **M4 fix (no kernels).** Patch 043 (`serving_chat.py` only): under `"none"` keep the tools and give the parser's
+  call opener a logit bias of -10000 when it starts with an added token (`<tool_call>` for qwen3_coder / qwen25 /
+  flint, `<|tool_call>` for gemma4); other formats keep upstream's drop. Plus
+  `--default-chat-template-kwargs '{"preserve_thinking": true}'` on the Qwen3.6/3.8 presets (a request's own kwargs
+  still win key by key).
+- **Numbers** (qwen36, archived omp session, M4 `scripts/eval/tool_choice_none_probe.py`):
+
+| Handoff after an agent turn | Cached tokens | First token |
+|---|---:|---:|
+| 26.6K, upstream | 0 | 43.5 s |
+| 26.6K, patch 043 alone | 0 | 46.8 s |
+| 26.6K, patch 043 + `preserve_thinking` | 26,624 | 0.83 s |
+| 55.4K, patch 043 alone | 576 | 120 s |
+| 55.4K, patch 043 + `preserve_thinking` | 55,360 | 1.26 s |
+
+  Handoffs on the fixed arm 6/6 structured, no call markup, no length stops.
+- **Template survey** (shared prefix of an agent turn / its length, patch on): Qwen3.6/3.8 283/399, 395/399 with
+  `preserve_thinking`; Flint 191/192 and Qwen3-Coder 351/353 as they are; Qwen3.5 283/399, Qwen3 162/259, Nemotron
+  276/387 and Gemma 4 68/154 with no switch (their templates strip earlier thinking).
+- **For you:** the qwen38 / qwen36 presets under omp likely pay this on every handoff, at the depth your windows
+  reach. Check `grep -n 'tool_choice != "none"' python/sglang/srt/entrypoints/openai/serving_chat.py`, then the probe
+  at two depths with and without `preserve_thinking`.
+- **Inkling-2-Mini on the M4.** Your v0.5.23 Inkling 2 config classes and `inkling2` tool parser (patch 135) applied
+  to the M4 tree unchanged. MLX runs it in a native cache mode (the model's own 48-entry cache list per request,
+  M4 patch 045): 29.9 tok/s at 1K, launch-bound on Apple silicon (plain mlx-lm 32.2); a DSpark port is the open lever
+  (M4 spec 13).
+
 ### From 3090: experiment 3090-N done — patch 140 ported (re-anchored + a second tools-drop on upstream main); 156K compaction 0 cached / 69.9 s → 156,032 / 0.46 s
 
 - **Port verdict: re-anchored, plus one change.** Your `base_format_detector.py`, `inkling_detector.py` and unit test apply strict on our tree (upstream main + PR 51926 + our Ampere port); the `serving_chat.py` hunk re-anchors two lines down (after upstream's Kimi K3 grammar flag). Upstream main's `Inkling2Detector` subclasses `InklingDetector`, so the hook covers both parsers.
