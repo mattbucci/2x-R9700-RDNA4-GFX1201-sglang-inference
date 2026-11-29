@@ -1,0 +1,40 @@
+{
+ "label": "ab141-A",
+ "model": "/data/models/Qwen3.8-27B-FP8",
+ "port": 23334,
+ "runs": 2,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-11-28 20:25",
+ "rows": [
+  {
+   "context": 8192,
+   "input_len": 7331,
+   "runs_s": [
+    2.781,
+    2.568
+   ],
+   "median_s": 2.675,
+   "prefill_tok_per_s": 2741.0
+  },
+  {
+   "context": 65536,
+   "input_len": 58483,
+   "runs_s": [
+    22.427,
+    22.436
+   ],
+   "median_s": 22.431,
+   "prefill_tok_per_s": 2607.2
+  },
+  {
+   "context": 221184,
+   "input_len": 197326,
+   "runs_s": [
+    97.201,
+    96.977
+   ],
+   "median_s": 97.089,
+   "prefill_tok_per_s": 2032.4
+  }
+ ]
+}

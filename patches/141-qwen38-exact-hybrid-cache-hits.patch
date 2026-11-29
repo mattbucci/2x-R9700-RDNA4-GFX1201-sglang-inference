@@ -1,0 +1,280 @@
+diff --git a/python/sglang/kernels/ops/attention/fla/chunk.py b/python/sglang/kernels/ops/attention/fla/chunk.py
+--- a/python/sglang/kernels/ops/attention/fla/chunk.py
++++ b/python/sglang/kernels/ops/attention/fla/chunk.py
+@@ -45,6 +45,8 @@
+     cu_seqlens: Optional[torch.LongTensor] = None,
+     chunk_indices: torch.LongTensor | None = None,
+     inplace_update: bool = True,
++    track_state: Optional[torch.Tensor] = None,
++    track_chunk_idx: Optional[torch.Tensor] = None,
+ ):
+     g = chunk_local_cumsum(
+         g, chunk_size=CHUNK_SIZE, cu_seqlens=cu_seqlens, chunk_indices=chunk_indices
+@@ -70,6 +72,8 @@
+         cu_seqlens=cu_seqlens,
+         chunk_indices=chunk_indices,
+         inplace_update=inplace_update,
++        track_state=track_state,
++        track_chunk_idx=track_chunk_idx,
+     )
+     o = chunk_fwd_o(
+         q=q,
+@@ -103,6 +107,8 @@
+         cu_seqlens: Optional[torch.LongTensor] = None,
+         use_qk_l2norm_in_kernel: bool = False,
+         inplace_update: bool = True,
++        track_state: Optional[torch.Tensor] = None,
++        track_chunk_idx: Optional[torch.Tensor] = None,
+     ):
+         q_orig = q
+         k_orig = k
+@@ -128,6 +134,8 @@
+             cu_seqlens=cu_seqlens,
+             chunk_indices=chunk_indices,
+             inplace_update=inplace_update,
++            track_state=track_state,
++            track_chunk_idx=track_chunk_idx,
+         )
+         return o.to(q.dtype), h
+ 
+@@ -146,6 +154,8 @@
+     head_first: bool = False,
+     use_qk_l2norm_in_kernel: bool = False,
+     inplace_update: bool = True,
++    track_state: Optional[torch.Tensor] = None,
++    track_chunk_idx: Optional[torch.Tensor] = None,
+ ):
+     r"""
+     Args:
+@@ -176,6 +186,9 @@
+             Default: `False`.
+         inplace_update (Optional[bool]):
+             Whether to write final states back to `initial_state`. Default: `True`.
++        track_state (Optional[torch.Tensor]) / track_chunk_idx (Optional[torch.Tensor]):
++            An fp32 buffer `[N, H, V, K]` and one chunk index per sequence: the kernel writes the state at the
++            start of that chunk in fp32, before the per-chunk copy `h` rounds it to the activation dtype.
+ 
+     Returns:
+         o (torch.Tensor):
+@@ -263,6 +276,8 @@
+         cu_seqlens,
+         use_qk_l2norm_in_kernel,
+         inplace_update,
++        track_state,
++        track_chunk_idx,
+     )
+     if head_first:
+         o = rearrange(o, "b t h ... -> b h t ...")
+diff --git a/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py b/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py
+--- a/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py
++++ b/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py
+@@ -3,7 +3,13 @@
+ 
+ rocBLAS serves this shape with a tiled GEMM solution whose launch costs more than the
+ 1 MB of weight it reads. Each program owns one input row and BLOCK_N output rows and
+-accumulates in fp32 in a fixed K order, so a row's result does not depend on M."""
++accumulates in fp32 in a fixed K order, so a row's result does not depend on M.
++
++Above the GEMV's row limit, rocm_rowinv_bf16_gemm tiles the same product with one fixed tile shape. rocBLAS picks
++its solution, and with it the fp32 summation order, by the row count M, so a prefill row's projection depended on
++how many tokens shared its forward: a prefix-cache hit that re-prefilled a tail of 2048 rows rounded one gate value
++of 1024 one ULP away from the cold 8192-row chunk, and the recurrence carried the difference to every later token
++(issue #37). A fixed tile sums each output over K in the same order for every M."""
+ 
+ from __future__ import annotations
+ 
+@@ -69,6 +75,96 @@
+     tl.store(out_ptr + pid_m * stride_om + offs_n, acc.to(tl.bfloat16), mask=n_mask)
+ 
+ 
++_RI_BLOCK_M = 32
++_RI_BLOCK_N = 64
++_RI_BLOCK_K = 64
++_RI_NUM_WARPS = 4
++
++
++def rocm_rowinv_bf16_gemm_supported(
++    x: torch.Tensor, w: torch.Tensor, bias: torch.Tensor | None
++) -> bool:
++    """True when rocm_rowinv_bf16_gemm serves x[M, K] @ w[N, K].T (callers gate on HIP)."""
++    return (
++        bias is None
++        and x.dim() == 2
++        and w.dim() == 2
++        and x.dtype == torch.bfloat16
++        and w.dtype == torch.bfloat16
++        and x.shape[0] > 0
++        and 0 < w.shape[0] <= ROCM_SKINNY_GEMV_MAX_N
++        and x.shape[1] == w.shape[1]
++        and x.stride(1) == 1
++        and w.stride(1) == 1
++    )
++
++
++@triton.jit
++def _rowinv_bf16_gemm_kernel(
++    x_ptr,
++    w_ptr,
++    out_ptr,
++    M,
++    N,
++    K,
++    stride_xm,
++    stride_wn,
++    stride_om,
++    BLOCK_M: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++    BLOCK_K: tl.constexpr,
++):
++    pid_m = tl.program_id(0)
++    pid_n = tl.program_id(1)
++    offs_m = pid_m * BLOCK_M + tl.arange(0, BLOCK_M)
++    offs_n = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
++    m_mask = offs_m < M
++    n_mask = offs_n < N
++    acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
++    for k0 in range(0, K, BLOCK_K):
++        offs_k = k0 + tl.arange(0, BLOCK_K)
++        k_mask = offs_k < K
++        a = tl.load(
++            x_ptr + offs_m[:, None] * stride_xm + offs_k[None, :],
++            mask=m_mask[:, None] & k_mask[None, :],
++            other=0.0,
++        )
++        b = tl.load(
++            w_ptr + offs_n[None, :] * stride_wn + offs_k[:, None],
++            mask=n_mask[None, :] & k_mask[:, None],
++            other=0.0,
++        )
++        acc += tl.dot(a, b)
++    tl.store(
++        out_ptr + offs_m[:, None] * stride_om + offs_n[None, :],
++        acc.to(tl.bfloat16),
++        mask=m_mask[:, None] & n_mask[None, :],
++    )
++
++
++def rocm_rowinv_bf16_gemm(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
++    """x[M, K] @ w[N, K].T in bf16 with fp32 accumulation; one fixed tile, so a row does not depend on M."""
++    M, K = x.shape
++    N = w.shape[0]
++    out = torch.empty((M, N), dtype=torch.bfloat16, device=x.device)
++    _rowinv_bf16_gemm_kernel[(triton.cdiv(M, _RI_BLOCK_M), triton.cdiv(N, _RI_BLOCK_N))](
++        x,
++        w,
++        out,
++        M,
++        N,
++        K,
++        x.stride(0),
++        w.stride(0),
++        out.stride(0),
++        BLOCK_M=_RI_BLOCK_M,
++        BLOCK_N=_RI_BLOCK_N,
++        BLOCK_K=_RI_BLOCK_K,
++        num_warps=_RI_NUM_WARPS,
++    )
++    return out
++
++
+ def rocm_skinny_bf16_gemv(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+     """x[M, K] @ w[N, K].T in bf16 with fp32 accumulation, one launch."""
+     M, K = x.shape
+diff --git a/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py b/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py
+--- a/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py
++++ b/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py
+@@ -3,7 +3,7 @@
+ from sglang.srt.layers.attention.linear.kernels.kernel_backend import (
+     LinearAttnKernelBase,
+ )
+-from sglang.srt.utils import is_cpu, is_npu, is_xpu
++from sglang.srt.utils import get_bool_env_var, is_cpu, is_npu, is_xpu
+ 
+ if not is_cpu():
+     from sglang.kernels.ops.attention.fla.chunk import chunk_gated_delta_rule
+@@ -42,6 +42,14 @@
+ 
+     supports_packed_decode: bool = not is_cpu() and not is_npu()
+     supports_strided_target_verify_qkv: bool = True
++    # The chunk kernel writes the tracked checkpoint in fp32 (track_state) instead of the backend gathering it
++    # from the per-chunk states, which are rounded to bf16: a prompt end off the 64-token chunk grid stored a
++    # rounded state and the next turn diverged from a cold prefill 64 tokens after the restore (issue #37).
++    supports_track_state_snapshot: bool = (
++        not is_cpu()
++        and not is_npu()
++        and get_bool_env_var("SGLANG_RDNA4_GDN_FP32_SNAPSHOT", "False")
++    )
+ 
+     def packed_decode(
+         self,
+@@ -200,6 +208,12 @@
+             # control. Its existing behavior is equivalent to True.
+             inplace_update_args = {}
+ 
++        track_args = {}
++        if kwargs.get("track_state") is not None:
++            track_args = {
++                "track_state": kwargs["track_state"],
++                "track_chunk_idx": kwargs["track_chunk_idx"],
++            }
+         return chunk_gated_delta_rule(
+             q=q,
+             k=k,
+@@ -212,6 +226,7 @@
+             use_qk_l2norm_in_kernel=True,
+             **recurrent_state_indices_args,
+             **inplace_update_args,
++            **track_args,
+         )
+ 
+     def target_verify(
+diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
+--- a/python/sglang/srt/models/qwen3_5.py
++++ b/python/sglang/srt/models/qwen3_5.py
+@@ -33,6 +33,9 @@
+ )
+ from sglang.kernels.ops.elementwise.elementwise import fused_sigmoid_mul
+ from sglang.kernels.ops.gemm.skinny_bf16_gemv_hip import (
++    ROCM_SKINNY_GEMV_MAX_ROWS,
++    rocm_rowinv_bf16_gemm,
++    rocm_rowinv_bf16_gemm_supported,
+     rocm_skinny_bf16_gemv,
+     rocm_skinny_bf16_gemv_supported,
+ )
+@@ -214,12 +217,19 @@
+ _rdna4_skinny_ba_gemv = _is_hip and get_bool_env_var(
+     "SGLANG_RDNA4_SKINNY_BA_GEMV", "False"
+ )
++# Rows above the GEMV's limit: one fixed Triton tile instead of rocBLAS, whose solution (and fp32 summation
++# order) follows the row count, so a prefix-cache hit that re-prefills a tail matches the cold prefill bit for
++# bit (issue #37). SGLANG_RDNA4_BA_ROW_INVARIANT=1, with SGLANG_RDNA4_SKINNY_BA_GEMV=1.
++_rdna4_ba_row_invariant = _is_hip and get_bool_env_var(
++    "SGLANG_RDNA4_BA_ROW_INVARIANT", "False"
++)
+ 
+ 
+ class _RocmSkinnyGemvLinearMethod(UnquantizedLinearMethod):
+     """Unquantised linear whose decode row counts run the one-launch bf16 GEMV."""
+ 
+     _noted = False
++    _noted_rowinv = False
+ 
+     def apply(self, layer, x, bias=None):
+         if rocm_skinny_bf16_gemv_supported(x, layer.weight, bias):
+@@ -229,6 +239,16 @@
+                     "[RDNA4] DeltaNet in_proj_ba: one-launch Triton GEMV active"
+                 )
+             return rocm_skinny_bf16_gemv(x, layer.weight)
++        if _rdna4_ba_row_invariant and rocm_rowinv_bf16_gemm_supported(
++            x, layer.weight, bias
++        ):
++            if not _RocmSkinnyGemvLinearMethod._noted_rowinv:
++                _RocmSkinnyGemvLinearMethod._noted_rowinv = True
++                logger.info(
++                    "[RDNA4] DeltaNet in_proj_ba: row-invariant Triton GEMM active above %d rows",
++                    ROCM_SKINNY_GEMV_MAX_ROWS,
++                )
++            return rocm_rowinv_bf16_gemm(x, layer.weight)
+         return super().apply(layer, x, bias)
+ 
+ 

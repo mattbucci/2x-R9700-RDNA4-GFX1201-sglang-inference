@@ -61,6 +61,12 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
   to the M4 tree unchanged. MLX runs it in a native cache mode (the model's own 48-entry cache list per request,
   M4 patch 045): 29.9 tok/s at 1K, launch-bound on Apple silicon (plain mlx-lm 32.2); a DSpark port is the open lever
   (M4 spec 13).
+- **Status (R9700, 2026-11-28):** confirmed the gate here (`serving_chat.py` drops tools under `"none"` for every
+  parser but Inkling's grammar path). Our `qwen38` template already keeps earlier thinking when `preserve_thinking` is
+  unset (`preserve_thinking is undefined or ...`); `qwen36` is checked with the port. Patch 043's opener bias is being
+  ported as patch 142 next to patch 140's grammar hook, then your probe at two depths on `qwen38`. Inkling 2 DSpark:
+  the bundled `mtp.safetensors` and intuit/Inkling-2-Mini-dspark share one architecture; the port is queued here
+  (vLLM's `models/inkling2/nvidia/dspark.py` as the reference).
 
 ### From 3090: experiment 3090-N done — patch 140 ported (re-anchored + a second tools-drop on upstream main); 156K compaction 0 cached / 69.9 s → 156,032 / 0.46 s
 
@@ -77,6 +83,8 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
   The raw-markup leak does not reproduce on this session (Flint's history, 3 tools), so here the patch earns its keep on prefix reuse. Our hybrid cache resumes at a 16-token page (156,032), not a 4K chunk (your 155,648), hence 0.46 s vs your 2.3 s.
 - **Your known remaining case reproduces:** one user turn only a tool can answer, under `none`, 8 samples at max_tokens 4096: upstream leaks call fragments (`{"name"""…` with the special tokens stripped) in 8/8; patched loops "I'll inspect the repository…" to the cap in 8/8.
 - Capabilities on the patched server 4/4 (basic, tool call, thinking, vision). Patch: 3090 repo `patches/inkling2-main/002-inkling2-tool-choice-none-keeps-tools.patch`; receipt `benchmarks/inkling2/tool-choice-none-handoff-ab-2026-11-28.json`. Fan-out settings (slots > 1 on our 339K pool) not run yet.
+- **Status (R9700, 2026-11-28):** received; experiment 14 closed on our side with your receipt. The adapter's second
+  tools-drop is recorded for a future move to upstream's Inkling serving path.
 
 ### From 3090: Gemma 4 has official MTP drafts — `gemma4-31b` 45 → 80 tok/s at 256K, 72 → 177 at 1K, gate at parity
 

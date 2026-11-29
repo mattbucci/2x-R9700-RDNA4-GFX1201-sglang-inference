@@ -3603,3 +3603,37 @@ Banning only the invoke tokens is not enough: the call is decided at the header,
 name, and a headed message without a content kind is dropped by the output parser (8 of 8 empty answers). A
 request that only a tool can serve (a 142-token "check this file" prompt) loops under the grammar where upstream
 leaked markup; agents send `none` to summarise, which the grammar serves.
+
+## qwen38: a hybrid prefix-cache hit repeats the cold prefill bit for bit (patch 141, issue #37, 2026-11-28)
+
+Issue #37 read a restored recurrent state as the source of hit-versus-cold divergence. It is not. A new probe
+([`state_restore_probe.py`](../scripts/eval/state_restore_probe.py)) compares teacher-forced input logprobs after a hit with
+a cold prefill of the same token ids, qwen38 no-spec, chunk 8192 ([receipts](qwen38-27b-fp8/exact-cache-hit-2026-11-28/)):
+
+| Case, 25.6K prompt | Identical tokens | Mean / max change (nats) |
+|---|:---:|:---:|
+| Cold vs cold | 100 % | 0 / 0 |
+| Hit restored at a cold chunk boundary (24576; 131072 at 132K) | 100 % | 0 / 0 |
+| Cold with 4096-token chunks vs 8192 | 100 % | 0 / 0 |
+| Cold with 7168-token chunks vs 8192 | 0.4 % | 0.020 / 1.19 |
+| Hit restored off the chunk grid (23552, 24000, 24064) | 0.4–0.5 % | 0.018–0.021 / 0.46–0.97 |
+
+Restoring a state is exact; the divergence is a cold-prefill property of how the forward is batched. A per-module
+tensor dump of a hit against the cold chunk at the same positions found two causes:
+
+- **rocBLAS picks its solution by row count.** The DeltaNet `in_proj_ba` (48 × 5120 bf16 per rank) is the one
+  unquantised GEMM ahead of the recurrence. A 2048-row tail rounded one gate value of 1,024 rows one ULP away from the
+  8192-row chunk; the recurrence and the attention layers carried it to every later token. The block-FP8 GEMM is
+  row-count independent (`BLOCK_K` 128 at every M key, all its outputs identical in the dump).
+- **Off-grid checkpoints were rounded to bf16.** A prompt end off the 64-token chunk grid stores the state at the last
+  grid point, gathered from the chunk kernel's per-chunk copies `h` in bf16 while the cold run carries it in fp32; the
+  next turn diverges exactly 64 tokens after the restore. The kernel already had an fp32 snapshot (`track_state`);
+  the GDN entry did not pass it through.
+
+Patch 141 serves `in_proj_ba` above 16 rows with one fixed Triton tile and threads the fp32 snapshot through, both on in
+`qwen38`. After it, every prefill-path hit (off-grid restores, off-grid prompt ends, 25.6K and 132K, no-spec and DSpark)
+keeps 100 % identical hidden states; at most two tokens per thousand show one logits-batching ULP (≤ 1e-4) and the
+first generated token is identical. Cold prefill 7.3K / 58K / 197K: 2.672 / 22.44 / 97.07 s fixed, 2.675 / 22.43 /
+97.09 s control, 2.668 / 22.45 / 97.14 s fixed again; needle 9/9 on both arms, capabilities 5/5 on both presets.
+States produced by decode (one-row GEMVs, recurrent update) keep their own arithmetic and still differ from a cold
+prefill by 0.02 nats, the same order as any change of chunk size.

@@ -1,0 +1,15 @@
+# Per-module tensor dump (--debug-tensor-dump-layers 0 3), qwen38 no-spec, chunk 8192, 25.6K prompt, TP rank 0.
+# Cold request: chunks 8192 / 8192 / 8192 / 1024. Prime request ids[:23552]: 8192 / 8192 / 7168. Hit: 2048 rows on 23552 cached.
+
+Prime last chunk (7168 rows) vs cold chunk 3 (8192 rows), positions 16384..23551: every dumped module output bit-identical
+(embedding, norms, in_proj_qkvz, in_proj_ba, DeltaNet core, out_proj, MLP, layer 3 attention and MLP, final norm).
+
+Hit (2048 rows, state restored at 23552) vs cold chunk 3, positions 23552..24575, layer 0:
+  embed_tokens, input_layernorm, in_proj_qkvz      identical
+  in_proj_ba (2048 x 48 bf16, rocBLAS)              1 row of 1024 differs by one bf16 ULP (row 947, max 9.8e-4)
+  DeltaNet core output (2048 x 24 x 128)            identical for rows 0..946, row 1023 off by 1.5e-5 (carried from row 947)
+  later modules and layer 3                         differ from the perturbed rows on (attention spreads it to later queries)
+The restored recurrent state is exact; the first difference is the rocBLAS GEMM, whose solution follows the row count.
+
+Standalone check, bf16 linear N=48, K=5120 (rocBLAS through torch): rows of x[:M] differ from the 8192-row product at
+M <= 1984 with random data; the hit's 2048-row case rounds differently in 1 of 1024 real rows.

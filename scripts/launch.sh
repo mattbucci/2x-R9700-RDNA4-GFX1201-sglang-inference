@@ -620,6 +620,17 @@ PYEOF
                 export SGLANG_RDNA4_TRITON_GEMMA_RMSNORM="${TRITON_GEMMA_RMSNORM:-1}"
                 export SGLANG_RDNA4_SKINNY_BA_GEMV="${SKINNY_BA_GEMV:-1}"
             fi
+            # Issue #37 (patch 141): a prefix-cache hit repeats the cold prefill bit for bit. Above 16 rows the
+            # DeltaNet in_proj_ba runs one fixed Triton tile instead of rocBLAS (whose solution, and fp32 summation
+            # order, follows the row count), and the GDN chunk kernel writes an off-grid checkpoint in fp32 instead
+            # of the bf16 per-chunk copy. Teacher-forced logprobs after a hit at 25.6K and 132K, restored at chunk
+            # boundaries, off them and at off-grid prompt ends: 100 % identical to cold (was 0.4 % off the chunk
+            # grid, mean 0.02 nats); prefill unchanged (+/-0.1 %), needle 9/9, capabilities 5/5 on both presets.
+            # BA_ROW_INVARIANT=0 / GDN_FP32_SNAPSHOT=0 restore rocBLAS and the bf16 gather.
+            export SGLANG_RDNA4_GDN_FP32_SNAPSHOT="${GDN_FP32_SNAPSHOT:-1}"
+            if [[ -z "${QUANT_OVERRIDE:-}" ]]; then
+                export SGLANG_RDNA4_BA_ROW_INVARIANT="${BA_ROW_INVARIANT:-1}"
+            fi
             # RAD-27 (patch 125): the speculative target verify reads the K/V prefix once per KV head (GQA-grouped
             # split-KV prefix stage, six query heads per program) instead of once per query head. Same session,
             # two boots per side, sampled 400-token ladder, cycle at 24 / 7.3K / 58K / 197K input: DSpark 50.9 /

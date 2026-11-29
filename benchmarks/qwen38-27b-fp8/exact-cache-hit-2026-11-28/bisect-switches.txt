@@ -1,0 +1,16 @@
+# One boot per switch off, qwen38 no-spec, chunk 8192: a hit restored at 24576 (cold chunk boundary) and at 23552 (off it) against a cold prefill, 25.6K prompt. No single switch makes the off-grid hit exact.
+base hit 24576 {"tokens": 1023, "exact_share": 1.0, "first_diff_offset": null, "max_abs": 0.0, "mean_abs": 0.0, "nll_diff_sum": 0.0, "cached_tokens": 24576, "first_token_top5_delta": 0.0}
+base hit 23552 {"tokens": 2047, "exact_share": 0.0044, "first_diff_offset": 3, "max_abs": 0.4603, "mean_abs": 0.01842, "nll_diff_sum": -1.44, "cached_tokens": 23552, "first_token_top5_delta": 0.2492}
+prefillattn_off hit 24576 {"tokens": 1023, "exact_share": 1.0, "first_diff_offset": null, "max_abs": 0.0, "mean_abs": 0.0, "nll_diff_sum": 0.0, "cached_tokens": 24576, "first_token_top5_delta": 0.0}
+prefillattn_off hit 23552 {"tokens": 2047, "exact_share": 0.0034, "first_diff_offset": 0, "max_abs": 0.3548, "mean_abs": 0.01761, "nll_diff_sum": -6.748, "cached_tokens": 23552, "first_token_top5_delta": 0.1244}
+fp8qk_off hit 24576 {"tokens": 1023, "exact_share": 1.0, "first_diff_offset": null, "max_abs": 0.0, "mean_abs": 0.0, "nll_diff_sum": 0.0, "cached_tokens": 24576, "first_token_top5_delta": 0.0}
+fp8qk_off hit 23552 {"tokens": 2047, "exact_share": 0.0044, "first_diff_offset": 0, "max_abs": 0.5146, "mean_abs": 0.01673, "nll_diff_sum": 2.444, "cached_tokens": 23552, "first_token_top5_delta": 0.2493}
+tpsplit_off hit 24576 {"tokens": 1023, "exact_share": 1.0, "first_diff_offset": null, "max_abs": 0.0, "mean_abs": 0.0, "nll_diff_sum": 0.0, "cached_tokens": 24576, "first_token_top5_delta": 0.0}
+tpsplit_off hit 23552 {"tokens": 2047, "exact_share": 0.0044, "first_diff_offset": 3, "max_abs": 0.6831, "mean_abs": 0.01901, "nll_diff_sum": 1.13, "cached_tokens": 23552, "first_token_top5_delta": 0.1246}
+bf16sum_off hit 24576 {"tokens": 1023, "exact_share": 1.0, "first_diff_offset": null, "max_abs": 0.0, "mean_abs": 0.0, "nll_diff_sum": 0.0, "cached_tokens": 24576, "first_token_top5_delta": 0.0}
+bf16sum_off hit 23552 {"tokens": 2047, "exact_share": 0.0044, "first_diff_offset": 3, "max_abs": 0.4603, "mean_abs": 0.01842, "nll_diff_sum": -1.44, "cached_tokens": 23552, "first_token_top5_delta": 0.2492}
+customar_off hit 24576 {"tokens": 1023, "exact_share": 1.0, "first_diff_offset": null, "max_abs": 0.0, "mean_abs": 0.0, "nll_diff_sum": 0.0, "cached_tokens": 24576, "first_token_top5_delta": 0.0}
+customar_off hit 23552 {"tokens": 2047, "exact_share": 0.0044, "first_diff_offset": 3, "max_abs": 0.4603, "mean_abs": 0.01842, "nll_diff_sum": -1.44, "cached_tokens": 23552, "first_token_top5_delta": 0.2492}
+gemv_off hit 24576 {"tokens": 1023, "exact_share": 1.0, "first_diff_offset": null, "max_abs": 0.0, "mean_abs": 0.0, "nll_diff_sum": 0.0, "cached_tokens": 24576, "first_token_top5_delta": 0.0}
+gemv_off hit 23552 {"tokens": 2047, "exact_share": 0.0049, "first_diff_offset": 3, "max_abs": 0.488, "mean_abs": 0.01762, "nll_diff_sum": 2.815, "cached_tokens": 23552, "first_token_top5_delta": 0.1249}
+BISECT1 DONE
