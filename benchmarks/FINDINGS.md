@@ -3732,3 +3732,7 @@ per-concurrency draft lengths with 0 at the top for it), and part is ours, the H
 
 Without our kernels DSpark is 0.77x plain at 32 requests (the general effect); with them 0.56x. DSpark reads the same
 from 8 requests up with or without them, which shows its verify runs none of them there.
+
+Inkling prefill stays on the Triton extend kernel ([microbench](inkling2/prefill-attention-2026-11-29/microbench.txt)):
+for a 4096-token chunk the 3090's grouped rel-bias kernel is 0.52x on global layers (274 vs 518 ms at a 245K prefix) and
+0.85x on windowed ones. The 3090's prefill gain replaced a per-head kernel; ours wins only for few-row queries (patch 145).

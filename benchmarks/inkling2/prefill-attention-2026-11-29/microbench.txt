@@ -1,0 +1,15 @@
+gfx1201, one rank's shapes (12 query heads, 4 KV heads, head dim 128, bias extent 1024), one 4096-token prefill chunk
+over a prefix, per-token sinks; triton.testing.do_bench ms. "extend" = the Triton extend kernel with the relative-bias
+score_mod (serves Inkling prefill today; windowed layers get the clipped window rail as in serving). "rel-bias" = the
+3090's grouped split-KV kernel (patch 145) plus the sigmoid(lse - sink) epilogue. Script: bench_prefill_vs_extend.py.
+
+prefix= 28672 window=   0  extend    31.8 ms   rel-bias tile16    61.1  tile64    69.2 ms  best 0.52x  maxrel 1.6e-03
+prefix=126976 window=   0  extend   138.6 ms   rel-bias tile16   264.3  tile64   280.6 ms  best 0.52x  maxrel 3.4e-03
+prefix=245904 window=   0  extend   274.4 ms   rel-bias tile16   517.6  tile64   539.4 ms  best 0.53x  maxrel 2.0e-03
+prefix= 28672 window=1024  extend     2.5 ms   rel-bias tile16     2.9  tile64     3.6 ms  best 0.86x  maxrel 5.2e-03
+prefix=126976 window=1024  extend     2.5 ms   rel-bias tile16     2.9  tile64     3.5 ms  best 0.85x  maxrel 2.5e-03
+prefix=245904 window=1024  extend     2.4 ms   rel-bias tile16     2.9  tile64     3.5 ms  best 0.84x  maxrel 2.4e-03
+
+Verdict: no prefill route. The 3090's 149.5 -> 107.3 s at 250K replaced a per-head kernel (no FA4 on GA102); on gfx1201
+the extend kernel is 1.9x faster on global layers and 1.2x on windowed ones. The rel-bias kernel wins only where the
+query is a few rows per request (verify, draft block: patch 145).
