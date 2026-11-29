@@ -129,7 +129,7 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 
 | Setting | Recommendation |
 |---|---|
-| Server | Inkling-2-Mini, `MAX_RUNNING=32`, `--swa-full-tokens-ratio 0.25 --strip-thinking-cache`; DSpark on (`INKLING_SPEC=0`: 1.8x the total tok/s at 32 concurrent) |
+| Server | Inkling-2-Mini, `MAX_RUNNING=32`, `--swa-full-tokens-ratio 0.25 --strip-thinking-cache`; DSpark on, no draft from 5 requests (760.6 tok/s at 32 concurrent, plain 829.7) |
 | Prompt | `orchestrate` + spec: fastest, fewest tokens; `workflowz` + spec + a written plan to fix the split |
 | `task.maxConcurrency` | at least the plan's largest phase; the default 32 is fine |
 | Agents | up to 12 on one codebase (fewer measured the same); up to 24 at once only for small independent tasks |

@@ -3748,3 +3748,5 @@ and still feeds the draft context ([receipt](inkling2/dspark-adaptive-2026-11-29
 
 The tier sits 8–10 % under plain from 8 requests; the width-1 forward costs what a plain step does, and the eager
 draft-KV injection and conv-state commit add 1.1 ms per step at 32.
+The tier is on by default in the `inkling2` preset, production included: 8 concurrent natural needles at 35K found 8/8
+inside it, the sweep repeats within 1 %, and the single-request sweep is unchanged (125.4 / 70.4 tok/s at 27 / 237K).
