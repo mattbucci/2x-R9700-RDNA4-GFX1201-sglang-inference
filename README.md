@@ -51,6 +51,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 71.8 (128) | 35.6 (197K) |
 | Laguna-XS.2 | FP8 MoE + hybrid SWA | **74.0 (62)** | **55.1 (220K)** |
 | Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 45.9 (14) | 39.2 (219K) |
+| Inkling-2-Mini | NVFP4 + MXFP8 looped MoE + hybrid SWA | 80.5 (27) | 51.9 (237K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 95.6 (28) | 60.9 (198K) |
 | Qwen3-Coder-30B-A3B | AWQ MoE | 88.3 (20) | 57.2 (29K) |
 | Qwen3-Coder-REAP-25B-A3B | AWQ MoE | 89.5 (20) | 18.4 (197K) |
@@ -68,8 +69,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Gemma 4 12B | AWQ omni + SWA | 38.6 (25) | 10.9 (198K) |
 
 Gemma 4 26B-A4B caps near 16–30K in its current SWA configuration; Coder-Next is measured as the REAM-60B
-variant ([#11](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/11)). Do not present a short prompt on a 256K-capable
-server as 256K-depth throughput.
+variant ([#11](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/11)).
 
 #### Speculative decoding across the fleet
 

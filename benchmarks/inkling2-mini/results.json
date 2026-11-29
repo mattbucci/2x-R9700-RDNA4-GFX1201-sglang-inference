@@ -1,0 +1,51 @@
+{
+  "model": "Inkling-2-Mini (looped MoE, NVFP4 experts + MXFP8, hybrid SWA)",
+  "engine": "SGLang v0.5.23 + 108 patches",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
+  "hardware": "2x R9700 TP=2",
+  "timestamp": "2026-11-28 production preset (32 slots, decode graphs to 32, swa ratio 0.25, strip-thinking-cache; patches 133-140)",
+  "output_tokens": 80,
+  "context_sweep": [
+    {
+      "context": 128,
+      "input_len": 27,
+      "actual_input_tokens": 27,
+      "tpot_ms": 12.43,
+      "tok_per_sec": 80.471,
+      "ttft_ms": 69.3
+    },
+    {
+      "context": 8192,
+      "input_len": 8789,
+      "actual_input_tokens": 8789,
+      "tpot_ms": 13.11,
+      "tok_per_sec": 76.263,
+      "ttft_ms": 70.6
+    },
+    {
+      "context": 65536,
+      "input_len": 70126,
+      "actual_input_tokens": 70126,
+      "tpot_ms": 14.75,
+      "tok_per_sec": 67.789,
+      "ttft_ms": 156.0
+    },
+    {
+      "context": 221184,
+      "input_len": 236611,
+      "actual_input_tokens": 236611,
+      "tpot_ms": 19.28,
+      "tok_per_sec": 51.861,
+      "ttft_ms": 298.6
+    }
+  ],
+  "throughput_sweep": [
+    {
+      "concurrency": 1,
+      "throughput": 80.471,
+      "tpot_ms": 12.43,
+      "ttft_ms": 0
+    }
+  ],
+  "note": "canonical 4-point sweep on the Inkling-2-Mini production preset (32 slots, swa ratio 0.25, strip-thinking-cache, patches 133-140), 5 runs, EOS, default reasoning"
+}

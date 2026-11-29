@@ -205,7 +205,7 @@ plt.rcParams.update({
 FLEET_PALETTE = {
     "blue": "#4ea1ff", "orange": "#ff9a3c", "green": "#3ddc84", "red": "#ff5c5c",
     "violet": "#b48cff", "yellow": "#ffe45e", "cyan": "#3fd6e0", "pink": "#ff79c6",
-    "white": "#f0f6fc", "tan": "#b89b7a",
+    "white": "#f0f6fc", "tan": "#b89b7a", "magenta": "#ff3df2",
 }
 MODEL_CLASSES = {"moe": "MoE", "dense": "Dense"}
 MODEL_QUANTS = {"fp8": "FP8", "4bit": "4-bit (AWQ / GPTQ)"}
@@ -239,6 +239,8 @@ MODELS = {
     "north-mini":               _model("North-Mini-Code FP8 (cohere2_moe)", "moe", "fp8", "red", "v"),
     "laguna-xs2":               _model("Laguna XS.2 FP8 (MoE)", "moe", "fp8", "orange", "*"),
     "flint-fp8":                _model("Flint FP8 (MoE + hybrid SWA + sinks)", "moe", "fp8", "tan", ">"),
+    # NVFP4 experts with MXFP8 attention: drawn with the 4-bit lines.
+    "inkling2-mini":            _model("Inkling-2-Mini NVFP4 (looped MoE + SWA)", "moe", "4bit", "magenta", "h"),
     "qwen38-27b-fp8":           _model("Qwen3.8-27B FP8 + DSpark (Dense DeltaNet VL)", "dense", "fp8", "blue", "o"),
     # The no-spec qwen38 server (QWEN38_SPEC=0; 530K-token pool, true 256K) kept as the
     # reference curve since DSpark became the preset default on 2026-09-27.
