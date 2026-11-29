@@ -3716,3 +3716,19 @@ per request):
 
 The draft's KV pool takes the full pool from 437,562 to 359,770 tokens. Canonical sweep on the production preset:
 125.2 / 120.8 / 104.9 / 70.5 tok/s at 27 / 8.8K / 70K / 237K. `INKLING_SPEC=0` restores the plain fan-out server.
+
+Why DSpark loses under load ([receipt](inkling2/dspark-2026-11-28/concurrency-hip-kernels-x-dspark.json), total
+tok/s): part is the known effect, a verify of 8 tokens per request makes the target batch 8x larger (vLLM ships
+per-concurrency draft lengths with 0 at the top for it), and part is ours, the HIP decode kernels (136/139) serve at most
+32 tokens per forward, so a verify leaves them from 5 requests up while plain decode keeps them to 32.
+
+| Requests | Plain, HIP | DSpark, HIP | Plain, no HIP | DSpark, no HIP |
+|---|---:|---:|---:|---:|
+| 1 | 80.0 | 123.0 | 77.2 | 80.6 |
+| 4 | 227.7 | 230.4 | 182.6 | 169.9 |
+| 8 | 349.3 | 253.9 | 254.5 | 260.2 |
+| 16 | 579.7 | 353.9 | 390.4 | 342.6 |
+| 32 | 833.7 | 465.8 | 600.4 | 461.9 |
+
+Without our kernels DSpark is 0.77x plain at 32 requests (the general effect); with them 0.56x. DSpark reads the same
+from 8 requests up with or without them, which shows its verify runs none of them there.
