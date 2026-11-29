@@ -3750,3 +3750,8 @@ The tier sits 8–10 % under plain from 8 requests; the width-1 forward costs wh
 draft-KV injection and conv-state commit add 1.1 ms per step at 32.
 The tier is on by default in the `inkling2` preset, production included: 8 concurrent natural needles at 35K found 8/8
 inside it, the sweep repeats within 1 %, and the single-request sweep is unchanged (125.4 / 70.4 tok/s at 27 / 237K).
+
+Patch 147 runs the tier's global layers on decode rows instead of the grouped tile: 791.8 tok/s at 32 requests
+(0.95 of plain), 540.4 at 16 and 345.5 at 8 (0.93); default T=1 sampling reads the same ratios. The switch point
+stays at 5 requests ([receipt](inkling2/dspark-adaptive-2026-11-29/patch147-and-switch-point.json)): at 4, drafting
+(211 tok/s sampled) and the tier (208) both trail plain (227) by 7 %, and from 5 the tier matches plain.

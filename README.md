@@ -1,6 +1,6 @@
 # RDNA4 inference on 2× R9700
 
-SGLang v0.5.23 with 113 RDNA4 patches, tuned for coherent single-user inference at long context
+SGLang v0.5.23 with 114 RDNA4 patches, tuned for coherent single-user inference at long context
 (256K) on two AMD Radeon AI PRO R9700 GPUs (gfx1201, 32 GiB each, TP=2 over PCIe). The repository holds
 the patch series, the preset launcher, the benchmark and evaluation harnesses, the FP8/AWQ quantization
 pipeline, and the receipts behind every number below. Multi-user throughput is secondary.
@@ -129,7 +129,7 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 
 | Setting | Recommendation |
 |---|---|
-| Server | Inkling-2-Mini, `MAX_RUNNING=32`, `--swa-full-tokens-ratio 0.25 --strip-thinking-cache`; DSpark on, no draft from 5 requests (760.6 tok/s at 32 concurrent, plain 829.7) |
+| Server | Inkling-2-Mini, `MAX_RUNNING=32`, `--swa-full-tokens-ratio 0.25 --strip-thinking-cache`; DSpark on, no draft from 5 requests (791.8 tok/s at 32 concurrent, plain 830.2) |
 | Prompt | `orchestrate` + spec: fastest, fewest tokens; `workflowz` + spec + a written plan to fix the split |
 | `task.maxConcurrency` | at least the plan's largest phase; the default 32 is fine |
 | Agents | up to 12 on one codebase (fewer measured the same); up to 24 at once only for small independent tasks |
@@ -257,7 +257,7 @@ relaunch faults on a stale one.
 | Component | Version |
 |---|---|
 | GPUs | 2× AMD Radeon AI PRO R9700, gfx1201, 32 GiB each |
-| SGLang | v0.5.23 + 113 patches |
+| SGLang | v0.5.23 + 114 patches |
 | Python | 3.12 |
 | PyTorch | 2.11.0+rocm7.2 |
 | ROCm | 7.2 |

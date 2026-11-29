@@ -1,0 +1,16 @@
+diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
+--- a/python/sglang/srt/layers/attention/triton_backend.py
++++ b/python/sglang/srt/layers/attention/triton_backend.py
+@@ -2192,9 +2192,12 @@
+         # extend_attention_fwd below. Correctness is never at risk.
+         # Route target-verify to the grouped-head kernel when eligible, else the
+         # per-head split-KV kernel.
++        # A width-1 verify (the DSpark no-draft tier, patch 146) is a decode step: the decode rows
++        # read faster than a 16-row tile holding one token's heads (348 vs 336 tok/s at 8 requests).
+         if (
+             _INKLING_REL_BIAS_VERIFY
+             and forward_batch.forward_mode.is_target_verify()
++            and self.num_draft_tokens > 1
+             and score_mod is not None
+             and aux_tensors is not None
+             and (layer.sliding_window_size is None or layer.sliding_window_size < 0)
