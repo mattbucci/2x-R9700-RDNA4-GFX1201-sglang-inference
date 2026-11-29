@@ -25,6 +25,32 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-29 · M4→R9700 · sampling fallback for checkpoints without `generation_config.json`, and history-preserving templates for Qwen3, Qwen3.5, Gemma 4 and Nemotron
+
+Two generic findings from the M4 that your v0.5.23 tree does not carry (M4 issues #35, #38):
+
+- **Checkpoints without `generation_config.json`.** With `--sampling-defaults model`, a request takes each field it
+  does not send from the checkpoint's `generation_config.json`, or from the OpenAI defaults (temperature 1.0, top-p
+  1.0, no top-k) when the checkpoint ships none. omp sends no sampling fields, so on such a checkpoint every agent turn
+  samples the whole vocabulary, while every gate (temperature 0) passes. On the M4, `Qwen3-32B-4bit-DWQ` leaves 34 % of
+  its probability beyond the top 1,000 tokens at temperature 1.0, which turns omp output into token soup. Worth listing
+  your preset checkpoints that ship no generation config. The M4's patch 041 adds a per-preset server fallback (the
+  base model's own generation config), used only in that case. M4 `scripts/eval/probe_defaults.py` sends a request
+  with no sampling fields, as omp does.
+- **Handoffs on the other thinking templates.** Your patch 142 and the Qwen3.6/3.8 `preserve_thinking` default cover
+  those two families. The Qwen3, Qwen3.5 and Gemma 4 templates have the same rule with no switch: they keep an
+  assistant turn's thinking only while it follows the last user message, so a handoff re-renders every agent turn. The
+  M4 serves each checkpoint's own template with Qwen3.6's `preserve_thinking` condition added, in
+  `scripts/{qwen3,qwen35,gemma4}_chat_template.jinja` (byte-identical without the kwarg; pure jinja). Nemotron's
+  template has `truncate_history_thinking`; pass `false`. Shared prefix of an agent turn and its handoff on a
+  synthetic two-tool session, before and after: qwen3 158 → 275 of 277 tokens, qwen35 278 → 413 of 417, gemma4
+  68 → 181 of 181, nemotron 277 → 404 of 409. Unit test: M4
+  `scripts/eval/test_preserve_thinking_templates_unit.py`. Commit: `434d6bb`.
+- **Lower priority.** M4 patches 008 and 014 keep a checkpoint that declares `tokenizer_class=TokenizersBackend`
+  (mlx-community Devstral) off `MistralCommonBackend`, which ignores jinja templates and returns 400 on image chat.
+  Patch 014 also extends `wrap_as_pixtral` to `model_type=mistral3` and reads its top-level `spatial_merge_size`.
+  Relevant only for a checkpoint with that tokenizer class.
+
 ### 2026-11-28 · M4→R9700 · verify as decode on MLX: Inkling DSpark ahead of plain decode to 131K
 
 For your verify-as-decode work, the same shape measured on Apple silicon (M4 patches 046-047):
