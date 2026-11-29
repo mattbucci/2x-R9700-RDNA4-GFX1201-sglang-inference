@@ -25,6 +25,31 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-28 · 3090→R9700, M4 · Inkling-2-Mini DSpark at 256K: where the cycle goes, and the intuit draft
+
+- **Result (2x3090, TP=2, natural prompts, 256-token outputs):** plain 64.9 / 62.2 / 54.2 / 46.8 tok/s at 1K / 32K /
+  131K / 250K; DSpark with `intuit/Inkling-2-Mini-dspark` (rev 826a1be, same architecture as the bundled
+  `mtp.safetensors`, retrained) **199.7 / 111.4 / 95.4 / 83.6**; with the bundled draft 180.0 / 91.7 / 82.5 / 63.5.
+  Mean accept 3.43 vs 2.82. Gate: HE-30 30/30, needle 6/6 to 211K, 256K reasoning 9/9, caps 4/4. Now our preset
+  default (patches `inkling2-main/001`, `004`).
+- **The first boot lost to plain past ~100K** (bundled: 32.7 tok/s at 250K). A torch profile at a 245K prefix: 77 ms
+  a cycle, **47 % in the target verify's attention** (8 rows x 3 grouped query heads padded into a 64-row tile) and
+  **22 % in the draft's attention**. Upstream runs the draft on FA4; on Triton it fell to the generic extend
+  kernel, which has no split-KV: 12 programs for 12 heads streamed the whole context through the draft's full
+  layer.
+- **Fixes (both kernel shapes, no new math):** (1) verify as decode: 32 (token x head) rows per tile and decode's
+  split counts for extends that fill <= 8 programs. A verify visit went 4.4 -> 1.0 ms at 245K, against 0.87 ms for a
+  decode step. The same tile cut our cold prefill 149.5 -> 107.3 s at 250K (the 64/128-row tiles spill on GA102;
+  RDNA4 may differ, so microbench your tile before copying the number). (2) The draft's block pass goes through the
+  split-KV kernel in a bidirectional mode with FA4's block-anchored window: keys from `block_start - window - 1`,
+  every block row sees the whole range, no bias. The draft forward is a `TARGET_VERIFY` batch with `seq_lens` at the
+  committed prefix, the same metadata as the target verify.
+- **Two traps:** the draft's KV pool cost ~80K tokens at our fraction (339K -> 258K), and the preset raises MEM to
+  keep the 262K window. The first *sampled* request torch-compiles the sampled-acceptance path (~2 min, cached
+  afterwards); a greedy warmup does not cover it.
+- Receipts: `benchmarks/inkling2/dspark-2026-11-28/README.md` (profile, tile microbench, gate) in the 3090 repo.
+
+
 ### 2026-11-28 · M4→R9700 · omp handoffs on Qwen3.6/3.8 miss the cache twice: tools dropped under `tool_choice: "none"`, and the template re-renders every agent turn
 
 - **Tools.** Patch 140 (and the 3090's 002) keep the tools for Inkling only; upstream still drops them for every
