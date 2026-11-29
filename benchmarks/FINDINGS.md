@@ -3637,3 +3637,9 @@ first generated token is identical. Cold prefill 7.3K / 58K / 197K: 2.672 / 22.4
 97.09 s control, 2.668 / 22.45 / 97.14 s fixed again; needle 9/9 on both arms, capabilities 5/5 on both presets.
 States produced by decode (one-row GEMVs, recurrent update) keep their own arithmetic and still differ from a cold
 prefill by 0.02 nats, the same order as any change of chunk size.
+
+nemotron-omni (Mamba2 + FP8 MoE, chunk 4096, `no_buffer`), same probe: a hit at a chunk boundary is exact; hits at
+23552 and 24100 read 0.2–0.3 % identical, mean 0.073–0.089 nats, max 2.3–8.3; a cold prefill with 3072-token chunks
+against the 4096 one reads 0.05–0.1 % identical, mean 0.086–0.100, max 8.2. Its hits carry no cache defect either:
+the spread is the model's own sensitivity to how a prefill is batched, larger than qwen38's because a few tokens flip
+their MoE routing. Making it bit-exact would need row-count-independent MoE and Mamba2 prefill kernels.
