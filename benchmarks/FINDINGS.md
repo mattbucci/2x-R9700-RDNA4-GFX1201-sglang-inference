@@ -3755,3 +3755,11 @@ Patch 147 runs the tier's global layers on decode rows instead of the grouped ti
 (0.95 of plain), 540.4 at 16 and 345.5 at 8 (0.93); default T=1 sampling reads the same ratios. The switch point
 stays at 5 requests ([receipt](inkling2/dspark-adaptive-2026-11-29/patch147-and-switch-point.json)): at 4, drafting
 (211 tok/s sampled) and the tier (208) both trail plain (227) by 7 %, and from 5 the tier matches plain.
+
+Patch 148 lets the bs 1–4 slot verify fewer drafts (draft 8, verify k). Single request, greedy: width 3 lifts a
+low-acceptance essay from 75.9 to 88.3 tok/s (above plain decode's 80) but drops code from 190.1 to 136.3; the cycle
+costs about 17.6 ms plus 0.85 ms per verify row. A cost-aware policy (argmax expected tokens per unit cost over
+per-position acceptance EMAs) keeps the canonical prompts at full width and reads +5 % prose / +4 % code on a 12-prompt
+T=1 mix, inside the run spread ([receipt](inkling2/dspark-adaptive-2026-11-29/narrow-widths-and-cost-policy.json)).
+It stays opt-in; the default keeps full width below 5 requests. The distribution test's noise floor is a plain boot
+against another plain boot: top-8 prefix chi2 9.8–11.5 on 7 dof at 1,200 samples.

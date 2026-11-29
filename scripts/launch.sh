@@ -1105,7 +1105,9 @@ PYEOF
                 # plain decode step that keeps the draft context current; total tok/s at 8 / 16 / 32 requests
                 # 253.9 / 353.9 / 465.8 -> 345.5 / 540.4 / 791.8 with patch 147 (plain 369.5 / 578.4 / 830.2), single request
                 # unchanged. INKLING_ADAPTIVE=0 drafts at every batch size; any other value than 0 / 1 is passed
-                # through as the adaptive config (JSON or path).
+                # through as the adaptive config (JSON or path), e.g. the patch 148 cost policy for 1-4 requests:
+                # {"1":{"candidate_steps":[3,5,7],"policy":"cost","row_cost":0.05,"ema_alpha":0.05,
+                #  "switch_margin":0.05},"5":{"candidate_steps":[0]}} (opt-in: +5 % prose at T=1, not significant).
                 case "${INKLING_ADAPTIVE:-1}" in
                     0) ;;
                     1) export SGLANG_RDNA4_DSPARK_ADAPTIVE='{"1":{"candidate_steps":[7]},"5":{"candidate_steps":[0]}}' ;;

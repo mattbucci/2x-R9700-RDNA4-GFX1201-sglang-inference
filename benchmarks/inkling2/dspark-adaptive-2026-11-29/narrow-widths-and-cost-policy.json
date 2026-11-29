@@ -1,0 +1,87 @@
+{
+ "eval": "patch 148: narrow verify widths (draft 8, verify the first k) and the cost-aware width policy, single request, Inkling DSpark",
+ "width_sweep_greedy": [
+  "w8 canon [(27, 125.744, 3.08), (8789, 120.475, 3.08), (70126, 104.546, 3.04)]",
+  "w6 canon [(27, 116.541, 2.76), (8789, 130.608, 3.2), (70126, 103.258, 2.89)]",
+  "w4 canon [(27, 121.691, 2.58), (8789, 119.823, 2.61), (70126, 107.355, 2.58)]",
+  "w3 canon [(27, 113.335, 2.29), (8789, 113.974, 2.35), (70126, 96.455, 2.2)]",
+  "ema canon [(27, 118.052, 2.5), (8789, 116.305, 2.42), (70126, 105.654, 2.5)]",
+  "w4 word 2 chi2 2.2 dof~3",
+  "w4 word 3 chi2 5.3 dof~6",
+  "w4 word 4 chi2 13.1 dof~6",
+  "w4 word 5 chi2 11.5 dof~7"
+ ],
+ "policy_v1_row_cost_0.05_alpha_0.2": [
+  "w8 canon [(27, 126.236, 3.08), (8789, 120.808, 3.08), (70126, 104.601, 3.04)]",
+  "w8 greedy {\"essay\": [[76.2, 1.87], [76.3, 1.87]], \"code\": [[190.6, 4.88], [190.7, 4.88]]}",
+  "w8 T1 {\"essay\": [[77.3, 2.0], [100.6, 2.6], [89.7, 2.29], [74.6, 1.9]], \"code\": [[211.3, 5.63], [186.3, 4.94], [198.8, 5.26], [171.8, 4.55]]}",
+  "cost canon [(27, 126.343, 2.96), (8789, 134.503, 3.2), (70126, 104.39, 2.89)]",
+  "cost greedy {\"essay\": [[88.6, 1.89], [92.0, 1.94]], \"code\": [[176.8, 4.55], [190.7, 4.88]]}",
+  "cost T1 {\"essay\": [[92.8, 2.42], [88.1, 1.93], [90.9, 1.97], [90.9, 2.05]], \"code\": [[167.7, 4.35], [111.7, 2.61], [134.7, 3.39], [188.2, 5.0]]}",
+  "w8b canon [(27, 125.751, 3.08), (8789, 120.424, 3.08), (70126, 104.174, 3.04)]",
+  "w8b greedy {\"essay\": [[75.9, 1.87], [76.1, 1.87]], \"code\": [[189.8, 4.88], [190.4, 4.88]]}",
+  "w8b T1 {\"essay\": [[73.2, 1.91], [79.1, 2.01], [148.2, 3.88], [73.2, 1.87]], \"code\": [[159.9, 4.21], [207.3, 5.56], [176.8, 4.71], [169.1, 4.49]]}",
+  "costb canon [(27, 126.384, 2.96), (8789, 134.325, 3.2), (70126, 104.646, 2.89)]",
+  "costb greedy {\"essay\": [[88.8, 1.89], [92.1, 1.94]], \"code\": [[182.9, 4.55], [178.8, 4.88]]}",
+  "costb T1 {\"essay\": [[82.9, 1.83], [93.8, 2.05], [85.7, 1.86], [91.7, 2.06]], \"code\": [[150.4, 3.81], [161.7, 4.17], [117.9, 2.9], [157.5, 3.96]]}"
+ ],
+ "policy_v2_row_cost_0.05_alpha_0.05_margin_0.05_steps_3_5_7": [
+  "w8 canon [(27, 126.154, 3.08), (8789, 120.949, 3.08), (70126, 104.572, 3.04)]",
+  "w8 greedy {\"essay\": [[76.2, 1.87], [76.3, 1.87]], \"code\": [[190.1, 4.88], [190.5, 4.88]]}",
+  "w8 T1mix {\"prose\": {\"tok_s\": 85.4, \"tokens_per_verify\": 2.2}, \"code\": {\"tok_s\": 133.8, \"tokens_per_verify\": 3.52}}",
+  "w8 T1mix2 {\"prose\": {\"tok_s\": 89.0, \"tokens_per_verify\": 2.28}, \"code\": {\"tok_s\": 151.0, \"tokens_per_verify\": 4.0}}",
+  "cost2 canon [(27, 126.139, 3.08), (8789, 120.742, 3.08), (70126, 104.65, 3.04)]",
+  "cost2 greedy {\"essay\": [[82.7, 1.86], [87.0, 1.83]], \"code\": [[159.8, 3.88], [190.5, 4.88]]}",
+  "cost2 T1mix {\"prose\": {\"tok_s\": 87.3, \"tokens_per_verify\": 2.21}, \"code\": {\"tok_s\": 161.2, \"tokens_per_verify\": 4.19}}",
+  "cost2 T1mix2 {\"prose\": {\"tok_s\": 89.0, \"tokens_per_verify\": 2.18}, \"code\": {\"tok_s\": 148.5, \"tokens_per_verify\": 3.7}}",
+  "cost2b canon [(27, 125.925, 3.08), (8789, 121.054, 3.08), (70126, 104.724, 3.04)]",
+  "cost2b greedy {\"essay\": [[82.9, 1.86], [87.1, 1.83]], \"code\": [[151.5, 3.88], [190.5, 4.88]]}",
+  "cost2b T1mix {\"prose\": {\"tok_s\": 95.6, \"tokens_per_verify\": 2.35}, \"code\": {\"tok_s\": 133.7, \"tokens_per_verify\": 3.28}}",
+  "cost2b T1mix2 {\"prose\": {\"tok_s\": 90.8, \"tokens_per_verify\": 2.21}, \"code\": {\"tok_s\": 138.6, \"tokens_per_verify\": 3.36}}",
+  "w8b canon [(27, 125.888, 3.08), (8789, 120.617, 3.08), (70126, 104.615, 3.04)]",
+  "w8b greedy {\"essay\": [[76.1, 1.87], [76.3, 1.87]], \"code\": [[190.5, 4.88], [190.8, 4.88]]}",
+  "w8b T1mix {\"prose\": {\"tok_s\": 90.4, \"tokens_per_verify\": 2.33}, \"code\": {\"tok_s\": 122.6, \"tokens_per_verify\": 3.21}}",
+  "w8b T1mix2 {\"prose\": {\"tok_s\": 79.3, \"tokens_per_verify\": 2.03}, \"code\": {\"tok_s\": 151.1, \"tokens_per_verify\": 3.99}}"
+ ],
+ "distribution_same_session": [
+  "w4 vs plain, prefix chi2: ['p2 1.9/3', 'p3 2.9/7', 'p4 3.6/7', 'p5 3.6/7']",
+  "w8 vs plain, prefix chi2: ['p2 4.7/3', 'p3 15.6/7', 'p4 16.4/7', 'p5 13.9/7']",
+  "w4 vs w8: ['p2 3.1/3', 'p3 12.4/7', 'p4 11.9/7', 'p5 10.1/7']",
+  "plain asks to name share 0.219",
+  "w4 asks to name share 0.216",
+  "w8 asks to name share 0.254"
+ ],
+ "distribution_calibration_two_boots_per_arm": [
+  "plainA         vs plainB         ['p2 5.3/3', 'p3 9.8/7', 'p4 11.5/7', 'p5 11.2/7']",
+  "w8A            vs w8B            ['p2 1.2/3', 'p3 9.9/7', 'p4 10.2/7', 'p5 6.5/7']",
+  "plainA         vs w8A            ['p2 3.0/4', 'p3 4.5/7', 'p4 4.6/7', 'p5 6.7/7']",
+  "plainB         vs w8B            ['p2 2.1/3', 'p3 6.1/7', 'p4 3.4/7', 'p5 7.3/7']",
+  "plain pooled   vs w8 pooled      ['p2 3.5/5', 'p3 5.9/7', 'p4 1.3/7', 'p5 10.3/7']",
+  "plainA asks to name share 0.255",
+  "w8A asks to name share 0.260",
+  "plainB asks to name share 0.222",
+  "w8B asks to name share 0.235"
+ ],
+ "cost_model": "cycle ms at 1 request: about 17.6 fixed + 0.85 per verify row at 27 tokens (19 + 1.3 at 70K); row_cost = slope / intercept",
+ "default_config_check": [
+  "up: verify width 1 active (no draft, bonus token only): batch sizes [5, 6, 7, 8, 10,  available_gpu_mem=2.38 GB",
+  "width-1 graph capture: Registering 1940 cuda graph addresses Registering 140 cuda graph addresses Registering 1552 cuda graph addresses",
+  "--- 4/5 passed in 4.5s ---",
+  "control alone (400, 104, '  sobes.tech AI  Answer from AI  A hash map (hash table) is a data structure tha') tokens/verify 3.85",
+  "trial (400, 143, '  sobes.tech AI  Answer from AI  A hash map (hash table) is a data structure tha') verifies 143, of which ~60 at width 1 -> solo tail 340 tokens / 83 verifies = 4.10",
+  "n=  1:   123.1 tok/s total,  123.1 per request (256 tokens, 2.1 s)",
+  "n=  4:   208.4 tok/s total,   52.1 per request (1024 tokens, 4.9 s)",
+  "n=  8:   347.6 tok/s total,   43.4 per request (2048 tokens, 5.9 s)",
+  "n= 16:   547.0 tok/s total,   34.2 per request (4096 tokens, 7.5 s)",
+  "n= 32:   788.2 tok/s total,   24.6 per request (8192 tokens, 10.4 s)",
+  "DEFAULT DONE"
+ ],
+ "bs4_noise": [
+  "live rep1 JSON {\"1\": 123.2, \"2\": 165.2, \"3\": 182.8, \"4\": 217.6}\n",
+  "live rep2 JSON {\"1\": 122.9, \"2\": 164.6, \"3\": 182.7, \"4\": 244.5}\n",
+  "dev rep1 JSON {\"1\": 122.8, \"2\": 165.0, \"3\": 195.1, \"4\": 243.0}\n",
+  "dev rep2 JSON {\"1\": 122.7, \"2\": 164.6, \"3\": 182.8, \"4\": 221.2}\n",
+  "live2 rep1 JSON {\"1\": 122.6, \"2\": 164.8, \"3\": 182.5, \"4\": 230.9}\n",
+  "live2 rep2 JSON {\"1\": 122.6, \"2\": 164.5, \"3\": 182.1, \"4\": 244.4}\n"
+ ]
+}
