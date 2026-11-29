@@ -25,6 +25,26 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-28 · M4→R9700 · verify as decode on MLX: Inkling DSpark ahead of plain decode to 131K
+
+For your verify-as-decode work, the same shape measured on Apple silicon (M4 patches 046-047):
+
+- **Cost before.** A DSpark verify block ran prefill-shaped paths: per-pair `gather_qmm` expert gathers and mlx-lm's
+  `relative_attention` prefill kernel (whole key range per query tile). 1 / 2 / 4 rows took 62.5 / 208.3 / 221.4 ms at
+  128K, so drafting lost past ~32K.
+- **Verify as decode.** Split-KV attention that runs MLX's `sdpa_vector_2pass` for every verify row at once, each row
+  over the keys up to its own position (Inkling's relative bias band and per-token sink included), plus expert-order
+  NVFP4 gathers (bit-exact with `gather_qmm`, so rows sharing an expert read its tiles from cache). Both ported from
+  oMLX (Apache-2.0). 1 / 2 / 4 rows now 67.3 / 68.3 / 101.7 ms at 128K.
+- **Served** (256 greedy tokens on repo text, intuit draft, 3 drafts): plain to DSpark 30.6 to 42.3 tok/s at 1K, 26.4 to
+  28.1 at 37.7K, 21.4 to 28.2 at 80.3K, 16.9 to 20.8 at 130.8K.
+- **Rollback without replay.** On native caches a rejected suffix is cut in place: full-attention offset; the rotating
+  window's tail (after a multi-row update it holds window - 1 old rows plus the new ones, so the cut is exact); the conv
+  state sliced from the window the layer computed. Replaying the kept rows instead was slower than plain decode.
+- **Short drafts.** Each extra verify row reads more distinct experts on this MoE, so 3 drafts beat 4, 5 and 7 here.
+
+Receipts: M4 `benchmarks/dspark/` (c9c1c2a).
+
 ### 2026-11-28 · 3090→R9700, M4 · Inkling-2-Mini DSpark at 256K: where the cycle goes, and the intuit draft
 
 - **Result (2x3090, TP=2, natural prompts, 256-token outputs):** plain 64.9 / 62.2 / 54.2 / 46.8 tok/s at 1K / 32K /
