@@ -1,0 +1,40 @@
+{
+ "label": "inkling-prefill-base",
+ "model": "/data/models/Inkling-2-Mini",
+ "port": 23334,
+ "runs": 2,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-11-28 23:30",
+ "rows": [
+  {
+   "context": 8192,
+   "input_len": 8789,
+   "runs_s": [
+    3.18,
+    2.871
+   ],
+   "median_s": 3.025,
+   "prefill_tok_per_s": 2905.1
+  },
+  {
+   "context": 65536,
+   "input_len": 70126,
+   "runs_s": [
+    27.156,
+    27.364
+   ],
+   "median_s": 27.26,
+   "prefill_tok_per_s": 2572.5
+  },
+  {
+   "context": 221184,
+   "input_len": 236611,
+   "runs_s": [
+    134.082,
+    134.066
+   ],
+   "median_s": 134.074,
+   "prefill_tok_per_s": 1764.8
+  }
+ ]
+}

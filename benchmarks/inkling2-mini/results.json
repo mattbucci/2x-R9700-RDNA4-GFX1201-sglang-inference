@@ -1,11 +1,54 @@
 {
-  "model": "Inkling-2-Mini (looped MoE, NVFP4 experts + MXFP8, hybrid SWA)",
-  "engine": "SGLang v0.5.23 + 108 patches",
+  "model": "Inkling-2-Mini (looped MoE, NVFP4 experts + MXFP8, hybrid SWA) + DSpark (intuit draft)",
+  "engine": "SGLang v0.5.23 + 112 patches",
   "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
   "hardware": "2x R9700 TP=2",
-  "timestamp": "2026-11-28 production preset (32 slots, decode graphs to 32, swa ratio 0.25, strip-thinking-cache; patches 133-140)",
+  "timestamp": "2026-11-29 production preset with DSpark (patches 143-145, intuit/Inkling-2-Mini-dspark rev 826a1be; 32 slots, decode graphs to 32, swa ratio 0.25, strip-thinking-cache)",
   "output_tokens": 80,
   "context_sweep": [
+    {
+      "context": 128,
+      "input_len": 27,
+      "actual_input_tokens": 27,
+      "tpot_ms": 7.99,
+      "tok_per_sec": 125.183,
+      "ttft_ms": 70.0
+    },
+    {
+      "context": 8192,
+      "input_len": 8789,
+      "actual_input_tokens": 8789,
+      "tpot_ms": 8.28,
+      "tok_per_sec": 120.771,
+      "ttft_ms": 72.2
+    },
+    {
+      "context": 65536,
+      "input_len": 70126,
+      "actual_input_tokens": 70126,
+      "tpot_ms": 9.53,
+      "tok_per_sec": 104.922,
+      "ttft_ms": 153.8
+    },
+    {
+      "context": 221184,
+      "input_len": 236611,
+      "actual_input_tokens": 236611,
+      "tpot_ms": 14.18,
+      "tok_per_sec": 70.546,
+      "ttft_ms": 300.8
+    }
+  ],
+  "throughput_sweep": [
+    {
+      "concurrency": 1,
+      "throughput": 125.183,
+      "tpot_ms": 7.99,
+      "ttft_ms": 0
+    }
+  ],
+  "note": "canonical 4-point sweep on the Inkling-2-Mini production preset with DSpark (intuit draft, patches 143-145; 32 slots, swa ratio 0.25, strip-thinking-cache), 5 runs, EOS, default reasoning",
+  "previous_context_sweep_nospec_2026_11_28": [
     {
       "context": 128,
       "input_len": 27,
@@ -38,14 +81,5 @@
       "tok_per_sec": 51.861,
       "ttft_ms": 298.6
     }
-  ],
-  "throughput_sweep": [
-    {
-      "concurrency": 1,
-      "throughput": 80.471,
-      "tpot_ms": 12.43,
-      "ttft_ms": 0
-    }
-  ],
-  "note": "canonical 4-point sweep on the Inkling-2-Mini production preset (32 slots, swa ratio 0.25, strip-thinking-cache, patches 133-140), 5 runs, EOS, default reasoning"
+  ]
 }

@@ -3704,3 +3704,15 @@ Paired accept 0.983 of patch 144's (95 % 0.93–1.03); T=1 distributions over 40
 no-spec; needle 8/9 again with a refusal ("I can't provide secret credentials"), and a matched refusal A/B on one cell
 reads 16/16 found on both arms, so the scattered refusals (3 of 38 DSpark cells against 0 of 33) are not separable from
 chance (Fisher p ≈ 0.24).
+
+DSpark became the `inkling2` preset default, production included (the owner's choice for the gateway), knowing the
+cost under load ([receipt](inkling2/dspark-2026-11-28/concurrency-dspark-vs-plain.json); production flags, 256 tokens
+per request):
+
+| Concurrent requests | 1 | 4 | 8 | 16 | 32 |
+|---|---:|---:|---:|---:|---:|
+| Plain, total tok/s | 79.9 | 226.9 | 372.3 | 563.1 | 829.8 |
+| DSpark, total tok/s | 123.0 | 225.5 | 275.3 | 341.0 | 468.0 |
+
+The draft's KV pool takes the full pool from 437,562 to 359,770 tokens. Canonical sweep on the production preset:
+125.2 / 120.8 / 104.9 / 70.5 tok/s at 27 / 8.8K / 70K / 237K. `INKLING_SPEC=0` restores the plain fan-out server.

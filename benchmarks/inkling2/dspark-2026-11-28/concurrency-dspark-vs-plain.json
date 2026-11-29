@@ -1,0 +1,24 @@
+{
+ "eval": "concurrency A/B, production flags (32 slots, graphs to 32)",
+ "method": "n concurrent chat requests, 256 completion tokens each (ignore_eos), varied short prompts, total tok/s",
+ "arms": {
+  "spec32": {
+   "1": 123.0,
+   "4": 225.5,
+   "8": 275.3,
+   "16": 341.0,
+   "32": 468.0
+  },
+  "plain32": {
+   "1": 79.9,
+   "4": 226.9,
+   "8": 372.3,
+   "16": 563.1,
+   "32": 829.8
+  }
+ },
+ "kv_pool_tokens": {
+  "spec32": 359770,
+  "plain32": 437562
+ }
+}
