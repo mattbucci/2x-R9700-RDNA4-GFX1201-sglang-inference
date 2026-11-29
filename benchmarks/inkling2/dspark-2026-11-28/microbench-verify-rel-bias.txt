@@ -1,0 +1,15 @@
+gfx1201, one rank's shapes (12 query heads, 4 KV heads, head dim 128, bias extent 1024), 8 verify tokens over a prefix,
+triton.testing.do_bench ms. decode-rows = patch 144 (one decode row per verify token); tileN/sM = the grouped rel-bias
+extend kernel (patch 145) with N (token x query-head) rows per tile and M KV splits. Script: bench_verify_rel_bias.py.
+
+prefix=  8789 window=   0  decode-rows 0.338 ms  best tile16/s48 0.284 ms  (1.19x)
+   tile16/s8=0.287  tile16/s16=0.295  tile16/s48=0.284  tile16/s96=0.295  tile32/s8=0.357  tile32/s16=0.305  tile32/s48=0.309  tile32/s96=0.319  tile64/s8=0.431  tile64/s16=0.342  tile64/s48=0.346  tile64/s96=0.372  maxrel 0.0038
+prefix=  8789 window=1024  decode-rows 0.164 ms  best tile16/s16 0.224 ms  (0.73x)
+prefix= 70126 window=   0  decode-rows 1.743 ms  best tile16/s48 0.611 ms  (2.85x)
+   tile16/s8=0.692  tile16/s16=0.727  tile16/s48=0.611  tile16/s96=0.627  tile32/s8=1.209  tile32/s16=0.793  tile32/s48=0.697  tile32/s96=0.713  tile64/s8=1.955  tile64/s16=1.041  tile64/s48=0.901  tile64/s96=0.917  maxrel 0.0042
+prefix= 70126 window=1024  decode-rows 0.163 ms  best tile16/s16 0.220 ms  (0.74x)
+prefix=245904 window=   0  decode-rows 4.831 ms  best tile16/s48 1.635 ms  (2.95x)
+   tile16/s8=2.009  tile16/s16=2.030  tile16/s48=1.635  tile16/s96=1.640  tile32/s8=3.770  tile32/s16=2.244  tile32/s48=1.839  tile32/s96=1.862  tile64/s8=5.605  tile64/s16=3.154  tile64/s48=2.598  tile64/s96=2.609  maxrel 0.0049
+prefix=245904 window=1024  decode-rows 0.162 ms  best tile16/s16 0.221 ms  (0.73x)
+
+Reference tests (scripts/test/inkling2_rel_bias_{attn,bidir}.py): worst 3.5e-3 / 1.4e-3 against fp32, PASS.

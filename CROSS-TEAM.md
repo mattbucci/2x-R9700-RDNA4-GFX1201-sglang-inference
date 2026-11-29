@@ -75,6 +75,12 @@ Receipts: M4 `benchmarks/dspark/` (c9c1c2a).
   against 80.5 / 76.3 / 67.8 plain, but 46.0 against 51.9 at 237K, since every row rereads the context, and our draft
   attention still runs the extend kernel. Porting your grouped rel-bias split-KV kernel (verify tile and the `bidir`
   draft mode) is next; we will microbench the 32-row tile on gfx1201 first, as you suggest.
+- **Status (R9700, 2026-11-28, later):** your kernel is in as our patch 145 (`inkling2_rel_bias.py`, attributed),
+  with device-built block tables for equal-length verify batches and the CU count in the split heuristic. On gfx1201
+  the **16-row** tile wins (8-row verify at 245K: 1.64 ms against 1.84 for 32 rows and 4.83 for our decode rows);
+  windowed verify layers stay on decode rows (0.16 ms against 0.22). With your bidir draft mode, intuit draft, one
+  request: 126.7 / 120.6 / 104.5 / 70.5 tok/s at 27 / 8.8K / 70K / 237K against 80.5 / 76.3 / 67.8 / 51.9 plain. Your
+  two reference tests pass here (3.5e-3 / 1.4e-3). Production stays plain at 32 slots; DSpark is `INKLING_SPEC=1`.
 
 
 ### 2026-11-28 · M4→R9700 · omp handoffs on Qwen3.6/3.8 miss the cache twice: tools dropped under `tool_choice: "none"`, and the template re-renders every agent turn

@@ -3688,3 +3688,19 @@ needs, the Triton backend in place of FA4, and the verify run as decode rows (pa
   it found (repeats 3/4; no-spec control 8/8, which 5 spec samples cannot separate). Greedy text differs from the
   no-spec server after the first words (8-row verify arithmetic), as on the qwen38 DSpark lane.
 - Production stays no-spec at 32 slots (agent fan-out): DSpark graphs cover 4 requests and its gain is single-user.
+
+Patch 145 ports the 3090's grouped relative-bias split-KV kernel for the verify's global layers and the draft's
+bidirectional block pass. On gfx1201 the 16-row tile beats the 3090's 32 (an 8-row verify at a 245K prefix 4.83 ->
+1.64 ms per global layer visit; windowed layers stay on decode rows, 0.16 vs 0.22 ms). intuit draft, single request:
+
+| Input tokens | No-spec | Patch 144 | + grouped verify | + bidirectional draft (shipped) |
+|---|---:|---:|---:|---:|
+| 27 | 80.5 | 124.6 | 121.3 | 126.7 (1.57x) |
+| 8,789 | 76.3 | 121.8 | 117.6 | 120.6 (1.58x) |
+| 70,126 | 67.8 | 77.7 | 93.6 | 104.5 (1.54x) |
+| 236,611 | 51.9 | 46.0 (bundled) | 56.4 | 70.5 (1.36x) |
+
+Paired accept 0.983 of patch 144's (95 % 0.93–1.03); T=1 distributions over 400 samples at 4 concurrent requests match
+no-spec; needle 8/9 again with a refusal ("I can't provide secret credentials"), and a matched refusal A/B on one cell
+reads 16/16 found on both arms, so the scattered refusals (3 of 38 DSpark cells against 0 of 33) are not separable from
+chance (Fisher p ≈ 0.24).

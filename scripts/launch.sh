@@ -1087,16 +1087,17 @@ PYEOF
                 export SGLANG_USE_1STAGE_ALLREDUCE="${SGLANG_USE_1STAGE_ALLREDUCE:-1}"
             fi
             CUDA_GRAPH=""   # dispatch-bound looped MoE decode: graphs on
-            # DSpark speculative decoding (patches 143-144, opt-in): INKLING_SPEC=1 drafts with
+            # DSpark speculative decoding (patches 143-145, opt-in): INKLING_SPEC=1 drafts with
             # intuit/Inkling-2-Mini-dspark (rev 826a1be, the 3090's default too; the checkpoint's bundled mtp.safetensors has
             # the same architecture and accepts 8.4 % fewer tokens per verify on the paired probe, 2.946 -> 2.717 over 24
-            # prompts: INKLING_DRAFT=$MODEL) and runs the target verify through the decode kernel (patch 144). Single
-            # request at 4 slots, bundled draft: 80.5 / 76.3 / 67.8 / 51.9 -> 111.3 / 98.9 / 87.5 / 46.0 tok/s at 27 /
-            # 8.8K / 70K / 237K input (each verify row rereads the context, so it loses past ~150K); intuit draft 124.6 /
-            # 121.8 / 77.7 at the first three; capabilities 4/4 as without it.
+            # prompts: INKLING_DRAFT=$MODEL). The verify's global layers and the draft's block pass run the grouped
+            # rel-bias split-KV kernel ported from the 3090 (patch 145), the verify's windowed layers the decode rows
+            # (patch 144). Single request at 4 slots: 80.5 / 76.3 / 67.8 / 51.9 -> 126.7 / 120.6 / 104.5 / 70.5 tok/s at
+            # 27 / 8.8K / 70K / 237K input (1.36-1.58x); capabilities 4/4 as without it, T=1 token distributions match.
             if [[ "${INKLING_SPEC:-0}" == "1" ]]; then
                 EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm DSPARK --speculative-draft-model-path ${INKLING_DRAFT:-/data/models/Inkling-2-Mini-dspark}"
                 export SGLANG_RDNA4_VERIFY_AS_DECODE="${VERIFY_AS_DECODE:-1}"
+                export SGLANG_RDNA4_INKLING_REL_BIAS_VERIFY="${INKLING_REL_BIAS_VERIFY:-1}"
             fi
             REASONING="--reasoning-parser inkling"
             TOOL_CALL_PARSER="inkling2"

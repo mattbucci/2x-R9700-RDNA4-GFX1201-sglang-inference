@@ -1,0 +1,589 @@
+diff --git a/python/sglang/kernels/ops/attention/inkling2_rel_bias.py b/python/sglang/kernels/ops/attention/inkling2_rel_bias.py
+new file mode 100644
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/inkling2_rel_bias.py
+@@ -0,0 +1,403 @@
++"""Paged attention with Inkling 2's compact relative bias, split-KV, GQA-grouped. Ported from the 2x RTX 3090 rig's
++inkling2_rel_bias_ampere.py (its patch inkling2-main/001 and the bidir mode of 004), where it replaces FA4 below SM90;
++on RDNA4 it serves the DSpark target verify and the draft's bidirectional block pass. Scores = q.k * scale + rel_bias[token, head, d] for backward distance
++0 <= d < extent (0 elsewhere), causal, optional sliding window. Returns the softmax-normalized output
++WITHOUT the sink and its log-sum-exp, the contract FA4's return_lse path feeds to gate_sink.
++
++Split-KV: grid (query block, head, split); each split walks its share of the sequence's keys and
++writes (o, m, l) partials that a second kernel merges into (o, lse). Keys come from the paged pool
++(the new tokens' K/V are written before the call), addressed through kv_indices.
++"""
++
++import torch
++import triton
++import triton.language as tl
++
++
++@triton.jit
++def _rel_bias_attn_partials(
++    Q, K, V, Bias, KvIndices,
++    QStart, QLen, KvStart, KvLen, KvFirst,
++    BlockSeq, BlockQ0,
++    OP, MP, LP,
++    scale,
++    sq_t, sq_h, sk_t, sk_h, sb_t, sb_h,
++    so_s, so_t, so_h, sm_s, sm_t,
++    GROUP: tl.constexpr, D: tl.constexpr, EXTENT: tl.constexpr, WINDOW: tl.constexpr,
++    BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, NUM_SPLITS: tl.constexpr,
++):
++    blk = tl.program_id(0)
++    head = tl.program_id(1)
++    split = tl.program_id(2)
++    seq = tl.load(BlockSeq + blk)
++    q0 = tl.load(BlockQ0 + blk)  # first query row of this block, relative to the sequence
++    q_start = tl.load(QStart + seq)
++    q_len = tl.load(QLen + seq)
++    kv_start = tl.load(KvStart + seq)
++    kv_len = tl.load(KvLen + seq)
++    kv_first = tl.load(KvFirst + seq)  # first absolute position present in KvIndices
++    kvh = head // GROUP
++
++    offs_m = q0 + tl.arange(0, BLOCK_M)
++    m_valid = offs_m < q_len
++    pos = kv_len - q_len + offs_m  # absolute position of each query row
++    offs_d = tl.arange(0, D)
++    q = tl.load(Q + (q_start + offs_m)[:, None] * sq_t + head * sq_h + offs_d[None, :],
++                mask=m_valid[:, None], other=0.0)
++
++    # keys this block can see: [lo, hi)
++    hi = tl.minimum(kv_len, kv_len - q_len + q0 + BLOCK_M)
++    lo = 0
++    if WINDOW > 0:
++        lo = tl.maximum(0, kv_len - q_len + q0 - WINDOW + 1)
++    lo = tl.maximum(lo, kv_first)
++    span = hi - lo
++    per = tl.cdiv(tl.cdiv(span, NUM_SPLITS), BLOCK_N) * BLOCK_N
++    s_lo = lo + split * per
++    s_hi = tl.minimum(hi, s_lo + per)
++
++    m_i = tl.full([BLOCK_M], float("-inf"), tl.float32)
++    l_i = tl.zeros([BLOCK_M], tl.float32)
++    acc = tl.zeros([BLOCK_M, D], tl.float32)
++    bias_row = Bias + (q_start + offs_m)[:, None] * sb_t + head * sb_h
++    for start in range(s_lo, s_hi, BLOCK_N):
++        offs_n = start + tl.arange(0, BLOCK_N)
++        n_valid = offs_n < s_hi
++        loc = tl.load(KvIndices + kv_start + offs_n, mask=n_valid, other=0).to(tl.int64)
++        k = tl.load(K + loc[None, :] * sk_t + kvh * sk_h + offs_d[:, None], mask=n_valid[None, :], other=0.0)
++        s = tl.dot(q, k.to(q.dtype)) * scale
++        dist = pos[:, None] - offs_n[None, :]
++        visible = n_valid[None, :] & m_valid[:, None] & (dist >= 0)
++        if WINDOW > 0:
++            visible = visible & (dist < WINDOW)
++        in_ext = visible & (dist < EXTENT)
++        b = tl.load(bias_row + tl.where(in_ext, dist, 0), mask=in_ext, other=0.0).to(tl.float32)
++        s = tl.where(visible, s + b, float("-inf"))
++        m_new = tl.maximum(m_i, tl.max(s, 1))
++        m_safe = tl.where(m_new == float("-inf"), 0.0, m_new)
++        alpha = tl.exp(m_i - m_safe)
++        p = tl.exp(s - m_safe[:, None])
++        l_i = l_i * alpha + tl.sum(p, 1)
++        v = tl.load(V + loc[:, None] * sk_t + kvh * sk_h + offs_d[None, :], mask=n_valid[:, None], other=0.0)
++        acc = acc * alpha[:, None] + tl.dot(p.to(q.dtype), v.to(q.dtype))
++        m_i = m_new
++    rows = q_start + offs_m
++    tl.store(OP + split * so_s + rows[:, None] * so_t + head * so_h + offs_d[None, :], acc, mask=m_valid[:, None])
++    tl.store(MP + split * sm_s + rows * sm_t + head, m_i, mask=m_valid)
++    tl.store(LP + split * sm_s + rows * sm_t + head, l_i, mask=m_valid)
++
++
++@triton.jit
++def _rel_bias_decode_grouped(
++    Q, K, V, Bias, KvIndices, KvStart, KvLen, KvFirst,
++    OP, MP, LP,
++    scale,
++    sq_t, sq_h, sk_t, sk_h, sb_t, sb_h,
++    so_s, so_t, so_h, sm_s, sm_t,
++    GROUP: tl.constexpr, ROWS: tl.constexpr, D: tl.constexpr, EXTENT: tl.constexpr,
++    WINDOW: tl.constexpr, BLOCK_N: tl.constexpr, NUM_SPLITS: tl.constexpr,
++):
++    """Decode (one query per sequence): one program per (sequence, KV head, split); the
++    KV head's GROUP query heads are the rows, so each K/V tile is read once."""
++    seq = tl.program_id(0)
++    kvh = tl.program_id(1)
++    split = tl.program_id(2)
++    kv_start = tl.load(KvStart + seq)
++    kv_len = tl.load(KvLen + seq)
++    kv_first = tl.load(KvFirst + seq)
++    pos = kv_len - 1
++    rows = tl.arange(0, ROWS)
++    r_valid = rows < GROUP
++    heads = kvh * GROUP + rows
++    offs_d = tl.arange(0, D)
++    q = tl.load(Q + seq * sq_t + heads[:, None] * sq_h + offs_d[None, :], mask=r_valid[:, None], other=0.0)
++    lo = kv_first
++    if WINDOW > 0:
++        lo = tl.maximum(lo, kv_len - WINDOW)
++    span = kv_len - lo
++    per = tl.cdiv(tl.cdiv(span, NUM_SPLITS), BLOCK_N) * BLOCK_N
++    s_lo = lo + split * per
++    s_hi = tl.minimum(kv_len, s_lo + per)
++    m_i = tl.full([ROWS], float("-inf"), tl.float32)
++    l_i = tl.zeros([ROWS], tl.float32)
++    acc = tl.zeros([ROWS, D], tl.float32)
++    bias_row = Bias + seq * sb_t + heads[:, None] * sb_h
++    for start in range(s_lo, s_hi, BLOCK_N):
++        offs_n = start + tl.arange(0, BLOCK_N)
++        n_valid = offs_n < s_hi
++        loc = tl.load(KvIndices + kv_start + offs_n, mask=n_valid, other=0).to(tl.int64)
++        k = tl.load(K + loc[None, :] * sk_t + kvh * sk_h + offs_d[:, None], mask=n_valid[None, :], other=0.0)
++        s = tl.dot(q, k.to(q.dtype)) * scale
++        dist = pos - offs_n
++        in_ext = n_valid & (dist < EXTENT)
++        b = tl.load(bias_row + tl.where(in_ext, dist, 0)[None, :], mask=r_valid[:, None] & in_ext[None, :], other=0.0).to(tl.float32)
++        s = tl.where(n_valid[None, :], s + b, float("-inf"))
++        m_new = tl.maximum(m_i, tl.max(s, 1))
++        m_safe = tl.where(m_new == float("-inf"), 0.0, m_new)
++        alpha = tl.exp(m_i - m_safe)
++        p = tl.exp(s - m_safe[:, None])
++        l_i = l_i * alpha + tl.sum(p, 1)
++        v = tl.load(V + loc[:, None] * sk_t + kvh * sk_h + offs_d[None, :], mask=n_valid[:, None], other=0.0)
++        acc = acc * alpha[:, None] + tl.dot(p.to(q.dtype), v.to(q.dtype))
++        m_i = m_new
++    tl.store(OP + split * so_s + seq * so_t + heads[:, None] * so_h + offs_d[None, :], acc, mask=r_valid[:, None])
++    tl.store(MP + split * sm_s + seq * sm_t + heads, m_i, mask=r_valid)
++    tl.store(LP + split * sm_s + seq * sm_t + heads, l_i, mask=r_valid)
++
++
++@triton.jit
++def _rel_bias_extend_grouped(
++    Q, K, V, Bias, KvIndices, NewLoc,
++    QStart, QLen, KvStart, KvLen, KvFirst,
++    BlockSeq, BlockQ0,
++    OP, MP, LP,
++    scale,
++    sq_t, sq_h, sk_t, sk_h, sb_t, sb_h,
++    so_s, so_t, so_h, sm_s, sm_t,
++    GROUP: tl.constexpr, ROWS: tl.constexpr, BLOCK_T: tl.constexpr, D: tl.constexpr,
++    EXTENT: tl.constexpr, WINDOW: tl.constexpr, BLOCK_N: tl.constexpr, NUM_SPLITS: tl.constexpr,
++    TWO_SOURCE: tl.constexpr, BIDIR: tl.constexpr = False,
++):
++    """Extend: one program per (query block of BLOCK_T tokens, KV head, split). Row r is
++    token q0 + r // GROUP of query head kvh * GROUP + r % GROUP, so each K/V tile serves
++    all GROUP heads of its KV head. TWO_SOURCE: KvIndices is the cached prefix's rail and
++    this forward's tokens (positions >= kv_len - q_len) live at NewLoc[q_start + i], so no
++    combined index list is built (no host sync; CUDA-graph safe with a fixed block grid). BIDIR (the DSpark
++    draft): no causal mask and no bias; every row of the block sees keys up to kv_len, and a window starts
++    WINDOW + 1 positions before the block (FA4's block-anchored window)."""
++    blk = tl.program_id(0)
++    kvh = tl.program_id(1)
++    split = tl.program_id(2)
++    seq = tl.load(BlockSeq + blk)
++    q0 = tl.load(BlockQ0 + blk)
++    q_start = tl.load(QStart + seq)
++    q_len = tl.load(QLen + seq)
++    kv_start = tl.load(KvStart + seq)
++    kv_len = tl.load(KvLen + seq)
++    kv_first = tl.load(KvFirst + seq)
++    if q0 >= q_len:  # fixed-grid launches (graph capture) carry blocks past the extend
++        return
++    rows = tl.arange(0, ROWS)
++    t_off = rows // GROUP
++    heads = kvh * GROUP + rows % GROUP
++    tok = q0 + t_off
++    r_valid = (t_off < BLOCK_T) & (tok < q_len)
++    pos = kv_len - q_len + tok
++    offs_d = tl.arange(0, D)
++    q = tl.load(Q + (q_start + tok)[:, None] * sq_t + heads[:, None] * sq_h + offs_d[None, :],
++                mask=r_valid[:, None], other=0.0)
++    if BIDIR:
++        hi = kv_len
++    else:
++        hi = tl.minimum(kv_len, kv_len - q_len + q0 + BLOCK_T)
++    lo = kv_first
++    if WINDOW > 0:
++        if BIDIR:
++            lo = tl.maximum(lo, kv_len - q_len - WINDOW - 1)
++        else:
++            lo = tl.maximum(lo, kv_len - q_len + q0 - WINDOW + 1)
++    span = hi - lo
++    per = tl.cdiv(tl.cdiv(span, NUM_SPLITS), BLOCK_N) * BLOCK_N
++    s_lo = lo + split * per
++    s_hi = tl.minimum(hi, s_lo + per)
++    m_i = tl.full([ROWS], float("-inf"), tl.float32)
++    l_i = tl.zeros([ROWS], tl.float32)
++    acc = tl.zeros([ROWS, D], tl.float32)
++    bias_row = Bias + (q_start + tok)[:, None] * sb_t + heads[:, None] * sb_h
++    for start in range(s_lo, s_hi, BLOCK_N):
++        offs_n = start + tl.arange(0, BLOCK_N)
++        n_valid = offs_n < s_hi
++        if TWO_SOURCE:
++            new_start = kv_len - q_len
++            in_prefix = offs_n < new_start
++            loc_p = tl.load(KvIndices + kv_start + offs_n, mask=n_valid & in_prefix, other=0)
++            loc_n = tl.load(NewLoc + q_start + (offs_n - new_start), mask=n_valid & (offs_n >= new_start), other=0)
++            loc = tl.where(in_prefix, loc_p, loc_n).to(tl.int64)
++        else:
++            loc = tl.load(KvIndices + kv_start + offs_n, mask=n_valid, other=0).to(tl.int64)
++        k = tl.load(K + loc[None, :] * sk_t + kvh * sk_h + offs_d[:, None], mask=n_valid[None, :], other=0.0)
++        s = tl.dot(q, k.to(q.dtype)) * scale
++        if BIDIR:  # [lo, hi) is exactly the visible range
++            visible = n_valid[None, :] & r_valid[:, None]
++            s = tl.where(visible, s, float("-inf"))
++        else:
++            dist = pos[:, None] - offs_n[None, :]
++            visible = n_valid[None, :] & r_valid[:, None] & (dist >= 0)
++            if WINDOW > 0:
++                visible = visible & (dist < WINDOW)
++            in_ext = visible & (dist < EXTENT)
++            b = tl.load(bias_row + tl.where(in_ext, dist, 0), mask=in_ext, other=0.0).to(tl.float32)
++            s = tl.where(visible, s + b, float("-inf"))
++        m_new = tl.maximum(m_i, tl.max(s, 1))
++        m_safe = tl.where(m_new == float("-inf"), 0.0, m_new)
++        alpha = tl.exp(m_i - m_safe)
++        p = tl.exp(s - m_safe[:, None])
++        l_i = l_i * alpha + tl.sum(p, 1)
++        v = tl.load(V + loc[:, None] * sk_t + kvh * sk_h + offs_d[None, :], mask=n_valid[:, None], other=0.0)
++        acc = acc * alpha[:, None] + tl.dot(p.to(q.dtype), v.to(q.dtype))
++        m_i = m_new
++    out_rows = q_start + tok
++    tl.store(OP + split * so_s + out_rows[:, None] * so_t + heads[:, None] * so_h + offs_d[None, :], acc, mask=r_valid[:, None])
++    tl.store(MP + split * sm_s + out_rows * sm_t + heads, m_i, mask=r_valid)
++    tl.store(LP + split * sm_s + out_rows * sm_t + heads, l_i, mask=r_valid)
++
++
++@triton.jit
++def _merge_partials(OP, MP, LP, O, LSE, so_s, so_t, so_h, sm_s, sm_t, s_ot, s_oh, s_lt,
++                    D: tl.constexpr, NUM_SPLITS: tl.constexpr, SPLITS_P2: tl.constexpr):
++    t = tl.program_id(0)
++    h = tl.program_id(1)
++    sp = tl.arange(0, SPLITS_P2)
++    sv = sp < NUM_SPLITS
++    m = tl.load(MP + sp * sm_s + t * sm_t + h, mask=sv, other=float("-inf"))
++    l = tl.load(LP + sp * sm_s + t * sm_t + h, mask=sv, other=0.0)
++    mx = tl.max(m, 0)
++    mx_safe = tl.where(mx == float("-inf"), 0.0, mx)
++    w = tl.where(sv, tl.exp(m - mx_safe), 0.0)
++    l_tot = tl.sum(l * w, 0)
++    offs_d = tl.arange(0, D)
++    o = tl.load(OP + sp[:, None] * so_s + t * so_t + h * so_h + offs_d[None, :], mask=sv[:, None], other=0.0)
++    o = tl.sum(o * w[:, None], 0) / tl.maximum(l_tot, 1e-30)
++    tl.store(O + t * s_ot + h * s_oh + offs_d, o.to(O.dtype.element_ty))
++    tl.store(LSE + t * s_lt + h, tl.where(l_tot > 0, mx_safe + tl.log(tl.maximum(l_tot, 1e-30)), float("-inf")))
++
++
++_CUS = {}
++
++
++def _num_cus(dev):
++    key = dev.index if dev.index is not None else torch.cuda.current_device()
++    if key not in _CUS:
++        _CUS[key] = torch.cuda.get_device_properties(key).multi_processor_count
++    return _CUS[key]
++
++
++def build_uniform_blocks(num_seqs, tokens_per_seq, block_m, dev):
++    """Device-only block tables for a batch whose sequences all extend by tokens_per_seq (a speculative verify,
++    a draft block): graph-safe for any batch size."""
++    per = triton.cdiv(tokens_per_seq, block_m)
++    block_seq = torch.arange(num_seqs, dtype=torch.int32, device=dev).repeat_interleave(per)
++    block_q0 = (torch.arange(per, dtype=torch.int32, device=dev) * block_m).repeat(num_seqs)
++    return block_seq, block_q0
++
++
++def build_blocks(q_len_cpu, block_m):
++    """Per-query-block (sequence, first row) tables from host-side extend lengths."""
++    seqs, q0s = [], []
++    for s, n in enumerate(q_len_cpu):
++        for q0 in range(0, int(n), block_m):
++            seqs.append(s)
++            q0s.append(q0)
++    return seqs, q0s
++
++
++def rel_bias_attention(q, k_buf, v_buf, rel_bias, kv_indices, q_start, q_len, kv_start, kv_len,
++                       q_len_cpu, *, scale, window=0, num_splits=None, block_m=None, block_n=64, kv_first=None, out_dtype=None, decode=False, allow_grouped=True,
++                       new_loc=None, fixed_blocks=False, row_tile=None, bidir=False, uniform_q_len=None):
++    """q [T, H, D]; k_buf / v_buf [slots, Hkv, D] (the layer's pool, new tokens already written);
++    rel_bias [T, H, extent]; per-sequence int32 tensors q_start / q_len / kv_start / kv_len
++    (kv_len counts the new tokens); q_len_cpu: host list of q_len. Position p of sequence s lives at
++    kv_indices[kv_start[s] + p] for p >= kv_first[s] (default 0), so a window-clipped index rail passes
++    kv_start = rail_start - kv_first. new_loc (grouped extend only): kv_indices holds the cached prefix
++    and this forward's tokens are read from new_loc[q_start + i]. fixed_blocks (single sequence): a device-only
++    block table over all T rows, for CUDA-graph capture. Returns (o [T, H, D], lse [T, H])."""
++    T, H, D = q.shape
++    hkv = k_buf.shape[1]
++    if rel_bias is None:  # bidir draft attention: no bias (the kernel never reads it)
++        assert bidir, "rel_bias is required unless bidir"
++        rel_bias = q
++    extent = rel_bias.shape[-1]
++    if uniform_q_len is not None:
++        max_q = int(uniform_q_len)
++    else:
++        max_q = max(int(x) for x in q_len_cpu) if len(q_len_cpu) else 0
++    if block_m is None:
++        block_m = 16 if max_q <= 16 else 64
++    dev = q.device
++    grouped_extend, rows = False, 0
++    if decode:
++        # one query per sequence: block tables built on device (CUDA-graph safe)
++        n_blocks = q_len.shape[0]
++        block_seq = torch.arange(n_blocks, dtype=torch.int32, device=dev)
++        block_q0 = torch.zeros(n_blocks, dtype=torch.int32, device=dev)
++    else:
++        grouped_extend = allow_grouped and H % hkv == 0 and H // hkv > 1
++        assert new_loc is None or grouped_extend, "new_loc needs the grouped extend kernel"
++        # 32 (token x query-head) rows per tile: on GA102 the 64- and 128-row tiles ran 4x and 1.7x slower, from an
++        # 8-token verify to a 4096-token chunk over a 245K prefix (microbench 2026-11-28, register pressure)
++        rows = row_tile or 32
++        if grouped_extend:
++            block_m = rows // (H // hkv)
++        if uniform_q_len is not None:
++            # every sequence extends by uniform_q_len tokens (q_len_cpu may then be None): device-only tables
++            block_seq, block_q0 = build_uniform_blocks(q_len.shape[0], int(uniform_q_len), block_m, dev)
++            n_blocks = block_seq.shape[0]
++        elif fixed_blocks:
++            assert len(q_len_cpu) == 1, "fixed_blocks is the single-sequence (graph) path"
++            n_blocks = triton.cdiv(T, block_m)
++            block_seq = torch.zeros(n_blocks, dtype=torch.int32, device=dev)
++            block_q0 = torch.arange(0, n_blocks * block_m, block_m, dtype=torch.int32, device=dev)
++        else:
++            seqs, q0s = build_blocks(q_len_cpu, block_m)
++            n_blocks = len(seqs)
++            block_seq = torch.tensor(seqs, dtype=torch.int32, device=dev)
++            block_q0 = torch.tensor(q0s, dtype=torch.int32, device=dev)
++    if kv_first is None:
++        kv_first = torch.zeros_like(kv_len)
++    if num_splits is None:
++        # decode / short turns: split long sequences across SMs; long prefills have enough blocks. An extend
++        # that fills <= 8 (row block, KV head) programs -- a spec-verify block, a few-token turn -- splits like
++        # decode: at 16 splits a 245K verify ran 64 programs on 82 SMs, 0.75 ms a layer visit (profile 2026-11-28)
++        programs = n_blocks * (hkv if grouped_extend else H)
++        if decode or programs <= 8:
++            num_splits = 48 if not window else 8
++        else:
++            num_splits = 1 if programs >= 2 * _num_cus(dev) else 16  # n_blocks is host-known in fixed mode too
++    op = torch.empty((num_splits, T, H, D), dtype=torch.float32, device=dev)
++    if fixed_blocks:  # rows past the extend are never written: merge them to zeros, not garbage
++        mp = torch.full((num_splits, T, H), float("-inf"), dtype=torch.float32, device=dev)
++        lp = torch.zeros((num_splits, T, H), dtype=torch.float32, device=dev)
++        op.zero_()
++    else:
++        mp = torch.empty((num_splits, T, H), dtype=torch.float32, device=dev)
++        lp = torch.empty((num_splits, T, H), dtype=torch.float32, device=dev)
++    if decode and n_blocks:
++        assert not bidir, "bidir is an extend (block) mode"
++        group = H // hkv
++        _rel_bias_decode_grouped[(n_blocks, hkv, num_splits)](
++            q, k_buf, v_buf, rel_bias, kv_indices, kv_start, kv_len, kv_first,
++            op, mp, lp, scale,
++            q.stride(0), q.stride(1), k_buf.stride(0), k_buf.stride(1), rel_bias.stride(0), rel_bias.stride(1),
++            op.stride(0), op.stride(1), op.stride(2), mp.stride(0), mp.stride(1),
++            GROUP=group, ROWS=max(16, triton.next_power_of_2(group)), D=D, EXTENT=extent,
++            WINDOW=int(window or 0), BLOCK_N=block_n, NUM_SPLITS=num_splits, num_warps=4, num_stages=3,
++        )
++    elif n_blocks and grouped_extend:
++        group = H // hkv
++        _rel_bias_extend_grouped[(n_blocks, hkv, num_splits)](
++            q, k_buf, v_buf, rel_bias, kv_indices, new_loc if new_loc is not None else kv_indices,
++            q_start, q_len, kv_start, kv_len, kv_first, block_seq, block_q0,
++            op, mp, lp, scale,
++            q.stride(0), q.stride(1), k_buf.stride(0), k_buf.stride(1), rel_bias.stride(0), rel_bias.stride(1),
++            op.stride(0), op.stride(1), op.stride(2), mp.stride(0), mp.stride(1),
++            GROUP=group, ROWS=rows, BLOCK_T=rows // group, D=D, EXTENT=extent, WINDOW=int(window or 0),
++            BLOCK_N=block_n, NUM_SPLITS=num_splits, num_warps=8 if rows >= 128 else 4, num_stages=2,
++            TWO_SOURCE=new_loc is not None, BIDIR=bool(bidir),
++        )
++    elif n_blocks:
++        assert not bidir, "bidir needs the grouped extend kernel"
++        _rel_bias_attn_partials[(n_blocks, H, num_splits)](
++            q, k_buf, v_buf, rel_bias, kv_indices, q_start, q_len, kv_start, kv_len, kv_first, block_seq, block_q0,
++            op, mp, lp, scale,
++            q.stride(0), q.stride(1), k_buf.stride(0), k_buf.stride(1), rel_bias.stride(0), rel_bias.stride(1),
++            op.stride(0), op.stride(1), op.stride(2), mp.stride(0), mp.stride(1),
++            GROUP=H // hkv, D=D, EXTENT=extent, WINDOW=int(window or 0),
++            BLOCK_M=block_m, BLOCK_N=block_n, NUM_SPLITS=num_splits, num_warps=4, num_stages=2,
++        )
++    o = torch.empty((T, H, D), dtype=out_dtype or q.dtype, device=dev)
++    lse = torch.empty((T, H), dtype=torch.float32, device=dev)
++    if T:
++        _merge_partials[(T, H)](op, mp, lp, o, lse, op.stride(0), op.stride(1), op.stride(2), mp.stride(0), mp.stride(1),
++                                o.stride(0), o.stride(1), lse.stride(0), D=D, NUM_SPLITS=num_splits,
++                                SPLITS_P2=triton.next_power_of_2(num_splits))
++    return o, lse
+diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
+--- a/python/sglang/srt/layers/attention/triton_backend.py
++++ b/python/sglang/srt/layers/attention/triton_backend.py
+@@ -74,6 +74,12 @@
+ # RDNA4 (Inkling 2 DSpark, opt-in): run the speculative target verify through the decode kernel as one decode row
+ # per draft token (see TritonAttnBackend._build_verify_as_decode). Eager metadata only for now.
+ _VERIFY_AS_DECODE = os.environ.get("SGLANG_RDNA4_VERIFY_AS_DECODE", "0") == "1"
++# RDNA4 (Inkling 2 DSpark, opt-in): the verify's global (unwindowed) relative-bias layers through the grouped split-KV
++# rel-bias kernel ported from the 3090 rig (kernels/ops/attention/inkling2_rel_bias.py): one pass over the context per
++# (16 token x query-head rows, KV head) tile instead of one per verify row. gfx1201 microbench, 8 rows: 4.83 -> 1.64 ms
++# at a 245K prefix, 1.74 -> 0.61 ms at 70K; windowed layers stay on the decode rows (0.16 vs 0.22 ms).
++_INKLING_REL_BIAS_VERIFY = os.environ.get("SGLANG_RDNA4_INKLING_REL_BIAS_VERIFY", "0") == "1"
++_INKLING_ROUTES_LOGGED = {}
+ _HIP_PREFILL_ATTN_LEGS = {"exact": 0, "qk8": 1}.get(_HIP_PREFILL_ATTN)
+ _HIP_PREFILL_ATTN_MIN_ROWS = int(os.environ.get("SGLANG_HIP_PREFILL_ATTN_MIN_ROWS", "1") or 1)
+ _HIP_PREFILL_ATTN_STATE = {"ext": None, "tried": False, "active": False, "declined": set()}
+@@ -1270,6 +1276,100 @@
+                 self._target_verify_num_tokens_per_req(forward_batch.spec_info),
+             )
+ 
++    def _inkling_rel_bias_verify(self, q, k_buf, v_buf, o, layer, forward_batch, sinks, rel_bias):
++        """Target verify of a global relative-bias layer: committed context from the verify rails, the draft tokens
++        from out_cache_loc (the kernel's two-source mode), every request n tokens (device-built block tables, so the
++        verify graph captures it). The kernel returns the sink-free output and its LSE; a per-token sink scales it
++        by sigmoid(lse - sink), the decode kernel's denominator term."""
++        from sglang.kernels.ops.attention.inkling2_rel_bias import rel_bias_attention
++
++        md = self.forward_metadata
++        n = int(md.max_extend_len)
++        H, D = layer.tp_q_head_num, layer.qk_head_dim
++        rows = q.view(-1, H, D).shape[0]
++        bs = rows // n
++        seq = forward_batch.seq_lens[:bs].to(torch.int32)
++        out, lse = rel_bias_attention(
++            q.view(-1, H, D),
++            k_buf,
++            v_buf,
++            rel_bias,
++            md.kv_indices,
++            md.qo_indptr[:bs].to(torch.int32),
++            torch.full_like(seq, n),
++            md.kv_indptr[:bs].to(torch.int32),
++            seq + n,
++            None,
++            scale=layer.scaling,
++            window=0,
++            num_splits=48,
++            row_tile=16,
++            new_loc=forward_batch.out_cache_loc,
++            uniform_q_len=n,
++        )
++        if sinks is not None:
++            out = (out.float() * torch.sigmoid(lse - sinks.view(rows, H).float())[..., None]).to(o.dtype)
++        o.view(rows, H, layer.v_head_dim).copy_(out)
++        if not _INKLING_ROUTES_LOGGED.get("verify"):
++            _INKLING_ROUTES_LOGGED["verify"] = True
++            logger.info("[RDNA4] Inkling 2 DSpark verify: grouped rel-bias split-KV kernel active (%d tokens / request)", n)
++
++    def _inkling_draft_bidir(self, q, k_buf, v_buf, o, layer, forward_batch) -> bool:
++        """The Inkling 2 DSpark draft's block pass (a TARGET_VERIFY batch: committed prefix + an n-token block)
++        through the rel-bias kernel's bidir mode: no causal mask, every block row sees the whole range, a local
++        layer's window starting window + 1 positions before the block (FA4's block-anchored window, which the
++        per-query window of the extend kernel only approximated). Local layers read the SWA rail and the block's
++        SWA locations. Returns False when the window rail is missing (the caller then runs the extend kernel)."""
++        from sglang.kernels.ops.attention.inkling2_rel_bias import rel_bias_attention
++
++        md = self.forward_metadata
++        n = int(md.max_extend_len)
++        H, D = layer.tp_q_head_num, layer.qk_head_dim
++        rows = q.view(-1, H, D).shape[0]
++        bs = rows // n
++        seq = forward_batch.seq_lens[:bs].to(torch.int32)
++        windowed = layer.sliding_window_size is not None and layer.sliding_window_size > -1
++        if windowed:
++            if md.window_kv_indptr is None or md.window_kv_indices is None:
++                return False
++            w_indptr = md.window_kv_indptr[: bs + 1].to(torch.int32)
++            kv_first = seq - (w_indptr[1:] - w_indptr[:-1])
++            kv_start = w_indptr[:bs] - kv_first
++            kv_indices = md.window_kv_indices
++            new_loc = md.swa_out_cache_loc if md.swa_out_cache_loc is not None else forward_batch.out_cache_loc
++            window = int(layer.sliding_window_size) + 1
++        else:
++            kv_first = torch.zeros_like(seq)
++            kv_start = md.kv_indptr[:bs].to(torch.int32)
++            kv_indices = md.kv_indices
++            new_loc = forward_batch.out_cache_loc
++            window = 0
++        out, _ = rel_bias_attention(
++            q.view(-1, H, D),
++            k_buf,
++            v_buf,
++            None,
++            kv_indices,
++            md.qo_indptr[:bs].to(torch.int32),
++            torch.full_like(seq, n),
++            kv_start,
++            seq + n,
++            None,
++            scale=layer.scaling,
++            window=window,
++            num_splits=8 if windowed else 48,
++            row_tile=16,
++            kv_first=kv_first,
++            new_loc=new_loc,
++            uniform_q_len=n,
++            bidir=True,
++        )
++        o.view(rows, H, layer.v_head_dim).copy_(out)
++        if not _INKLING_ROUTES_LOGGED.get("draft"):
++            _INKLING_ROUTES_LOGGED["draft"] = True
++            logger.info("[RDNA4] Inkling 2 DSpark draft: bidirectional block-anchored rel-bias kernel active")
++        return True
++
+     def _build_verify_as_decode(self, plan, req_pool_indices, seq_lens, bs, n):
+         """Target verify of n draft tokens per request as bs * n decode rows: row (b, i) reads the request's
+         committed context plus draft tokens 0 .. i (their K/V are in the pool before the attention runs), so the
+@@ -2092,6 +2192,42 @@
+         # extend_attention_fwd below. Correctness is never at risk.
+         # Route target-verify to the grouped-head kernel when eligible, else the
+         # per-head split-KV kernel.
++        if (
++            _INKLING_REL_BIAS_VERIFY
++            and forward_batch.forward_mode.is_target_verify()
++            and score_mod is not None
++            and aux_tensors is not None
++            and (layer.sliding_window_size is None or layer.sliding_window_size < 0)
++            and not self.use_mla
++            and forward_batch.out_cache_loc is not None
++            and self.forward_metadata.qo_indptr is not None
++        ):
++            k_buf = self.token_to_kv_pool.get_key_buffer(layer.layer_id)
++            if k_buf.dtype == q.dtype:
++                self._inkling_rel_bias_verify(
++                    q, k_buf, self.token_to_kv_pool.get_value_buffer(layer.layer_id), o,
++                    layer, forward_batch, sinks, aux_tensors[0],
++                )
++                return o
++
++        if (
++            _INKLING_REL_BIAS_VERIFY
++            and self.is_draft_runner
++            and forward_batch.forward_mode.is_target_verify()
++            and layer.attn_type == AttentionType.ENCODER_ONLY
++            and score_mod is None
++            and sinks is None
++            and not self.use_mla
++            and forward_batch.out_cache_loc is not None
++            and self.forward_metadata.qo_indptr is not None
++            and getattr(self, "inkling_bidir_draft", False)
++        ):
++            k_buf = self.token_to_kv_pool.get_key_buffer(layer.layer_id)
++            if k_buf.dtype == q.dtype and self._inkling_draft_bidir(
++                q, k_buf, self.token_to_kv_pool.get_value_buffer(layer.layer_id), o, layer, forward_batch
++            ):
++                return o
++
+         vad = self.forward_metadata.verify_as_decode
+         if vad is not None and forward_batch.forward_mode.is_target_verify():
+             windowed = layer.sliding_window_size is not None and layer.sliding_window_size > -1
+diff --git a/python/sglang/srt/speculative/inkling2_mtp_worker.py b/python/sglang/srt/speculative/inkling2_mtp_worker.py
+--- a/python/sglang/srt/speculative/inkling2_mtp_worker.py
++++ b/python/sglang/srt/speculative/inkling2_mtp_worker.py
+@@ -72,6 +72,17 @@
+                 raise ValueError("MTP sliding window must not exceed the target window")
+         req_pool = self.model_runner.req_to_token_pool
+         self.draft_model.ensure_propose_staging(req_pool.req_to_token.shape[0])
++        # The draft's block pass goes through the rel-bias kernel's bidir mode on the Triton backend (patch 145).
++        seen, todo = set(), [draft_runner.attn_backend]
++        while todo:
++            backend = todo.pop()
++            if backend is None or id(backend) in seen:
++                continue
++            seen.add(id(backend))
++            backend.inkling_bidir_draft = True
++            for name in ("full_attn_backend", "swa_attn_backend", "attn_backend", "linear_attn_backend"):
++                todo.append(getattr(backend, name, None))
++            todo.extend(getattr(backend, "attn_backends", None) or [])
+ 
+     def _on_prefill_target_hidden(self, batch, target_hidden):
+         assert target_hidden is not None
