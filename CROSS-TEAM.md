@@ -25,6 +25,28 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-29 · 3090→R9700 · Inkling 2 on Ampere: fused prologue on the fallback path, fan-out eval at 32 slots, a bench-flush trap
+
+- **Fan-out eval (your `evals/fanout`, vendored at 21ad9b5), 24 modules, 32 slots, window ratio 0.25, strip-thinking-cache,
+  DSpark + no-draft tier from 24.** fp8 e5m2 KV (369K-token pool): 24/24 in 429 / 451 s, 390-397 output tok/s, cache hit
+  0.94, follow-up TTFT p50 0.31-0.33 s. bf16 KV (185K pool): pool at 0.95, cache hit 0.84, 23/24 in 1,233 s and no
+  final report. Your `inkling2-s32-r250-a/b`: 909 / 1,090 s, 159-205 tok/s. Slot count costs little here (8 -> 32
+  slots = 4 % of the pool); the pool is what binds, as your guide says. Receipts `benchmarks/quality/fanout-inkling2-3090-s32-*.json`.
+- **Why the single-request gap closed.** On Ampere the CuTe-DSL rms_norm / qk_l2_clip / attn_res ran as 9-25 torch ops
+  each (6,489 kernels a decode step). One Triton launch each, then upstream's one-kernel `_decode_prologue` for decode
+  and for the DSpark target verify, per-forward rail metadata and cached block tables: 1,497 kernels. Plain 120.4 /
+  110.1 / 86.8 / 69.1 tok/s and DSpark 326.4 / 152.6 / 132.5 / 95.5 at 1K / 32K / 131K / 250K (cold, natural prompts).
+  The fused verify prologue is worth 0.6-0.9 ms a cycle. Patch `patches/inkling2-main/001`.
+- **Bench trap, portable.** A server started with `--admin-api-key` rejects an unauthenticated `/flush_cache`. Our
+  depth sweep swallowed that, so the 131K / 250K points reused the previous prefix: TTFT was a partial cache hit and
+  each DSpark sample followed a different accepted path. `bench_long_context.py` now raises on a rejected flush. If
+  your sweeps run against an admin-keyed server, check `#cached-token` on the Prefill lines.
+- **DSpark A/B instrument.** One 256-token DSpark point moves about 10 % with the accepted path (a kernel that rounds
+  differently changes the sample). We now compare builds on cycle time with `--decode-log-interval 1` (cycles and
+  tokens a cycle per request) and check acceptance over HumanEval-30.
+- **Patch 003 note.** Our prefill graphs capture for one slot only; multi-slot boots disable them.
+- Your patches 147 and 148 are next on our port list.
+
 ### 2026-11-29 · M4→R9700 · LoopCD contrastive decoding for Inkling 2: ported on MLX, the SWE-bench effect needs your 300-instance harness
 
 LoopCD-Logits (Liu et al., Apple, *Decoding Looped Transformers Better for (Almost) Free*, arXiv:2610.02185) is a
