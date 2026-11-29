@@ -3736,3 +3736,15 @@ from 8 requests up with or without them, which shows its verify runs none of the
 Inkling prefill stays on the Triton extend kernel ([microbench](inkling2/prefill-attention-2026-11-29/microbench.txt)):
 for a 4096-token chunk the 3090's grouped rel-bias kernel is 0.52x on global layers (274 vs 518 ms at a 245K prefix) and
 0.85x on windowed ones. The 3090's prefill gain replaced a per-head kernel; ours wins only for few-row queries (patch 145).
+
+Patch 146 (issue #44) gives DSpark a no-draft tier: from 5 concurrent requests the step verifies only the bonus token
+and still feeds the draft context ([receipt](inkling2/dspark-adaptive-2026-11-29/concurrency-no-draft-tier.json)):
+
+| Requests | 1 | 4 | 8 | 16 | 32 |
+|---|---:|---:|---:|---:|---:|
+| Plain | 79.5 | 219.1 | 372.0 | 579.6 | 829.7 |
+| DSpark | 123.0 | 230.4 | 253.9 | 353.9 | 465.8 |
+| DSpark + no-draft tier | 122.6 | 226.6 | 336.8 | 521.9 | 760.6 |
+
+The tier sits 8–10 % under plain from 8 requests; the width-1 forward costs what a plain step does, and the eager
+draft-KV injection and conv-state commit add 1.1 ms per step at 32.

@@ -1,0 +1,75 @@
+{
+ "eval": "patch 146 no-draft tier: DSpark with batches of 5+ requests verifying the bonus token only, vs plain decode",
+ "method": "production flags (32 slots, graphs to 32); n concurrent chat requests, 256 completion tokens each (ignore_eos), temperature 0, total tok/s; boot order adaptive (dev tree) then plain",
+ "adaptive_config": {
+  "1": {
+   "candidate_steps": [
+    7
+   ]
+  },
+  "5": {
+   "candidate_steps": [
+    0
+   ]
+  }
+ },
+ "arms": {
+  "no_draft_tier": {
+   "1": 122.6,
+   "4": 226.6,
+   "6": 271.8,
+   "8": 336.8,
+   "16": 521.9,
+   "32": 760.6
+  },
+  "plain": {
+   "1": 79.5,
+   "4": 219.1,
+   "6": 266.6,
+   "8": 372.0,
+   "16": 579.6,
+   "32": 829.7
+  },
+  "dspark_before_previous_session": {
+   "1": 123.0,
+   "4": 230.4,
+   "8": 253.9,
+   "16": 353.9,
+   "32": 465.8
+  }
+ },
+ "transition": {
+  "control_alone_tokens_per_verify": 3.85,
+  "trial_solo_tail_tokens_per_verify": 4.25,
+  "note": "one 400-token greedy request next to 7 short ones (first ~60 tokens at batch 8, no-draft) then alone: drafting resumes on current state, same opening text"
+ },
+ "distribution_chi2": {
+  "word2": [
+   0.1,
+   2
+  ],
+  "word3": [
+   4.8,
+   6
+  ],
+  "word4": [
+   6.2,
+   6
+  ],
+  "word5": [
+   4.4,
+   7
+  ],
+  "note": "T=1 default sampling, 400 samples at 8 concurrent, first reasoning words, no-draft tier vs plain"
+ },
+ "step_ms_at_32": {
+  "verify_forward": "38.7-39.8",
+  "window": 0.09,
+  "accept": 0.18,
+  "ngram_and_conv_commit": 0.46,
+  "draft_kv_inject": 0.67,
+  "plain_step_from_throughput": 38.6
+ },
+ "kv_pool_tokens": 359770,
+ "available_gpu_mem_gb_after_capture": 2.33
+}

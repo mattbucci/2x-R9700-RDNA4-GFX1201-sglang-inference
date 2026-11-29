@@ -1101,6 +1101,14 @@ PYEOF
                 EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm DSPARK --speculative-draft-model-path ${INKLING_DRAFT:-/data/models/Inkling-2-Mini-dspark}"
                 export SGLANG_RDNA4_VERIFY_AS_DECODE="${VERIFY_AS_DECODE:-1}"
                 export SGLANG_RDNA4_INKLING_REL_BIAS_VERIFY="${INKLING_REL_BIAS_VERIFY:-1}"
+                # Patch 146 no-draft tier (opt-in): batches of 5+ requests verify the bonus token only, a plain
+                # decode step that keeps the draft context current. INKLING_ADAPTIVE=1 uses the measured
+                # boundary; any other value is passed through as the adaptive config (JSON or path).
+                case "${INKLING_ADAPTIVE:-0}" in
+                    0) ;;
+                    1) export SGLANG_RDNA4_DSPARK_ADAPTIVE='{"1":{"candidate_steps":[7]},"5":{"candidate_steps":[0]}}' ;;
+                    *) export SGLANG_RDNA4_DSPARK_ADAPTIVE="$INKLING_ADAPTIVE" ;;
+                esac
             fi
             REASONING="--reasoning-parser inkling"
             TOOL_CALL_PARSER="inkling2"

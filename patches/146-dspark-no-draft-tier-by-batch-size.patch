@@ -1,0 +1,259 @@
+diff --git a/python/sglang/srt/speculative/adaptive_spec_params.py b/python/sglang/srt/speculative/adaptive_spec_params.py
+--- a/python/sglang/srt/speculative/adaptive_spec_params.py
++++ b/python/sglang/srt/speculative/adaptive_spec_params.py
+@@ -107,7 +107,10 @@
+ 
+     Uses ``DEFAULT_ADAPTIVE_CONFIG`` when *cfg_path* is ``None``.
+     """
+-    if cfg_path is not None:
++    if cfg_path is not None and cfg_path.lstrip().startswith("{"):
++        # [RDNA4] inline JSON (SGLANG_RDNA4_DSPARK_ADAPTIVE)
++        cfg = json.loads(cfg_path)
++    elif cfg_path is not None:
+         with open(cfg_path) as f:
+             cfg = json.load(f)
+     else:
+diff --git a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py b/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
+--- a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
++++ b/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
+@@ -1,4 +1,5 @@
+ import logging
++import os
+ from typing import TYPE_CHECKING, Callable, Optional, Protocol, runtime_checkable
+ 
+ import torch
+@@ -22,6 +23,7 @@
+ )
+ from sglang.srt.model_loader.weight_utils import get_pp_stage_load_group
+ from sglang.srt.runtime_context import (
++    get_context,
+     get_disagg,
+     get_exec,
+     get_memory,
+@@ -626,6 +628,216 @@
+             )
+             if commit is not None:
+                 commit.disarm()
++        self._init_nodraft_tier()
++
++    _adaptive = None
++
++    def _init_nodraft_tier(self) -> None:
++        """[RDNA4] Per-batch-size no-draft tier (SGLANG_RDNA4_DSPARK_ADAPTIVE, upstream's EAGLE adaptive policy).
++
++        The value is an adaptive config (inline JSON or a path) whose candidate steps are gamma or 0. Batch
++        sizes whose slot selects 0 skip the draft and verify only the bonus token through a second target
++        verify graph set captured at width 1 (a plain decode step), then inject that token's target hidden
++        into the draft context like any commit, so drafting resumes on current state when the batch shrinks.
++        A verify of gamma + 1 rows per request costs more than its accepted tokens once the batch is large."""
++        cfg = os.environ.get("SGLANG_RDNA4_DSPARK_ADAPTIVE", "")
++        if not cfg:
++            return
++        from sglang.srt.model_executor.runner import DecodeCudaGraphRunner
++        from sglang.srt.speculative.adaptive_spec_params import (
++            AdaptiveSpeculativeParams,
++        )
++
++        params = AdaptiveSpeculativeParams(initial_steps=self.gamma, cfg_path=cfg)
++        bad = [s for s in params.candidate_steps if s not in (0, self.gamma)]
++        if bad:
++            raise ValueError(
++                f"SGLANG_RDNA4_DSPARK_ADAPTIVE: candidate steps must be 0 or "
++                f"gamma={self.gamma}, got {bad}"
++            )
++        target_runner = self.target_worker.model_runner
++        graph_runner = target_runner.decode_cuda_graph_runner
++        capture_bs = sorted(getattr(graph_runner, "capture_bs", None) or [])
++        params.set_cuda_graph_bs(capture_bs or None)
++        self._nodraft_graph_runner = None
++        if 0 in params.candidate_steps:
++            nodraft_bs = params.cuda_graph_bs_for_step(0) or []
++            saved = (
++                get_spec().speculative_num_draft_tokens,
++                get_exec().graph.cuda_graph_bs_decode,
++            )
++            ctx = get_context()
++            ctx.override(
++                "dspark_nodraft.capture_override",
++                speculative_num_draft_tokens=1,
++                **({"cuda_graph_bs_decode": nodraft_bs} if nodraft_bs else {}),
++            )
++            try:
++                backup_init = target_runner.init_new_workspace
++                try:
++                    self._nodraft_attn_backend = target_runner._get_attention_backend(
++                        init_new_workspace=True
++                    )
++                finally:
++                    target_runner.init_new_workspace = backup_init
++                if graph_runner is not None and nodraft_bs:
++                    self._nodraft_graph_runner = DecodeCudaGraphRunner(
++                        target_runner,
++                        attn_backend=self._nodraft_attn_backend,
++                        speculative_num_draft_tokens=1,
++                    )
++            finally:
++                ctx.override(
++                    "dspark_nodraft.capture_restore",
++                    speculative_num_draft_tokens=saved[0],
++                    cuda_graph_bs_decode=saved[1],
++                )
++            self._nodraft_executor = self._build_verify_executor(
++                target_worker=self.target_worker,
++                gamma=0,
++                verify_num_draft_tokens=1,
++                model_runner=self.model_runner,
++                kv_injector=self._kv_injector,
++                tp_sync=self._tp_sync,
++            )
++            self._nodraft_pos_offsets = build_block_pos_offsets(
++                length=1, device=self.device
++            )
++            if get_parallel().tp_rank == 0:
++                logger.info(
++                    "[RDNA4] DSpark no-draft tier active: batch sizes %s verify the bonus "
++                    "token only (width-1 graphs: %s)",
++                    [b for b in capture_bs if params.get_steps_for_batch(b) == 0],
++                    nodraft_bs,
++                )
++        self._adaptive = params
++
++    def _nodraft_step_eligible(self, batch: ScheduleBatch) -> bool:
++        if self._adaptive is None or batch.forward_mode.is_idle():
++            return False
++        if self._adaptive.get_steps_for_batch(len(batch.seq_lens)) != 0:
++            return False
++        sampling_info = batch.sampling_info
++        return not (
++            batch.has_grammar
++            or batch.return_logprob
++            or get_parallel().attn_dp_enabled
++            or (sampling_info is not None and sampling_info.need_min_p_sampling)
++        )
++
++    def _forward_decode_nodraft(self, batch: ScheduleBatch, on_publish):
++        """One plain decode step on the DSpark state: verify width 1 (the bonus token), sample the next token
++        from the target, commit one token per request and inject its target hidden into the draft context."""
++        from sglang.srt.speculative.dflash_utils import (
++            build_speculative_verify_target_probs,
++        )
++        from sglang.srt.speculative.dspark_components.dspark_draft import (
++            resolve_greedy_mask,
++        )
++        from sglang.kernels.ops.speculative.dspark.dspark_accept import (
++            FinalizeAcceptLens,
++        )
++
++        draft_input = batch.spec_info
++        batch.seq_lens.record_stream(
++            torch.get_device_module(self.device).current_stream()
++        )
++        bs = len(batch.seq_lens)
++        device = self.device
++        prefix_lens = batch.seq_lens
++        verify_window = alloc_verify_window(
++            batch=batch,
++            bs=bs,
++            device=device,
++            verify_num_draft_tokens=1,
++            block_pos_offsets=self._nodraft_pos_offsets,
++            model_runner=self.model_runner,
++            seq_lens_cpu=(
++                batch.seq_lens_cpu
++                if batch.seq_lens_cpu is not None
++                else draft_input.nxt_kv_lens_cpu
++            ),
++        )
++        verify_ids_2d = draft_input.bonus_tokens.view(bs, 1)
++        sampling_info = batch.sampling_info
++        target_runner = self.target_worker.model_runner
++        saved = (target_runner.attn_backend, target_runner.decode_cuda_graph_runner)
++        target_runner.attn_backend = self._nodraft_attn_backend
++        target_runner.decode_cuda_graph_runner = self._nodraft_graph_runner
++        try:
++            prepare_mamba_track_for_verify(batch)
++            target_verify = self._nodraft_executor.run_non_compact(
++                batch=batch,
++                draft_input=draft_input,
++                verify_ids_2d=verify_ids_2d,
++                verify_window=verify_window,
++                sampling_info=sampling_info,
++            )
++            logits_output = target_verify.logits_output
++            logits = logits_output.next_token_logits
++            bonus = torch.argmax(logits, dim=-1)
++            if sampling_info is not None and not sampling_info.is_all_greedy:
++                probs = build_speculative_verify_target_probs(
++                    next_token_logits=logits,
++                    sampling_info=sampling_info,
++                    draft_token_num=1,
++                    bs=bs,
++                    max_top_k=draft_input.max_top_k,
++                    uniform_top_k_value=draft_input.uniform_top_k_value,
++                ).view(bs, -1)
++                sampled = torch.multinomial(probs, 1).view(-1)
++                if sampling_info.is_any_greedy:
++                    greedy = resolve_greedy_mask(
++                        bs=bs, sampling_info=sampling_info, device=bonus.device
++                    )
++                    sampled = torch.where(greedy, bonus, sampled)
++                bonus = sampled
++            bonus = bonus.to(draft_input.bonus_tokens.dtype)
++            self._tp_sync.sync(SpecTpSyncSite.DSPARK_ACCEPT_SAMPLE, bonus)
++            zeros = torch.zeros(bs, dtype=torch.int32, device=bonus.device)
++            finalized = FinalizeAcceptLens.execute(
++                correct_len=zeros, cap_trim_lens=zeros, prefix_lens=prefix_lens
++            )
++            commit_lens, new_seq_lens = finalized.commit_lens, finalized.new_seq_lens
++            self.model_runner.ngram_embedding_manager.update_after_verify(
++                verify_ids_2d=verify_ids_2d,
++                req_pool_indices=batch.req_pool_indices,
++                commit_lens=commit_lens,
++            )
++            if on_publish is not None:
++                on_publish(new_seq_lens)
++            self._commit_target_mamba_states_after_verify(
++                batch=batch,
++                seq_lens_pre_verify=prefix_lens,
++                seq_lens_post_verify=new_seq_lens,
++                commit_lens=commit_lens,
++            )
++        finally:
++            target_runner.attn_backend, target_runner.decode_cuda_graph_runner = saved
++        self._nodraft_executor.commit_hidden(
++            batch=batch,
++            layout=None,
++            hidden_strided=None,
++            verify_window=verify_window,
++            logits_output=logits_output,
++            commit_lens=commit_lens,
++            bs=bs,
++            run_compact=False,
++        )
++        logits_output.hidden_states = None
++        return GenerationBatchResult(
++            logits_output=logits_output,
++            next_token_ids=bonus.view(-1),
++            accept_lens=commit_lens,
++            block_accept_lens=commit_lens + finalized.cap_trim_lens,
++            cap_lens=None,
++            can_run_cuda_graph=target_verify.can_run_cuda_graph,
++            next_draft_input=make_next_draft_input(
++                bonus_tokens=bonus, new_seq_lens=new_seq_lens
++            ),
++            speculative_num_draft_tokens=1,
++            new_seq_lens=new_seq_lens,
++        )
+ 
+     def _defer_context_kv_eligible(self, static_epilogue_supported: bool) -> bool:
+         """SGLANG_DSPARK_DEFER_CONTEXT_KV: only where nothing moves or reads draft KV
+@@ -1012,6 +1224,9 @@
+                 )
+             return self._decode_idle_result(on_publish=on_publish)
+ 
++        if self._nodraft_step_eligible(batch):
++            return self._forward_decode_nodraft(batch, on_publish)
++
+         batch.seq_lens.record_stream(
+             torch.get_device_module(self.device).current_stream()
+         )
