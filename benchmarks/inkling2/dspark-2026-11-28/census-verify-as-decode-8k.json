@@ -1,0 +1,291 @@
+{
+ "schema_version": 1,
+ "experiment": "RAD-14",
+ "label": null,
+ "trace_dir": "/data/tmp/prof-inkspec-vad",
+ "steps": 13,
+ "steps_source": "profiler spans named step[VERIFY*",
+ "ranks": 2,
+ "per_rank": [
+  {
+   "path": "/data/tmp/prof-inkspec-vad/1795931358.1825085-TP-0.trace.json.gz",
+   "steps": 13,
+   "span_names": {
+    "step[VERIFY bs=1]": 13
+   },
+   "decode_events": 19838,
+   "interleaved": false,
+   "span_ms_per_step": 71.817,
+   "busy_ms_per_step": 31.521,
+   "host_gap_ms_per_step": 40.296,
+   "sum_kernel_ms_per_step": 31.521
+  },
+  {
+   "path": "/data/tmp/prof-inkspec-vad/1795931358.1825085-TP-1.trace.json.gz",
+   "steps": 13,
+   "span_names": {
+    "step[VERIFY bs=1]": 13
+   },
+   "decode_events": 19838,
+   "interleaved": false,
+   "span_ms_per_step": 71.763,
+   "busy_ms_per_step": 32.723,
+   "host_gap_ms_per_step": 39.041,
+   "sum_kernel_ms_per_step": 32.723
+  }
+ ],
+ "launches_per_step_per_rank": 1526.0,
+ "traced_kernel_ms_per_step_per_rank": 32.122,
+ "span_ms_per_step": 71.817,
+ "host_gap_ms_per_step": 40.296,
+ "served_wall_ms_per_step": null,
+ "families": {
+  "attention": {
+   "owner": "RAD-9 (decode attention), RAD-19, RAD-27",
+   "launches_per_step_per_rank": 102.0,
+   "mean_us": 23.59,
+   "median_us": 5.0,
+   "min_us": 2.36,
+   "ms_per_step_per_rank": 2.4057,
+   "floor_ms_per_step_per_rank": 1.1316,
+   "kernel_names": 4,
+   "pct_of_traced": 7.5
+  },
+  "all_reduce": {
+   "owner": "RAD-2",
+   "launches_per_step_per_rank": 1.0,
+   "mean_us": 410.19,
+   "median_us": 354.22,
+   "min_us": 318.24,
+   "ms_per_step_per_rank": 0.4102,
+   "floor_ms_per_step_per_rank": 0.3182,
+   "kernel_names": 1,
+   "pct_of_traced": 1.3
+  },
+  "rocblas_gemm": {
+   "owner": "RAD-15 (LM head)",
+   "launches_per_step_per_rank": 113.0,
+   "mean_us": 34.72,
+   "median_us": 30.48,
+   "min_us": 14.48,
+   "ms_per_step_per_rank": 3.9228,
+   "floor_ms_per_step_per_rank": 3.4821,
+   "kernel_names": 4,
+   "pct_of_traced": 12.2
+  },
+  "norm": {
+   "owner": "RAD-5",
+   "launches_per_step_per_rank": 194.0,
+   "mean_us": 3.21,
+   "median_us": 2.44,
+   "min_us": 1.88,
+   "ms_per_step_per_rank": 0.6231,
+   "floor_ms_per_step_per_rank": 0.4034,
+   "kernel_names": 4,
+   "pct_of_traced": 1.9
+  },
+  "sampler": {
+   "owner": "RAD-15, RAD-17",
+   "launches_per_step_per_rank": 53.0,
+   "mean_us": 6.94,
+   "median_us": 5.12,
+   "min_us": 2.52,
+   "ms_per_step_per_rank": 0.3678,
+   "floor_ms_per_step_per_rank": 0.2237,
+   "kernel_names": 2,
+   "pct_of_traced": 1.1
+  },
+  "activation": {
+   "owner": "RAD-5",
+   "launches_per_step_per_rank": 48.0,
+   "mean_us": 2.26,
+   "median_us": 2.12,
+   "min_us": 1.8,
+   "ms_per_step_per_rank": 0.1086,
+   "floor_ms_per_step_per_rank": 0.0864,
+   "kernel_names": 1,
+   "pct_of_traced": 0.3
+  },
+  "copy_cat_index": {
+   "owner": "unowned",
+   "launches_per_step_per_rank": 76.0,
+   "mean_us": 2.48,
+   "median_us": 1.92,
+   "min_us": 1.2,
+   "ms_per_step_per_rank": 0.1888,
+   "floor_ms_per_step_per_rank": 0.1434,
+   "kernel_names": 12,
+   "pct_of_traced": 0.6
+  },
+  "reduce": {
+   "owner": "unowned",
+   "launches_per_step_per_rank": 1.0,
+   "mean_us": 3.97,
+   "median_us": 3.12,
+   "min_us": 2.84,
+   "ms_per_step_per_rank": 0.004,
+   "floor_ms_per_step_per_rank": 0.0028,
+   "kernel_names": 1,
+   "pct_of_traced": 0.0
+  },
+  "elementwise": {
+   "owner": "RAD-5",
+   "launches_per_step_per_rank": 6.0,
+   "mean_us": 2.42,
+   "median_us": 1.84,
+   "min_us": 1.36,
+   "ms_per_step_per_rank": 0.0145,
+   "floor_ms_per_step_per_rank": 0.0093,
+   "kernel_names": 4,
+   "pct_of_traced": 0.0
+  },
+  "other": {
+   "owner": "unowned",
+   "launches_per_step_per_rank": 932.0,
+   "mean_us": 25.83,
+   "median_us": 4.88,
+   "min_us": 1.48,
+   "ms_per_step_per_rank": 24.0766,
+   "floor_ms_per_step_per_rank": 8.0892,
+   "kernel_names": 19,
+   "pct_of_traced": 75.0
+  }
+ },
+ "kernels": [
+  {
+   "name": "void sglang::cross_device_reduce_1stage<__hip_bfloat16, 2>(sglang::RankData*, sglang::RankSignals, sglang::Signal*, __hip_bfloat16*, int, int)",
+   "family": "other",
+   "launches_per_step_per_rank": 49.0,
+   "mean_us": 145.51,
+   "median_us": 25.38,
+   "min_us": 13.16,
+   "ms_per_step_per_rank": 7.13
+  },
+  {
+   "name": "void sglang::cross_device_reduce_1stage<float, 2>(sglang::RankData*, sglang::RankSignals, sglang::Signal*, float*, int, int)",
+   "family": "other",
+   "launches_per_step_per_rank": 48.0,
+   "mean_us": 121.32,
+   "median_us": 24.84,
+   "min_us": 14.76,
+   "ms_per_step_per_rank": 5.8235
+  },
+  {
+   "name": "void (anonymous namespace)::ink2_nvfp4_kernel<4u, 1u, true, false>(unsigned char const*, unsigned char const*, float const*, unsigned short const*, int const*, int const*, void*, unsigned int, unsigned int, unsigned int, unsigned int, float, float)",
+   "family": "other",
+   "launches_per_step_per_rank": 44.0,
+   "mean_us": 83.93,
+   "median_us": 81.92,
+   "min_us": 41.72,
+   "ms_per_step_per_rank": 3.6927
+  },
+  {
+   "name": "void (anonymous namespace)::ink2_nvfp4_kernel<8u, 1u, false, false>(unsigned char const*, unsigned char const*, float const*, unsigned short const*, int const*, int const*, void*, unsigned int, unsigned int, unsigned int, unsigned int, float, float)",
+   "family": "other",
+   "launches_per_step_per_rank": 44.0,
+   "mean_us": 53.03,
+   "median_us": 52.12,
+   "min_us": 27.68,
+   "ms_per_step_per_rank": 2.3333
+  },
+  {
+   "name": "_fwd_grouped_kernel_stage1",
+   "family": "attention",
+   "launches_per_step_per_rank": 48.0,
+   "mean_us": 45.22,
+   "median_us": 23.36,
+   "min_us": 19.88,
+   "ms_per_step_per_rank": 2.1705
+  },
+  {
+   "name": "void (anonymous namespace)::ink2_seg_gemm_kernel<4u>(unsigned short const*, unsigned short const*, unsigned short*, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int)",
+   "family": "rocblas_gemm",
+   "launches_per_step_per_rank": 48.0,
+   "mean_us": 37.29,
+   "median_us": 36.92,
+   "min_us": 34.64,
+   "ms_per_step_per_rank": 1.7899
+  },
+  {
+   "name": "void (anonymous namespace)::ink2_seg_gemm_kernel<2u>(unsigned short const*, unsigned short const*, unsigned short*, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int)",
+   "family": "rocblas_gemm",
+   "launches_per_step_per_rank": 48.0,
+   "mean_us": 21.95,
+   "median_us": 19.16,
+   "min_us": 16.52,
+   "ms_per_step_per_rank": 1.0536
+  },
+  {
+   "name": "Cijk_Alik_Bljk_BSS_BH_Bias_HA_S_SAV_UserArgs_MT128x128x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AFEM1_ASEM1_CLR0_CADS0_DTLA0_DTLB0_DTVA0_DTVB1_EPS0_FDSI0_GRPM1_GRVWA4_GRVWB8_GSUAMB_GLS0_ISA1201_IU1_K1_LDSTI0_LBSPPA128_LBSPPB0_LBSPPM0_LPA16_LPB0_LPM0_LRVW8_LWPMn1_MIAV1_MIWT4_4_MO40_NTn1_NTA0_NTB0_NTC0_NTD0_NTM0_NEPBS0_NLCA1_NLCB2_ONLL1_PGR2_PLR1_PKA0_SIA3_SS0_SPO0_SRVW0_SSO0_SVW8_SK0_SKFTR0_SKXCCM0_TLDS1_ULSGRO0_USL1_UIOFGRO0_USFGROn1_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS32_WG32_4_1",
+   "family": "rocblas_gemm",
+   "launches_per_step_per_rank": 1.0,
+   "mean_us": 808.43,
+   "median_us": 805.9,
+   "min_us": 794.84,
+   "ms_per_step_per_rank": 0.8084
+  },
+  {
+   "name": "_prologue_kernel",
+   "family": "other",
+   "launches_per_step_per_rank": 48.0,
+   "mean_us": 13.21,
+   "median_us": 13.6,
+   "min_us": 11.8,
+   "ms_per_step_per_rank": 0.6343
+  },
+  {
+   "name": "_sconv_kernel",
+   "family": "other",
+   "launches_per_step_per_rank": 192.0,
+   "mean_us": 3.07,
+   "median_us": 2.84,
+   "min_us": 2.4,
+   "ms_per_step_per_rank": 0.5892
+  },
+  {
+   "name": "void (anonymous namespace)::ink2_nvfp4_kernel<4u, 1u, true, true>(unsigned char const*, unsigned char const*, float const*, unsigned short const*, int const*, int const*, void*, unsigned int, unsigned int, unsigned int, unsigned int, float, float)",
+   "family": "other",
+   "launches_per_step_per_rank": 4.0,
+   "mean_us": 147.24,
+   "median_us": 148.88,
+   "min_us": 94.36,
+   "ms_per_step_per_rank": 0.589
+  },
+  {
+   "name": "_attn_res_kernel",
+   "family": "other",
+   "launches_per_step_per_rank": 120.0,
+   "mean_us": 4.74,
+   "median_us": 4.44,
+   "min_us": 3.16,
+   "ms_per_step_per_rank": 0.5689
+  }
+ ],
+ "other_names": [
+  "void sglang::cross_device_reduce_1stage<__hip_bfloat16, 2>(sglang::RankData*, sglang::RankSignals, sglang::Signal*, __hip_bfloat16*, int, int)",
+  "void sglang::cross_device_reduce_1stage<float, 2>(sglang::RankData*, sglang::RankSignals, sglang::Signal*, float*, int, int)",
+  "void (anonymous namespace)::ink2_nvfp4_kernel<4u, 1u, true, false>(unsigned char const*, unsigned char const*, float const*, unsigned short const*, int const*, ",
+  "void (anonymous namespace)::ink2_nvfp4_kernel<8u, 1u, false, false>(unsigned char const*, unsigned char const*, float const*, unsigned short const*, int const*,",
+  "_prologue_kernel",
+  "_sconv_kernel",
+  "void (anonymous namespace)::ink2_nvfp4_kernel<4u, 1u, true, true>(unsigned char const*, unsigned char const*, float const*, unsigned short const*, int const*, i",
+  "_attn_res_kernel",
+  "_gate_down_kernel",
+  "(anonymous namespace)::ink2_runs_kernel(int const*, int*, int*, unsigned int, unsigned int, unsigned int const*, unsigned int*, unsigned int, unsigned int, unsi",
+  "_gate_combine_kernel",
+  "_router_logits_kernel",
+  "void (anonymous namespace)::ink2_nvfp4_kernel<8u, 1u, false, true>(unsigned char const*, unsigned char const*, float const*, unsigned short const*, int const*, ",
+  "triton_red_fused_mul_sum_unsqueeze_view_0",
+  "triton_poi_fused__to_copy_add_0",
+  "void sglang::store_kvcache_kernel<1024l, 1024l, 64u, false, long>(sglang::StoreKVCacheParams)",
+  "_vocab_parallel_embedding_kernel",
+  "_fused_replay_state_indices_kernel",
+  "_fused_extend_metadata_kernel"
+ ],
+ "caveats": [
+  "counts are exact for an eager (--disable-cuda-graph) window; a graphed window undercounts",
+  "the profiler inflates short kernels: mean_us is an upper bound, floor_ms uses each kernel's minimum",
+  "host gap is eager dispatch under the profiler; the graphed preset replays without it",
+  "ms_per_step_per_rank is per rank: the two ranks run concurrently, so it compares with wall per step"
+ ]
+}

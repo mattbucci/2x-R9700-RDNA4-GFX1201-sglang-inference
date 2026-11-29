@@ -1,0 +1,224 @@
+diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
+--- a/python/sglang/srt/layers/attention/triton_backend.py
++++ b/python/sglang/srt/layers/attention/triton_backend.py
+@@ -71,6 +71,9 @@
+ # product, "qk8" forms it from the fp8 cache keys. Off unless SGLANG_HIP_PREFILL_ATTN is set; every other shape
+ # stays on Triton.
+ _HIP_PREFILL_ATTN = os.environ.get("SGLANG_HIP_PREFILL_ATTN", "").strip().lower()
++# RDNA4 (Inkling 2 DSpark, opt-in): run the speculative target verify through the decode kernel as one decode row
++# per draft token (see TritonAttnBackend._build_verify_as_decode). Eager metadata only for now.
++_VERIFY_AS_DECODE = os.environ.get("SGLANG_RDNA4_VERIFY_AS_DECODE", "0") == "1"
+ _HIP_PREFILL_ATTN_LEGS = {"exact": 0, "qk8": 1}.get(_HIP_PREFILL_ATTN)
+ _HIP_PREFILL_ATTN_MIN_ROWS = int(os.environ.get("SGLANG_HIP_PREFILL_ATTN_MIN_ROWS", "1") or 1)
+ _HIP_PREFILL_ATTN_STATE = {"ext": None, "tried": False, "active": False, "declined": set()}
+@@ -223,6 +226,8 @@
+     lean_locks: Optional[torch.Tensor] = None
+     # One int32, set by get_num_kv_splits when the decode seq lens are uneven
+     uneven_batch: Optional[torch.Tensor] = None
++    # RDNA4 (Inkling 2 DSpark): the target verify as decode rows (see _build_verify_as_decode)
++    verify_as_decode: Optional[object] = None
+ 
+ 
+ class TritonAttnBackend(AttentionBackend):
+@@ -1256,6 +1261,61 @@
+             lean_locks=lean_locks,
+             uneven_batch=uneven_batch,
+         )
++        if _VERIFY_AS_DECODE and forward_batch.forward_mode.is_target_verify():
++            self.forward_metadata.verify_as_decode = self._build_verify_as_decode(
++                forward_batch.kv_loc_plan,
++                forward_batch.req_pool_indices,
++                forward_batch.seq_lens,
++                len(forward_batch.req_pool_indices),
++                self._target_verify_num_tokens_per_req(forward_batch.spec_info),
++            )
++
++    def _build_verify_as_decode(self, plan, req_pool_indices, seq_lens, bs, n):
++        """Target verify of n draft tokens per request as bs * n decode rows: row (b, i) reads the request's
++        committed context plus draft tokens 0 .. i (their K/V are in the pool before the attention runs), so the
++        decode kernel, with its split-KV walk, per-token sinks and score_mod, serves every row. The extend kernel
++        it replaces walks the whole context once per 8-row tile and query head."""
++        from types import SimpleNamespace
++
++        rows = bs * n
++        steps = torch.arange(1, n + 1, dtype=seq_lens.dtype, device=seq_lens.device)
++        row_lens = (seq_lens[:bs].view(bs, 1) + steps.view(1, n)).reshape(rows)
++        row_req = req_pool_indices[:bs].repeat_interleave(n)
++        indptr = torch.zeros(rows + 1, dtype=torch.int32, device=self.device)
++        indices = torch.empty(int(row_lens.sum().item()), dtype=torch.int64, device=self.device)
++        indptr = self._fill_kv_indptr_and_indices(plan, rows, row_lens, row_req, indices, kv_indptr=indptr)
++        num_kv_splits = torch.empty((rows,), dtype=torch.int32, device=self.device)
++        self.get_num_kv_splits(num_kv_splits, row_lens)
++        vad = SimpleNamespace(
++            indptr=indptr,
++            indices=indices,
++            num_kv_splits=num_kv_splits,
++            attn_logits=torch.empty(
++                (rows, self.num_head, self.max_kv_splits, self.v_head_dim), dtype=torch.float32, device=self.device
++            ),
++            attn_lse=torch.empty((rows, self.num_head, self.max_kv_splits), dtype=torch.float32, device=self.device),
++            window_indptr=None,
++            window_indices=None,
++            window_num_kv_splits=None,
++            window_attn_logits=None,
++        )
++        if self.sliding_window_size is not None and self.sliding_window_size > 0:
++            w_indptr = torch.zeros(rows + 1, dtype=torch.int32, device=self.device)
++            w_indptr, w_indices, w_lens, _ = update_sliding_window_buffer(
++                w_indptr, self.kv_index_translator, plan, row_req, self.sliding_window_size, row_lens, rows,
++                self.device, self.token_to_kv_pool,
++            )
++            w_splits = torch.empty((rows,), dtype=torch.int32, device=self.device)
++            self.get_num_kv_splits(w_splits, w_lens)
++            vad.window_indptr, vad.window_indices, vad.window_num_kv_splits = w_indptr, w_indices, w_splits
++            vad.window_attn_logits = (
++                torch.empty(
++                    (rows, self.num_head, self.max_kv_splits, self.swa_v_head_dim), dtype=torch.float32, device=self.device
++                )
++                if self.swa_v_head_dim is not None
++                else vad.attn_logits
++            )
++        return vad
+ 
+     def init_cuda_graph_state(
+         self,
+@@ -1376,6 +1436,70 @@
+                 device=self.device,
+             )
+ 
++        if _VERIFY_AS_DECODE and not self.is_draft_runner:
++            # Verify-as-decode rail: one decode row per verify token (bs * draft tokens rows).
++            self.vad_indptr = torch.zeros((max_num_tokens + 1,), dtype=torch.int32, device=self.device)
++            self.vad_indices = torch.zeros(
++                (max_num_tokens * self.max_context_len,), dtype=torch.int64, device=self.device
++            )
++            self.vad_num_kv_splits = torch.full(
++                (max_num_tokens,), self.max_kv_splits, dtype=torch.int32, device=self.device
++            )
++            if self.sliding_window_size is not None and self.sliding_window_size > 0:
++                self.vad_window_indptr = torch.zeros(
++                    (max_num_tokens + 1,), dtype=torch.int32, device=self.device
++                )
++                self.vad_window_indices = torch.zeros(
++                    (max_num_tokens * (self.sliding_window_size + 1),), dtype=torch.int64, device=self.device
++                )
++                self.vad_window_num_kv_splits = torch.full(
++                    (max_num_tokens,), self.max_kv_splits, dtype=torch.int32, device=self.device
++                )
++
++    def _fill_verify_as_decode_graph_buffers(self, plan, bs, seq_lens, req_pool_indices, n):
++        """Graph-safe twin of _build_verify_as_decode: fills the static rail, no host sync."""
++        rows = bs * n
++        steps = torch.arange(1, n + 1, dtype=seq_lens.dtype, device=seq_lens.device)
++        row_lens = (seq_lens[:bs].view(bs, 1) + steps.view(1, n)).reshape(rows)
++        row_req = req_pool_indices[:bs].repeat_interleave(n)
++        self._fill_kv_indptr_and_indices(
++            plan, rows, row_lens, row_req, self.vad_indices, kv_indptr=self.vad_indptr[: rows + 1]
++        )
++        self.get_num_kv_splits(self.vad_num_kv_splits[:rows], row_lens)
++        if self.sliding_window_size is not None and self.sliding_window_size > 0:
++            _, _, w_lens, _ = update_sliding_window_buffer(
++                self.vad_window_indptr,
++                self.kv_index_translator,
++                plan,
++                row_req,
++                self.sliding_window_size,
++                row_lens,
++                rows,
++                token_to_kv_pool=self.token_to_kv_pool,
++                window_kv_indices=self.vad_window_indices,
++            )
++            self.get_num_kv_splits(self.vad_window_num_kv_splits[:rows], w_lens)
++
++    def _verify_as_decode_graph_view(self, rows):
++        from types import SimpleNamespace
++
++        swa = self.sliding_window_size is not None and self.sliding_window_size > 0
++        return SimpleNamespace(
++            indptr=self.vad_indptr[: rows + 1],
++            indices=self.vad_indices,
++            num_kv_splits=self.vad_num_kv_splits[:rows],
++            attn_logits=self.cuda_graph_attn_logits,
++            attn_lse=self.cuda_graph_attn_lse,
++            window_indptr=self.vad_window_indptr[: rows + 1] if swa else None,
++            window_indices=self.vad_window_indices if swa else None,
++            window_num_kv_splits=self.vad_window_num_kv_splits[:rows] if swa else None,
++            window_attn_logits=(
++                self.cuda_graph_swa_attn_logits
++                if swa and self.cuda_graph_swa_attn_logits is not None
++                else self.cuda_graph_attn_logits
++            ),
++        )
++
+     def _build_cuda_graph_forward_metadata(
+         self,
+         bs: int,
+@@ -1427,7 +1551,13 @@
+                 else None
+             )
+             max_extend_len = self._target_verify_num_tokens_per_req(spec_info)
++            vad_view = (
++                self._verify_as_decode_graph_view(bs * max_extend_len)
++                if _VERIFY_AS_DECODE and hasattr(self, "vad_indptr")
++                else None
++            )
+             return ForwardMetadata(
++                verify_as_decode=vad_view,
+                 attn_logits=None,
+                 attn_lse=None,
+                 max_extend_len=max_extend_len,
+@@ -1526,6 +1656,11 @@
+             self._update_target_verify_buffers(
+                 plan, bs, seq_lens, spec_info, req_pool_indices
+             )
++            if _VERIFY_AS_DECODE and hasattr(self, "vad_indptr"):
++                self._fill_verify_as_decode_graph_buffers(
++                    plan, bs, seq_lens, req_pool_indices,
++                    self._target_verify_num_tokens_per_req(spec_info),
++                )
+         elif forward_mode.is_dllm_extend():
+             self._update_dllm_buffers(plan, bs, seq_lens, req_pool_indices)
+         elif forward_mode.is_draft_extend_v2():
+@@ -1957,6 +2092,42 @@
+         # extend_attention_fwd below. Correctness is never at risk.
+         # Route target-verify to the grouped-head kernel when eligible, else the
+         # per-head split-KV kernel.
++        vad = self.forward_metadata.verify_as_decode
++        if vad is not None and forward_batch.forward_mode.is_target_verify():
++            windowed = layer.sliding_window_size is not None and layer.sliding_window_size > -1
++            if windowed:
++                v_indptr, v_indices, v_splits, v_logits = (
++                    vad.window_indptr, vad.window_indices, vad.window_num_kv_splits, vad.window_attn_logits
++                )
++            else:
++                v_indptr, v_indices, v_splits, v_logits = vad.indptr, vad.indices, vad.num_kv_splits, vad.attn_logits
++            vk_descale, vv_descale = _get_kv_cache_descales(layer, self.token_to_kv_pool)
++            self.decode_attention_fwd(
++                q.view(-1, layer.tp_q_head_num, layer.qk_head_dim),
++                self.token_to_kv_pool.get_key_buffer(layer.layer_id),
++                self.token_to_kv_pool.get_value_buffer(layer.layer_id),
++                o.view(-1, layer.tp_q_head_num, layer.v_head_dim),
++                v_indptr,
++                v_indices,
++                v_logits,
++                vad.attn_lse,
++                v_splits,
++                self.max_kv_splits,
++                layer.scaling,
++                vk_descale,
++                vv_descale,
++                logit_cap=logits_soft_cap,
++                sinks=sinks,
++                xai_temperature_len=layer.xai_temperature_len,
++                has_mla=self.use_mla,
++                use_pdl=self.use_pdl,
++                page_size=self.page_size,
++                score_mod=score_mod,
++                aux_tensors=aux_tensors,
++                enable_lean=False,
++            )
++            return o
++
+         if self.use_verify_shared_kv:
+             verify_fwd = self.verify_shared_kv_fwd
+         elif self.use_verify_gqa:

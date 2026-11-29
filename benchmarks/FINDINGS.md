@@ -3659,3 +3659,32 @@ the tools and bans the parser's one-token call opener (`<tool_call>`) through `l
 Handoffs 4/4 structured on both arms with no call markup: on qwen38 the patch earns its keep on prefix reuse. The
 M4's second cause, a template that drops earlier thinking unless `preserve_thinking` is set, does not apply to the
 `qwen38` template (it keeps thinking when the switch is unset); the `qwen36` templates keep it only when set.
+
+## Inkling-2-Mini: DSpark speculative decoding on RDNA4 (patches 143–144, opt-in, 2026-11-28)
+
+Upstream main's Inkling 2 DSpark path (draft, worker, kernels) backported onto v0.5.23 with the framework hooks it
+needs, the Triton backend in place of FA4, and the verify run as decode rows (patch 144). Single request, 4 slots
+([receipts](inkling2/dspark-2026-11-28/)):
+
+| Input tokens | No-spec | DSpark, extend-kernel verify | Bundled draft, patch 144 | intuit draft, patch 144 |
+|---|---:|---:|---:|---:|
+| 27 | 80.5 | 95.7 | 111.3 | 124.6 |
+| 8,789 | 76.3 | 56.0 | 98.9 | 121.8 |
+| 70,126 | 67.8 | – | 87.5 | 77.7 |
+| 236,611 | 51.9 | – | 46.0 | – |
+
+- **The verify was the cycle.** An eager profile at 8.8K put 91.6 ms in the target verify against 6.2 ms in the
+  draft, 25.6 ms of it the extend kernel walking the context for 8 rows: the split-KV verify routes decline a
+  `score_mod` (Inkling's relative bias). Patch 144 runs the verify through the decode kernel, one row per draft
+  token: verify attention 25.6 -> 2.4 ms.
+- **Past ~150K it loses**: each of the 8 rows rereads the context (cycle ≈ 3.6 plain steps at 237K). The 3090's port
+  reads it once per (token × head) tile and runs the draft's attention through the split-KV kernel in a
+  bidirectional, block-anchored mode: 83.6 against 46.8 tok/s at 250K on their rig; that kernel is the next step.
+- **Drafter:** intuit/Inkling-2-Mini-dspark (rev 826a1be, same architecture as the bundled `mtp.safetensors`)
+  accepts 8.4 % more tokens per verify on the paired greedy probe (2.717 -> 2.946 over 24 prompts, 95 % 1.03–1.14);
+  it is the preset default, as on the 3090.
+- **Quality:** capabilities 4/4 as without DSpark; at T=1 the first-8-token distributions over 400 samples match the
+  no-spec server (χ² ≤ 7.2 at ~5 degrees of freedom); natural needle 8/9, the miss a refusal that names the password
+  it found (repeats 3/4; no-spec control 8/8, which 5 spec samples cannot separate). Greedy text differs from the
+  no-spec server after the first words (8-row verify arithmetic), as on the qwen38 DSpark lane.
+- Production stays no-spec at 32 slots (agent fan-out): DSpark graphs cover 4 requests and its gain is single-user.

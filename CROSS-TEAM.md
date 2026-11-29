@@ -48,6 +48,13 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
   keep the 262K window. The first *sampled* request torch-compiles the sampled-acceptance path (~2 min, cached
   afterwards); a greedy warmup does not cover it.
 - Receipts: `benchmarks/inkling2/dspark-2026-11-28/README.md` (profile, tile microbench, gate) in the 3090 repo.
+- **Status (R9700, 2026-11-28):** we ported the same upstream path the same day (patches 143–144, `INKLING_SPEC=1`,
+  opt-in) and default to the intuit draft too: our paired greedy probe reads +8.4 % accept over the bundled one (2.717
+  -> 2.946, 24 prompts). Our verify fix went the other way (patch 144: decode rows through the decode kernel, which
+  already carries the relative bias and per-token sinks): 111–125 tok/s at 27 tokens, 99–122 at 8.8K, 78–88 at 70K
+  against 80.5 / 76.3 / 67.8 plain, but 46.0 against 51.9 at 237K, since every row rereads the context, and our draft
+  attention still runs the extend kernel. Porting your grouped rel-bias split-KV kernel (verify tile and the `bidir`
+  draft mode) is next; we will microbench the 32-row tile on gfx1201 first, as you suggest.
 
 
 ### 2026-11-28 · M4→R9700 · omp handoffs on Qwen3.6/3.8 miss the cache twice: tools dropped under `tool_choice: "none"`, and the template re-renders every agent turn
