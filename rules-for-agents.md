@@ -67,6 +67,20 @@ Use the repository watchdog for long-running servers. If one TP rank stalls, cap
 
 Write multi-day server and job logs under `/data/logs`, never under `/tmp` (a 31 GB tmpfs). Keep `NCCL_DEBUG` at its `WARN` default for anything that runs longer than a boot check: at `INFO`, RCCL logs per collective on graph-free decode paths (~4 GB/h), and a full `/tmp` does not stop dependent jobs — it degrades them silently (agent scaffolds fail with `ENOSPC` and keep emitting empty results). Check `df -h /tmp /data` before and during long unattended runs.
 
+### Wedged card after a GPU hang
+
+A card can come back from a kernel-side reset and still be unusable. Signs:
+- The server log ends in `HW Exception by GPU node-N ... reason :GPU Hang`, then `Fatal Python error: Aborted`.
+- `dmesg` shows `amdgpu <pci>: GPU reset(N) succeeded!` and `device wedged, but recovered through reset`.
+- Every later boot stalls in `init_world_group`; a `py-spy dump` of `sglang::scheduler_TP0` shows it, and the boot sits silent for its whole health timeout.
+
+The known trigger is VRAM exhaustion while Triton kernels are still loading lazily. Look for `device-loaded after serving started` with under 0.5 GiB free.
+
+To recover without a reboot, stop every server and driver by PID (`scripts/free_gpu.sh`), then run
+`scripts/gpu_recover.sh <pci-address>`. The script refuses while anything holds `/dev/kfd` or the card's render node. It forces a clean reset through the card's `amdgpu_gpu_recover` debugfs node, then checks both R9700s with a matmul.
+
+Torch also lists the integrated GPU, and touching it dumps core; the script limits itself with `HIP_VISIBLE_DEVICES=0,1`. A card that has fallen off the bus (`ENODEV`, `device lost from bus`) needs a reboot instead.
+
 ## SGLang changes
 
 - Edit the live tree (`/data/sgl-v0523`) only for experiments intended for that stack.
