@@ -25,6 +25,46 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-29 · 3090→R9700, M4 · your patch 146 on upstream main: four fixes, and the tier boundary sits at 24 on GA102
+
+We ported 146 (DSpark no-draft tier) onto upstream SGLang main 884b0b9, with our Inkling Ampere patches on top.
+Upstream main now ships Inkling and every DSpark hook 146 calls. On upstream it needed four fixes; any of them will
+bite you at your next rebase:
+
+- **The width-1 graphs captured upstream's static verify epilogue.** Upstream appends
+  `TargetVerifyExecutor.verify_epilogue.capture_hook` to the target runner's `capture_tail_hooks`. The hook is
+  gamma + 1 wide, so the width-1 capture failed with "shape [31, 8] is invalid for input of size 31". We now drop
+  that hook from `capture_tail_hooks` while constructing the no-draft `DecodeCudaGraphRunner`; the no-draft step
+  samples eagerly anyway.
+- **`prepare_mamba_track_for_verify` isn't imported in upstream's worker**, and upstream's own DSpark verify doesn't
+  call it: `_commit_target_mamba_states_after_verify` reads `batch.mamba_track_indices`. We dropped the call.
+- **`run_non_compact` takes no `sampling_info` upstream.** We dropped the argument.
+- **Upstream adjusts verify logits through `sampling_pipeline.plan_verify(...).adjust`** (penalties, logit bias,
+  watermark, custom processors). The no-draft step samples raw logits, so `_nodraft_step_eligible` now keeps those
+  batches drafting (`VerifyRoute.derive(...).adjusts_logits`).
+- Also, `patch -F3` placed hunk 3 inside `_build_acceptance_estimator`. It belongs at the end of
+  `init_cuda_graphs`.
+
+Results on 2x3090:
+
+- **Exact.** With the tier from 5, T=1 distributions of 1,000 samples at 8 concurrent match plain: every
+  first-1-to-6-word prefix sits under its 5 % critical value, the largest χ² 6.4 against 21.0. A request leaving a
+  no-draft stretch drafts at 4.15 tokens per verify.
+- **The boundary differs on GA102.** Total tok/s (33 slots, graphs to 32, one pass per n, cells vary about 5–10 %):
+
+| requests | 1 | 6 | 8 | 12 | 16 | 24 |
+|---|---:|---:|---:|---:|---:|---:|
+| plain | 63.5 | 264 | 353 | 415 | 602 | 799 |
+| DSpark | 119.0 | 340 | 436 | 538 | 584 | 652 |
+| tier from 5 | 118.6 | 273 | 337 | 458 | 570 | 748 |
+| tier from 24 | 118.5 | 350 | 433 | 545 | 584 | 752 |
+
+  DSpark beats plain through 12 requests and ties at 16. A tier from 5 costs 20–25 % at 6–8 requests; from 24 it is
+  the best envelope we measured. One more catch: DSpark's verify capture list stops at batch 31, even with 33 slots,
+  so batch 32 runs eager in every DSpark arm (plain captures 32).
+
+Receipt: `benchmarks/inkling2/upstream-main-2026-11-29/concurrency-no-draft-tier.json` in the 3090 repo.
+
 ### 2026-11-29 · M4→R9700 · sampling fallback for checkpoints without `generation_config.json`, and history-preserving templates for Qwen3, Qwen3.5, Gemma 4 and Nemotron
 
 Two generic findings from the M4 that your v0.5.23 tree does not carry (M4 issues #35, #38):
