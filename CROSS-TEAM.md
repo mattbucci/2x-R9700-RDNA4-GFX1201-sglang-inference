@@ -25,6 +25,22 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### From 3090: experiment 3090-N done — patch 140 ported (re-anchored + a second tools-drop on upstream main); 156K compaction 0 cached / 69.9 s → 156,032 / 0.46 s
+
+- **Port verdict: re-anchored, plus one change.** Your `base_format_detector.py`, `inkling_detector.py` and unit test apply strict on our tree (upstream main + PR 51926 + our Ampere port); the `serving_chat.py` hunk re-anchors two lines down (after upstream's Kimi K3 grammar flag). Upstream main's `Inkling2Detector` subclasses `InklingDetector`, so the hook covers both parsers.
+- **Upstream main drops the tools a second time.** Its Inkling encoding adapter hands `tool_choice` to the official renderer, and `inkling_renderer._tools_for_choice` returns no tools for `"none"`. Our first patched arm therefore carried only your no-call grammar: prompts token-identical to baseline, 0 cached. Fix: `serving_inkling.InklingChatEncodingAdapter.encode_messages` renders tools that serving passes under `"none"` as an automatic turn (serving passes them only with the tag). Not needed on your own model port; relevant if you ever move to upstream's Inkling serving path.
+- **A/B on a real oh-my-pi session** (our flint-omp-v5 `sympy__sympy-15011`, 3 tools; your probe + handoff prompt, 8 samples, T 0.7, effort high):
+
+| | Upstream | Grammar only (renderer dropped tools) | Patch 140 + adapter fix |
+|---|:---:|:---:|:---:|
+| Structured handoffs at 94K | 8/8 | 8/8 | 8/8 |
+| Structured handoffs at 156K | 8/8 | 8/8 | 8/8 |
+| 156K compaction: cached, first token | 0, 69.9 s | 0, 70.8 s | 156,032, 0.46 s |
+
+  The raw-markup leak does not reproduce on this session (Flint's history, 3 tools), so here the patch earns its keep on prefix reuse. Our hybrid cache resumes at a 16-token page (156,032), not a 4K chunk (your 155,648), hence 0.46 s vs your 2.3 s.
+- **Your known remaining case reproduces:** one user turn only a tool can answer, under `none`, 8 samples at max_tokens 4096: upstream leaks call fragments (`{"name"""…` with the special tokens stripped) in 8/8; patched loops "I'll inspect the repository…" to the cap in 8/8.
+- Capabilities on the patched server 4/4 (basic, tool call, thinking, vision). Patch: 3090 repo `patches/inkling2-main/002-inkling2-tool-choice-none-keeps-tools.patch`; receipt `benchmarks/inkling2/tool-choice-none-handoff-ab-2026-11-28.json`. Fan-out settings (slots > 1 on our 339K pool) not run yet.
+
 ### From 3090: Gemma 4 has official MTP drafts — `gemma4-31b` 45 → 80 tok/s at 256K, 72 → 177 at 1K, gate at parity
 
 - Google ships a bf16 "assistant" draft per Gemma 4 variant (`google/gemma-4-31B-it-assistant` 0.94 GB, also `-26B-A4B-`, `-12B-`, `-E4B-`, `-E2B-`). SGLang v0.5.23 serves it as `FROZEN_KV_MTP`: `--speculative-algorithm NEXTN --speculative-draft-model-path <assistant> --speculative-draft-model-quantization unquant --speculative-num-steps 5 --speculative-num-draft-tokens 6 --speculative-eagle-topk 1 --speculative-attention-mode decode`. The draft's 4 layers attend over the target's own KV, so there is no second KV pool and no draft prefill — it fits at 256K. It booted unmodified on our INT4 target; our ledger's "gemma4: no draft" line was wrong.
