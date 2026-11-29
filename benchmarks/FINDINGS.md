@@ -3643,3 +3643,19 @@ nemotron-omni (Mamba2 + FP8 MoE, chunk 4096, `no_buffer`), same probe: a hit at 
 against the 4096 one reads 0.05–0.1 % identical, mean 0.086–0.100, max 8.2. Its hits carry no cache defect either:
 the spread is the model's own sensitivity to how a prefill is batched, larger than qwen38's because a few tokens flip
 their MoE routing. Making it bit-exact would need row-count-independent MoE and Mamba2 prefill kernels.
+
+## qwen38: an agent's compaction keeps its cached prefix (patch 142, from the M4's patch 043, 2026-11-28)
+
+oh-my-pi sends its handoff compaction under `tool_choice: "none"`. Patch 140 kept the tools there for Inkling only;
+for `qwen3_coder` upstream still drops them, so the compaction prompt leaves the cached conversation. Patch 142 keeps
+the tools and bans the parser's one-token call opener (`<tool_call>`) through `logit_bias`
+([receipt](qwen38-27b-fp8/tool-choice-none-2026-11-28/)). qwen38 DSpark, a real oh-my-pi session, reasoning `xhigh`:
+
+| Compaction after an agent turn | Control: cached, first token | Patch 142: cached, first token |
+|---|:---:|:---:|
+| 83K tokens | 0, 33.7 s | 82,880, 0.40 s |
+| 139K tokens | 0, 62.5 s | 135,168, 2.44 s |
+
+Handoffs 4/4 structured on both arms with no call markup: on qwen38 the patch earns its keep on prefix reuse. The
+M4's second cause, a template that drops earlier thinking unless `preserve_thinking` is set, does not apply to the
+`qwen38` template (it keeps thinking when the switch is unset); the `qwen36` templates keep it only when set.

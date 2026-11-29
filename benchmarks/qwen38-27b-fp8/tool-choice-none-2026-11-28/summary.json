@@ -1,0 +1,49 @@
+{
+ "eval": "tool-choice-none-prefix-and-handoff",
+ "served_model": "/data/models/Qwen3.8-27B-FP8",
+ "preset": "qwen38 (DSpark), --enable-cache-report",
+ "session": "first K messages of oh-my-pi fan-out session shared-inkling2-w24-b, 6 tools declared, reasoning_effort xhigh, temperature 0.7",
+ "prefix_probe": {
+  "note": "an auto agent turn, then the same conversation plus the handoff prompt under tool_choice none: prompt tokens, cached tokens, seconds to the first token of the second request",
+  "control": {
+   "K122": [
+    82704,
+    0,
+    33.68
+   ],
+   "K320": [
+    138553,
+    0,
+    62.54
+   ]
+  },
+  "patch142": {
+   "K122": [
+    83267,
+    82880,
+    0.4
+   ],
+   "K320": [
+    139116,
+    135168,
+    2.44
+   ]
+  }
+ },
+ "handoff_probe_K122": {
+  "samples": 4,
+  "control": {
+   "structured": 4,
+   "markup": 0,
+   "length": 0,
+   "loop": 0
+  },
+  "patch142": {
+   "structured": 4,
+   "markup": 0,
+   "length": 0,
+   "loop": 0
+  }
+ },
+ "unit_tests": "test_serving_chat.py 176 passed (175 + the new opener-ban test)"
+}

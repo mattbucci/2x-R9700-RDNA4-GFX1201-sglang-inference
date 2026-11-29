@@ -1,0 +1,151 @@
+diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglang/srt/entrypoints/openai/serving_chat.py
+--- a/python/sglang/srt/entrypoints/openai/serving_chat.py
++++ b/python/sglang/srt/entrypoints/openai/serving_chat.py
+@@ -3,6 +3,7 @@
+ import copy
+ import json
+ import logging
++import os
+ import time
+ import uuid
+ from collections import OrderedDict
+@@ -145,6 +146,38 @@
+     from sglang.srt.managers.tokenizer_manager import TokenizerManager
+     from sglang.srt.parser.template_manager import TemplateManager
+ 
++
++# tool_choice "none" keeps the tools (from the M4's patch 043): agents compact under "none" (oh-my-pi's handoff),
++# and dropping the tools from the prompt there misses the cached conversation. =0 restores the drop.
++_TOOL_CHOICE_NONE_KEEPS_TOOLS = os.environ.get("SGLANG_TOOL_CHOICE_NONE_KEEPS_TOOLS", "1") != "0"
++# Additive logit; far below any logit gap, so the opener is never sampled.
++_TOOL_CALL_OPENER_BIAS = -10000.0
++
++
++def _tool_call_opener_ids(detector, tokenizer) -> list[int]:
++    """Added-token ids that open a call in this detector's format.
++
++    Empty when an opener starts with ordinary text: a ban on that token would also take it from prose, so those
++    formats keep dropping the tools.
++    """
++    openers = {
++        getattr(detector, "bot_token", "").strip(),
++        vars(detector).get("tool_call_start_token", "").strip(),
++    } - {""}
++    added = getattr(tokenizer, "added_tokens_decoder", None)
++    if not isinstance(added, dict) or not openers:
++        # MistralCommonBackend: a method that raises; control tokens never encode from text.
++        return []
++    ids = set()
++    for opener in openers:
++        first = tokenizer.encode(opener, add_special_tokens=False)[:1]
++        if not first or first[0] not in added:
++            return []
++        if not opener.startswith(tokenizer.decode(first)):
++            return []
++        ids.add(first[0])
++    return sorted(ids)
++
+ logger = logging.getLogger(__name__)
+ 
+ _MEDIA_CONTENT_PART_TYPES = frozenset({"image_url", "video_url", "audio_url"})
+@@ -393,6 +426,8 @@
+         self.template_manager = template_manager
+         self.tool_call_parser = self.tokenizer_manager.config_value("tool_call_parser")
+         self.reasoning_parser = self.tokenizer_manager.config_value("reasoning_parser")
++        # Per parser: the call-opener ids banned when tool_choice "none" keeps the tools.
++        self._tool_call_opener_cache: dict[str, list[int]] = {}
+         self.default_chat_template_kwargs = (
+             get_serving().default_chat_template_kwargs or {}
+         )
+@@ -1790,6 +1825,37 @@
+             and issubclass(tool_detector, ResponseTemplateToolDetector)
+         )
+ 
++    def _tools_kept_under_tool_choice_none(
++        self, request: ChatCompletionRequest
++    ) -> Optional[list[dict]]:
++        """The tools to render for a tool_choice "none" request, or None to drop them.
++
++        Kept tools hold the prompt on the cached conversation's prefix (an agent's handoff compaction is sent
++        under "none"); the format's call opener is banned through logit_bias so no call starts. Tool-call
++        parsing stays off, as upstream does for "none". Parsers with a no-call grammar (Inkling) take the
++        structural-tag path above instead; formats whose opener is ordinary text keep upstream's drop.
++        """
++        if not (_TOOL_CHOICE_NONE_KEEPS_TOOLS and self.tool_call_parser):
++            return None
++        detector_class = FunctionCallParser.ToolCallParserEnum.get(self.tool_call_parser)
++        if detector_class is None or issubclass(detector_class, ResponseTemplateToolDetector):
++            return None
++        if self.tool_call_parser not in self._tool_call_opener_cache:
++            detector = FunctionCallParser(
++                [], self.tool_call_parser, tokenizer=self.tokenizer_manager.tokenizer
++            ).detector
++            self._tool_call_opener_cache[self.tool_call_parser] = _tool_call_opener_ids(
++                detector, self.tokenizer_manager.tokenizer
++            )
++        opener_ids = self._tool_call_opener_cache[self.tool_call_parser]
++        if not opener_ids:
++            return None
++        bias = dict(request.logit_bias or {})
++        for token_id in opener_ids:
++            bias[str(token_id)] = _TOOL_CALL_OPENER_BIAS
++        request.logit_bias = bias
++        return [item.model_dump() for item in request.tools]
++
+     def _process_messages(
+         self,
+         request: ChatCompletionRequest,
+@@ -1865,6 +1931,8 @@
+             if none_tag is not None and request.tools:
+                 tools = [item.model_dump() for item in request.tools]
+                 tool_call_constraint = ("structural_tag", none_tag)
++            elif request.tools:
++                tools = self._tools_kept_under_tool_choice_none(request)
+         if effective_tools and request.tool_choice != "none":
+             request.skip_special_tokens = False
+             if not isinstance(request.tool_choice, str):
+diff --git a/test/registered/unit/entrypoints/openai/test_serving_chat.py b/test/registered/unit/entrypoints/openai/test_serving_chat.py
+--- a/test/registered/unit/entrypoints/openai/test_serving_chat.py
++++ b/test/registered/unit/entrypoints/openai/test_serving_chat.py
+@@ -488,6 +488,41 @@
+                     self.assertEqual(sorted(tag["exclude_tokens"]), [200049, 200057])
+                 self.assertFalse(self.chat._tool_call_parsing_active(request))
+ 
++    def test_tool_choice_none_keeps_tools_and_bans_an_added_call_opener(self):
++        """A tool_choice "none" request (an agent's handoff compaction) keeps its tools in the
++        prompt when the parser's call opener is one added token, which logit_bias rules out;
++        an opener that starts with ordinary text keeps upstream's drop."""
++        self.template_manager.chat_template_name = None
++        self.template_manager.jinja_template_content_format = "string"
++        self.tm.tokenizer.apply_chat_template.return_value = [1, 2, 3]
++        tools = [{"type": "function", "function": {"name": "lookup"}}]
++        user = [{"role": "user", "content": "Summarize."}]
++        opener_id = 151657
++        for added, keeps in (({opener_id: "<tool_call>"}, True), ({}, False)):
++            with self.subTest(added_opener=bool(added)):
++                self.chat._tool_call_opener_cache.clear()
++                self.chat.tool_call_parser = "qwen3_coder"
++                self.tm.tokenizer.added_tokens_decoder = added
++                self.tm.tokenizer.encode.return_value = [opener_id]
++                self.tm.tokenizer.decode.return_value = "<tool_call>"
++                request = ChatCompletionRequest(
++                    model="x",
++                    messages=user,
++                    tools=tools,
++                    tool_choice="none",
++                    logit_bias={"7": 1.5},
++                )
++                processed = self.chat._process_messages(request, is_multimodal=False)
++                kwargs = self.tm.tokenizer.apply_chat_template.call_args.kwargs
++                self.assertEqual(bool(kwargs.get("tools")), keeps)
++                self.assertIsNone(processed.tool_call_constraint)
++                bias = request.logit_bias or {}
++                self.assertEqual(bias.get("7"), 1.5)
++                self.assertEqual(str(opener_id) in bias, keeps)
++                if keeps:
++                    self.assertLess(bias[str(opener_id)], -1000)
++                self.assertFalse(self.chat._tool_call_parsing_active(request))
++
+     def test_m3_request_contract_rejects_what_the_template_cannot_honor(self):
+         """The M3 format check requires 400 for these; other models keep accepting them."""
+         weather = {"name": "get_weather", "arguments": "{}"}

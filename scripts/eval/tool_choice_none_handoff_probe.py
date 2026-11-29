@@ -31,9 +31,10 @@ tools = [{"type": "function", "function": {"name": nm, "description": f"The {nm}
 msgs.append({"role": "user", "content": open(hp).read()})
 res = {"markup": 0, "length": 0, "empty": 0, "structured": 0, "loop": 0}
 out = sys.argv[6] if len(sys.argv) > 6 else "/dev/null"
+effort = sys.argv[7] if len(sys.argv) > 7 else "high"  # qwen38 takes xhigh / medium / low
 def one(i):
     body = {"model": model, "messages": msgs, "tools": tools, "tool_choice": "none", "max_tokens": 32000,
-            "reasoning_effort": "high", "temperature": 0.7}
+            "reasoning_effort": effort, "temperature": 0.7}
     r = json.load(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
         json.dumps(body).encode(), {"Content-Type": "application/json"}), timeout=3600))
     return i, r
@@ -43,7 +44,8 @@ with ThreadPoolExecutor(n) as ex:
         ch = r["choices"][0]; c = ch["message"].get("content") or ""
         st = "## Goal" in c and "## Next Steps" in c
         loop = any(c.count(c[k:k + 60]) >= 5 for k in range(0, max(0, len(c) - 60), 200)) if len(c) > 600 else False
-        res["markup"] += "<|" in c; res["length"] += ch["finish_reason"] == "length"; res["empty"] += not c.strip()
+        res["markup"] += any(m in c for m in ("<|", "<tool_call>", "<function="))  # Inkling and Qwen call markup
+        res["length"] += ch["finish_reason"] == "length"; res["empty"] += not c.strip()
         res["structured"] += st; res["loop"] += loop
         print(i, ch["finish_reason"], r["usage"]["prompt_tokens"], r["usage"]["completion_tokens"],
               "structured" if st else "-", "loop" if loop else "", repr(c[:100]))

@@ -1087,6 +1087,12 @@ PYEOF
                 export SGLANG_USE_1STAGE_ALLREDUCE="${SGLANG_USE_1STAGE_ALLREDUCE:-1}"
             fi
             CUDA_GRAPH=""   # dispatch-bound looped MoE decode: graphs on
+            # DSpark speculative decoding (bring-up, off by default): INKLING_SPEC=1 drafts with the checkpoint's
+            # bundled mtp.safetensors (3 layers, block 8, features at layer visits 5 / 23 / 41 and the final norm);
+            # INKLING_DRAFT=<dir> points at another drafter of the same architecture (intuit/Inkling-2-Mini-dspark).
+            if [[ "${INKLING_SPEC:-0}" == "1" ]]; then
+                EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm DSPARK --speculative-draft-model-path ${INKLING_DRAFT:-$MODEL}"
+            fi
             REASONING="--reasoning-parser inkling"
             TOOL_CALL_PARSER="inkling2"
             ;;

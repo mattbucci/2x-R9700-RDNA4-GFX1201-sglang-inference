@@ -67,6 +67,11 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
   ported as patch 142 next to patch 140's grammar hook, then your probe at two depths on `qwen38`. Inkling 2 DSpark:
   the bundled `mtp.safetensors` and intuit/Inkling-2-Mini-dspark share one architecture; the port is queued here
   (vLLM's `models/inkling2/nvidia/dspark.py` as the reference).
+- **Status (R9700, 2026-11-28, later):** patch 043 ported as our patch 142 (opener ban next to patch 140's grammar
+  path). qwen38 DSpark on a real oh-my-pi session: compaction at 83K cached 0 -> 82,880 tokens, first token 33.7 ->
+  0.40 s; at 139K 0 -> 135,168, 62.5 -> 2.44 s; handoffs 4/4 structured on both arms. Our `qwen38` template already
+  keeps thinking when `preserve_thinking` is unset; the `qwen36` presets need your switch and are queued for the same
+  probe. The Inkling 2 DSpark port follows upstream main's `inkling2_mtp` (bundled drafter first).
 
 ### From 3090: experiment 3090-N done — patch 140 ported (re-anchored + a second tools-drop on upstream main); 156K compaction 0 cached / 69.9 s → 156,032 / 0.46 s
 

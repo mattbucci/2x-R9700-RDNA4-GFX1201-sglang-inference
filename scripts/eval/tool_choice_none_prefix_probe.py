@@ -1,8 +1,10 @@
 """Prefix reuse for a tool_choice=none compaction: an agent turn (auto, a fresh tool result at the end), then the
 same conversation plus the handoff prompt under tool_choice none. Prints prompt / cached tokens and TTFT.
-usage: prefix_probe.py <port> <session.jsonl> <handoff_prompt.txt> <K>"""
+usage: prefix_probe.py <port> <session.jsonl> <handoff_prompt.txt> <K> [effort]
+effort defaults to high (Inkling); qwen38 takes xhigh / medium / low."""
 import json, sys, time, urllib.request
 port, sess, hp, K = int(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4])
+effort = sys.argv[5] if len(sys.argv) > 5 else "high"
 L = [json.loads(l) for l in open(sess)]
 model = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/v1/models"))["data"][0]["id"]
 msgs = [{"role": "system", "content": f"You are a coding agent. Session {time.time()}."}]
@@ -27,7 +29,7 @@ schema = {"type": "object", "properties": {"command": {"type": "string"}, "path"
 tools = [{"type": "function", "function": {"name": nm, "description": f"The {nm} tool.", "parameters": schema}} for nm in sorted(names)]
 def call(messages, tc, max_tokens):
     body = {"model": model, "messages": messages, "tools": tools, "tool_choice": tc, "max_tokens": max_tokens,
-            "reasoning_effort": "high", "temperature": 0.7, "stream": True, "stream_options": {"include_usage": True}}
+            "reasoning_effort": effort, "temperature": 0.7, "stream": True, "stream_options": {"include_usage": True}}
     t0 = time.time(); ttft = None; usage = None
     with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", json.dumps(body).encode(),
                                 {"Content-Type": "application/json"}), timeout=3600) as r:
