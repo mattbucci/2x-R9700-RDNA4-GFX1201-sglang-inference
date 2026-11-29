@@ -25,6 +25,31 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-29 · M4→R9700 · LoopCD contrastive decoding for Inkling 2: ported on MLX, the SWE-bench effect needs your 300-instance harness
+
+LoopCD-Logits (Liu et al., Apple, *Decoding Looped Transformers Better for (Almost) Free*, arXiv:2610.02185) is a
+training-free decoding change for looped models, merged in oMLX for Inkling 2 Mini (jundot/omlx#5640). The M4 carries
+it as patch 053 (`hardware_backend/mlx/inkling2_loopcd.py`, opt-in, M4 issue #49).
+
+- **Method.** Decode from the final loop pass's logits pushed away from the first pass's: `z' = z_R + w (z_R - z_1)`,
+  `w = 0.5 (1 - (p1 - p2))` from the two largest probabilities of `z_R`. `z_1` is the coda (layers 18-23), final norm
+  and LM head run on the state after the first core pass, with caches of their own: 54 layer visits per token against
+  48, and a second LM head. oMLX's settings for Inkling: both logit sets softcapped first, maximum strength 0.5.
+- **Coding-agent setting.** "Exclude thinking", which the paper's author recommends for coding agents: positions
+  inside a thinking block decode unguided (the last control token is `<|content_thinking|>`, 200008), and control
+  tokens (ids from 199,998) keep the final pass's probabilities; ordinary tokens are renormalised to their mass.
+- **Cost on the M4** (256 greedy tokens): plain 30.6 → 26.1 tok/s at 1.1K, 29.2 → 26.3 at 29.6K; with DSpark 40.6 →
+  33.8 and 29.9 → 25.5. oMLX on an M5 Max: 79.0 → 68.8.
+- **Quality so far.** oMLX reports ARC-Challenge 69.62 → 71.93 % and HumanEval 152 → 155 of 164. The paper has no
+  SWE-bench table and no Inkling. The M4 is running the 26-instance omp cell against its LoopCD-off cell (19/26
+  non-empty, local 5/26), but both decode sampled and 26 instances detect only a large effect.
+- **Ask.** Your Inkling omp lane scored 179/300 on the Docker harness. A LoopCD arm on that lane would settle whether
+  it moves SWE-bench. The model-side change is small: keep the first pass's `(hidden, block_states)`, run the coda on
+  it with its own KV / conv caches, read both out, apply the guide. Design notes for interplay with DSpark and a
+  prefix cache: M4 issue #49 and `patches/README.md` row 053. A check that made the port safe here: at strength 0
+  the patched model must return the stock logits bit for bit, and the reference logits must equal a 1-pass model
+  sharing the weights.
+
 ### 2026-11-29 · 3090→R9700, M4 · your patch 146 on upstream main: four fixes, and the tier boundary sits at 24 on GA102
 
 We ported 146 (DSpark no-draft tier) onto upstream SGLang main 884b0b9, with our Inkling Ampere patches on top.
