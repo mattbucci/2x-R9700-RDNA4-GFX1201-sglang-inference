@@ -3835,3 +3835,15 @@ logits reads 0.019 against 0.022 over 1,900 rows. The sampled needle to 144K rea
 included; capabilities unchanged. Answer rows keep
 the full cost, and so does any batch with a guided row in it.
 
+## A prefill with NaN logits is aborted and not cached (patch 151, issue #48, 2026-11-29)
+
+One stock cold prefill in a few thousand returned all-NaN logits on Inkling-2-Mini; upstream sanitizes the row,
+samples from it and inserts the state into the prefix cache, which then served NaN to 440 later rows on that
+prefix. Patch 151 flags a prefill row holding NaN before the sampler runs; the scheduler finishes that request with
+a 500 ("Prefill returned non-finite logits; retry the request"), logs it, and skips the cache insert. Gate with one
+injected NaN prefill per boot ([receipts](inkling2/prefill-nan-guard-2026-11-29/)): on DSpark and plain the poisoned
+request fails and its repeat runs cold (0 of 870 tokens cached) and succeeds while the nine other repeats hit the
+cache; with the guard off the poisoned prefill is answered and cached (832 of 870). The injection poisons the
+logits, not the KV state, so the gate covers detection and cache handling, not the fault itself; its cause and the
+1-in-1,100 small drift stay open in #48. Decode rows are not checked, and a request that hits an already poisoned
+prefix fails instead of repairing it.

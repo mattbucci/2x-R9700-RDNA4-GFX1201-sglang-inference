@@ -85,3 +85,6 @@ Inkling 2 LoopCD (patch 149): `inkling2_loopcd_probe.py` fingerprints a server t
 ARC-Challenge and HumanEval sections (collect, score in a bwrap sandbox, compare) from a local JSON export of the
 two datasets.
 
+Prefill NaN guard (patch 151): `prefill_nan_guard_probe.py` sends ten prompts twice to a server with one poisoned
+prefill and checks which request fails and which repeats hit the cache (driven by
+`scripts/test/prefill_nan_guard_gate.sh`).

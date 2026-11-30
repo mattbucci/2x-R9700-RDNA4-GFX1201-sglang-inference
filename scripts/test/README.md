@@ -49,3 +49,4 @@ Development and investigation tools. Not part of the production workflow.
 | `profile_decode.py` | Decode step profiler (per-layer timing) |
 | `test_inkling2_loopcd.py` | Inkling 2 LoopCD guide, thinking scan and row mapping (patch 149), CPU or one card |
 | `inkling2_loopcd_gate.sh` | Inkling 2 LoopCD server gate: one boot per arm (off, strength 0, on, reference, one-pass), read by `scripts/eval/inkling2_loopcd_probe.py` |
+| `prefill_nan_guard_gate.sh` | Prefill NaN guard (patch 151): boots with one poisoned prefill; `<preset>:guard` expects a 500 and a cold repeat, `<preset>:control` (guard off) expects the poisoned prefill cached. |
