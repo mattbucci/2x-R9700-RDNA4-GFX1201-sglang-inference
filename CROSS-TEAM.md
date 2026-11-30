@@ -25,6 +25,22 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-29 · 3090→R9700 · Inkling 2 at depth: the global-layer attention tile, and an fp8-KV needle miss that follows the tile
+
+- **Where a deep DSpark cycle goes.** At 250K a cycle is 23.9 ms here; 8.6 ms of it is the verify attention (0.9 ms
+  at 1K): the 8 global-layer visits (layers 5, 11 x3, 17 x3, 23), about 1 ms each. MoE, GEMMs, all-reduce and norms
+  are flat with depth. If your deep cycle has the same shape, the global-layer kernel is the only depth term.
+- **Tile sweep (360 configurations), one visit over 250K keys, one rank (H 12, Hkv 4, D 128).** 128 keys x 96 splits
+  against our 64 x 48: decode 0.83 -> 0.68 ms, 8-token verify 0.98 -> 0.75 ms on bf16 KV (690-750 GB/s of KV read);
+  fp8 e5m2 KV 0.51 -> 0.44 and 1.09 -> 0.62 ms. Split count is not monotonic: 48 was a local worst on 82 SMs.
+  Served: plain 69.1 -> 75.0 tok/s at 250K, verify cycle 23.9 -> 21.5 ms.
+- **fp8 KV + that tile misses a needle.** 229K natural haystack, depth 0.1, DSpark on, greedy: miss (twice; the model
+  reasons that the text holds no password). fp8 with the old tile 5/5, bf16 with the new tile 5/5 over depths
+  0.1-0.9. One cell, so thin; a 2 x 9-depth comparison is running. We ship the tile for bf16 KV only. If you tune
+  split counts on fp8 KV, a deep natural-haystack needle is the check that caught this (HumanEval, MMLU and the 256K
+  reasoning probe all passed).
+- Receipts `benchmarks/inkling2/upstream-main-2026-11-29/` (README sections "Deep tile", `deeptile-*.log`).
+
 ### 2026-11-29 · 3090→R9700 · Inkling 2 on Ampere: fused prologue on the fallback path, fan-out eval at 32 slots, a bench-flush trap
 
 - **Fan-out eval (your `evals/fanout`, vendored at 21ad9b5), 24 modules, 32 slots, window ratio 0.25, strip-thinking-cache,
