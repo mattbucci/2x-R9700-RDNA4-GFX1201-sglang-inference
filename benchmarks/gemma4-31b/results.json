@@ -2,50 +2,50 @@
   "model": "Gemma 4 31B AWQ (Dense)",
   "engine": "SGLang",
   "hardware": "2x R9700 TP=2",
-  "note": "fleet rebench, streaming-TPOT 3-run median, current tree",
+  "note": "streaming-TPOT 3-run median, CUDA graphs on (preset default), v0.5.23 + 119 patches",
   "context_sweep": [
     {
       "context": 128,
       "input_len": 25,
-      "tpot_ms": 34.0,
-      "tok_per_sec": 29.411,
       "actual_input_tokens": 25,
-      "ttft_ms": null
+      "tpot_ms": 27.02,
+      "tok_per_sec": 37.004,
+      "ttft_ms": 43.9
     },
     {
       "context": 8192,
       "input_len": 7366,
-      "tpot_ms": 34.06,
-      "tok_per_sec": 29.358,
       "actual_input_tokens": 7366,
-      "ttft_ms": null
+      "tpot_ms": 28.44,
+      "tok_per_sec": 35.157,
+      "ttft_ms": 164.4
     },
     {
       "context": 32768,
       "input_len": 29387,
-      "tpot_ms": 34.18,
-      "tok_per_sec": 29.257,
       "actual_input_tokens": 29387,
-      "ttft_ms": null
+      "tpot_ms": 29.23,
+      "tok_per_sec": 34.216,
+      "ttft_ms": 355.9
     },
     {
       "context": 122880,
       "input_len": 110131,
-      "tpot_ms": 34.55,
-      "tok_per_sec": 28.945,
       "actual_input_tokens": 110131,
-      "ttft_ms": null
+      "tpot_ms": 32.14,
+      "tok_per_sec": 31.118,
+      "ttft_ms": 1039.7
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 22.91,
-      "tpot_ms": 43.64,
+      "throughput": 37.004,
+      "tpot_ms": 27.02,
       "ttft_ms": 0
     }
   ],
-  "method": "streaming-TPOT median (decode_ab, 3-run)",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 3-run)",
   "timestamp": "v0.5.15+patches",
   "output_tokens": 80
 }

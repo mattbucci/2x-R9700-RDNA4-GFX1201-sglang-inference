@@ -3872,3 +3872,16 @@ negative twice. A cast kept on the forward metadata survives into graph capture 
 whole graph-mode table (`max_num_tokens x max_context_len`): the cycle went 24.9 to 38.7 ms at 27 tokens and 42.3 to
 52.3 ms at 237K. Reverted. The ceiling of a correct version (int32 table at the source) is about 4 % of a cycle at
 237K and 2 % at 70K.
+
+## Gemma 4 31B: CUDA graphs are worth 17 to 34 %; the assistant draft is not worth serving yet (issue #50, 2026-11-30)
+
+The `gemma4-31b` preset ran eager on the rule that graphs do not help compute-bound dense decode. Measured, they do:
+canonical sweep at 25 / 7.4K / 29K / 110K tokens, eager 27.7 / 27.1 / 27.1 / 26.5 tok/s against 37.0 / 35.2 / 34.2 /
+31.1 with graphs ([receipts](gemma4-31b/assistant-draft-2026-11-30/)); needle 9/9 to 103K, a 2,562-token generation
+clean, capabilities unchanged. Graphs are now the preset default. The FP8 build of the same model gains too (15.2 to
+about 19.5 tok/s plain) and passes 5/5 capabilities including vision and video, where the AWQ checkpoint is text only.
+Upstream's frozen-KV assistant draft (`--speculative-algorithm NEXTN` with `gemma-4-31B-it-assistant`, draft
+unquantized) boots unpatched and accepts 2.5 to 3.9 of 4 drafted tokens, but one cycle costs 3.4 plain steps on FP8
+and 6.5 on AWQ: FP8 with graphs 21.3 to 22.1 tok/s against 17.4 to 19.9 plain, AWQ 10.4 to 13.8 against 27 eager
+plain. Not adopted. The AWQ loss is the 4-row verify (no fast AWQ path above one row); the FP8 cycle is draft-step
+bound. Rows use EOS-terminated 51 to 256 token continuations, so draft rows are continuation-bound.

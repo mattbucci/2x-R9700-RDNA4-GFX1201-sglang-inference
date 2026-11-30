@@ -320,7 +320,8 @@ PYEOF
             # torch_native attention required — Triton attention crashes at ~400
             # tokens. Triton GEMV handles M=1 decode at 15 tok/s with FP32 dequant.
             MODEL="${MODEL:-$MODELS_DIR/gemma-4-31B-AWQ}"
-            QUANT="awq"
+            # G4_31B_QUANT= (empty) lets a compressed-tensors FP8 build (MODEL=.../gemma-4-31b-it-FP8) auto-detect.
+            QUANT="${G4_31B_QUANT-awq}"
             DTYPE="bfloat16"
             # TRITON default (same Gemma4 SWA path as gemma4-26b via patch 001). The
             # old "~105K @mem0.92, weight-bound" reading was WRONG — it was SWA-pool-
@@ -341,6 +342,9 @@ PYEOF
             # + 3090's validated value; frees KV beside the dense-31B weights.
             EXTRA_ARGS="${EXTRA_ARGS:-} --swa-full-tokens-ratio 0.0625"
             WARMUP="--skip-server-warmup"; WATCHDOG=1800
+            # CUDA graphs on (issue #50): dense AWQ decode 27.0 -> 33-35 tok/s at 1K-29K, needle 9/9 to 103K, a
+            # 2,560-token generation clean. CUDA_GRAPH_ENABLE=0 does not turn them off; use EXTRA_ARGS.
+            CUDA_GRAPH=""
             OVERLAP=""
             ;;
         gemma4-12b)
