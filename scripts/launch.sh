@@ -1120,6 +1120,9 @@ PYEOF
             # tokens at 32 slots. ARC-Challenge and HumanEval did not move. Strength and thinking rows:
             # SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH (0.5), SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1.
             export SGLANG_RDNA4_INKLING_LOOPCD="${INKLING_LOOPCD:-${SGLANG_RDNA4_INKLING_LOOPCD:-0}}"
+            # Patch 150, with it: INKLING_LOOPCD_LAZY=1 puts the reference visits of thinking blocks off until a
+            # guided row needs them (1 to 4 requests): thinking rows 0.96x of stock instead of 0.86x.
+            export SGLANG_RDNA4_INKLING_LOOPCD_LAZY="${INKLING_LOOPCD_LAZY:-${SGLANG_RDNA4_INKLING_LOOPCD_LAZY:-0}}"
             REASONING="--reasoning-parser inkling"
             TOOL_CALL_PARSER="inkling2"
             ;;

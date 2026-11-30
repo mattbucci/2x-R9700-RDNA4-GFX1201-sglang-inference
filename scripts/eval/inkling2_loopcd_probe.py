@@ -12,6 +12,10 @@
   decode ON OFF        the guided server's decode and verify rows between its own prefill rows and the stock
                        server's rows at the same positions (OFF collected with --replay ON)
 
+streams --set think generates from the first messages at high effort instead: a thinking block, then guided rows.
+With lazy mode (SGLANG_RDNA4_INKLING_LOOPCD_LAZY=1) those guided rows read reference caches that a catch-up
+forward wrote when the block closed, so the decode mode on such streams is the gate of the catch-up.
+
 A fingerprint is the top-K next-token logprobs after a prefix (max_new_tokens 1: the sampled row of a prefill).
 The documents are conversations with thinking blocks, answers, tool calls and tool results; every prefix of each is
 requested in ascending order, so each request extends a cached prefix by rows that mostly hold no control token,
@@ -418,22 +422,31 @@ def streams(a):
     out = {"label": a.label, "top": TOP, "generations": []}
     prompts = []
     for name, (tools, messages) in DOCS.items():
+        if a.set == "think":
+            # the first message at high effort: a thinking block, then the answer or a tool call
+            text = tok.apply_chat_template(messages[:1], tools=tools, tokenize=False, reasoning_effort="high")
+            prompts.append((f"{name}/high", tok(text, add_special_tokens=False)["input_ids"]))
+            continue
         ids = encode(messages, tools)
         prompts += [(f"{name}@{cut}", ids[:cut]) for cut in text_cuts(ids, len(encode(messages[:1], tools)), a.cuts)]
+    runs = (("single", True), ("batch", True), ("batch-plain", False)) if a.set == "text" else (("single", True), ("batch", True))
+    wave = len(prompts) if a.set == "text" else a.wave
 
     def stream(run, name, ids, logprobs, sink):
         sink[name] = {"run": run, "prompt": name, "prompt_ids": ids, **generate(base, ids, a.new_tokens, logprobs)}
 
-    for run, logprobs in (("single", True), ("batch", True), ("batch-plain", False)):
+    for run, logprobs in runs:
         post(base, "/flush_cache")
         sink = {}
         if run == "single":
             for name, ids in prompts:
                 stream(run, name, ids, logprobs, sink)
         else:
-            threads = [threading.Thread(target=stream, args=(run, name, ids, logprobs, sink)) for name, ids in prompts]
-            [t.start() for t in threads]
-            [t.join() for t in threads]
+            for at in range(0, len(prompts), wave):
+                threads = [threading.Thread(target=stream, args=(run, name, ids, logprobs, sink))
+                           for name, ids in prompts[at:at + wave]]
+                [t.start() for t in threads]
+                [t.join() for t in threads]
         out["generations"] += [sink[name] for name, _ in prompts]
         print(f"{run}: {len(sink)} streams", file=sys.stderr, flush=True)
     for g in out["generations"]:
@@ -475,6 +488,8 @@ def decode(a):
     mean = lambda v: round(statistics.fmean(v), 5) if v else None
     ok = True
     for run in RUNS:
+        if not any(h["run"] == run for h in on["generations"]):
+            continue
         s = {"streams": 0, "thinking_rows": 0, "text_rows": 0, "best_token_changed": 0, "wrote_guided_best": 0,
              "wrote_stock_best": 0}
         c = {"rows_at_shared_positions": 0, "best_token_changed": 0, "wrote_guided_best": 0, "wrote_stock_best": 0}
@@ -549,9 +564,9 @@ def decode(a):
             ok &= s["wrote_guided_best"] >= 0.8 * s["best_token_changed"]
         if c["best_token_changed"] >= 10:
             ok &= c["wrote_stock_best"] >= 0.8 * c["best_token_changed"]
-        if "guide_visible_rows" in s:
+        if s.get("guide_visible_rows", {}).get("rows", 0) >= 10:
             ok &= 0.9 <= s["guide_visible_rows"]["guide_fraction"] <= 1.1
-        if "guide_visible_rows" in c:
+        if c.get("guide_visible_rows", {}).get("rows", 0) >= 10:
             ok &= abs(c["guide_visible_rows"]["guide_fraction"]) <= 0.1
     out["verdict"] = "ok" if ok else "fail"
     return out
@@ -575,6 +590,9 @@ def main():
     c.add_argument("--cuts", type=int, default=5, help="continuation prompts per document")
     c.add_argument("--new-tokens", type=int, default=48)
     c.add_argument("--replay", help="streams receipt of another server: prefill rows at its generated positions")
+    c.add_argument("--set", choices=("text", "think"), default="text",
+                   help="think: first messages at high effort, a thinking block and what follows it (lazy mode)")
+    c.add_argument("--wave", type=int, default=3, help="think: concurrent streams of the batch run")
     c.add_argument("--out", required=True)
     for name, n in (("identity", 2), ("formula", 3), ("selfcheck", 1), ("decode", 2)):
         p = sub.add_parser(name)

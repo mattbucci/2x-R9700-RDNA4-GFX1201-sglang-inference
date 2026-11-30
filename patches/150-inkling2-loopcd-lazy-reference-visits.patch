@@ -1,0 +1,540 @@
+diff --git a/python/sglang/srt/layers/attention/linear/inkling_sconv_backend.py b/python/sglang/srt/layers/attention/linear/inkling_sconv_backend.py
+index 4ecdaf0..6189e9e 100644
+--- a/python/sglang/srt/layers/attention/linear/inkling_sconv_backend.py
++++ b/python/sglang/srt/layers/attention/linear/inkling_sconv_backend.py
+@@ -38,6 +38,7 @@ from __future__ import annotations
+ 
+ from typing import TYPE_CHECKING, Optional
+ 
++import dataclasses
+ import msgspec
+ import torch
+ 
+@@ -554,8 +555,10 @@ class InklingShortConvAttnBackend(ShortConvAttnBackend):
+         last_correct_step_indices: torch.Tensor,
+         mamba_track_indices: Optional[torch.Tensor],
+         mamba_steps_to_track: Optional[torch.Tensor],
++        layer_limit: Optional[int] = None,
+     ) -> None:
+-        """Commit the TARGET_VERIFY conv windows at each request's last accepted step."""
++        """Commit the TARGET_VERIFY conv windows at each request's last accepted step
++        (``layer_limit``: of the pool layers below it only)."""
+         pool = self.req_to_token_pool
+         bs = req_pool_indices.shape[0]
+         if self._slot_gather_recordable:
+@@ -570,8 +573,15 @@ class InklingShortConvAttnBackend(ShortConvAttnBackend):
+             )
+         if mamba_track_indices is not None:
+             mamba_track_indices = self._translate_mamba_indices(mamba_track_indices)
++        caches = pool.get_speculative_mamba2_params_all_layers()
++        if layer_limit is not None:
++            caches = dataclasses.replace(
++                caches,
++                conv=[c[:layer_limit] for c in caches.conv],
++                intermediate_conv_window=[w[:layer_limit] for w in caches.intermediate_conv_window],
++            )
+         scatter_mamba_states_after_mtp_verify(
+-            pool.get_speculative_mamba2_params_all_layers(),
++            caches,
+             slot_ids,
+             last_correct_step_indices,
+             mamba_track_indices,
+@@ -670,7 +680,9 @@ class InklingShortConvHybridAttnBackend(ShortConvHybridAttnBackend):
+     ):
+         """Overrides the generic mamba scatter, which sources slot ids from
+         ``forward_metadata`` -- stale once the forward context has exited."""
+-        del model
++        # [RDNA4] Inkling 2 lazy LoopCD: a verify that skipped the reference visits left their
++        # conv windows stale; the model names the first pool layer to leave alone.
++        layer_limit = getattr(model, "conv_commit_layer_limit", None)
+         assert req_pool_indices is not None, (
+             "Inkling's conv-state commit needs req_pool_indices; the caller must "
+             "pass the verify batch's request slots."
+@@ -680,6 +692,7 @@ class InklingShortConvHybridAttnBackend(ShortConvHybridAttnBackend):
+             last_correct_step_indices=last_correct_step_indices,
+             mamba_track_indices=mamba_track_indices,
+             mamba_steps_to_track=mamba_steps_to_track,
++            layer_limit=layer_limit,
+         )
+ 
+     def init_forward_metadata(self, forward_batch: ForwardBatch):
+diff --git a/python/sglang/srt/managers/schedule_batch.py b/python/sglang/srt/managers/schedule_batch.py
+index f913abe..be63ecd 100644
+--- a/python/sglang/srt/managers/schedule_batch.py
++++ b/python/sglang/srt/managers/schedule_batch.py
+@@ -103,6 +103,7 @@ from sglang.srt.managers.kv_hints import KvHintsEnvelope
+ from sglang.srt.managers.scheduler_components.new_token_ratio_tracker import (
+     NewTokenRatioTracker,
+ )
++from sglang.srt.mem_cache import swa_evict_hold
+ from sglang.srt.mem_cache.allocation import alloc_for_decode, alloc_for_extend
+ from sglang.srt.mem_cache.allocation_sizing import get_alloc_reserve_per_decode
+ from sglang.srt.mem_cache.allocator import BaseTokenToKVPoolAllocator
+@@ -4090,9 +4091,12 @@ class ScheduleBatch(ScheduleBatchDisaggregationDecodeMixin):
+                     ):
+                         # The scheduler already gated the primary window,
+                         # including backends that use a forward-based cadence.
++                        # [RDNA4] swa_evict_hold: the request still reads the window
++                        # behind an earlier position.
++                        hold = swa_evict_hold.HOLD.get(req.kv.req_pool_idx)
+                         self._evict_swa(
+                             req,
+-                            req.seqlen - 1,
++                            req.seqlen - 1 if hold is None else min(req.seqlen - 1, hold),
+                             eviction_interval=(
+                                 eviction_interval if has_auxiliary_swa else 1
+                             ),
+@@ -4100,7 +4104,11 @@ class ScheduleBatch(ScheduleBatchDisaggregationDecodeMixin):
+ 
+                     # Past the retain window the request no longer reads its prefill's
+                     # SWA; release that part of the tree lock so SWA LRU can reclaim it.
+-                    if release_leaf_lock and req.decode_batch_idx >= retain_window:
++                    if (
++                        release_leaf_lock
++                        and req.decode_batch_idx >= retain_window
++                        and req.kv.req_pool_idx not in swa_evict_hold.HOLD
++                    ):
+                         self.tree_cache.release_swa_prefix_lock(req)
+                 elif (
+                     self.forward_mode.is_extend()
+diff --git a/python/sglang/srt/managers/tp_worker.py b/python/sglang/srt/managers/tp_worker.py
+index 5058c3f..11d0af7 100644
+--- a/python/sglang/srt/managers/tp_worker.py
++++ b/python/sglang/srt/managers/tp_worker.py
+@@ -391,6 +391,14 @@ class TpModelWorker(BaseTpWorker):
+         self.enable_spec = get_spec().speculative_algorithm is not None
+         self.hicache_layer_transfer_counter = None
+ 
++
++    def prepare_for_kv_cache_release(self, req):
++        """[RDNA4] Before a request's KV goes to the prefix cache or back to the pool: a model
++        that put work off for it (Inkling 2 lazy LoopCD) finishes or drops that work."""
++        hook = getattr(self.model_runner.model, "prepare_for_kv_cache_release", None)
++        if hook is not None:
++            hook(req)
++
+     def alloc_memory_pool(
+         self,
+         memory_pool_config: Optional[MemoryPoolConfig] = None,
+diff --git a/python/sglang/srt/mem_cache/swa_evict_hold.py b/python/sglang/srt/mem_cache/swa_evict_hold.py
+new file mode 100644
+index 0000000..14045e8
+--- /dev/null
++++ b/python/sglang/srt/mem_cache/swa_evict_hold.py
+@@ -0,0 +1,11 @@
++"""[RDNA4] Per-request hold on sliding-window KV eviction.
++
++A request that still has to read the window behind an earlier position (Inkling 2 lazy
++LoopCD: the reference visits of a thinking block run when the block closes) registers that
++position under its request slot; ScheduleBatch.maybe_evict_swa evicts as if the request
++had not advanced past it. The scheduler and the model worker of a rank share a process,
++so a plain dict is the whole mechanism.
++"""
++
++# request slot (req_pool_idx) -> position whose window must stay readable
++HOLD: dict[int, int] = {}
+diff --git a/python/sglang/srt/model_executor/model_runner.py b/python/sglang/srt/model_executor/model_runner.py
+index 5abf2b7..beea67c 100644
+--- a/python/sglang/srt/model_executor/model_runner.py
++++ b/python/sglang/srt/model_executor/model_runner.py
+@@ -1210,6 +1210,11 @@ class ModelRunner:
+         self.eager_runner = capture.eager_runner
+         self.prefill_cuda_graph_runner = capture.prefill.runner
+         self.decode_cuda_graph_runner = capture.decode.runner
++        # [RDNA4] A model that serves some steps through a graph set of its own (Inkling 2 lazy
++        # LoopCD) builds it against the finished runner.
++        bind = getattr(self.model, "bind_model_runner", None)
++        if bind is not None:
++            bind(self)
+         # Reuse startup decode graphs on a subsequent PD role switch.
+         self.decode_cuda_graph_captured = self.decode_cuda_graph_runner is not None
+         self.decode_cuda_graph_capture_bs = list(
+diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
+index 05db3f2..2237b25 100644
+--- a/python/sglang/srt/models/inkling2.py
++++ b/python/sglang/srt/models/inkling2.py
+@@ -58,8 +58,14 @@ from sglang.srt.layers.vocab_parallel_embedding import (
+ )
+ from sglang.srt.managers.mm_utils import general_mm_embed_routine, pad_mm_tokens
+ from sglang.srt.managers.schedule_batch import MultimodalDataItem, MultimodalInputs
+-from sglang.srt.model_executor.forward_batch_info import ForwardBatch
+-from sglang.srt.model_executor.forward_context import get_req_to_token_pool, get_token_to_kv_pool
++from sglang.srt.mem_cache import swa_evict_hold
++from sglang.srt.model_executor.forward_batch_info import ForwardBatch, ForwardMode
++from sglang.srt.model_executor.forward_context import (
++    ForwardContext,
++    forward_context,
++    get_req_to_token_pool,
++    get_token_to_kv_pool,
++)
+ from sglang.srt.model_loader.weight_utils import default_weight_loader
+ from sglang.srt.models.inkling_common import inkling2_loopcd
+ from sglang.srt.models.inkling_common.inkling2_sconv import ShortConvolution
+@@ -84,6 +90,12 @@ _E2M1 = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, -0.0, -0.5, -1.0, -1.5, -2.0, -
+ _loopcd_skip_logged = False
+ 
+ 
++def get_exec_mamba_track_interval() -> int:
++    from sglang.srt.runtime_context import get_exec
++
++    return max(1, get_exec().mamba.mamba_track_interval)
++
++
+ def _softcap(x: torch.Tensor, cap: float) -> torch.Tensor:
+     return torch.tanh(x / cap) * cap
+ 
+@@ -720,6 +732,18 @@ class Inkling2LLM(nn.Module):
+         self.layers_to_capture: list = []
+         # LoopCD: the first loop pass's readout of the newest forward (inkling2_loopcd).
+         self.loopcd_reference = None
++        # Lazy LoopCD: the stash of first-pass states (set once the server's graphs exist).
++        self.loopcd_stash = None
++
++    def reference_visits(self, ref, ref_blocks, positions, forward_batch: ForwardBatch, readout: bool = True):
++        """The coda on the first loop pass's state, through the reference KV and conv caches."""
++        end = self.config.loop_config["core_end"]
++        for layer in self.layers[end:]:
++            new = layer(ref, ref_blocks, positions, forward_batch, pass_idx=1)
++            if layer.is_block_boundary:
++                ref_blocks = [*ref_blocks, ref]
++            ref = new
++        return self.norm(self.output_query(ref_blocks, ref)[:, 0]) if readout else None
+ 
+     def get_input_embeddings(self):
+         if not hasattr(self, "_normed_embed"):
+@@ -790,16 +814,15 @@ class Inkling2LLM(nn.Module):
+         hidden = self.output_query(blocks, hidden)[:, 0]
+         hidden = self.norm(hidden)
+         self._dump("final", hidden, forward_batch)
+-        if first_pass is not None:
++        if first_pass is not None and inkling2_loopcd.SKIP:
++            # Lazy LoopCD, a step of thinking rows: keep the first pass's state, run no reference visit.
++            ref, ref_blocks = first_pass
++            slots, _, _ = inkling2_loopcd.request_rows(ref.shape[0], forward_batch.req_pool_indices)
++            self.loopcd_stash.write(slots, positions, torch.stack([*ref_blocks, ref], dim=1))
++        elif first_pass is not None:
+             # LoopCD reference visits: the coda and the readout once more, on the first pass's state and on
+             # cache layers of their own, outside the visit count of the DSpark captures.
+-            ref, ref_blocks = first_pass
+-            for layer in self.layers[end:]:
+-                new = layer(ref, ref_blocks, positions, forward_batch, pass_idx=1)
+-                if layer.is_block_boundary:
+-                    ref_blocks = [*ref_blocks, ref]
+-                ref = new
+-            self.loopcd_reference = self.norm(self.output_query(ref_blocks, ref)[:, 0])
++            self.loopcd_reference = self.reference_visits(*first_pass, positions, forward_batch)
+             self._dump("loopcd_reference", self.loopcd_reference, forward_batch)
+         if _DUMP_TOKENS == 0 or hidden.shape[0] == _DUMP_TOKENS:
+             self._dumped = True
+@@ -829,6 +852,10 @@ class Inkling2ForConditionalGeneration(nn.Module):
+         self.text_config.enable_lm_head_output_fp32 = quant.unembed_output_dtype == torch.float32
+         self.llm = Inkling2LLM(self.text_config, quant, prefix=add_prefix("llm", prefix))
+         self._loopcd_thinking = None
++        # Lazy LoopCD (bind_model_runner): the runner, its graph set and the set that skips the visits.
++        self._lazy = None
++        # Read by the conv-state commit of a DSpark verify: the first pool layer it leaves alone.
++        self.conv_commit_layer_limit = None
+         if self.text_config.loopcd:
+             logger.info(
+                 "Inkling 2 LoopCD active: strength %s, %s, %d reference visits (layers %d..%d)%s",
+@@ -929,6 +956,174 @@ class Inkling2ForConditionalGeneration(nn.Module):
+             self._loopcd(out, reference, input_ids, positions, forward_batch)
+         return out
+ 
++    def _thinking_state(self, tokens: int, device):
++        if self._loopcd_thinking is None:
++            # Before the first graph capture: every capture is preceded by an eager forward.
++            assert not torch.cuda.is_current_stream_capturing()
++            self._loopcd_thinking = inkling2_loopcd.ThinkingState(tokens + 1, device)
++        return self._loopcd_thinking
++
++    # -- lazy LoopCD (inkling2_loopcd) -----------------------------------------
++
++    def bind_model_runner(self, runner) -> None:
++        """Called once the runner's decode graphs exist: capture the graph set that skips the
++        reference visits and allocate the stash."""
++        cfg = self.text_config
++        if not (cfg.loopcd and inkling2_loopcd.LAZY) or self._lazy is not None:
++            return
++        if inkling2_loopcd.GUIDE_THINKING:
++            raise ValueError("SGLANG_RDNA4_INKLING_LOOPCD_LAZY needs thinking blocks excluded from the guide")
++        base = runner.decode_cuda_graph_runner
++        if base is None:
++            logger.warning("Inkling 2 lazy LoopCD inactive: the server runs no decode graphs")
++            return
++        from sglang.srt.model_executor.runner import DecodeCudaGraphRunner
++        from sglang.srt.runtime_context import get_exec
++
++        sizes = [b for b in base.capture_bs if b <= inkling2_loopcd.LAZY_MAX_REQUESTS]
++        if not sizes:
++            logger.warning("Inkling 2 lazy LoopCD inactive: no decode graph of %d requests or fewer", inkling2_loopcd.LAZY_MAX_REQUESTS)
++            return
++        device = next(self.llm.parameters()).device
++        self.llm.loopcd_stash = inkling2_loopcd.LazyStash(
++            runner.req_to_token_pool.req_to_token.shape[0], cfg.loop_config["core_start"] // cfg.n_layers_per_attn_res_block + 3,
++            cfg.hidden_size, device, lanes=2 * inkling2_loopcd.LAZY_MAX_REQUESTS, capacity=inkling2_loopcd.LAZY_MAX_PENDING,
++        )
++        decode_phase = get_exec().graph.cuda_graph_config.decode
++        saved_bs, saved_workspace = decode_phase.bs, runner.init_new_workspace
++        decode_phase.bs = sizes
++        inkling2_loopcd.SKIP = True
++        try:
++            try:
++                attn_backend = runner._get_attention_backend(init_new_workspace=True)
++            finally:
++                runner.init_new_workspace = saved_workspace
++            twin = DecodeCudaGraphRunner(runner, attn_backend=attn_backend)
++        finally:
++            inkling2_loopcd.SKIP = False
++            decode_phase.bs = saved_bs
++        self._lazy = {"runner": runner, "base": (runner.attn_backend, base), "twin": (attn_backend, twin)}
++        logger.info(
++            "Inkling 2 lazy LoopCD active: steps of thinking rows skip the reference visits at %s requests "
++            "(up to %d positions per request, stash %.0f MB)",
++            sizes, inkling2_loopcd.LAZY_MAX_PENDING, self.llm.loopcd_stash.rows.numel() * 2 / 2**20,
++        )
++
++    def prepare_for_forward(self, forward_batch: ForwardBatch) -> None:
++        """Before a forward is planned: pick the graph set of this step, after catching the
++        reference caches up for the requests of a step that needs them."""
++        lazy = self._lazy
++        if lazy is None:
++            return
++        runner, stash = lazy["runner"], self.llm.loopcd_stash
++        if runner.decode_cuda_graph_runner is lazy["twin"][1]:
++            runner.attn_backend, runner.decode_cuda_graph_runner = lazy["base"]
++        inkling2_loopcd.SKIP = False
++        self.conv_commit_layer_limit = None
++        mode = forward_batch.forward_mode
++        slots = forward_batch.req_pool_indices.tolist()
++        if not (mode.is_decode() or mode.is_target_verify()):
++            if mode.is_extend():
++                # A request that prefills holds no put-off position: its slot is new, or it was retracted.
++                for slot in slots:
++                    self._lazy_close(slot)
++            return
++        rows = forward_batch.input_ids.numel()
++        width = rows // len(slots)
++        positions = forward_batch.positions.view(-1)
++        firsts = positions[::width].tolist()
++        track = get_exec_mamba_track_interval()
++        skip = (
++            runner.decode_cuda_graph_runner is lazy["base"][1]
++            and len(slots) <= inkling2_loopcd.LAZY_MAX_REQUESTS
++            and len(stash.free) >= sum(slot not in stash.pending for slot in slots)
++            and all(stash.room(slot, first, width) for slot, first in zip(slots, firsts))
++            # a step that may snapshot conv state for the prefix cache runs every layer
++            and not (forward_batch.mamba_track_mask is not None and bool(forward_batch.mamba_track_mask.any()))
++            and all((first - 1) // track == (first + width + 1) // track for first in firsts)
++        )
++        if skip:
++            pool = runner.req_to_token_pool.req_to_token
++            row_slots, first_rows, _ = inkling2_loopcd.request_rows(rows, forward_batch.req_pool_indices)
++            flags = self._thinking_state(runner.token_to_kv_pool.size, positions.device).rows(
++                forward_batch.input_ids.view(-1), positions, row_slots, first_rows, pool)
++            skip = bool(flags.all())
++        if not skip:
++            for slot, first in zip(slots, firsts):
++                self._lazy_catch_up(slot, first)
++            return
++        for slot, first in zip(slots, firsts):
++            if slot not in stash.pending:
++                stash.open(slot, first)
++                swa_evict_hold.HOLD[slot] = first
++        stash.live_rows.fill_(rows)
++        runner.attn_backend, runner.decode_cuda_graph_runner = lazy["twin"]
++        inkling2_loopcd.SKIP = True
++        self.conv_commit_layer_limit = self.text_config.loopcd_conv_layer_id(self.text_config.loopcd_layers[0])
++        lazy["skipped"] = lazy.get("skipped", 0) + 1
++
++    # A DSpark verify loads its batch into a graph runner before the forward: decide ahead of that.
++    # The call in the forward that follows repeats the decision and finds nothing left to catch up.
++    prepare_for_verify_forward = prepare_for_forward
++
++    def prepare_for_kv_cache_release(self, req) -> None:
++        """A finished or aborted request: catch up what its cached prefix covers, drop the rest."""
++        if self._lazy is None:
++            return
++        slot = req.kv.req_pool_idx
++        if slot is not None and slot in self.llm.loopcd_stash.pending:
++            self._lazy_catch_up(slot, req.owned_kv_len())
++
++    def _lazy_close(self, slot: int):
++        swa_evict_hold.HOLD.pop(slot, None)
++        return self.llm.loopcd_stash.close(slot)
++
++    def _lazy_catch_up(self, slot: int, end: int) -> None:
++        """Run the reference visits of ``slot``'s put-off positions up to ``end``: one extend
++        over the stashed first-pass states, writing the reference KV and conv state."""
++        lazy, stash = self._lazy, self.llm.loopcd_stash
++        if slot not in stash.pending:
++            return
++        start = stash.pending[slot][1]
++        states = stash.read(slot, start, end) if end > start else None
++        self._lazy_close(slot)
++        if states is None:
++            return
++        runner = lazy["runner"]
++        attn_backend = lazy["base"][0]
++        n, device = end - start, states.device
++        batch = ForwardBatch(
++            forward_mode=ForwardMode.EXTEND,
++            batch_size=1,
++            input_ids=torch.zeros(n, dtype=torch.int64, device=device),
++            req_pool_indices=torch.tensor([slot], dtype=torch.int64, device=device),
++            seq_lens=torch.tensor([end], dtype=torch.int64, device=device),
++            out_cache_loc=runner.req_to_token_pool.req_to_token[slot, start:end].clone(),
++            seq_lens_sum=end,
++            seq_lens_cpu=torch.tensor([end], dtype=torch.int64),
++            positions=torch.arange(start, end, dtype=torch.int64, device=device),
++            extend_num_tokens=n,
++            extend_seq_lens=torch.tensor([n], dtype=torch.int32, device=device),
++            extend_prefix_lens=torch.tensor([start], dtype=torch.int32, device=device),
++            extend_start_loc=torch.zeros(1, dtype=torch.int32, device=device),
++            extend_prefix_lens_cpu=[start],
++            extend_seq_lens_cpu=[n],
++        )
++        translator = runner.kv_index_translator
++        translator.own_plan(batch).bind(batch, translator)
++        blocks = [states[:, i] for i in range(states.shape[1] - 1)]
++        with forward_context(ForwardContext(attn_backend=attn_backend), forward_batch=batch):
++            attn_backend.init_forward_metadata(batch)
++            self.llm.reference_visits(states[:, -1], blocks, batch.positions, batch, readout=False)
++        lazy["caught_up"] = lazy.get("caught_up", 0) + n
++        lazy["catch_ups"] = lazy.get("catch_ups", 0) + 1
++        if lazy["catch_ups"] & (lazy["catch_ups"] - 1) == 0:
++            logger.info(
++                "Inkling 2 lazy LoopCD: %d steps skipped the reference visits, %d catch-ups over %d positions "
++                "(the last: %d from position %d of slot %d)",
++                lazy.get("skipped", 0), lazy["catch_ups"], lazy["caught_up"], n, start, slot,
++            )
++
+     def _loopcd(self, out, reference, input_ids, positions, forward_batch: ForwardBatch) -> None:
+         """Guide the sampled rows' logits against the first loop pass, in place (inkling2_loopcd)."""
+         global _loopcd_skip_logged
+@@ -945,11 +1140,8 @@ class Inkling2ForConditionalGeneration(nn.Module):
+         if reference is not None:
+             slots, first, sampled = inkling2_loopcd.request_rows(input_ids.numel(), forward_batch.req_pool_indices, lens)
+             if not inkling2_loopcd.GUIDE_THINKING:
+-                if self._loopcd_thinking is None:
+-                    # Before the first graph capture: every capture is preceded by an eager forward.
+-                    assert not torch.cuda.is_current_stream_capturing()
+-                    self._loopcd_thinking = inkling2_loopcd.ThinkingState(get_token_to_kv_pool().size + 1, input_ids.device)
+-                thinking = self._loopcd_thinking.rows(input_ids, positions, slots, first, get_req_to_token_pool().req_to_token)
++                thinking = self._thinking_state(get_token_to_kv_pool().size, input_ids.device).rows(
++                    input_ids, positions, slots, first, get_req_to_token_pool().req_to_token)
+             if sampled is not None:
+                 reference = reference[sampled]
+                 thinking = thinking if thinking is None else thinking[sampled]
+diff --git a/python/sglang/srt/models/inkling_common/inkling2_loopcd.py b/python/sglang/srt/models/inkling_common/inkling2_loopcd.py
+index e66f93c..9c4a8fc 100644
+--- a/python/sglang/srt/models/inkling_common/inkling2_loopcd.py
++++ b/python/sglang/srt/models/inkling_common/inkling2_loopcd.py
+@@ -18,6 +18,17 @@ last control token up to and including its input token is <|content_thinking|>.
+   SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH=0.5       w's upper bound; 0 serves the stock logits
+   SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1   guide thinking blocks and control tokens too
+ 
++  SGLANG_RDNA4_INKLING_LOOPCD_LAZY=1             put the reference visits of thinking blocks off
++
++Lazy mode. A thinking row is not guided, so its reference visits only keep the reference
++caches current for the rows behind the block. A decode or verify step whose rows all lie in
++thinking blocks runs without them (a graph set captured for it) and keeps each row's
++first-pass state in a ring (LazyStash); before the next step that guides a row, an
++extend-shaped forward of the six reference layers over the put-off positions catches the
++caches up. It applies to batches of at most LAZY_MAX_REQUESTS requests on the server's own
++graph set; anything else catches up and runs the reference visits inline. Steps that
++snapshot conv state for the prefix cache run inline too, so every snapshot is complete.
++
+ Gate instruments (scripts/test/inkling2_loopcd_gate.sh), SGLANG_RDNA4_INKLING_LOOPCD_DEBUG:
+ "reference" serves z_1 in place of the guided logits, and "one_pass" (with LoopCD off and no
+ draft model) runs the loop core once. The two servers are the same one-pass model, the first
+@@ -33,6 +44,11 @@ logger = logging.getLogger(__name__)
+ 
+ STRENGTH = float(os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH", "0.5"))
+ GUIDE_THINKING = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING", "0") == "1"
++LAZY = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_LAZY", "0") == "1"
++LAZY_MAX_REQUESTS = int(os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_LAZY_REQUESTS", "4"))
++LAZY_MAX_PENDING = int(os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_LAZY_PENDING", "1024"))
++# Set by the model around a step that skips the reference visits; a graph captures its value.
++SKIP = False
+ DEBUG = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_DEBUG", "")
+ if DEBUG not in ("", "reference", "one_pass"):
+     raise ValueError(f"SGLANG_RDNA4_INKLING_LOOPCD_DEBUG: unknown mode {DEBUG!r}")
+@@ -105,6 +121,59 @@ class ThinkingState:
+         return req_to_token[slots, positions].long().clamp(0, self.by_token.numel() - 1)
+ 
+ 
++class LazyStash:
++    """First-pass state of the positions whose reference visits are put off (lazy mode).
++
++    ``rows[lane, 1 + position % capacity]`` holds the states the reference layers read for a
++    position (the block states and the hidden state after the first core pass). A request
++    with put-off positions owns a lane; ``pending`` maps its slot to (lane, first put-off
++    position). A step writes every row it computes, so the rows of a rejected draft are
++    overwritten by the next block, as their KV is. Index 0 of a lane and lane 0 take the
++    padded rows of a graph and are never read. The device side (``write``) is graph-safe:
++    it reads the lane table and the live row count from buffers the host fills before the
++    step.
++    """
++
++    def __init__(self, slots: int, states: int, hidden: int, device, *, lanes: int, capacity: int):
++        self.capacity = capacity
++        self.rows = torch.zeros(lanes + 1, capacity + 1, states, hidden, dtype=torch.bfloat16, device=device)
++        self.lane_of_slot = torch.zeros(slots, dtype=torch.long, device=device)
++        self.live_rows = torch.zeros(1, dtype=torch.long, device=device)
++        self.free = list(range(lanes, 0, -1))
++        self.pending: dict[int, tuple[int, int]] = {}
++
++    def room(self, slot: int, first: int, width: int) -> bool:
++        """Whether rows ``first .. first + width`` of ``slot`` fit behind its put-off positions."""
++        start = self.pending[slot][1] if slot in self.pending else first
++        return first + width - start <= self.capacity
++
++    def open(self, slot: int, first: int) -> None:
++        if slot not in self.pending:
++            lane = self.free.pop()
++            self.pending[slot] = (lane, first)
++            self.lane_of_slot[slot] = lane
++
++    def close(self, slot: int):
++        """Forget ``slot``'s put-off positions; returns (lane, first position) or None."""
++        entry = self.pending.pop(slot, None)
++        if entry is not None:
++            self.free.append(entry[0])
++            self.lane_of_slot[slot] = 0
++        return entry
++
++    def write(self, slots: torch.Tensor, positions: torch.Tensor, states: torch.Tensor) -> None:
++        """Keep ``states`` (``[rows, states, hidden]``) of one step's rows."""
++        live = torch.arange(positions.numel(), device=positions.device) < self.live_rows
++        lane = torch.where(live, self.lane_of_slot[slots.long().clamp(0, self.lane_of_slot.numel() - 1)], 0)
++        index = torch.where(live, 1 + positions.long() % self.capacity, 0)
++        self.rows[lane, index] = states.to(self.rows.dtype)
++
++    def read(self, slot: int, start: int, end: int) -> torch.Tensor:
++        lane = self.pending[slot][0]
++        index = 1 + torch.arange(start, end, device=self.rows.device) % self.capacity
++        return self.rows[lane, index]
++
++
+ def guide_(final: torch.Tensor, reference: torch.Tensor, thinking: torch.Tensor | None, *, strength: float = STRENGTH, first_control: int = FIRST_CONTROL_TOKEN) -> torch.Tensor:
+     """LoopCD-Logits with the adaptive rule, in place on ``final`` (FP32 ``[rows, vocab]``,
+     softcapped); ``reference`` is consumed as scratch. ``thinking`` (``[rows]`` bool) switches
+diff --git a/python/sglang/srt/speculative/dflash_info.py b/python/sglang/srt/speculative/dflash_info.py
+index 5826777..1293bd7 100644
+--- a/python/sglang/srt/speculative/dflash_info.py
++++ b/python/sglang/srt/speculative/dflash_info.py
+@@ -111,6 +111,13 @@ class DFlashVerifyInput(SpecInput):
+             write_cols=self.kv_loc_cols,
+         )
+ 
++        # [RDNA4] A model that picks the graph set of a step itself (Inkling 2 lazy LoopCD) does
++        # so before the verify batch is loaded into a runner.
++        prepare = getattr(
++            target_worker.model_runner.model, "prepare_for_verify_forward", None
++        )
++        if prepare is not None and not batch.forward_mode.is_idle():
++            prepare(verify_forward_batch)
+         can_run_cuda_graph = bool(
+             target_worker.model_runner.decode_cuda_graph_runner
+             and target_worker.model_runner.decode_cuda_graph_runner.can_run_graph(

@@ -94,7 +94,8 @@ it as patch 053 (`hardware_backend/mlx/inkling2_loopcd.py`, opt-in, M4 issue #49
   1e-05; decode rows land on the guided distribution (guide fraction 1.00 to 1.02, stock control 0.00 to 0.02).
   Cost without your lazy mode: decode 0.84 to 0.86x, cold prefill 1.11x, KV pool -10 %. ARC-Challenge and
   HumanEval, greedy, three paired boots: no significant move (ARC 96.6 against 96.6 % pooled, HumanEval 458 against
-  451 of 492), inside the boot-to-boot spread. Open: the lazy mode is not ported (our issue #47), and the
+  451 of 492), inside the boot-to-boot spread. Lazy mode followed as patch 150 (`INKLING_LOOPCD_LAZY=1`, up to 4 requests,
+  through decode graphs and DSpark verify): thinking rows 117 vs 105 tok/s, stock 122. Open: the
   300-instance omp arm is waiting on the owner's decision. Note for your cell: `reasoning_effort: "none"` does not
   stop Inkling opening a thinking block on our chat endpoint.
 

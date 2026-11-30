@@ -3806,3 +3806,25 @@ recover most of the decode cost on agentic traffic, which is mostly thinking. On
 deviates slightly from its repeats on the stock tree (#48, [repeat](inkling2/loopcd-2026-11-29/cold-prefill-repro-stock.json),
 total variation 0.027, best token unchanged); the gates read warm rows and one-at-a-time streams for that reason.
 
+## Inkling-2-Mini: lazy LoopCD recovers most of the decode cost on thinking rows (patch 150, opt-in, issue #47, 2026-11-29)
+
+A thinking row is not guided, so its reference visits only keep the reference caches current. With
+`INKLING_LOOPCD_LAZY=1` a decode or verify step whose rows are all thinking skips them (a second graph set, 1 to 4
+requests), keeps the first-pass states in a ring, and an extend over the put-off positions catches the caches up
+before the next guided row. First round on the DSpark preset, one request, 80-token thinking continuations:
+
+| Input tokens | Stock | LoopCD | Lazy LoopCD |
+|---|---|---|---|
+| 27 | 122.1 | 105.1 | 117.3 |
+| 8,789 | 117.5 | 100.7 | 112.7 |
+| 70,126 | 101.3 | 79.2 | 95.0 |
+| 236,611 | 69.1 | 58.8 | 67.6 |
+
+Two to four concurrent requests gain 3 to 8 %; at eight the skip set does not apply (267 vs 283 tok/s total, one
+boot each). The catch-up is exact to the decode-versus-prefill floor
+([receipts](inkling2/loopcd-2026-11-29/lazy/)): on streams that think and then answer, guided rows sit 0.0027
+(plain) and 0.0042 (DSpark) in mean total variation from the server's own guided prefill rows, against 0.0026 and
+0.0042 without lazy mode, with guide fractions of 0.94 to 1.07 either way; a server that serves the first-pass
+logits reads 0.019 against 0.022 over 1,900 rows. Needle to 144K 9 of 9, capabilities unchanged. Answer rows keep
+the full cost, and so does any batch with a guided row in it.
+

@@ -1,8 +1,9 @@
 #!/bin/bash
-# usage: inkling2_loopcd_gate.sh <dspark|plain> <arm>...   arms: off s0 on ref one, and the repeat boots off2 s0b
+# usage: inkling2_loopcd_gate.sh <dspark|plain> <arm>...   arms: off s0 on lazy ref one, and the repeat boots off2 s0b
 # One boot per arm at the production shape, measured through scripts/eval/inkling2_loopcd_probe.py; raw receipts
 # under OUT. PARTS picks what a boot collects: "collect" (fingerprints, every arm) and "streams" (continuation
 # streams, arms on and off; run on before off, the stock server replays the guided server's streams).
+# "think" (thinking-then-answer streams, arms lazy, on, then off) gates lazy mode.
 # TREE= a python/ directory serves that tree instead of the installed one (it needs a rust/ sibling).
 cd "$(dirname "$0")/../.."
 PY=${PY:-$HOME/miniforge3/envs/sglang-triton36-v0523/bin/python}
@@ -19,6 +20,8 @@ for arm in "$@"; do
     off|off2) envs=() ;;
     s0|s0b)  envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH=0) ;;
     on)  envs=(SGLANG_RDNA4_INKLING_LOOPCD=1) ;;
+    lazy) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_LAZY=1) ;;
+    lazyref) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_LAZY=1 SGLANG_RDNA4_INKLING_LOOPCD_DEBUG=reference) ;;
     ref) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_DEBUG=reference) ;;
     one) envs=(SGLANG_RDNA4_INKLING_LOOPCD_DEBUG=one_pass) ;;
     *) echo "unknown arm $arm"; exit 2 ;;
@@ -50,7 +53,20 @@ for arm in "$@"; do
              --out $OUT/$tag-streams.json 2>> $OUT/$tag.probe.err | tail -1 ;;
     esac ;;
   esac
+  # think: a thinking block and the rows behind it, for lazy mode; run lazy (and on) before off
+  case " $PARTS " in *" think "*)
+    case $arm in
+      on|lazy|ref|lazyref) $PY $PROBE streams --set think --new-tokens ${THINK_TOKENS:-320} --port $PORT --label $tag \
+                 --out $OUT/$tag-think.json 2>> $OUT/$tag.probe.err | tail -1 ;;
+      off) for src in lazy on; do
+             [ -f $OUT/$preset-$src-think.json ] && $PY $PROBE streams --set think --new-tokens ${THINK_TOKENS:-320} \
+               --port $PORT --label $tag --replay $OUT/$preset-$src-think.json \
+               --out $OUT/$tag-think-of-$src.json 2>> $OUT/$tag.probe.err | tail -1
+           done ;;
+    esac ;;
+  esac
   grep -qE 'Traceback|Error' $OUT/$tag.probe.err && { echo "  PROBE ERROR: $(grep -E 'Error' $OUT/$tag.probe.err | tail -1)"; }
+  echo "  lazy: $(grep -oE 'Inkling 2 lazy LoopCD.{0,150}' $L | tail -3 | paste -sd'|')"
   echo "  log: unguided=$(grep -c 'served unguided' $L) hang=$(grep -cE 'GPU Hang|HW Exception' $L) traceback=$(grep -c Traceback $L)"
 done
 echo GATE DONE

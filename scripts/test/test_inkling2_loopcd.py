@@ -384,6 +384,68 @@ class ThinkingStateTest(unittest.TestCase):
         self.assertEqual(got.tolist()[0], True)
 
 
+class LazyStashTest(unittest.TestCase):
+    """The ring of first-pass states behind lazy mode (rows of put-off positions)."""
+
+    def make(self, lanes=2, capacity=8):
+        return cd.LazyStash(6, 4, 5, DEVICE, lanes=lanes, capacity=capacity)
+
+    def step(self, stash, slots, firsts, width, live=None, tag=0.0):
+        """One verify-shaped step: ``width`` rows per request, state value = tag + position."""
+        slot_rows = torch.tensor(slots, device=DEVICE).repeat_interleave(width)
+        positions = torch.cat([torch.arange(f, f + width) for f in firsts]).to(DEVICE)
+        states = (tag + positions.float())[:, None, None].expand(-1, 4, 5)
+        stash.live_rows.fill_(positions.numel() if live is None else live)
+        stash.write(slot_rows, positions, states)
+
+    def test_rows_come_back_by_position_after_partial_accepts(self):
+        stash = self.make()
+        stash.open(3, 10)
+        self.step(stash, [3], [10], 4, tag=100.0)  # accepts 2: the next block starts at 12
+        self.step(stash, [3], [12], 4, tag=200.0)
+        got = stash.read(3, 10, 16)[:, 0, 0].float().tolist()
+        self.assertEqual(got, [110.0, 111.0, 212.0, 213.0, 214.0, 215.0])
+
+    def test_the_ring_wraps(self):
+        stash = self.make(capacity=8)
+        stash.open(1, 30)
+        self.step(stash, [1], [30], 8)
+        self.assertEqual(stash.read(1, 30, 38)[:, 0, 0].float().tolist(), [float(p) for p in range(30, 38)])
+        self.assertTrue(stash.room(1, 30, 8))
+        self.assertFalse(stash.room(1, 31, 8))
+
+    def test_requests_keep_apart_and_padded_rows_land_in_the_dump(self):
+        stash = self.make()
+        stash.open(0, 16)
+        stash.open(4, 16)
+        self.step(stash, [0, 4], [16, 16], 2, tag=0.0)
+        before = stash.read(0, 16, 18).clone()
+        # a graph padded to three requests: the pad rows repeat slot 0 at position 16
+        self.step(stash, [4, 0, 0], [18, 16, 16], 2, live=2, tag=64.0)
+        self.assertTrue(torch.equal(stash.read(0, 16, 18), before))
+        self.assertEqual(stash.read(4, 16, 20)[:, 0, 0].float().tolist(), [16.0, 17.0, 82.0, 83.0])
+
+    def test_a_request_without_a_lane_writes_to_the_dump(self):
+        stash = self.make()
+        stash.open(2, 8)
+        self.step(stash, [2, 5], [8, 8], 2)
+        self.assertEqual(stash.read(2, 8, 10)[:, 0, 0].float().tolist(), [8.0, 9.0])
+        self.assertEqual(int(stash.lane_of_slot[5]), 0)
+
+    def test_lanes_are_returned(self):
+        stash = self.make(lanes=2)
+        stash.open(0, 4)
+        stash.open(1, 4)
+        self.assertEqual(stash.free, [])
+        self.assertEqual(stash.close(0)[1], 4)
+        self.assertIsNone(stash.close(0))
+        stash.open(5, 9)
+        self.assertEqual(stash.pending[5][1], 9)
+        self.assertEqual(int(stash.lane_of_slot[0]), 0)
+        stash.open(5, 20)  # an open request keeps its first position
+        self.assertEqual(stash.pending[5][1], 9)
+
+
 if __name__ == "__main__":
     if "--device" in sys.argv:
         at = sys.argv.index("--device")
