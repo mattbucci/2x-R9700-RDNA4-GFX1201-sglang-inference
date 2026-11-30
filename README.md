@@ -134,14 +134,6 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 | `task.maxConcurrency` | at least the plan's largest phase; the default 32 is fine |
 | Agents | up to 12 on one codebase (fewer measured the same); up to 24 at once only for small independent tasks |
 
-### Comparison with vllm-radiance
-
-[vllm-radiance](https://github.com/magiccodingman/vllm-radiance) is a hand-tuned RDNA4 vLLM fork. On Qwen3.8-27B-FP8
-and the same two cards, this stack matches it without speculation (35.6 / 34.9 / 33.3 / 29.9 against 35.4 / 35.0 /
-33.7 / 30.4 tok/s at 24 / 7.3K / 58K / 197K input) and trails it by 1.2–1.6× with a DFlash2 draft and 1.2–1.5× on
-cold prefill. The comparison covers that one model and one snapshot of the radiance tree (dated in the receipt)
-([receipt](benchmarks/radiance-parity/README.md), [#40](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/40)).
-
 ## Presets
 
 `scripts/launch.sh` is the source of truth for model paths and runtime flags.
