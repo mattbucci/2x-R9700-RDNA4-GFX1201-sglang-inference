@@ -3811,20 +3811,27 @@ total variation 0.027, best token unchanged); the gates read warm rows and one-a
 A thinking row is not guided, so its reference visits only keep the reference caches current. With
 `INKLING_LOOPCD_LAZY=1` a decode or verify step whose rows are all thinking skips them (a second graph set, 1 to 4
 requests), keeps the first-pass states in a ring, and an extend over the put-off positions catches the caches up
-before the next guided row. First round on the DSpark preset, one request, 80-token thinking continuations:
+before the next guided row. One request, 80-token thinking continuations, tok/s (DSpark: both arm orders, first /
+second; plain: one order; [speed-ab.json](inkling2/loopcd-2026-11-29/lazy/speed-ab.json)):
 
-| Input tokens | Stock | LoopCD | Lazy LoopCD |
-|---|---|---|---|
-| 27 | 122.1 | 105.1 | 117.3 |
-| 8,789 | 117.5 | 100.7 | 112.7 |
-| 70,126 | 101.3 | 79.2 | 95.0 |
-| 236,611 | 69.1 | 58.8 | 67.6 |
+| Input tokens | DSpark stock | DSpark LoopCD | DSpark lazy | Plain stock | Plain LoopCD | Plain lazy |
+|---|---|---|---|---|---|---|
+| 27 | 122.1 / 120.9 | 105.1 / 104.9 | 117.3 / 117.3 | 77.0 | 63.9 | 75.0 |
+| 8,789 | 117.5 / 118.0 | 100.7 / 100.6 | 112.7 / 112.7 | 73.4 | 61.2 | 71.3 |
+| 70,126 | 101.3 / 102.6 | 79.2 / 87.5 | 95.0 / 95.3 | 65.6 | 54.9 | 62.4 |
+| 236,611 | 69.1 / 69.6 | 58.8 / 60.5 | 67.6 / 67.8 | 49.1 | 42.9 | 49.5 |
 
-Two to four concurrent requests gain 3 to 8 %; at eight the skip set does not apply (267 vs 283 tok/s total, one
-boot each). The catch-up is exact to the decode-versus-prefill floor
+Thinking rows go from 0.83-0.87x of stock to 0.93-1.01x. Under concurrent thinking load, total tok/s at 2 / 3 / 4
+requests: DSpark lazy 145-151 / 161-166 / 204-220 against 137 / 155 / 189-199 non-lazy (stock 160 / 180 / 227);
+plain lazy 126 / 155 / 207 against 109 / 134 / 184 non-lazy and 111 / 135 / 177 stock. Lazy above stock is not
+something the patch can cause, and the plain preset ran in one arm order only, so the plain concurrency rows are
+unconfirmed (#47). At eight requests the skip set does not apply and the arms
+agree (DSpark 268 and 281 against 283; plain 301 against 301). Cold prefill is unchanged from non-lazy LoopCD
+(30.8-31.2 s against 30.6-30.8 s at 70K; stock 27.6-28.1 s). The catch-up is exact to the decode-versus-prefill floor
 ([receipts](inkling2/loopcd-2026-11-29/lazy/)): on streams that think and then answer, guided rows sit 0.0027
 (plain) and 0.0042 (DSpark) in mean total variation from the server's own guided prefill rows, against 0.0026 and
 0.0042 without lazy mode, with guide fractions of 0.94 to 1.07 either way; a server that serves the first-pass
-logits reads 0.019 against 0.022 over 1,900 rows. Needle to 144K 9 of 9, capabilities unchanged. Answer rows keep
+logits reads 0.019 against 0.022 over 1,900 rows. The sampled needle to 144K reads 8 or 9 of 9 on every arm, stock
+included; capabilities unchanged. Answer rows keep
 the full cost, and so does any batch with a guided row in it.
 
