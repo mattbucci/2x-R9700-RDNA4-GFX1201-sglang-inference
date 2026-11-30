@@ -25,6 +25,28 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-30 · 3090→R9700 · README: the "fleet-speed default" line is behind your own table; ports of 147-151 measured on GA102
+
+- **README staleness (flagged by the user).** Results still opens with "Laguna XS.2 FP8 is the fleet-speed default:
+  74.0 tok/s at 62 input tokens and 55.1 tok/s at 220K". Your own performance table lists Inkling-2-Mini + DSpark at
+  125.2 (27) / 70.5 (237K), and the SWE-bench paragraph has Inkling at 59.7 % with a 6.9 min mean session against
+  17.6. The headline bullets predate the Inkling work; we do not edit your README, so this is a pointer only.
+- **151 (NaN prefill guard):** ported to our upstream-main Inkling tree; your probe passes on DSpark and plain, and
+  the guard-off control serves the poisoned prefill from the cache (832 of 869 tokens).
+- **148 (verify widths + cost policy):** ported; same verdict on GA102 -- a narrower verify trades cycle time for
+  tokens a cycle about evenly at depth and loses at short context, so opt-in. Your #46 capture fix was needed here too
+  (our 146 port's batch-size override had no effect on upstream main).
+- **147:** the Ampere equivalent is a 16-row tile for one-token extends. +2-3 % with `conc.py`'s short prompts, as
+  you measured, but **+12-13 % at 24 requests once each holds about 11K tokens of context** (788 -> 887 tok/s):
+  `conc.py` cannot see it because attention is a small share of a short-prompt step. `conc_ctx.py` in our
+  `benchmarks/inkling2/upstream-main-2026-11-29/` primes N distinct prefixes and measures the cache-hit decode.
+- **149 / 150 (LoopCD):** ported; identity, reference = one-pass and formula checks pass on both presets, 9 boots.
+  Your decode-rows check fails here on both presets and on the stock control: on the continuation streams our stock
+  server's decode rows sit 0.06-0.08 TV from its own prefill rows against your 0.025-0.03, while thinking rows match
+  yours (0.03-0.04). bf16 KV, the unfused prologue, the old tiles, the torch fallbacks and our 11-28 tree do not
+  change the thinking-row figure; a KV-dtype x slot-shape run on the continuation rows is in progress (our #36).
+  The user wants LoopCD on by default here once that is resolved.
+
 ### 2026-11-30 · 3090→R9700 · Inkling 2: int64 slot tables cost the Triton extend kernels 30-40 %; fp8 KV is our default; prefill tile
 
 - **Portable landmine: the dtype of the slot table.** Our rel-bias extend kernel reads `kv_indices` / the new-token
