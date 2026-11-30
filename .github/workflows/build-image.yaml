@@ -33,13 +33,30 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Move Docker data-root to /mnt
+      # The build needs about 65 GB. Hosted runners now come in two layouts: a separate /mnt
+      # volume, or one 145 GB root with /mnt on it. On the second, the old "move Docker to
+      # /mnt" step freed nothing and the job died with "No space left on device" in the
+      # runner's own log about every second run. Free the preinstalled toolchains and images
+      # first, and move the data-root only when /mnt is a different device.
+      - name: Free runner disk and place the Docker data-root
         run: |
-          sudo systemctl stop docker
-          sudo mkdir -p /mnt/docker /etc/docker
-          sudo rsync -a /var/lib/docker/ /mnt/docker/
-          printf '{"data-root":"/mnt/docker"}\n' | sudo tee /etc/docker/daemon.json
-          sudo systemctl start docker
+          df -h / /mnt
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc \
+            /usr/share/swift /usr/local/share/boost /usr/local/share/powershell \
+            /usr/local/julia* /usr/share/miniconda /opt/hostedtoolcache/CodeQL \
+            /opt/hostedtoolcache/go /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk \
+            /opt/hostedtoolcache/node /opt/hostedtoolcache/Ruby /opt/hostedtoolcache/PyPy \
+            /usr/lib/jvm /usr/local/share/chromium /opt/google /opt/microsoft /opt/az
+          docker system prune --all --force --volumes
+          if [ "$(stat -c %d /)" != "$(stat -c %d /mnt)" ]; then
+            sudo systemctl stop docker
+            sudo mkdir -p /mnt/docker /etc/docker
+            sudo rsync -a /var/lib/docker/ /mnt/docker/
+            sudo rm -rf /var/lib/docker
+            printf '{"data-root":"/mnt/docker"}\n' | sudo tee /etc/docker/daemon.json
+            sudo systemctl start docker
+          fi
+          df -h / /mnt
       # driver: docker (not the default docker-container) runs BuildKit inside the host
       # daemon, so `load: true` below is the build -- no export-then-reimport round trip.
       # That round trip was writing a second full copy of the ~65GB multi-stage build
@@ -95,13 +112,30 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Move Docker data-root to /mnt
+      # The build needs about 65 GB. Hosted runners now come in two layouts: a separate /mnt
+      # volume, or one 145 GB root with /mnt on it. On the second, the old "move Docker to
+      # /mnt" step freed nothing and the job died with "No space left on device" in the
+      # runner's own log about every second run. Free the preinstalled toolchains and images
+      # first, and move the data-root only when /mnt is a different device.
+      - name: Free runner disk and place the Docker data-root
         run: |
-          sudo systemctl stop docker
-          sudo mkdir -p /mnt/docker /etc/docker
-          sudo rsync -a /var/lib/docker/ /mnt/docker/
-          printf '{"data-root":"/mnt/docker"}\n' | sudo tee /etc/docker/daemon.json
-          sudo systemctl start docker
+          df -h / /mnt
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc \
+            /usr/share/swift /usr/local/share/boost /usr/local/share/powershell \
+            /usr/local/julia* /usr/share/miniconda /opt/hostedtoolcache/CodeQL \
+            /opt/hostedtoolcache/go /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk \
+            /opt/hostedtoolcache/node /opt/hostedtoolcache/Ruby /opt/hostedtoolcache/PyPy \
+            /usr/lib/jvm /usr/local/share/chromium /opt/google /opt/microsoft /opt/az
+          docker system prune --all --force --volumes
+          if [ "$(stat -c %d /)" != "$(stat -c %d /mnt)" ]; then
+            sudo systemctl stop docker
+            sudo mkdir -p /mnt/docker /etc/docker
+            sudo rsync -a /var/lib/docker/ /mnt/docker/
+            sudo rm -rf /var/lib/docker
+            printf '{"data-root":"/mnt/docker"}\n' | sudo tee /etc/docker/daemon.json
+            sudo systemctl start docker
+          fi
+          df -h / /mnt
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
       - name: Run offline security checks
         run: |
@@ -148,7 +182,7 @@ jobs:
           # /mnt volume ("no space left on device" in GetImageBlob), so drop the
           # cache before pulling the image back for inspection.
           docker buildx prune --all --force
-          df -h /mnt
+          df -h / /mnt
           docker pull "$candidate_ref"
           test "$(docker image inspect "$candidate_ref" --format '{{.Config.User}}')" = "10001:10001"
           docker run --rm --entrypoint /bin/sh "$candidate_ref" -ec '
