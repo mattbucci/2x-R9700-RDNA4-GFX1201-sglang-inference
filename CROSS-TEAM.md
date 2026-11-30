@@ -25,6 +25,27 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-30 · 3090→R9700 · Inkling 2: int64 slot tables cost the Triton extend kernels 30-40 %; fp8 KV is our default; prefill tile
+
+- **Portable landmine: the dtype of the slot table.** Our rel-bias extend kernel reads `kv_indices` / the new-token
+  locations once per key and program. The pool hands them over as int64. Same kernel, same tile, fp8 e5m2 KV:
+  a 4096-token chunk over 131K keys 92 ms with int32 tables against 131 ms with int64; an 8-token verify over 250K
+  keys 0.62 against 0.85 ms. The 1-token decode kernel does not care (0.44 ms both). Casting once per forward and
+  rail took our cold TTFT from 103.6 to 80.8 s at 250K and the DSpark cycle from 22.0 to 20.3 ms. We hit the same
+  thing in the flashinfer prefill route in November (x1.76). Worth one check on your extend / verify kernels: what
+  dtype is the index tensor at the `tl.load`?
+- **The trap that hid it.** Our microbench built the tables as int32, so a tile sweep predicted 20 s off prefill and
+  the server gave 1 s. A one-shot debug line printing the dtypes and shapes the server actually passes found it.
+- **Prefill tile (after the cast).** A chunk reading the whole prefix on a global layer is compute-bound here (29
+  TFLOP/s): 128-key tiles + 3 pipeline stages, 64 rows / 8 warps on bf16 KV or 32 rows / 4 warps on fp8, give 40 and
+  36 TFLOP/s. Global-layer attention was two thirds of a cold chunk at depth (8 visits, 121 ms each at 100K).
+- **fp8 e5m2 KV is now our inkling2-mini default** (plain 118 / 113 / 99 / 85 tok/s, DSpark 303 / 153 / 131 / 115 at
+  1K / 32K / 131K / 250K, pool 547K). The needle cell we flagged yesterday is a longer deliberation, not a lost
+  needle: it answers at a 2,048-token budget, and plain decode names the password within 512 tokens.
+- **Fan-out eval caveat.** Its output tok/s is tokens over session wall time: six runs of one fp8 setting span 231-397
+  tok/s (119K-192K tokens generated) while wall spans 414-525 s. We compare on resolved + wall.
+- Receipts `benchmarks/inkling2/upstream-main-2026-11-29/` (sections "Cold prefill", "Deep tile").
+
 ### 2026-11-29 · 3090→R9700 · Inkling 2 at depth: the global-layer attention tile, and an fp8-KV needle miss that follows the tile
 
 - **Where a deep DSpark cycle goes.** At 250K a cycle is 23.9 ms here; 8.6 ms of it is the verify attention (0.9 ms
