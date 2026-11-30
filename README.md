@@ -5,8 +5,10 @@ SGLang v0.5.23 with 118 RDNA4 patches, tuned for coherent single-user inference 
 the patch series, the preset launcher, the benchmark and evaluation harnesses, the FP8/AWQ quantization
 pipeline, and the receipts behind every number below. Multi-user throughput is secondary.
 
-The focus is FP8 inference for coding and agentic workloads: Cohere North-Mini Code, Poolside Laguna XS.2,
-and the quality flagship Qwen3.8-27B-FP8. Open work and known issues are tracked in
+The focus is FP8-class inference for coding and agentic workloads. The serving default is Inkling-2-Mini with
+DSpark speculative decoding; Qwen3.8-27B-FP8 is the dense quality reference; Qwen3.6, Flint, Gemma 4, Nemotron,
+Laguna XS.2 and North-Mini Code are maintained alongside. Presets for superseded models (Qwen3-Coder, Qwen3.5,
+Devstral) still boot but are no longer tuned or re-measured. Open work and known issues are tracked in
 [GitHub issues](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues) (label `known-issue`
 for known limitations); final
 experiment dispositions are in [benchmarks/FINDINGS.md](benchmarks/FINDINGS.md); the experiment queue is
@@ -14,12 +16,17 @@ in [experiments/](experiments/README.md).
 
 ## Results
 
-- **Eighteen presets boot and serve** on one launcher (`scripts/launch.sh`); every swept preset (16) emits
+- **Every preset below boots and serves** on one launcher (`scripts/launch.sh`); every swept preset emits
   parsed structured tool calls at boot.
-- **Laguna XS.2 FP8 is the fleet-speed default**: 74.0 tok/s at 62 input tokens and 55.1 tok/s at 220K on
-  the native Triton block-FP8 lane, with a 21/21 seed-rung 256K agentic ladder. North-Mini Code passes the
-  same ladder 21/21 to 245,172 actual tokens.
-- **Qwen3.8-27B-FP8 is the quality flagship**: fleet-best LAB-Bench 42.3 % (no-think multiple choice),
+- **Inkling-2-Mini with DSpark is the serving default**: 125.2 tok/s at 27 input tokens and 70.5 at 237K for one
+  request (77.0 and 49.1 without the draft), 792 tok/s total at 32 concurrent requests (drafting stops from 5),
+  59.7 % on SWE-bench Lite at 6.9 min per session, 24/24 on the wide fan-out eval. LoopCD contrastive decoding is
+  an option (`INKLING_LOOPCD=1`, 0.85× decode; `INKLING_LOOPCD_LAZY=1` keeps thinking rows at 0.93–1.01×); it has
+  not shown a quality gain ([#52](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/52)).
+- **Laguna XS.2 FP8 is the fastest preset without a draft at depth**: 74.0 tok/s at 62 input tokens and 55.1 at
+  220K on the native Triton block-FP8 lane, with a 21/21 seed-rung 256K agentic ladder. North-Mini Code passes
+  the same ladder 21/21 to 245,172 actual tokens.
+- **Qwen3.8-27B-FP8 is the dense quality reference**: fleet-best LAB-Bench 42.3 % (no-think multiple choice),
   MMLU 84.2 %, HumanEval 93.3 %, 7/7 agentic rungs to 245,150 actual tokens. The preset is DSpark
   speculative decoding through the split-KV verify kernel: **60.7 / 81.3 / 53.6 / 60.5 tok/s at 24 / 7.3K /
   58K / 197K input** (canonical think-off sweep, 5-run medians; the rate follows the text's acceptance) against
@@ -53,23 +60,16 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 45.9 (14) | 39.2 (219K) |
 | Inkling-2-Mini + DSpark | NVFP4 + MXFP8 looped MoE + hybrid SWA | 125.2 (27) | 70.5 (237K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 95.6 (28) | 60.9 (198K) |
-| Qwen3-Coder-30B-A3B | AWQ MoE | 88.3 (20) | 57.2 (29K) |
-| Qwen3-Coder-REAP-25B-A3B | AWQ MoE | 89.5 (20) | 18.4 (197K) |
-| Qwen3-Coder-Next-REAM-60B | AWQ MoE + DeltaNet | 48.6 (20) | 22.7 (110K) |
-| Qwen3.5-28B-A3B-REAP | AWQ MoE + DeltaNet | 66.7 (22) | 21.1 (197K) |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 67.0 (22) | 22.0 (197K) |
 | Gemma 4 26B-A4B | AWQ MoE + SWA | 74.8 (25) | 58.3 (15K) |
-| Devstral-24B | AWQ dense | 47.9 (15) | 23.0 (110K) |
-| Devstral-Small-2-24B | AWQ dense + vision | 52.7 (15) | 17.0 (198K) |
-| Qwen3.5-27B | AWQ dense + DeltaNet | 24.5 (22) | 11.2 (197K) |
 | Qwen3.6-27B | AWQ dense + vision | 24.9 (22) | 11.5 (197K) |
 | Qwen3.8-27B | official FP8 dense + DeltaNet (VL + video) | 35.6 (24) | **29.9 (197K)** |
 | Qwen3-VL-32B | AWQ dense + vision | 23.4 (20) | 16.5 (27K) |
 | Gemma 4 31B | AWQ dense + SWA | 29.4 (25) | 10.5 (110K) |
 | Gemma 4 12B | AWQ omni + SWA | 38.6 (25) | 10.9 (198K) |
 
-Gemma 4 26B-A4B caps near 16–30K in its current SWA configuration; Coder-Next is measured as the REAM-60B
-variant ([#11](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/11)).
+Gemma 4 26B-A4B caps near 16–30K in its current SWA configuration. The charts also carry the superseded
+Qwen3-Coder, Qwen3.5 and Devstral presets; their rows are in [benchmarks/](benchmarks/README.md).
 
 #### Speculative decoding across the fleet
 
@@ -156,17 +156,10 @@ Specs: [experiments/19](experiments/19-vllm-radiance-parity.md); tracking: [#40]
 
 | Preset | Model family | Primary lane | Context |
 |---|---|---|---:|
+| `inkling2` | Inkling-2-Mini (patches 133–151) | NVFP4 + MXFP8 looped MoE + hybrid SWA + DSpark draft (`INKLING_SPEC=0` plain) | 262K |
 | `north-mini` | North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 256K |
 | `laguna` | Laguna-XS.2 | FP8 MoE + hybrid SWA | 256K |
 | `flint` | RecursiveSI Flint (patch 105) | FP8 MoE + hybrid SWA + learned sinks, FP8 KV | 262K |
-| `coder-30b` | Qwen3-Coder-30B-A3B | AWQ MoE | 32K default; 256K capable |
-| `coder-reap-25b` | Qwen3-Coder REAP 25B-A3B | AWQ MoE | 256K |
-| `coder-next` | Qwen3-Coder-Next-80B (diagnostic preset) | AWQ MoE + DeltaNet | 128K |
-| `coder-next-ream` | Coder-Next REAM | AWQ MoE + DeltaNet | 128K |
-| `devstral` | Devstral-24B (patch 083 tokenization) | AWQ dense | model preset |
-| `devstral2` | Devstral-Small-2-24B | AWQ dense + vision | 256K |
-| `qwen35` | Qwen3.5-27B | AWQ/FP8 DeltaNet | 256K |
-| `qwen35-moe` | Qwen3.5-35B-A3B | AWQ MoE + DeltaNet | 256K |
 | `qwen36-27b` | Qwen3.6-27B | AWQ/FP8 DeltaNet + vision | 256K |
 | `qwen38` | Qwen3.8-27B | official FP8 (block) DeltaNet + vision + video + DSpark draft | 256K (429K pool; 733K with `QWEN38_SPEC=0`) |
 | `qwen36-moe` | Qwen3.6-35B-A3B | AWQ/FP8 MoE + DeltaNet | 256K |
@@ -176,8 +169,9 @@ Specs: [experiments/19](experiments/19-vllm-radiance-parity.md); tracking: [#40]
 | `gemma4-31b` | Gemma 4 31B (text only: the local AWQ checkpoint has no vision tower) | AWQ dense | 256K override |
 | `nemotron-omni` | Nemotron-3-Nano-Omni | FP8 Mamba2 hybrid MoE | 256K |
 
-Additional fallback presets exist for Gemma 4 31B checkpoint formats; `./scripts/launch.sh -h` lists
-everything. Use the 12B or 26B Gemma presets for multimodal workloads.
+Superseded and no longer tuned: `coder-30b`, `coder-reap-25b`, `coder-next`, `coder-next-ream`, `devstral`,
+`devstral2`, `qwen35`, `qwen35-moe`. Additional fallback presets exist for Gemma 4 31B checkpoint formats;
+`./scripts/launch.sh -h` lists everything. Use the 12B or 26B Gemma presets for multimodal workloads.
 
 ### Runtime policy
 
@@ -233,8 +227,8 @@ calibration and pruning scripts; community quantizations are reference data, not
 
 ```bash
 ./scripts/setup.sh
-./scripts/launch.sh north-mini
-./scripts/launch.sh laguna
+./scripts/launch.sh inkling2
+./scripts/launch.sh qwen38
 
 python scripts/eval/validate_capabilities.py --port 23334
 ```

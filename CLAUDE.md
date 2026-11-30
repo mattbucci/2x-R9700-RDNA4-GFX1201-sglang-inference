@@ -18,8 +18,8 @@ After any live-source edit, capture the change as a numbered patch and replay th
 
 \`\`\`bash
 ./scripts/setup.sh
-./scripts/launch.sh north-mini
-./scripts/launch.sh laguna
+./scripts/launch.sh inkling2
+./scripts/launch.sh qwen38
 
 python scripts/eval/validate_capabilities.py --port 23334
 bash scripts/bench/bench_256k_sweep.sh north-mini
