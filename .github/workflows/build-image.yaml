@@ -13,6 +13,11 @@ on:
       - .github/workflows/build-image.yaml
   push:
     branches: [main]
+  # Weekly drift canary: base images and SGLang are pinned, apt/pip transitive deps are not
+  # hash-locked. A scheduled event is not a push, so only `verify` runs (build + checks,
+  # nothing published).
+  schedule:
+    - cron: "0 6 * * 0"
 
 concurrency:
   group: build-image-${{ github.event.pull_request.number || github.ref }}
