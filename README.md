@@ -134,21 +134,13 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 | `task.maxConcurrency` | at least the plan's largest phase; the default 32 is fine |
 | Agents | up to 12 on one codebase (fewer measured the same); up to 24 at once only for small independent tasks |
 
-### Closing the gap to vllm-radiance
+### Comparison with vllm-radiance
 
-[vllm-radiance](https://github.com/magiccodingman/vllm-radiance), a hand-tuned RDNA4 vLLM fork, leads this stack on the same two cards and
-Qwen3.8-27B files ([receipt](benchmarks/radiance-parity/README.md)). Decode is tok/s at 24 / 7.3K / 58K / 197K input; prefill is cold tok/s.
-
-| Lane | vllm-radiance | This stack | Gap | Open experiments |
-|---|---|---|---|---|
-| FP8, no speculation | 35.4 / 35.0 / 33.7 / 30.4 | 35.6 / 34.9 / 33.3 / 29.9 | 1.00–1.02× | RAD-15b sampling path for the int8 LM head (patch 127 is opt-in for greedy decode), RAD-3 GEMM weight layout, RAD-4 narrow-K knobs |
-| FP8 + DFlash2 | 99.9 / 99.7 / 87.9 / 91.0 | 81.2 / 85.8 / 76.1 / 57.6 | 1.2–1.6× | RAD-18 content-adaptive block length, RAD-7 low-bit draft head |
-| Cold prefill | 4,137 / 3,631 / 2,520 | 2,854 / 2,618 / 2,027 | 1.2–1.5× | RAD-20 GEMM tiles at M ≥ 64 and chunk size |
-| MXFP4, no speculation | 51.6 / 50.8 / 47.4 / 41.0 | 34.3 / 33.6 / 31.8 / 28.4 | 1.4–1.5× | RAD-11 M > 32 repack path, RAD-21 MXFP4 + DFlash2 |
-
-Targets: 33 tok/s no-spec and 90 with DFlash2 at 24 tokens, 80 at 197K, prefill 3,500 tok/s at 7.3K, needle and
-capabilities unchanged. Every item is a same-session A/B in both arm orders.
-Specs: [experiments/19](experiments/19-vllm-radiance-parity.md); tracking: [#40](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/40).
+[vllm-radiance](https://github.com/magiccodingman/vllm-radiance) is a hand-tuned RDNA4 vLLM fork. On Qwen3.8-27B-FP8
+and the same two cards, this stack matches it without speculation (35.6 / 34.9 / 33.3 / 29.9 against 35.4 / 35.0 /
+33.7 / 30.4 tok/s at 24 / 7.3K / 58K / 197K input) and trails it by 1.2–1.6× with a DFlash2 draft and 1.2–1.5× on
+cold prefill. The comparison covers that one model and one snapshot of the radiance tree (dated in the receipt)
+([receipt](benchmarks/radiance-parity/README.md), [#40](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/40)).
 
 ## Presets
 
