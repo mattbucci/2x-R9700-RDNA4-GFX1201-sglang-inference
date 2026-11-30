@@ -1,0 +1,54 @@
+diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
+index 2237b25..f91d0d8 100644
+--- a/python/sglang/srt/models/inkling2.py
++++ b/python/sglang/srt/models/inkling2.py
+@@ -87,6 +87,38 @@ _ACT_QUANT = os.environ.get("SGLANG_INKLING2_ACT_QUANT", "0") == "1"
+ _E2M1 = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, -0.0, -0.5, -1.0, -1.5, -2.0, -3.0, -4.0, -6.0)
+ 
+ 
++_PROJ_KV_VERIFY = os.environ.get("SGLANG_RDNA4_INKLING_PROJ_KV_VERIFY", "1") != "0"
++_proj_kv_faults = 0
++
++
++def _linear_verified(x: torch.Tensor, w: torch.Tensor, what: str) -> torch.Tensor:
++    """F.linear computed twice and compared (issue #48). The BF16 GEMM behind the key and value prefill
++    projections (rocBLAS, [T, H] x [kv, H], T > 32) returns a wrong result once in 10,000 to 55,000 calls on
++    gfx1201: same input, two calls, different bits, and once a NaN prefill. On a mismatch the product is
++    recomputed until two results agree. The output is bit-identical to the single call; an FP32 GEMM is
++    fault-free too but 13x slower at this shape and not bit-equal."""
++    a = F.linear(x, w)
++    if torch.cuda.is_current_stream_capturing():
++        return a
++    b = F.linear(x, w)
++    if torch.equal(a, b):
++        return a
++    global _proj_kv_faults
++    _proj_kv_faults += 1
++    agreed = False
++    for _ in range(4):
++        c = F.linear(x, w)
++        if torch.equal(c, a) or torch.equal(c, b):
++            agreed = True
++            break
++        a, b = b, c
++    logger.warning(
++        "inkling2 projection: BF16 GEMM mismatch on %s (T=%d, device %s), recomputed%s (#%d)",
++        what, x.shape[0], x.device, "" if agreed else " WITHOUT agreement", _proj_kv_faults,
++    )
++    return c
++
++
+ _loopcd_skip_logged = False
+ 
+ 
+@@ -396,6 +428,10 @@ class Inkling2Attention(nn.Module):
+             proj = _seg_gemv(x, self.w_all, [kv, 2 * kv])
+         elif x.dim() == 2:
+             proj = F.linear(x, self.w_all)
++        elif _PROJ_KV_VERIFY:
++            proj = torch.cat(
++                [_linear_verified(x[0], self.w_all[:kv], "k"), _linear_verified(x[1], self.w_all[kv : 2 * kv], "v"),
++                 F.linear(x[2], self.w_all[2 * kv :])], dim=-1)
+         else:
+             proj = torch.cat(
+                 [F.linear(x[0], self.w_all[:kv]), F.linear(x[1], self.w_all[kv : 2 * kv]),

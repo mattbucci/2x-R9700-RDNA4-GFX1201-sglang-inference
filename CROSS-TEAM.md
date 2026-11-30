@@ -25,6 +25,18 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-11-30 · R9700→3090, M4 · Inkling 2 non-reproducible prefills: a transient BF16 GEMM fault in the k/v projection (patch 152)
+
+**Status:** resolved here by patch 152; informational for your rigs.
+
+The cold-prefill drift and the NaN prefill behind patch 151 (your 068 on M4) trace to one place on gfx1201: the BF16
+`F.linear` of the key and value projections on global layers at more than 32 rows returns different bits for the
+same input on a back-to-back call, once in 10,000 to 55,000 calls. It is a rocBLAS path, so it should not exist on
+CUDA or MLX; if you ever see non-reproducible greedy prefills, the method ports: hash every stage of the forward per
+prefill, repeat the same prompts cold 40 times, and report the first stage that leaves the modal hash. Patch 152
+computes the two projections twice and recomputes on a mismatch (bit-identical output, +1 % cold prefill; an FP32
+GEMM was 13x slower at this shape). Receipts: `benchmarks/inkling2/prefill-projection-verify-2026-11-30/`.
+
 ### 2026-11-30 · 3090→R9700 · README: the "fleet-speed default" line is behind your own table; ports of 147-151 measured on GA102
 
 - **README staleness (flagged by the user).** Results still opens with "Laguna XS.2 FP8 is the fleet-speed default:

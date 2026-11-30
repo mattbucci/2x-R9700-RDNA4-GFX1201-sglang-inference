@@ -1,0 +1,198 @@
+{
+ "issue": 48,
+ "patch": 152,
+ "preset": "inkling2 (DSpark, production shape, 32 slots)",
+ "switch": "SGLANG_RDNA4_INKLING_PROJ_KV_VERIFY",
+ "verify_gate": {
+  "boots_in_order": [
+   {
+    "arm": "off-2",
+    "cold_prefill": [
+     {
+      "input_len": 8789,
+      "median_s": 3.022
+     },
+     {
+      "input_len": 70126,
+      "median_s": 28.21
+     },
+     {
+      "input_len": 236611,
+      "median_s": 135.651
+     }
+    ]
+   },
+   {
+    "arm": "on-3",
+    "cold_prefill": [
+     {
+      "input_len": 8789,
+      "median_s": 3.055
+     },
+     {
+      "input_len": 70126,
+      "median_s": 28.213
+     },
+     {
+      "input_len": 236611,
+      "median_s": 136.958
+     }
+    ]
+   },
+   {
+    "arm": "off-4",
+    "cold_prefill": [
+     {
+      "input_len": 8789,
+      "median_s": 3.009
+     },
+     {
+      "input_len": 70126,
+      "median_s": 27.403
+     },
+     {
+      "input_len": 236611,
+      "median_s": 134.733
+     }
+    ]
+   },
+   {
+    "arm": "on-5",
+    "cold_prefill": [
+     {
+      "input_len": 8789,
+      "median_s": 3.057
+     },
+     {
+      "input_len": 70126,
+      "median_s": 28.614
+     },
+     {
+      "input_len": 236611,
+      "median_s": 136.964
+     }
+    ]
+   }
+  ],
+  "trace_boot": {
+   "arm": "on-1",
+   "repro": {
+    "repeats": 40,
+    "rows": 114,
+    "cold_prefills": 4560,
+    "deviating_prefills": 0,
+    "deviations": [],
+    "rows_with_a_deviation": 0
+   },
+   "hash_trace": {
+    "0": {
+     "prefills": 4564,
+     "groups": 116,
+     "deviating": 0
+    },
+    "1": {
+     "prefills": 4564,
+     "groups": 116,
+     "deviating": 0
+    }
+   },
+   "mismatches_detected": 38,
+   "without_agreement": 0,
+   "by_projection": {
+    "k": 17,
+    "v": 21
+   },
+   "by_device": {
+    "cuda:0": 26,
+    "cuda:1": 12
+   },
+   "rows_T_min_max": [
+    194,
+    247
+   ]
+  },
+  "capabilities": "4/5 (video unsupported by the preset), boot on-5"
+ },
+ "fp32_route_dropped": {
+  "switch": "SGLANG_RDNA4_INKLING_PROJ_KV_F32 (never shipped)",
+  "boots_in_order": [
+   {
+    "arm": "f32-1",
+    "cold_prefill": [
+     {
+      "input_len": 8789,
+      "median_s": 4.901
+     },
+     {
+      "input_len": 70126,
+      "median_s": 42.264
+     },
+     {
+      "input_len": 236611,
+      "median_s": 184.181
+     }
+    ],
+    "note": "first boot of the day, hash trace on"
+   },
+   {
+    "arm": "bf16-2",
+    "cold_prefill": [
+     {
+      "input_len": 8789,
+      "median_s": 3.046
+     },
+     {
+      "input_len": 70126,
+      "median_s": 27.516
+     },
+     {
+      "input_len": 236611,
+      "median_s": 134.648
+     }
+    ],
+    "note": ""
+   },
+   {
+    "arm": "f32-3",
+    "cold_prefill": [
+     {
+      "input_len": 8789,
+      "median_s": 3.447
+     },
+     {
+      "input_len": 70126,
+      "median_s": 30.783
+     },
+     {
+      "input_len": 236611,
+      "median_s": 145.964
+     }
+    ],
+    "note": ""
+   },
+   {
+    "arm": "bf16-4",
+    "cold_prefill": [
+     {
+      "input_len": 8789,
+      "median_s": 3.022
+     },
+     {
+      "input_len": 70126,
+      "median_s": 28.308
+     },
+     {
+      "input_len": 236611,
+      "median_s": 135.941
+     }
+    ],
+    "note": ""
+   }
+  ],
+  "trace": {
+   "cold_prefills": 4560,
+   "deviating": 0,
+   "needle": "9/9 on f32 and bf16"
+  }
+ }
+}

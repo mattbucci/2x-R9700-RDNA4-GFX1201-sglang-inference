@@ -3844,8 +3844,23 @@ injected NaN prefill per boot ([receipts](inkling2/prefill-nan-guard-2026-11-29/
 request fails and its repeat runs cold (0 of 870 tokens cached) and succeeds while the nine other repeats hit the
 cache; with the guard off the poisoned prefill is answered and cached (832 of 870). The injection poisons the
 logits, not the KV state, so the gate covers detection and cache handling, not the fault itself; its cause and the
-1-in-1,100 small drift stay open in #48. Decode rows are not checked, and a request that hits an already poisoned
+1-in-1,100 small drift are the subject of patch 152 (next section). Decode rows are not checked, and a request that hits an already poisoned
 prefix fails instead of repairing it.
+
+## Non-reproducible Inkling prefills are a transient BF16 GEMM fault; the projection is now verified (patch 152, issue #48, 2026-11-30)
+
+Per-stage hashes of 13,700 repeated cold prefills put every first deviation in the key or value projection of a
+global layer (20 keys, 5 values, no query rows, either card): the BF16 `F.linear` (rocBLAS) over more than 32 rows
+returns different bits for the same input on a back-to-back second call, once in 10,000 to 55,000 calls. Local
+layers and decode (our HIP kernels) never deviated, and a standalone single-card loop did not reproduce it. Patch 152
+computes both projections twice, compares, and recomputes until two results agree
+([receipts](inkling2/prefill-projection-verify-2026-11-30/)). Trace boot: 38 mismatches detected and repaired (17
+keys, 21 values, both cards, none without agreement) and 0 deviating prefills of 4,560, against 4 to 11 before.
+Cold prefill at 8.8K / 70K / 237K, boots in the order off, on, off, on: 3.02 / 28.2 / 135.7, 3.06 / 28.2 / 137.0,
+3.01 / 27.4 / 134.7, 3.06 / 28.6 / 137.0 s, about +1 %; capabilities 4/5 as before. Output is bit-identical to the
+single call. An FP32 GEMM for the same product was fault-free in 1.3 million pairs but measured 14.8 against 1.1 ms
+per call and +8 to +14 % cold prefill, and is not bit-equal: dropped. The query projection and the other BF16 GEMMs
+of the prefill are not verified (none seen failing); the rocBLAS cause is not found. The NaN guard (patch 151) stays.
 
 ## Inkling-2-Mini DSpark: int32 slot tables help the kernel, a cast at the call site does not (issue #49, 2026-11-30)
 
