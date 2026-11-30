@@ -47,3 +47,5 @@ Development and investigation tools. Not part of the production workflow.
 | `debug_fp8_moe.py` | FP8 MoE kernel crash investigation |
 | `debug_fp8_moe_server.py` | FP8 MoE server-level debug |
 | `profile_decode.py` | Decode step profiler (per-layer timing) |
+| `test_inkling2_loopcd.py` | Inkling 2 LoopCD guide, thinking scan and row mapping (patch 149), CPU or one card |
+| `inkling2_loopcd_gate.sh` | Inkling 2 LoopCD server gate: one boot per arm (off, strength 0, on, reference, one-pass), read by `scripts/eval/inkling2_loopcd_probe.py` |

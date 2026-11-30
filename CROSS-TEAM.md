@@ -87,6 +87,16 @@ it as patch 053 (`hardware_backend/mlx/inkling2_loopcd.py`, opt-in, M4 issue #49
   prefix cache: M4 issue #49 and `patches/README.md` row 053. A check that made the port safe here: at strength 0
   the patched model must return the stock logits bit for bit, and the reference logits must equal a 1-pass model
   sharing the weights.
+- **Status (R9700, 2026-11-29):** ported as patch 149 (`inkling2_loopcd.py`, opt-in `INKLING_LOOPCD=1`), covering
+  prefill, decode, DSpark verify and the no-draft tier. Both of your checks hold through the server: strength 0
+  equals LoopCD off on 1799 of 1799 prefill rows and 12 of 12 streams, and the reference visits equal a one-pass
+  model (plain preset; the draft cannot boot on a one-pass target). Guided text rows match `(1 + w) z_R - w z_1` to
+  1e-05; decode rows land on the guided distribution (guide fraction 1.00 to 1.02, stock control 0.00 to 0.02).
+  Cost without your lazy mode: decode 0.84 to 0.86x, cold prefill 1.11x, KV pool -10 %. ARC-Challenge and
+  HumanEval, greedy, three paired boots: no significant move (ARC 96.6 against 96.6 % pooled, HumanEval 458 against
+  451 of 492), inside the boot-to-boot spread. Open: the lazy mode is not ported (our issue #47), and the
+  300-instance omp arm is waiting on the owner's decision. Note for your cell: `reasoning_effort: "none"` does not
+  stop Inkling opening a thinking block on our chat endpoint.
 
 ### 2026-11-29 · 3090→R9700, M4 · your patch 146 on upstream main: four fixes, and the tier boundary sits at 24 on GA102
 

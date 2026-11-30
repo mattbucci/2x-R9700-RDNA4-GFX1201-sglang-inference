@@ -36,6 +36,8 @@ def main():
                     help="key=value,... request fields replacing temperature 0, e.g. "
                          "temperature=1.0,top_p=0.95,top_k=20,seed=7. The text then differs "
                          "between runs and arms, so pair it with --ignore-eos.")
+    ap.add_argument("--reasoning-effort", default="",
+                    help="request field for templates that read it (Inkling 2: none decodes answer rows only)")
     ap.add_argument("--label", default="")
     ap.add_argument("--tag", default="")
     ap.add_argument("--note", default="")
@@ -54,6 +56,8 @@ def main():
     for item in filter(None, a.sampling.split(",")):
         key, value = item.split("=", 1)
         sampling[key.strip()] = float(value) if "." in value else int(value)
+    if a.reasoning_effort:
+        sampling["reasoning_effort"] = a.reasoning_effort
     ctxs = [int(c) for c in a.contexts.split(",") if c.strip()]
     rows = []
     for c in ctxs:

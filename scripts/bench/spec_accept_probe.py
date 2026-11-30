@@ -131,6 +131,8 @@ def run(a):
         body = {"model": model, "messages": [{"role": "user", "content": case["prompt"]}],
                 "max_tokens": a.max_tokens, "temperature": 0, "return_spec_tokens_details": True,
                 "chat_template_kwargs": {"enable_thinking": False}}
+        if a.reasoning_effort:
+            body["reasoning_effort"] = a.reasoning_effort
         t0 = time.time()
         r = requests.post(base + "/v1/chat/completions", json=body, timeout=1800)
         r.raise_for_status()
@@ -153,6 +155,7 @@ def run(a):
     tok = sum(r["completion_tokens"] for r in rows)
     ver = sum(r["verify_ct"] for r in rows)
     result = {"label": a.label, "note": a.note, "model": model, "max_tokens": a.max_tokens, "temperature": 0,
+              "reasoning_effort": a.reasoning_effort or None,
               "cases": rows, "completion_tokens": tok, "verify_ct": ver, "accept_len": round(tok / ver, 4)}
     print(f"POOLED {a.label or 'arm'}: {tok} tokens over {ver} verifies, accept length {tok / ver:.3f} "
           f"({len(rows)} cases)", flush=True)
@@ -224,6 +227,8 @@ def main():
     ap.add_argument("--docs-per-size", type=int, default=4)
     ap.add_argument("--doc-offset", type=int, default=0, help="characters added to every document start")
     ap.add_argument("--max-tokens", type=int, default=300)
+    ap.add_argument("--reasoning-effort", default="",
+                    help="request field for templates without a thinking switch (Inkling 2: none)")
     ap.add_argument("--label", default="")
     ap.add_argument("--note", default="")
     ap.add_argument("--out", default="")

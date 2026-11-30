@@ -3763,3 +3763,46 @@ per-position acceptance EMAs) keeps the canonical prompts at full width and read
 T=1 mix, inside the run spread ([receipt](inkling2/dspark-adaptive-2026-11-29/narrow-widths-and-cost-policy.json)).
 It stays opt-in; the default keeps full width below 5 requests. The distribution test's noise floor is a plain boot
 against another plain boot: top-8 prefix chi2 9.8–11.5 on 7 dof at 1,200 samples.
+
+## Inkling-2-Mini: LoopCD contrastive decoding costs 15 % and moves neither ARC nor HumanEval (patch 149, opt-in, 2026-11-29)
+
+LoopCD-Logits (arXiv:2610.02185) decodes from `z_R + w (z_R - z_1)`: the final loop pass pushed away from the first,
+`w = 0.5 (1 - (p1 - p2))`. Patch 149 ports the M4's patch 053 to SGLang (`INKLING_LOOPCD=1`): six reference visits
+per token (the coda on the first-pass state, with caches of their own), rows inside thinking blocks unguided,
+control tokens kept at the final pass's probabilities. Receipts: [gates](inkling2/loopcd-2026-11-29/gates.json),
+[cost and quality](inkling2/loopcd-2026-11-29/cost-quality-summary.json).
+
+| Gate | DSpark preset | Plain preset |
+|---|---|---|
+| Strength 0 against LoopCD off: warm prefill rows / one-at-a-time streams | 1799 of 1799 / 12 of 12 identical | same |
+| Reference visits against a one-pass model sharing the weights | not bootable (the draft reads skipped visits) | 1799 of 1799 / 12 of 12 identical |
+| Thinking rows, on against off (warm and cold prefill) | 549 of 549 identical | 549 of 549 identical |
+| Text rows against `(1 + w) z_R - w z_1`, 19,619 token pairs | max residual 1e-05 | 1e-05 |
+| Decode rows: guide fraction over 343-369 rows per run (stock server control) | 1.01, 1.02 (0.00, 0.02) | 1.01, 1.00 (0.00, -0.01) |
+| Best token changed by the guide: guided server wrote the guided one | 239 of 270 | 231 of 263 |
+
+| Cost | Stock | LoopCD |
+|---|---|---|
+| DSpark decode at 27 / 8.8K / 70K / 237K input (tok/s, two boots each) | 122.5 / 117.6 / 102.7 / 64.3-68.2 | 103.5-105.2 / 100.7 / 88.3 / 60.1 |
+| Plain decode, same contexts | 76.2 / 73.6 / 65.4 / 50.5 | 63.9 / 60.9 / 54.8 / 42.8 |
+| Cold prefill of 8.8K / 70K tokens (s) | 2.96 / 27.8 | 3.28 / 30.8 |
+| 32 requests, DSpark preset (tok/s total, two boots) | 645, 780 | 651, 651 |
+| KV pool at 32 slots, DSpark (tokens) | 359,770 | 323,640 |
+| DSpark accept length | 2.895 | 2.896 |
+| Capabilities / needle to 144K | 4 of 5 (no video input) / 9 of 9 | same |
+
+Quality, greedy at 32 concurrent, default thinking effort (`scripts/eval/loopcd_quality_probe.py`, HumanEval
+programs run in a bwrap sandbox): ARC-Challenge 1,172 questions reads stock 96.76 / 96.25 / 96.67 % against LoopCD
+97.01 / 96.76 / 96.16 % over three paired boots, HumanEval 156 / 151 / 151 against 149 / 150 / 152 of 164. No pair
+is significant (McNemar p 0.07 to 1.0), and two stock boots differ as much as stock differs from LoopCD (ARC 6
+questions, HumanEval 5 programs). Batched greedy streams are not reproducible across boots, so a pair of boots is
+the unit. The oMLX gains (ARC +2.3 points, HumanEval +3) did not reproduce here; the M4's SWE-bench question stays
+open and is the user's call (a 300-instance lane).
+
+Limits. Prompt-token logprobs (`input_token_logprobs`) come from the final pass and are not guided. Inkling ignores
+`reasoning_effort: "none"` on the chat endpoint (it still opens a thinking block), so a no-thinking section measures
+nothing. The M4's lazy mode (skip reference visits inside thinking blocks, replay on close) is not ported (#47); it would
+recover most of the decode cost on agentic traffic, which is mostly thinking. One cold prefill in about 1,100
+deviates slightly from its repeats on the stock tree (#48, [repeat](inkling2/loopcd-2026-11-29/cold-prefill-repro-stock.json),
+total variation 0.027, best token unchanged); the gates read warm rows and one-at-a-time streams for that reason.
+

@@ -1,0 +1,380 @@
+diff --git a/python/sglang/srt/configs/inkling2.py b/python/sglang/srt/configs/inkling2.py
+index 6a12584..5a498a8 100644
+--- a/python/sglang/srt/configs/inkling2.py
++++ b/python/sglang/srt/configs/inkling2.py
+@@ -1,3 +1,4 @@
++import os
+ from typing import Any, TypedDict
+ 
+ from transformers import PretrainedConfig
+@@ -104,6 +105,14 @@ class Inkling2ModelConfig(InklingModelConfig):
+         if loop_config is not None:
+             self._validate_loop_config(loop_config)
+         self.loop_share_cache = False
++        # RDNA4: LoopCD (arXiv:2610.02185) decodes against the first loop pass. Its reference
++        # visits (the coda once more, on the first pass's state) keep KV and conv state of
++        # their own, so the switch belongs to the cache layout.
++        self.loopcd = (
++            loop_config is not None
++            and loop_config["core_end"] < self.num_hidden_layers
++            and os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD", "0") == "1"
++        )
+         self._set_cache_layout()
+ 
+     def configure_loop(self, *, num_passes: int | None, share_cache: bool) -> None:
+@@ -127,6 +136,7 @@ class Inkling2ModelConfig(InklingModelConfig):
+             cache_layers += list(self.loop_core_layers) * (
+                 self.loop_config["num_passes"] - 1
+             )
++        cache_layers += list(self.loopcd_layers)
+         self.num_attention_layers = len(cache_layers)
+         self.is_hybrid_swa = True
+         self.hybrid_layer_pattern = [
+@@ -198,9 +208,28 @@ class Inkling2ModelConfig(InklingModelConfig):
+             self.num_hidden_layers + (pass_idx - 1) * len(core) + layer_id - core.start
+         )
+ 
++    @property
++    def loopcd_layers(self) -> range:
++        """The coda, which LoopCD visits once more on the first pass's state."""
++        if not self.loopcd:
++            return range(0)
++        return range(self.loop_config["core_end"], self.num_hidden_layers)
++
++    def loopcd_cache_layer_id(self, layer_id: int) -> int:
++        """KV cache layer of a LoopCD reference visit: after every other cache layer."""
++        coda = self.loopcd_layers
++        assert layer_id in coda
++        return self.num_attention_layers - len(coda) + layer_id - coda.start
++
++    def loopcd_conv_layer_id(self, layer_id: int) -> int:
++        """Conv-state layer of a LoopCD reference visit: after the layer visits."""
++        coda = self.loopcd_layers
++        assert layer_id in coda
++        return self.num_layer_visits + layer_id - coda.start
++
+     @property
+     def conv_layer_ids(self) -> list[int]:
+-        return list(range(self.num_layer_visits))
++        return list(range(self.num_layer_visits + len(self.loopcd_layers)))
+ 
+     @property
+     def full_attention_layer_ids(self) -> list[int]:
+diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
+index 3e7f1f0..05db3f2 100644
+--- a/python/sglang/srt/models/inkling2.py
++++ b/python/sglang/srt/models/inkling2.py
+@@ -17,6 +17,9 @@ SGLang model, whose attention, norms and expert GEMMs are FA4 / CuTe / Marlin on
+   Experts are tensor-parallel over the intermediate width.
+ - Decode-sized steps run fused Triton kernels for the attention residuals, loop message
+   gates, attention prologue, router and the multi-input projection GEMV.
++- SGLANG_RDNA4_INKLING_LOOPCD=1 decodes with LoopCD-Logits (inkling_common/inkling2_loopcd):
++  the coda runs once more on the first loop pass's state and the final logits are pushed
++  away from that readout's.
+ """
+ 
+ import logging
+@@ -43,9 +46,10 @@ from sglang.srt.distributed.parallel_state import (
+     get_tensor_model_parallel_rank,
+     get_tensor_model_parallel_world_size,
+ )
++from sglang.srt.layers import lm_head_int8_tail
+ from sglang.srt.layers.linear import ColumnParallelLinear, RowParallelLinear
+ from sglang.srt.layers.aux_hidden_states import AuxHiddenStatePacker
+-from sglang.srt.layers.logits_processor import LogitsProcessor
++from sglang.srt.layers.logits_processor import LogitsMetadata, LogitsProcessor
+ from sglang.srt.layers.quantization.inkling2 import Inkling2QuantConfig
+ from sglang.srt.layers.radix_attention import RadixAttention
+ from sglang.srt.layers.vocab_parallel_embedding import (
+@@ -55,7 +59,9 @@ from sglang.srt.layers.vocab_parallel_embedding import (
+ from sglang.srt.managers.mm_utils import general_mm_embed_routine, pad_mm_tokens
+ from sglang.srt.managers.schedule_batch import MultimodalDataItem, MultimodalInputs
+ from sglang.srt.model_executor.forward_batch_info import ForwardBatch
++from sglang.srt.model_executor.forward_context import get_req_to_token_pool, get_token_to_kv_pool
+ from sglang.srt.model_loader.weight_utils import default_weight_loader
++from sglang.srt.models.inkling_common import inkling2_loopcd
+ from sglang.srt.models.inkling_common.inkling2_sconv import ShortConvolution
+ from sglang.srt.models.inkling_common.sconv import SconvType
+ from sglang.srt.multimodal.modality import Modality
+@@ -75,6 +81,9 @@ _ACT_QUANT = os.environ.get("SGLANG_INKLING2_ACT_QUANT", "0") == "1"
+ _E2M1 = (0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, -0.0, -0.5, -1.0, -1.5, -2.0, -3.0, -4.0, -6.0)
+ 
+ 
++_loopcd_skip_logged = False
++
++
+ def _softcap(x: torch.Tensor, cap: float) -> torch.Tensor:
+     return torch.tanh(x / cap) * cap
+ 
+@@ -318,6 +327,10 @@ class Inkling2Attention(nn.Module):
+             passes = list(range(config.loop_config["num_passes"]))
+         self.cache_ids = [config.cache_layer_id(layer_id, p) for p in passes]
+         self.conv_ids = [config.conv_layer_id(layer_id, p) for p in passes]
++        if layer_id in config.loopcd_layers:
++            # LoopCD: the reference visit of a coda layer is served as its pass 1.
++            self.cache_ids.append(config.loopcd_cache_layer_id(layer_id))
++            self.conv_ids.append(config.loopcd_conv_layer_id(layer_id))
+         self.attn = nn.ModuleList(
+             RadixAttention(
+                 self.heads,
+@@ -705,6 +718,8 @@ class Inkling2LLM(nn.Module):
+         # DSpark draft features: layer visits (loop passes counted) whose input partial block is captured,
+         # ending with num_layer_visits, the final-norm output (set_dspark_layers_to_capture).
+         self.layers_to_capture: list = []
++        # LoopCD: the first loop pass's readout of the newest forward (inkling2_loopcd).
++        self.loopcd_reference = None
+ 
+     def get_input_embeddings(self):
+         if not hasattr(self, "_normed_embed"):
+@@ -756,12 +771,15 @@ class Inkling2LLM(nn.Module):
+         start, end = (loop["core_start"], loop["core_end"]) if loop else (cfg.num_hidden_layers, cfg.num_hidden_layers)
+         for layer in self.layers[:start]:
+             hidden, blocks = run(layer, hidden, blocks)
++        first_pass = None
+         if loop is not None:
+             pre_hidden, pre_blocks = hidden, blocks
+             n_pre = len(pre_blocks)
+             for layer in self.layers[start:end]:
+                 hidden, blocks = run(layer, hidden, blocks)
+-            for p in range(1, loop["num_passes"]):
++            if cfg.loopcd:
++                first_pass = (hidden, blocks)
++            for p in range(1, 1 if inkling2_loopcd.DEBUG == "one_pass" else loop["num_passes"]):
+                 prev_blocks, prev_hidden = blocks[n_pre + 1 :], hidden
+                 hidden, blocks = pre_hidden, pre_blocks
+                 for i, layer in enumerate(self.layers[start:end]):
+@@ -772,6 +790,17 @@ class Inkling2LLM(nn.Module):
+         hidden = self.output_query(blocks, hidden)[:, 0]
+         hidden = self.norm(hidden)
+         self._dump("final", hidden, forward_batch)
++        if first_pass is not None:
++            # LoopCD reference visits: the coda and the readout once more, on the first pass's state and on
++            # cache layers of their own, outside the visit count of the DSpark captures.
++            ref, ref_blocks = first_pass
++            for layer in self.layers[end:]:
++                new = layer(ref, ref_blocks, positions, forward_batch, pass_idx=1)
++                if layer.is_block_boundary:
++                    ref_blocks = [*ref_blocks, ref]
++                ref = new
++            self.loopcd_reference = self.norm(self.output_query(ref_blocks, ref)[:, 0])
++            self._dump("loopcd_reference", self.loopcd_reference, forward_batch)
+         if _DUMP_TOKENS == 0 or hidden.shape[0] == _DUMP_TOKENS:
+             self._dumped = True
+         if captures is not None:
+@@ -799,6 +828,19 @@ class Inkling2ForConditionalGeneration(nn.Module):
+         # Logits in FP32 when the checkpoint's unembed output precision asks for it.
+         self.text_config.enable_lm_head_output_fp32 = quant.unembed_output_dtype == torch.float32
+         self.llm = Inkling2LLM(self.text_config, quant, prefix=add_prefix("llm", prefix))
++        self._loopcd_thinking = None
++        if self.text_config.loopcd:
++            logger.info(
++                "Inkling 2 LoopCD active: strength %s, %s, %d reference visits (layers %d..%d)%s",
++                inkling2_loopcd.STRENGTH,
++                "thinking blocks and control tokens guided" if inkling2_loopcd.GUIDE_THINKING else "thinking blocks excluded",
++                len(self.text_config.loopcd_layers), self.text_config.loopcd_layers[0], self.text_config.loopcd_layers[-1],
++                ", DEBUG: serving the first pass's logits" if inkling2_loopcd.DEBUG == "reference" else "",
++            )
++        if inkling2_loopcd.DEBUG == "one_pass":
++            if self.text_config.loopcd:
++                raise ValueError("SGLANG_RDNA4_INKLING_LOOPCD_DEBUG=one_pass is the LoopCD-off arm of the gate")
++            logger.warning("Inkling 2 DEBUG: the loop core runs once (the LoopCD gate's one-pass model)")
+         self.visual = None
+         from sglang.srt.runtime_context import get_mm
+ 
+@@ -839,6 +881,8 @@ class Inkling2ForConditionalGeneration(nn.Module):
+         return bool(self.llm.layers_to_capture)
+ 
+     def set_dspark_layers_to_capture(self, layer_ids: list) -> None:
++        if inkling2_loopcd.DEBUG == "one_pass":
++            raise ValueError("SGLANG_RDNA4_INKLING_LOOPCD_DEBUG=one_pass skips layer visits a draft reads: serve it without DSpark")
+         num_visits = self.text_config.num_layer_visits
+         if (
+             not layer_ids
+@@ -877,9 +921,56 @@ class Inkling2ForConditionalGeneration(nn.Module):
+         auxiliary = None
+         if self.capture_aux_hidden_states:
+             hidden, auxiliary = hidden
+-        return self.llm.logits_processor(
++        out = self.llm.logits_processor(
+             input_ids, hidden, self.llm.unembed, forward_batch, aux_hidden_states=auxiliary
+         )
++        reference, self.llm.loopcd_reference = self.llm.loopcd_reference, None
++        if reference is not None:
++            self._loopcd(out, reference, input_ids, positions, forward_batch)
++        return out
++
++    def _loopcd(self, out, reference, input_ids, positions, forward_batch: ForwardBatch) -> None:
++        """Guide the sampled rows' logits against the first loop pass, in place (inkling2_loopcd)."""
++        global _loopcd_skip_logged
++        if lm_head_int8_tail.ACTIVE is not None:
++            raise RuntimeError("LoopCD needs the LM head inside the forward; unset INT8_LM_HEAD")
++        mode = forward_batch.forward_mode
++        if mode.is_target_verify() or mode.is_decode():  # a verify is an extend too: test it first
++            lens = None
++        elif mode.is_extend():
++            lens = forward_batch.extend_seq_lens
++        else:
++            reference = None
++        thinking = None
++        if reference is not None:
++            slots, first, sampled = inkling2_loopcd.request_rows(input_ids.numel(), forward_batch.req_pool_indices, lens)
++            if not inkling2_loopcd.GUIDE_THINKING:
++                if self._loopcd_thinking is None:
++                    # Before the first graph capture: every capture is preceded by an eager forward.
++                    assert not torch.cuda.is_current_stream_capturing()
++                    self._loopcd_thinking = inkling2_loopcd.ThinkingState(get_token_to_kv_pool().size + 1, input_ids.device)
++                thinking = self._loopcd_thinking.rows(input_ids, positions, slots, first, get_req_to_token_pool().req_to_token)
++            if sampled is not None:
++                reference = reference[sampled]
++                thinking = thinking if thinking is None else thinking[sampled]
++        logits = out.next_token_logits
++        if logits is None:
++            return
++        if reference is not None:
++            reference = self.llm.logits_processor._get_logits(
++                reference, self.llm.unembed, LogitsMetadata.from_forward_batch(forward_batch), use_logits_buffer=False
++            )
++        if reference is None or reference.shape != logits.shape or logits.dtype != torch.float32:
++            if not _loopcd_skip_logged:
++                _loopcd_skip_logged = True
++                logger.warning(
++                    "Inkling 2 LoopCD: %s forward served unguided (logits %s %s)", mode.name, tuple(logits.shape), logits.dtype
++                )
++            return
++        if inkling2_loopcd.DEBUG == "reference":
++            logits.copy_(reference)
++            return
++        inkling2_loopcd.guide_(logits, reference, thinking)
+ 
+     # -- weights -------------------------------------------------------------
+ 
+diff --git a/python/sglang/srt/models/inkling_common/inkling2_loopcd.py b/python/sglang/srt/models/inkling_common/inkling2_loopcd.py
+new file mode 100644
+index 0000000..e66f93c
+--- /dev/null
++++ b/python/sglang/srt/models/inkling_common/inkling2_loopcd.py
+@@ -0,0 +1,124 @@
++"""LoopCD-Logits for looped Inkling 2 checkpoints (RDNA4).
++
++Liu et al., "Decoding Looped Transformers Better for (Almost) Free", arXiv:2610.02185:
++decode from the final loop pass's logits pushed away from the first pass's,
++
++    z' = z_R + w (z_R - z_1),    w = strength * (1 - (p1 - p2)),
++
++with p1 and p2 the two largest probabilities of z_R. z_1 is the model's own coda, readout
++and LM head on the state after the first core pass; the model runs those reference visits
++on KV and conv state of their own (Inkling2ModelConfig.loopcd_layers).
++
++By default positions inside a thinking block decode unguided, and control tokens keep the
++final pass's probabilities with the ordinary tokens renormalised to their mass (what the
++reference implementation recommends for coding agents). A position is "thinking" when the
++last control token up to and including its input token is <|content_thinking|>.
++
++  SGLANG_RDNA4_INKLING_LOOPCD=1                  switch (read by the config: cache layout)
++  SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH=0.5       w's upper bound; 0 serves the stock logits
++  SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1   guide thinking blocks and control tokens too
++
++Gate instruments (scripts/test/inkling2_loopcd_gate.sh), SGLANG_RDNA4_INKLING_LOOPCD_DEBUG:
++"reference" serves z_1 in place of the guided logits, and "one_pass" (with LoopCD off and no
++draft model) runs the loop core once. The two servers are the same one-pass model, the first
++through the reference visits and their caches, the second through the ordinary ones.
++"""
++
++import logging
++import os
++
++import torch
++
++logger = logging.getLogger(__name__)
++
++STRENGTH = float(os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH", "0.5"))
++GUIDE_THINKING = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING", "0") == "1"
++DEBUG = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_DEBUG", "")
++if DEBUG not in ("", "reference", "one_pass"):
++    raise ValueError(f"SGLANG_RDNA4_INKLING_LOOPCD_DEBUG: unknown mode {DEBUG!r}")
++# Inkling's control alphabet starts here; <|content_thinking|> opens a thinking block.
++FIRST_CONTROL_TOKEN = 199_998
++THINKING_TOKEN = 200_008
++
++
++def scan_thinking(tokens, before: bool, *, first_control: int = FIRST_CONTROL_TOKEN, thinking_token: int = THINKING_TOKEN):
++    """Reference for ThinkingState: per input position, whether the token it predicts lies in
++    a thinking block. ``before`` is the flag in force ahead of ``tokens``."""
++    flags = []
++    for token in tokens:
++        if token >= first_control:
++            before = token == thinking_token
++        flags.append(before)
++    return tuple(flags)
++
++
++def request_rows(rows: int, req_pool_indices: torch.Tensor, extend_seq_lens=None):
++    """Row layout of one forward: each row's request slot, the index of its request's first
++    row, and the sampled rows (None: every row). Decode and verify forwards hold the same
++    number of rows per request; a prefill holds ``extend_seq_lens`` rows per request and
++    samples the last of each."""
++    if extend_seq_lens is None:
++        width = rows // req_pool_indices.numel()
++        row = torch.arange(rows, device=req_pool_indices.device)
++        return req_pool_indices.repeat_interleave(width), row - row % width, None
++    lens = torch.as_tensor(extend_seq_lens, device=req_pool_indices.device).long()
++    sampled = lens.cumsum(0) - 1
++    return req_pool_indices.repeat_interleave(lens), (sampled - lens + 1).repeat_interleave(lens), sampled
++
++
++class ThinkingState:
++    """Whether each cached token sits in a thinking block, kept on the device by KV cache id.
++
++    A forward sees only its new rows: the scheduler's host state lags the device by a step
++    under overlap scheduling, a captured graph cannot read it, and a prefix-cache hit starts a
++    request in the middle of a prompt. So the flag after every token is stored at the token's
++    id in the request-to-token table, the id its KV is written at. A row with no control token
++    before it in the same forward inherits the flag of the token ahead of its request's first
++    row. Requests with a common cached prefix share its ids, and an id is rewritten together
++    with the KV it names, which makes the table exact through prefix-cache hits, chunked
++    prefill, retraction and DSpark verify blocks (the block after a partial accept starts
++    right behind the last committed row) with no hook in the scheduler, the cache or the
++    worker.
++    """
++
++    def __init__(self, tokens: int, device, *, first_control: int = FIRST_CONTROL_TOKEN, thinking_token: int = THINKING_TOKEN):
++        self.first_control, self.thinking_token = first_control, thinking_token
++        # Id 0 is the pool's padding id: padded graph rows land there and nothing reads it.
++        self.by_token = torch.zeros(tokens, dtype=torch.bool, device=device)
++
++    def rows(self, input_ids: torch.Tensor, positions: torch.Tensor, slots: torch.Tensor, first: torch.Tensor, req_to_token: torch.Tensor) -> torch.Tensor:
++        """Flags of the rows of one forward, recorded for the forwards that follow.
++
++        ``slots`` is each row's request slot and ``first`` the row index of its request's
++        first row in this forward; ``req_to_token`` already maps the rows' positions."""
++        slots = slots.long().clamp(0, req_to_token.shape[0] - 1)
++        positions = positions.long().clamp(0, req_to_token.shape[1] - 1)
++        start = positions[first]
++        before = self.by_token[self._ids(req_to_token, slots, (start - 1).clamp(min=0))] & (start > 0)
++        row = torch.arange(input_ids.numel(), device=input_ids.device)
++        last = torch.where(input_ids >= self.first_control, row, -1).cummax(dim=0).values
++        flags = torch.where(last >= first, input_ids[last.clamp(min=0)] == self.thinking_token, before)
++        self.by_token[self._ids(req_to_token, slots, positions)] = flags
++        return flags
++
++    def _ids(self, req_to_token, slots, positions):
++        return req_to_token[slots, positions].long().clamp(0, self.by_token.numel() - 1)
++
++
++def guide_(final: torch.Tensor, reference: torch.Tensor, thinking: torch.Tensor | None, *, strength: float = STRENGTH, first_control: int = FIRST_CONTROL_TOKEN) -> torch.Tensor:
++    """LoopCD-Logits with the adaptive rule, in place on ``final`` (FP32 ``[rows, vocab]``,
++    softcapped); ``reference`` is consumed as scratch. ``thinking`` (``[rows]`` bool) switches
++    the guide off on its rows and keeps every row's control-token probabilities; None guides
++    every position and token."""
++    top = final.topk(2, dim=-1).values
++    total = torch.logsumexp(final, dim=-1, keepdim=True)
++    weight = strength * (1.0 - ((top[:, :1] - total).exp() - (top[:, 1:] - total).exp()))
++    if thinking is None:
++        # (1 + w) z_R - w z_1
++        return final.copy_(reference.mul_(-weight).addcmul_(final, 1.0 + weight))
++    ordinary, guided = final[:, :first_control], reference[:, :first_control]
++    mass = torch.logsumexp(ordinary, dim=-1, keepdim=True)
++    guided.mul_(-weight).addcmul_(ordinary, 1.0 + weight)
++    guided.add_(mass - torch.logsumexp(guided, dim=-1, keepdim=True))
++    torch.where(thinking[:, None], ordinary, guided, out=ordinary)
++    return final

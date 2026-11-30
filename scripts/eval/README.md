@@ -79,3 +79,9 @@ For AWQ ships, also run:
 ```bash
 python scripts/eval/check_awq_scales.py /path/to/awq --base /path/to/bf16
 ```
+
+Inkling 2 LoopCD (patch 149): `inkling2_loopcd_probe.py` fingerprints a server through `/generate` (driven by
+`scripts/test/inkling2_loopcd_gate.sh`; modes identity, formula, decode), and `loopcd_quality_probe.py` runs paired
+ARC-Challenge and HumanEval sections (collect, score in a bwrap sandbox, compare) from a local JSON export of the
+two datasets.
+

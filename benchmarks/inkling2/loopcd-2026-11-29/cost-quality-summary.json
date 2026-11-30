@@ -1,0 +1,398 @@
+{
+ "arms": {
+  "dspark-off-r1": {
+   "canonical_tok_s": {
+    "27": 122.43,
+    "8789": 117.756,
+    "70126": 102.784,
+    "236611": 64.257
+   },
+   "answer_256_tok_s": {
+    "25": 92.037,
+    "8787": 147.616,
+    "70124": 138.259
+   },
+   "cold_prefill_s": {
+    "8789": 2.961,
+    "70126": 27.795
+   },
+   "concurrency_tok_s": {
+    "1": 102.7,
+    "4": 204.0,
+    "8": 277.2,
+    "16": 423.6,
+    "32": 645.4
+   },
+   "accept_len": 2.8951,
+   "capabilities": "4/5",
+   "needle_score": 1.0,
+   "kv_pool_tokens": 359770
+  },
+  "dspark-off-r2": {
+   "canonical_tok_s": {
+    "27": 122.512,
+    "8789": 117.402,
+    "70126": 102.685,
+    "236611": 68.24
+   },
+   "answer_256_tok_s": {
+    "25": 104.148,
+    "8787": 169.017,
+    "70124": 138.289
+   },
+   "cold_prefill_s": {
+    "8789": 2.959,
+    "70126": 27.725
+   },
+   "concurrency_tok_s": {
+    "1": 118.7,
+    "4": 222.5,
+    "8": 337.5,
+    "16": 535.2,
+    "32": 779.6
+   },
+   "accept_len": 2.8951,
+   "kv_pool_tokens": 359770
+  },
+  "dspark-on-r1": {
+   "canonical_tok_s": {
+    "27": 105.154,
+    "8789": 100.55,
+    "70126": 88.246,
+    "236611": 60.178
+   },
+   "answer_256_tok_s": {
+    "25": 89.138,
+    "8787": 76.804,
+    "70124": 89.034
+   },
+   "cold_prefill_s": {
+    "8789": 3.277,
+    "70126": 30.816
+   },
+   "concurrency_tok_s": {
+    "1": 101.7,
+    "4": 187.7,
+    "8": 282.5,
+    "16": 449.0,
+    "32": 651.2
+   },
+   "accept_len": 2.8962,
+   "capabilities": "4/5",
+   "needle_score": 1.0,
+   "kv_pool_tokens": 323640
+  },
+  "dspark-on-r2": {
+   "canonical_tok_s": {
+    "27": 103.512,
+    "8789": 100.797,
+    "70126": 88.263,
+    "236611": 60.052
+   },
+   "answer_256_tok_s": {
+    "25": 86.618,
+    "8787": 74.143,
+    "70124": 89.088
+   },
+   "cold_prefill_s": {
+    "8789": 3.272,
+    "70126": 30.784
+   },
+   "concurrency_tok_s": {
+    "1": 101.8,
+    "4": 187.9,
+    "8": 282.4,
+    "16": 451.2,
+    "32": 651.4
+   },
+   "accept_len": 2.8962,
+   "kv_pool_tokens": 323640
+  },
+  "plain-off-r1": {
+   "canonical_tok_s": {
+    "27": 76.163,
+    "8789": 73.631,
+    "70126": 65.377,
+    "236611": 50.462
+   },
+   "answer_256_tok_s": {
+    "25": 76.983,
+    "8787": 73.284,
+    "70124": 65.3
+   },
+   "cold_prefill_s": {
+    "8789": 2.927,
+    "70126": 27.659
+   },
+   "concurrency_tok_s": {
+    "1": 72.8,
+    "4": 212.4,
+    "8": 349.1,
+    "16": 548.9,
+    "32": 795.8
+   },
+   "capabilities": "4/5",
+   "needle_score": 1.0,
+   "kv_pool_tokens": 437562
+  },
+  "plain-on-r1": {
+   "canonical_tok_s": {
+    "27": 63.878,
+    "8789": 60.927,
+    "70126": 54.788,
+    "236611": 42.845
+   },
+   "answer_256_tok_s": {
+    "25": 63.657,
+    "8787": 60.508,
+    "70124": 54.526
+   },
+   "cold_prefill_s": {
+    "8789": 3.244,
+    "70126": 30.596
+   },
+   "concurrency_tok_s": {
+    "1": 63.0,
+    "4": 183.1,
+    "8": 300.7,
+    "16": 471.9,
+    "32": 679.8
+   },
+   "capabilities": "4/5",
+   "needle_score": 1.0,
+   "kv_pool_tokens": 388973
+  }
+ },
+ "quality": {
+  "dspark-quality-off-r1-vs-off-r2": {
+   "arc/default": {
+    "rows": 1172,
+    "correct": [
+     1134,
+     1128
+    ],
+    "percent": [
+     96.76,
+     96.25
+    ],
+    "only_first": 10,
+    "only_second": 4,
+    "mcnemar_p": 0.1796,
+    "tokens": [
+     285967,
+     275670
+    ],
+    "length_finishes": [
+     10,
+     12
+    ]
+   },
+   "humaneval/default": {
+    "rows": 164,
+    "correct": [
+     156,
+     151
+    ],
+    "percent": [
+     95.12,
+     92.07
+    ],
+    "only_first": 8,
+    "only_second": 3,
+    "mcnemar_p": 0.2266,
+    "tokens": [
+     173824,
+     182714
+    ],
+    "length_finishes": [
+     8,
+     13
+    ]
+   }
+  },
+  "dspark-quality-off-r1-vs-on-r1": {
+   "arc/default": {
+    "rows": 1172,
+    "correct": [
+     1134,
+     1137
+    ],
+    "percent": [
+     96.76,
+     97.01
+    ],
+    "only_first": 3,
+    "only_second": 6,
+    "mcnemar_p": 0.5078,
+    "tokens": [
+     285967,
+     267184
+    ],
+    "length_finishes": [
+     10,
+     12
+    ]
+   },
+   "humaneval/default": {
+    "rows": 164,
+    "correct": [
+     156,
+     149
+    ],
+    "percent": [
+     95.12,
+     90.85
+    ],
+    "only_first": 9,
+    "only_second": 2,
+    "mcnemar_p": 0.0654,
+    "tokens": [
+     173824,
+     181298
+    ],
+    "length_finishes": [
+     8,
+     15
+    ]
+   }
+  },
+  "dspark-quality-off-r2-vs-on-r2": {
+   "arc/default": {
+    "rows": 1172,
+    "correct": [
+     1128,
+     1134
+    ],
+    "percent": [
+     96.25,
+     96.76
+    ],
+    "only_first": 4,
+    "only_second": 10,
+    "mcnemar_p": 0.1796,
+    "tokens": [
+     275670,
+     265506
+    ],
+    "length_finishes": [
+     12,
+     10
+    ]
+   },
+   "humaneval/default": {
+    "rows": 164,
+    "correct": [
+     151,
+     150
+    ],
+    "percent": [
+     92.07,
+     91.46
+    ],
+    "only_first": 6,
+    "only_second": 5,
+    "mcnemar_p": 1.0,
+    "tokens": [
+     182714,
+     188095
+    ],
+    "length_finishes": [
+     13,
+     13
+    ]
+   }
+  },
+  "dspark-quality-on-r1-vs-on-r2": {
+   "arc/default": {
+    "rows": 1172,
+    "correct": [
+     1137,
+     1134
+    ],
+    "percent": [
+     97.01,
+     96.76
+    ],
+    "only_first": 7,
+    "only_second": 4,
+    "mcnemar_p": 0.5488,
+    "tokens": [
+     267184,
+     265506
+    ],
+    "length_finishes": [
+     12,
+     10
+    ]
+   },
+   "humaneval/default": {
+    "rows": 164,
+    "correct": [
+     149,
+     150
+    ],
+    "percent": [
+     90.85,
+     91.46
+    ],
+    "only_first": 4,
+    "only_second": 5,
+    "mcnemar_p": 1.0,
+    "tokens": [
+     181298,
+     188095
+    ],
+    "length_finishes": [
+     15,
+     13
+    ]
+   }
+  },
+  "plain-quality-off-r1-vs-on-r1": {
+   "arc/default": {
+    "rows": 1172,
+    "correct": [
+     1133,
+     1127
+    ],
+    "percent": [
+     96.67,
+     96.16
+    ],
+    "only_first": 9,
+    "only_second": 3,
+    "mcnemar_p": 0.146,
+    "tokens": [
+     269841,
+     282864
+    ],
+    "length_finishes": [
+     12,
+     13
+    ]
+   },
+   "humaneval/default": {
+    "rows": 164,
+    "correct": [
+     151,
+     152
+    ],
+    "percent": [
+     92.07,
+     92.68
+    ],
+    "only_first": 4,
+    "only_second": 5,
+    "mcnemar_p": 1.0,
+    "tokens": [
+     181447,
+     173339
+    ],
+    "length_finishes": [
+     12,
+     12
+    ]
+   }
+  }
+ }
+}

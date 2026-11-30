@@ -1114,6 +1114,12 @@ PYEOF
                     *) export SGLANG_RDNA4_DSPARK_ADAPTIVE="$INKLING_ADAPTIVE" ;;
                 esac
             fi
+            # LoopCD-Logits contrastive decoding (patch 149, opt-in: INKLING_LOOPCD=1; arXiv:2610.02185): answer
+            # and tool-call rows are steered away from the first loop pass, thinking rows are left alone. Six
+            # extra layer visits per token: decode 0.84-0.86x, cold prefill 1.11x, KV pool 359,770 -> 323,640
+            # tokens at 32 slots. ARC-Challenge and HumanEval did not move. Strength and thinking rows:
+            # SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH (0.5), SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1.
+            export SGLANG_RDNA4_INKLING_LOOPCD="${INKLING_LOOPCD:-${SGLANG_RDNA4_INKLING_LOOPCD:-0}}"
             REASONING="--reasoning-parser inkling"
             TOOL_CALL_PARSER="inkling2"
             ;;
