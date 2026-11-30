@@ -1,0 +1,190 @@
+{
+ "note": "DSpark preset, production shape, 80-token canonical sweep. int64 = live tree. 'cast per call' = .to(int32) on the slot table at each rel-bias kernel call (correct output, slower: the graph-mode table is max_tokens x max_context_len, so each call copies the whole buffer). 'cast cached on metadata' = same cast kept across forwards (wrong: the captured graph reads the capture run's slots).",
+ "int64": {
+  "r1": [
+   {
+    "input_len": 27,
+    "median_tok_s": 122.2,
+    "verify_steps": 26,
+    "text_sha": "f03ff71906df",
+    "cycle_ms": 24.87
+   },
+   {
+    "input_len": 8789,
+    "median_tok_s": 117.2,
+    "verify_steps": 26,
+    "text_sha": "c553b71e85ac",
+    "cycle_ms": 25.92
+   },
+   {
+    "input_len": 70126,
+    "median_tok_s": 101.2,
+    "verify_steps": 27,
+    "text_sha": "9c1ab36d100c",
+    "cycle_ms": 28.92
+   },
+   {
+    "input_len": 236611,
+    "median_tok_s": 69.3,
+    "verify_steps": 27,
+    "text_sha": "0cc8546c82b0",
+    "cycle_ms": 42.25
+   }
+  ],
+  "r2": [
+   {
+    "input_len": 27,
+    "median_tok_s": 122.7,
+    "verify_steps": 26,
+    "text_sha": "f03ff71906df",
+    "cycle_ms": 24.77
+   },
+   {
+    "input_len": 8789,
+    "median_tok_s": 115.5,
+    "verify_steps": 26,
+    "text_sha": "c553b71e85ac",
+    "cycle_ms": 26.3
+   },
+   {
+    "input_len": 70126,
+    "median_tok_s": 82.6,
+    "verify_steps": 27,
+    "text_sha": "9c1ab36d100c",
+    "cycle_ms": 35.43
+   },
+   {
+    "input_len": 236611,
+    "median_tok_s": 68.4,
+    "verify_steps": 27,
+    "text_sha": "0cc8546c82b0",
+    "cycle_ms": 42.77
+   }
+  ]
+ },
+ "int32_cast_per_call": {
+  "r1": [
+   {
+    "input_len": 27,
+    "median_tok_s": 78.6,
+    "verify_steps": 26,
+    "text_sha": "f03ff71906df",
+    "cycle_ms": 38.67
+   },
+   {
+    "input_len": 8789,
+    "median_tok_s": 76.6,
+    "verify_steps": 26,
+    "text_sha": "c553b71e85ac",
+    "cycle_ms": 39.67
+   },
+   {
+    "input_len": 70126,
+    "median_tok_s": 70.7,
+    "verify_steps": 27,
+    "text_sha": "9c1ab36d100c",
+    "cycle_ms": 41.39
+   },
+   {
+    "input_len": 236611,
+    "median_tok_s": 56.0,
+    "verify_steps": 27,
+    "text_sha": "0cc8546c82b0",
+    "cycle_ms": 52.29
+   }
+  ],
+  "r2": [
+   {
+    "input_len": 27,
+    "median_tok_s": 78.5,
+    "verify_steps": 26,
+    "text_sha": "f03ff71906df",
+    "cycle_ms": 38.72
+   },
+   {
+    "input_len": 8789,
+    "median_tok_s": 76.6,
+    "verify_steps": 26,
+    "text_sha": "c553b71e85ac",
+    "cycle_ms": 39.68
+   },
+   {
+    "input_len": 70126,
+    "median_tok_s": 70.3,
+    "verify_steps": 27,
+    "text_sha": "9c1ab36d100c",
+    "cycle_ms": 41.63
+   },
+   {
+    "input_len": 236611,
+    "median_tok_s": 55.6,
+    "verify_steps": 27,
+    "text_sha": "0cc8546c82b0",
+    "cycle_ms": 52.62
+   }
+  ]
+ },
+ "int32_cast_cached_broken": {
+  "r1": [
+   {
+    "input_len": 27,
+    "median_tok_s": 41.8,
+    "verify_steps": 75,
+    "text_sha": "13f885e8ae21",
+    "cycle_ms": 25.22
+   },
+   {
+    "input_len": 8789,
+    "median_tok_s": 42.8,
+    "verify_steps": 72,
+    "text_sha": "a9f6b030a628",
+    "cycle_ms": 25.66
+   },
+   {
+    "input_len": 70126,
+    "median_tok_s": 35.2,
+    "verify_steps": 72,
+    "text_sha": "83e4a752505f",
+    "cycle_ms": 31.19
+   },
+   {
+    "input_len": 236611,
+    "median_tok_s": 29.0,
+    "verify_steps": 70,
+    "text_sha": "4ae04c78747c",
+    "cycle_ms": 38.93
+   }
+  ],
+  "r2": [
+   {
+    "input_len": 27,
+    "median_tok_s": 41.6,
+    "verify_steps": 75,
+    "text_sha": "13f885e8ae21",
+    "cycle_ms": 25.3
+   },
+   {
+    "input_len": 8789,
+    "median_tok_s": 42.4,
+    "verify_steps": 72,
+    "text_sha": "a9f6b030a628",
+    "cycle_ms": 25.88
+   },
+   {
+    "input_len": 70126,
+    "median_tok_s": 37.1,
+    "verify_steps": 72,
+    "text_sha": "83e4a752505f",
+    "cycle_ms": 29.55
+   },
+   {
+    "input_len": 236611,
+    "median_tok_s": 29.1,
+    "verify_steps": 70,
+    "text_sha": "4ae04c78747c",
+    "cycle_ms": 38.78
+   }
+  ],
+  "capabilities": "1/5"
+ }
+}

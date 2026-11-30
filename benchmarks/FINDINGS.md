@@ -3847,3 +3847,14 @@ cache; with the guard off the poisoned prefill is answered and cached (832 of 87
 logits, not the KV state, so the gate covers detection and cache handling, not the fault itself; its cause and the
 1-in-1,100 small drift stay open in #48. Decode rows are not checked, and a request that hits an already poisoned
 prefix fails instead of repairing it.
+
+## Inkling-2-Mini DSpark: int32 slot tables help the kernel, a cast at the call site does not (issue #49, 2026-11-30)
+
+The 3090 rig found int64 slot tables cost its rel-bias extend kernel 30 to 40 %. Our port (patch 145) gets int64
+tables too. Kernel alone, 8-token verify on a global layer: 1.90 to 1.68 ms at 245K, 0.64 to 0.57 ms at 70K, flat at
+8K and on windowed layers, output bit-identical ([receipts](inkling2/int32-slot-tables-2026-11-30/)). Serving was
+negative twice. A cast kept on the forward metadata survives into graph capture and the graph reads stale slots
+(80 tokens took 75 verify steps instead of 26, capabilities 1 of 5). A cast at every call is correct but copies the
+whole graph-mode table (`max_num_tokens x max_context_len`): the cycle went 24.9 to 38.7 ms at 27 tokens and 42.3 to
+52.3 ms at 237K. Reverted. The ceiling of a correct version (int32 table at the source) is about 4 % of a cycle at
+237K and 2 % at 70K.

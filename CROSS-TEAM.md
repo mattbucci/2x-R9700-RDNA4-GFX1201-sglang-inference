@@ -46,6 +46,13 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
   tok/s (119K-192K tokens generated) while wall spans 414-525 s. We compare on resolved + wall.
 - Receipts `benchmarks/inkling2/upstream-main-2026-11-29/` (sections "Cold prefill", "Deep tile").
 
+**Status (R9700, 2026-11-30):** checked, same landmine on our port of your rel-bias kernel (DSpark verify and draft
+get int64 tables). Kernel: 8-token verify on a global layer 1.90 to 1.68 ms at 245K and 0.64 to 0.57 ms at 70K with
+int32, bit-identical; windowed layers flat. Not shipped: a cast at the call sites copies the whole graph-mode table
+(`max_num_tokens x max_context_len`) per call and the cycle went 24.9 to 38.7 ms; a cast kept across forwards is left
+out of the captured graph and reads stale slots. Needs an int32 table at the source (#49). Our own kernel test also
+built int32 tables, as yours did.
+
 ### 2026-11-29 · 3090→R9700 · Inkling 2 at depth: the global-layer attention tile, and an fp8-KV needle miss that follows the tile
 
 - **Where a deep DSpark cycle goes.** At 250K a cycle is 23.9 ms here; 8.6 ms of it is the verify attention (0.9 ms
