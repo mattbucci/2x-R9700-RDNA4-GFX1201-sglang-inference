@@ -1,5 +1,5 @@
 {
- "note": "Lazy LoopCD (patch 150) speed A/B, dev tree = patches 1..150, FAST=1, thinking rows, 32 slots. DSpark: arm orders lazy,on,off (r1) and off,on,lazy (r2). Plain: order lazy,on,off (r1).",
+ "note": "Lazy LoopCD (patch 150) speed A/B, dev tree = patches 1..150, FAST=1, thinking rows, 32 slots. DSpark: arm orders lazy,on,off (r1) and off,on,lazy (r2). Plain: order lazy,on,off (r1). Plain r2: order off,on,lazy (live tree, patches 1..151). The plain-off-r1 concurrency row is a slow outlier boot (67 vs 76 tok/s at one request on the same code); r2 is the stock reference.",
  "arms": {
   "dspark-off-r1": {
    "canonical_tok_s": {
@@ -183,6 +183,63 @@
    },
    "needle": "0.89",
    "capabilities": "4/5"
+  },
+  "plain-off-r2": {
+   "canonical_tok_s": {
+    "27": 77.1,
+    "8789": 73.5,
+    "70126": 65.3,
+    "236611": 50.6
+   },
+   "concurrent_total_tok_s": {
+    "1": 76.1,
+    "2": 133.0,
+    "3": 161.3,
+    "4": 221.3,
+    "8": 360.7
+   },
+   "cold_prefill_s": {
+    "8789": 2.929,
+    "70126": 27.527
+   }
+  },
+  "plain-on-r2": {
+   "canonical_tok_s": {
+    "27": 64.1,
+    "8789": 61.1,
+    "70126": 54.6,
+    "236611": 42.9
+   },
+   "concurrent_total_tok_s": {
+    "1": 63.0,
+    "2": 109.2,
+    "3": 133.7,
+    "4": 183.7,
+    "8": 300.3
+   },
+   "cold_prefill_s": {
+    "8789": 3.246,
+    "70126": 30.561
+   }
+  },
+  "plain-lazy-r2": {
+   "canonical_tok_s": {
+    "27": 75.1,
+    "8789": 71.6,
+    "70126": 62.2,
+    "236611": 49.5
+   },
+   "concurrent_total_tok_s": {
+    "1": 73.4,
+    "2": 126.3,
+    "3": 154.8,
+    "4": 206.3,
+    "8": 301.8
+   },
+   "cold_prefill_s": {
+    "8789": 3.246,
+    "70126": 30.574
+   }
   }
  }
 }

@@ -3823,10 +3823,9 @@ second; plain: one order; [speed-ab.json](inkling2/loopcd-2026-11-29/lazy/speed-
 
 Thinking rows go from 0.83-0.87x of stock to 0.93-1.01x. Under concurrent thinking load, total tok/s at 2 / 3 / 4
 requests: DSpark lazy 145-151 / 161-166 / 204-220 against 137 / 155 / 189-199 non-lazy (stock 160 / 180 / 227);
-plain lazy 126 / 155 / 207 against 109 / 134 / 184 non-lazy and 111 / 135 / 177 stock. Lazy above stock is not
-something the patch can cause, and the plain preset ran in one arm order only, so the plain concurrency rows are
-unconfirmed (#47). At eight requests the skip set does not apply and the arms
-agree (DSpark 268 and 281 against 283; plain 301 against 301). Cold prefill is unchanged from non-lazy LoopCD
+plain lazy 126 / 155 / 207 against 109 / 134 / 184 non-lazy (both orders agree within 1 tok/s) and 133 / 161 / 221
+stock (the first stock boot read 111 / 135 / 177 on the same code, a slow outlier). At eight requests the skip set does not apply and the arms
+agree (DSpark 268 and 281 against 283; plain 301 against 301, stock 361). Cold prefill is unchanged from non-lazy LoopCD
 (30.8-31.2 s against 30.6-30.8 s at 70K; stock 27.6-28.1 s). The catch-up is exact to the decode-versus-prefill floor
 ([receipts](inkling2/loopcd-2026-11-29/lazy/)): on streams that think and then answer, guided rows sit 0.0027
 (plain) and 0.0042 (DSpark) in mean total variation from the server's own guided prefill rows, against 0.0026 and
