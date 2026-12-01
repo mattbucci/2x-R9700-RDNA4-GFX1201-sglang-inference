@@ -518,6 +518,11 @@ def _dockerized(cmd: list, scaffold: str, scaffold_env: dict[str, str] | None, t
     ro, rw = DOCKER_MOUNTS[scaffold]
     argv = ["docker", "run", "--rm", "--init", "--network", "none", "--name", d["name"],
             "--label", "swebench-rollout=1"]
+    # A model-written program can allocate without bound (a sympy run reached 48 GB and the host
+    # OOM killer fired next to the serving process). Cap each container; empty disables.
+    mem = os.environ.get("SWE_DOCKER_MEMORY", "12g")
+    if mem:
+        argv += ["--memory", mem, "--memory-swap", mem]
     env = {"HOME": str(home), "USER": d["user"], "LOGNAME": d["user"], "LANG": "C.UTF-8",
            "TERM": "dumb", "PATH": DOCKER_PATH.format(home=home),
            "CONDA_PREFIX": "/opt/miniconda3/envs/testbed", "CONDA_DEFAULT_ENV": "testbed",
