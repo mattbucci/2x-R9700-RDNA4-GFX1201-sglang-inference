@@ -1,12 +1,16 @@
 {
  "what": "LoopCD settings on SWE-bench Lite, paired batches of 12 (7 stock-resolved + 5 stock-unresolved in the omp v5 lane)",
- "method": "launch.sh inkling2 with production flags (DSpark, 32 slots, lazy off), 3 shards, omp scaffold, --docker --neutral-cues, timeout 1800 s, docker scorer; arm order rotates per batch",
+ "method": "launch.sh inkling2 with production flags (DSpark, 32 slots, lazy off), 3 shards, omp scaffold, --docker --neutral-cues, timeout 1800 s, docker scorer; arm order rotates per batch; the patch 153 arms (h025 hg025 f025 a050) of batches 1 and 2 ran later than their stock arm, on the same instances",
  "arms": {
   "stock": "INKLING_LOOPCD=0",
   "s025": "strength 0.25",
   "s050": "strength 0.5 (production)",
   "s100": "strength 1.0",
-  "g050": "strength 0.5 + GUIDE_THINKING=1"
+  "g050": "strength 0.5 + GUIDE_THINKING=1",
+  "h025": "hidden mode, strength 0.25 (patch 153)",
+  "hg025": "hidden mode 0.25 + GUIDE_THINKING=1",
+  "f025": "logit mode, fixed strength 0.25 (ADAPTIVE=0)",
+  "a050": "logit mode 0.5 + plausibility cutoff 0.1"
  },
  "batches": [
   {
@@ -88,6 +92,68 @@
      "nonempty": 12,
      "wall_s_sum": 2279,
      "wall_s_median": 173.5
+    },
+    "h025": {
+     "resolved": [
+      "django__django-11583",
+      "django__django-12113",
+      "django__django-14997",
+      "django__django-16400",
+      "pylint-dev__pylint-7993",
+      "pytest-dev__pytest-11143",
+      "scikit-learn__scikit-learn-14894",
+      "scikit-learn__scikit-learn-15535"
+     ],
+     "n": 12,
+     "nonempty": 12,
+     "wall_s_sum": 3861,
+     "wall_s_median": 183.3
+    },
+    "hg025": {
+     "resolved": [
+      "django__django-11583",
+      "django__django-12113",
+      "django__django-14997",
+      "django__django-16400",
+      "pylint-dev__pylint-7993",
+      "pytest-dev__pytest-11143",
+      "scikit-learn__scikit-learn-14894",
+      "scikit-learn__scikit-learn-15535"
+     ],
+     "n": 12,
+     "nonempty": 12,
+     "wall_s_sum": 4908,
+     "wall_s_median": 248.4
+    },
+    "f025": {
+     "resolved": [
+      "django__django-11583",
+      "django__django-14997",
+      "django__django-16400",
+      "pylint-dev__pylint-7993",
+      "pytest-dev__pytest-11143",
+      "scikit-learn__scikit-learn-14894",
+      "scikit-learn__scikit-learn-15535"
+     ],
+     "n": 12,
+     "nonempty": 12,
+     "wall_s_sum": 5030,
+     "wall_s_median": 271.1
+    },
+    "a050": {
+     "resolved": [
+      "django__django-11583",
+      "django__django-14997",
+      "django__django-16400",
+      "pylint-dev__pylint-7993",
+      "pytest-dev__pytest-11143",
+      "scikit-learn__scikit-learn-14894",
+      "scikit-learn__scikit-learn-15535"
+     ],
+     "n": 12,
+     "nonempty": 12,
+     "wall_s_sum": 5200,
+     "wall_s_median": 360.1
     }
    },
    "ids": [
@@ -182,6 +248,70 @@
      "nonempty": 11,
      "wall_s_sum": 5362,
      "wall_s_median": 258.6
+    },
+    "h025": {
+     "resolved": [
+      "django__django-11001",
+      "django__django-12700",
+      "pydata__xarray-5131",
+      "sympy__sympy-14817",
+      "sympy__sympy-16792",
+      "sympy__sympy-18532",
+      "sympy__sympy-21847",
+      "sympy__sympy-22840"
+     ],
+     "n": 12,
+     "nonempty": 12,
+     "wall_s_sum": 5470,
+     "wall_s_median": 463.9
+    },
+    "hg025": {
+     "resolved": [
+      "django__django-11001",
+      "django__django-12700",
+      "pydata__xarray-5131",
+      "sympy__sympy-14817",
+      "sympy__sympy-16792",
+      "sympy__sympy-18532",
+      "sympy__sympy-21847",
+      "sympy__sympy-22840"
+     ],
+     "n": 12,
+     "nonempty": 12,
+     "wall_s_sum": 6247,
+     "wall_s_median": 421.9
+    },
+    "f025": {
+     "resolved": [
+      "django__django-11001",
+      "django__django-12700",
+      "pydata__xarray-5131",
+      "sympy__sympy-14817",
+      "sympy__sympy-16792",
+      "sympy__sympy-18532",
+      "sympy__sympy-21847",
+      "sympy__sympy-22840"
+     ],
+     "n": 12,
+     "nonempty": 12,
+     "wall_s_sum": 6666,
+     "wall_s_median": 484.9
+    },
+    "a050": {
+     "resolved": [
+      "django__django-11001",
+      "django__django-12700",
+      "pydata__xarray-5131",
+      "sympy__sympy-14817",
+      "sympy__sympy-16792",
+      "sympy__sympy-18532",
+      "sympy__sympy-21847",
+      "sympy__sympy-22840"
+     ],
+     "n": 12,
+     "nonempty": 12,
+     "wall_s_sum": 6888,
+     "wall_s_median": 504.2
     }
    },
    "ids": [
@@ -225,6 +355,26 @@
    "resolved": 15,
    "n": 24,
    "wall_s_sum": 7641
+  },
+  "h025": {
+   "resolved": 16,
+   "n": 24,
+   "wall_s_sum": 9331
+  },
+  "hg025": {
+   "resolved": 16,
+   "n": 24,
+   "wall_s_sum": 11155
+  },
+  "f025": {
+   "resolved": 15,
+   "n": 24,
+   "wall_s_sum": 11696
+  },
+  "a050": {
+   "resolved": 15,
+   "n": 24,
+   "wall_s_sum": 12088
   }
  }
 }
