@@ -95,6 +95,83 @@ class GuideTest(unittest.TestCase):
         self.assertIs(cd.guide_(final, ref, torch.zeros(2, dtype=torch.bool, device=DEVICE)), final)
 
 
+class GuideOptionsTest(unittest.TestCase):
+    """Fixed strength, per-row strength and the plausibility cutoff (patch 153)."""
+
+    def test_fixed_strength_ignores_the_margin(self):
+        final, ref = logits(3, 11), logits(3, 12)
+        final[0, 17] = 60.0  # a confident row is pushed as hard as the others
+        got = cd.guide_(final.clone(), ref.clone(), None, strength=0.3, adaptive=False, alpha=0.0)
+        want = final.double() + 0.3 * (final.double() - ref.double())
+        self.assertLess((got.double() - want).abs().max().item(), 1e-4)
+
+    def test_one_strength_per_row(self):
+        final, ref = logits(3, 13), logits(3, 14)
+        strength = torch.tensor([[0.0], [0.25], [1.0]], device=DEVICE)
+        got = cd.guide_(final.clone(), ref.clone(), None, strength=strength, adaptive=True, alpha=0.0)
+        self.assertTrue(torch.equal(got[0], final[0]))
+        for row, value in ((1, 0.25), (2, 1.0)):
+            want = cd.guide_(final[row : row + 1].clone(), ref[row : row + 1].clone(), None, strength=value, adaptive=True, alpha=0.0)
+            self.assertLess((got[row] - want[0]).abs().max().item(), 1e-5)
+        thinking = torch.zeros(3, dtype=torch.bool, device=DEVICE)
+        kept = cd.guide_(final.clone(), ref.clone(), thinking, strength=strength, adaptive=True, alpha=0.0)
+        self.assertLess((kept[0] - final[0]).abs().max().item(), 1e-4)
+
+    def test_cutoff_masks_what_the_final_pass_finds_implausible(self):
+        final, ref = logits(4, 15), logits(4, 16)
+        final[:, 5] = 60.0  # two leaders per row; every other token is implausible
+        final[:, 9] = 59.0
+        ref[:, 123] -= 500.0  # the reference would push an implausible token to the top
+        plausible = final >= final.max(-1, keepdim=True).values + torch.log(torch.tensor(0.1))
+        self.assertTrue(bool(plausible[:, 9].all()) and not bool(plausible[:, 123].any()))
+        loose = cd.guide_(final.clone(), ref.clone(), None, strength=1.0, adaptive=False, alpha=0.0)
+        self.assertTrue(bool((loose.argmax(-1) == 123).all()))
+        got = cd.guide_(final.clone(), ref.clone(), None, strength=1.0, adaptive=False, alpha=0.1)
+        self.assertTrue(bool(torch.isinf(got[~plausible]).all()) and bool(torch.isfinite(got[plausible]).all()))
+        self.assertLess((got[plausible] - loose[plausible]).abs().max().item(), 1e-5)
+
+    def test_cutoff_keeps_control_tokens_and_the_ordinary_mass(self):
+        final, ref = logits(3, 17), logits(3, 18)
+        final[0, 5] += 40.0
+        final[1, FIRST + 3] += 60.0  # only a control token is plausible: nothing to guide
+        final[2, 7] += 40.0
+        thinking = torch.tensor([False, False, True], device=DEVICE)
+        got = cd.guide_(final.clone(), ref.clone(), thinking, strength=0.5, adaptive=True, alpha=0.1)
+        self.assertTrue(torch.equal(got[:, FIRST:], final[:, FIRST:]))
+        self.assertTrue(torch.equal(got[1], final[1]) and torch.equal(got[2], final[2]))
+        self.assertTrue(bool(torch.isfinite(got).any(-1).all()) and not bool(torch.isnan(got).any()))
+        self.assertTrue(bool(torch.isinf(got[0, :FIRST]).any()))
+        mass = lambda x: torch.logsumexp(x[:, :FIRST].double(), -1)
+        self.assertLess((mass(got) - mass(final)).abs().max().item(), 1e-4)
+
+
+class ContrastHiddenTest(unittest.TestCase):
+    """LoopCD-Hidden: the loop's states pushed away from the first pass's (patch 153)."""
+
+    def states(self, seed, rows=5, hidden=64, n=4, dtype=torch.bfloat16):
+        g = torch.Generator().manual_seed(seed)
+        return [torch.randn(rows, hidden, generator=g).to(dtype).to(DEVICE) for _ in range(n)]
+
+    def test_formula_per_row_and_shared_states_untouched(self):
+        shared = self.states(1, n=2)
+        last, first = self.states(2), self.states(3)
+        weight = torch.tensor([0.0, 0.25, 0.25, 1.0, 0.0], device=DEVICE)
+        hidden, blocks = cd.contrast_hidden(last[0], [*shared, *last[1:]], first[0], [*shared, *first[1:]], weight)
+        self.assertIs(blocks[0], shared[0])
+        self.assertIs(blocks[1], shared[1])
+        for got, a, b in zip([hidden, *blocks[2:]], last, first):
+            self.assertEqual(got.dtype, a.dtype)
+            want = (a.float() + weight[:, None] * (a.float() - b.float())).to(a.dtype)
+            self.assertTrue(torch.equal(got, want))
+            self.assertTrue(torch.equal(got[0], a[0]) and torch.equal(got[4], a[4]))  # weight 0: bit for bit
+            self.assertFalse(torch.equal(got[1], a[1]))
+
+    def test_block_lists_must_line_up(self):
+        last, first = self.states(4), self.states(5)
+        with self.assertRaises(ValueError):
+            cd.contrast_hidden(last[0], last[1:], first[0], first[2:], torch.zeros(5, device=DEVICE))
+
+
 class RequestRowsTest(unittest.TestCase):
     """The row layout the model hands to the flags and to the guide, per forward mode."""
 

@@ -1,0 +1,356 @@
+diff --git a/python/sglang/srt/configs/inkling2.py b/python/sglang/srt/configs/inkling2.py
+index 5a498a8..aaf361d 100644
+--- a/python/sglang/srt/configs/inkling2.py
++++ b/python/sglang/srt/configs/inkling2.py
+@@ -108,11 +108,16 @@ class Inkling2ModelConfig(InklingModelConfig):
+         # RDNA4: LoopCD (arXiv:2610.02185) decodes against the first loop pass. Its reference
+         # visits (the coda once more, on the first pass's state) keep KV and conv state of
+         # their own, so the switch belongs to the cache layout.
+-        self.loopcd = (
++        loopcd_on = (
+             loop_config is not None
+             and loop_config["core_end"] < self.num_hidden_layers
+             and os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD", "0") == "1"
+         )
++        # LoopCD-Hidden contrasts the loop's states ahead of the coda: one coda visit and no
++        # reference caches, so the cache layout is the stock one.
++        hidden_mode = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_MODE", "logits") == "hidden"
++        self.loopcd = loopcd_on and not hidden_mode
++        self.loopcd_hidden = loopcd_on and hidden_mode
+         self._set_cache_layout()
+ 
+     def configure_loop(self, *, num_passes: int | None, share_cache: bool) -> None:
+diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
+index eb051d5..cb93a73 100644
+--- a/python/sglang/srt/models/inkling2.py
++++ b/python/sglang/srt/models/inkling2.py
+@@ -120,6 +120,8 @@ def _linear_verified(x: torch.Tensor, w: torch.Tensor, what: str) -> torch.Tenso
+ 
+ 
+ _loopcd_skip_logged = False
++# Request slots the per-request LoopCD strength table covers (a slot past it reads the last entry).
++_LOOPCD_STRENGTH_SLOTS = 4096
+ 
+ 
+ def get_exec_mamba_track_interval() -> int:
+@@ -770,6 +772,8 @@ class Inkling2LLM(nn.Module):
+         self.loopcd_reference = None
+         # Lazy LoopCD: the stash of first-pass states (set once the server's graphs exist).
+         self.loopcd_stash = None
++        # LoopCD-Hidden: the contrast weight of each row of the forward in flight.
++        self.loopcd_row_weight = None
+ 
+     def reference_visits(self, ref, ref_blocks, positions, forward_batch: ForwardBatch, readout: bool = True):
+         """The coda on the first loop pass's state, through the reference KV and conv caches."""
+@@ -837,7 +841,7 @@ class Inkling2LLM(nn.Module):
+             n_pre = len(pre_blocks)
+             for layer in self.layers[start:end]:
+                 hidden, blocks = run(layer, hidden, blocks)
+-            if cfg.loopcd:
++            if cfg.loopcd or (cfg.loopcd_hidden and self.loopcd_row_weight is not None):
+                 first_pass = (hidden, blocks)
+             for p in range(1, 1 if inkling2_loopcd.DEBUG == "one_pass" else loop["num_passes"]):
+                 prev_blocks, prev_hidden = blocks[n_pre + 1 :], hidden
+@@ -845,6 +849,11 @@ class Inkling2LLM(nn.Module):
+                 for i, layer in enumerate(self.layers[start:end]):
+                     msgs = self._messages(prev_blocks, prev_hidden, i)
+                     hidden, blocks = run(layer, hidden, blocks, pass_idx=p, messages=msgs)
++            if cfg.loopcd_hidden and first_pass is not None:
++                # LoopCD-Hidden: the coda reads the loop's state pushed away from the first pass's.
++                hidden, blocks = inkling2_loopcd.contrast_hidden(hidden, blocks, *first_pass, self.loopcd_row_weight)
++                first_pass = None
++                self._dump("loopcd_hidden", hidden, forward_batch)
+             for layer in self.layers[end:]:
+                 hidden, blocks = run(layer, hidden, blocks)
+         hidden = self.output_query(blocks, hidden)[:, 0]
+@@ -888,18 +897,38 @@ class Inkling2ForConditionalGeneration(nn.Module):
+         self.text_config.enable_lm_head_output_fp32 = quant.unembed_output_dtype == torch.float32
+         self.llm = Inkling2LLM(self.text_config, quant, prefix=add_prefix("llm", prefix))
+         self._loopcd_thinking = None
++        # Per-request LoopCD strength by request slot: the device table the guide reads (it exists
++        # before the decode graphs are captured, so a graph reads it too) and its host mirror.
++        if self.text_config.loopcd:
++            self.register_buffer(
++                "_loopcd_strength", torch.full((_LOOPCD_STRENGTH_SLOTS,), inkling2_loopcd.STRENGTH, dtype=torch.float32),
++                persistent=False,
++            )
++        else:
++            self._loopcd_strength = None
++        self._loopcd_strength_host: dict = {}
+         # Lazy LoopCD (bind_model_runner): the runner, its graph set and the set that skips the visits.
+         self._lazy = None
+         # Read by the conv-state commit of a DSpark verify: the first pool layer it leaves alone.
+         self.conv_commit_layer_limit = None
+         if self.text_config.loopcd:
+             logger.info(
+-                "Inkling 2 LoopCD active: strength %s, %s, %d reference visits (layers %d..%d)%s",
++                "Inkling 2 LoopCD active: strength %s%s%s, %s, %d reference visits (layers %d..%d)%s",
+                 inkling2_loopcd.STRENGTH,
++                "" if inkling2_loopcd.ADAPTIVE else " fixed",
++                f", plausibility cutoff {inkling2_loopcd.ALPHA}" if inkling2_loopcd.ALPHA > 0 else "",
+                 "thinking blocks and control tokens guided" if inkling2_loopcd.GUIDE_THINKING else "thinking blocks excluded",
+                 len(self.text_config.loopcd_layers), self.text_config.loopcd_layers[0], self.text_config.loopcd_layers[-1],
+                 ", DEBUG: serving the first pass's logits" if inkling2_loopcd.DEBUG == "reference" else "",
+             )
++        if self.text_config.loopcd_hidden:
++            if inkling2_loopcd.LAZY or inkling2_loopcd.DEBUG:
++                raise ValueError("SGLANG_RDNA4_INKLING_LOOPCD_MODE=hidden runs no reference visits: unset LAZY and DEBUG")
++            logger.info(
++                "Inkling 2 LoopCD active: hidden mode, strength %s fixed, %s, no reference visits",
++                inkling2_loopcd.STRENGTH,
++                "thinking blocks guided" if inkling2_loopcd.GUIDE_THINKING else "thinking blocks excluded",
++            )
+         if inkling2_loopcd.DEBUG == "one_pass":
+             if self.text_config.loopcd:
+                 raise ValueError("SGLANG_RDNA4_INKLING_LOOPCD_DEBUG=one_pass is the LoopCD-off arm of the gate")
+@@ -974,6 +1003,8 @@ class Inkling2ForConditionalGeneration(nn.Module):
+     @torch.no_grad()
+     def forward(self, input_ids: torch.Tensor, positions: torch.Tensor, forward_batch: ForwardBatch, **kwargs):
+         funcs = {Modality.IMAGE: self.get_image_feature} if self.visual is not None else {}
++        if self.text_config.loopcd_hidden:
++            self.llm.loopcd_row_weight = self._loopcd_hidden_weight(input_ids, positions, forward_batch)
+         hidden = general_mm_embed_routine(
+             input_ids=input_ids,
+             forward_batch=forward_batch,
+@@ -981,6 +1012,7 @@ class Inkling2ForConditionalGeneration(nn.Module):
+             data_embedding_funcs=funcs,
+             positions=positions,
+         )
++        self.llm.loopcd_row_weight = None
+         auxiliary = None
+         if self.capture_aux_hidden_states:
+             hidden, auxiliary = hidden
+@@ -992,6 +1024,61 @@ class Inkling2ForConditionalGeneration(nn.Module):
+             self._loopcd(out, reference, input_ids, positions, forward_batch)
+         return out
+ 
++    def _loopcd_rows(self, input_ids, forward_batch: ForwardBatch):
++        """Row layout of a forward (inkling2_loopcd.request_rows), or None for a forward that
++        samples nothing and writes no request's cache."""
++        mode = forward_batch.forward_mode
++        if mode.is_target_verify() or mode.is_decode():  # a verify is an extend too: test it first
++            lens = None
++        elif mode.is_extend():
++            lens = forward_batch.extend_seq_lens
++        else:
++            return None
++        return inkling2_loopcd.request_rows(input_ids.numel(), forward_batch.req_pool_indices, lens)
++
++    def _loopcd_hidden_weight(self, input_ids, positions, forward_batch: ForwardBatch):
++        """LoopCD-Hidden: the contrast weight of every row of this forward, zero inside thinking blocks."""
++        layout = self._loopcd_rows(input_ids, forward_batch)
++        if layout is None:
++            return None
++        slots, first, _ = layout
++        weight = torch.full((input_ids.numel(),), inkling2_loopcd.STRENGTH, dtype=torch.float32, device=input_ids.device)
++        if not inkling2_loopcd.GUIDE_THINKING:
++            thinking = self._thinking_state(get_token_to_kv_pool().size, input_ids.device).rows(
++                input_ids, positions, slots, first, get_req_to_token_pool().req_to_token)
++            weight = weight.masked_fill(thinking, 0.0)
++        return weight
++
++    def _request_strengths(self, forward_batch: ForwardBatch) -> None:
++        """Record the strength each prefilling request asked for (custom_params), by request slot.
++        A slot's value holds until the next request prefills on it; the guide reads the table on
++        the device, inside a graph too."""
++        if not self.text_config.loopcd:
++            return
++        mode = forward_batch.forward_mode
++        if not mode.is_extend() or mode.is_target_verify():
++            return
++        info = getattr(forward_batch, "sampling_info", None)
++        params = getattr(info, "request_custom_params", None) or ()
++        slots = forward_batch.req_pool_indices.tolist()
++        wanted = {}
++        for i, slot in enumerate(slots):
++            value = (params[i] or {}).get(inkling2_loopcd.REQUEST_STRENGTH_KEY) if i < len(params) else None
++            try:
++                value = inkling2_loopcd.STRENGTH if value is None else min(max(float(value), 0.0), 4.0)
++            except (TypeError, ValueError):
++                value = inkling2_loopcd.STRENGTH
++            if self._loopcd_strength_host.get(slot, inkling2_loopcd.STRENGTH) != value:
++                wanted[slot] = value
++        wanted = {slot: value for slot, value in wanted.items() if 0 <= slot < self._loopcd_strength.numel()}
++        if not wanted:
++            return
++        if not self._loopcd_strength_host:
++            logger.info("Inkling 2 LoopCD: per-request strength in use (custom_params.%s)", inkling2_loopcd.REQUEST_STRENGTH_KEY)
++        self._loopcd_strength_host.update(wanted)
++        index = torch.tensor(list(wanted), device=self._loopcd_strength.device)
++        self._loopcd_strength[index] = torch.tensor(list(wanted.values()), dtype=torch.float32, device=self._loopcd_strength.device)
++
+     def _thinking_state(self, tokens: int, device):
+         if self._loopcd_thinking is None:
+             # Before the first graph capture: every capture is preceded by an eager forward.
+@@ -1048,6 +1135,7 @@ class Inkling2ForConditionalGeneration(nn.Module):
+     def prepare_for_forward(self, forward_batch: ForwardBatch) -> None:
+         """Before a forward is planned: pick the graph set of this step, after catching the
+         reference caches up for the requests of a step that needs them."""
++        self._request_strengths(forward_batch)
+         lazy = self._lazy
+         if lazy is None:
+             return
+@@ -1172,9 +1260,11 @@ class Inkling2ForConditionalGeneration(nn.Module):
+             lens = forward_batch.extend_seq_lens
+         else:
+             reference = None
+-        thinking = None
++        thinking = strength = None
+         if reference is not None:
+             slots, first, sampled = inkling2_loopcd.request_rows(input_ids.numel(), forward_batch.req_pool_indices, lens)
++            rows = slots if sampled is None else slots[sampled]
++            strength = self._loopcd_strength[rows.long().clamp(0, self._loopcd_strength.numel() - 1)][:, None]
+             if not inkling2_loopcd.GUIDE_THINKING:
+                 thinking = self._thinking_state(get_token_to_kv_pool().size, input_ids.device).rows(
+                     input_ids, positions, slots, first, get_req_to_token_pool().req_to_token)
+@@ -1198,7 +1288,7 @@ class Inkling2ForConditionalGeneration(nn.Module):
+         if inkling2_loopcd.DEBUG == "reference":
+             logits.copy_(reference)
+             return
+-        inkling2_loopcd.guide_(logits, reference, thinking)
++        inkling2_loopcd.guide_(logits, reference, thinking, strength=strength)
+ 
+     # -- weights -------------------------------------------------------------
+ 
+diff --git a/python/sglang/srt/models/inkling_common/inkling2_loopcd.py b/python/sglang/srt/models/inkling_common/inkling2_loopcd.py
+index 9c4a8fc..edc8c0f 100644
+--- a/python/sglang/srt/models/inkling_common/inkling2_loopcd.py
++++ b/python/sglang/srt/models/inkling_common/inkling2_loopcd.py
+@@ -18,6 +18,26 @@ last control token up to and including its input token is <|content_thinking|>.
+   SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH=0.5       w's upper bound; 0 serves the stock logits
+   SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1   guide thinking blocks and control tokens too
+ 
++  SGLANG_RDNA4_INKLING_LOOPCD_ADAPTIVE=0         fixed strength: w = strength on every guided row
++  SGLANG_RDNA4_INKLING_LOOPCD_ALPHA=0.1          plausibility cutoff (Yu et al., arXiv:2609.24196, after
++                                                 Li et al. 2023): a token under alpha times the final
++                                                 pass's top probability is masked out of a guided row
++  SGLANG_RDNA4_INKLING_LOOPCD_MODE=hidden        LoopCD-Hidden (below) in place of LoopCD-Logits
++
++A request sets its own strength with ``"custom_params": {"loopcd_strength": 0.3}`` (0 serves the
++stock logits); LoopCD-Logits only.
++
++LoopCD-Hidden contrasts ahead of the coda,
++
++    h' = h_R + w (h_R - h_1),    w = strength   (default 0.25 in this mode),
++
++on the hidden state and on the block states the loop core wrote (the coda and the readout
++attend over them), in FP32. The coda, the readout and the LM head run once: no reference
++visits, no reference caches, stock cache layout. The weight is fixed (there is no unguided
++distribution to read a margin from) and per row: rows in a thinking block keep w = 0 unless
++GUIDE_THINKING is set. Every row of every forward is contrasted, prompt rows included, so a
++position's coda KV is the same whether it was prefilled or decoded.
++
+   SGLANG_RDNA4_INKLING_LOOPCD_LAZY=1             put the reference visits of thinking blocks off
+ 
+ Lazy mode. A thinking row is not guided, so its reference visits only keep the reference
+@@ -36,13 +56,23 @@ through the reference visits and their caches, the second through the ordinary o
+ """
+ 
+ import logging
++import math
+ import os
+ 
+ import torch
+ 
+ logger = logging.getLogger(__name__)
+ 
+-STRENGTH = float(os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH", "0.5"))
++MODE = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_MODE", "logits")
++if MODE not in ("logits", "hidden"):
++    raise ValueError(f"SGLANG_RDNA4_INKLING_LOOPCD_MODE: unknown mode {MODE!r}")
++STRENGTH = float(os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH", "0.25" if MODE == "hidden" else "0.5"))
++ADAPTIVE = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_ADAPTIVE", "1") != "0"
++ALPHA = float(os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_ALPHA", "0"))
++if not 0.0 <= ALPHA < 1.0:
++    raise ValueError(f"SGLANG_RDNA4_INKLING_LOOPCD_ALPHA: {ALPHA} is outside [0, 1)")
++# A request's own strength, in its custom_params.
++REQUEST_STRENGTH_KEY = "loopcd_strength"
+ GUIDE_THINKING = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING", "0") == "1"
+ LAZY = os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_LAZY", "0") == "1"
+ LAZY_MAX_REQUESTS = int(os.environ.get("SGLANG_RDNA4_INKLING_LOOPCD_LAZY_REQUESTS", "4"))
+@@ -174,20 +204,50 @@ class LazyStash:
+         return self.rows[lane, index]
+ 
+ 
+-def guide_(final: torch.Tensor, reference: torch.Tensor, thinking: torch.Tensor | None, *, strength: float = STRENGTH, first_control: int = FIRST_CONTROL_TOKEN) -> torch.Tensor:
+-    """LoopCD-Logits with the adaptive rule, in place on ``final`` (FP32 ``[rows, vocab]``,
+-    softcapped); ``reference`` is consumed as scratch. ``thinking`` (``[rows]`` bool) switches
+-    the guide off on its rows and keeps every row's control-token probabilities; None guides
+-    every position and token."""
++def guide_(final: torch.Tensor, reference: torch.Tensor, thinking: torch.Tensor | None, *, strength=None, adaptive: bool | None = None, alpha: float | None = None, first_control: int = FIRST_CONTROL_TOKEN) -> torch.Tensor:
++    """LoopCD-Logits, in place on ``final`` (FP32 ``[rows, vocab]``, softcapped); ``reference``
++    is consumed as scratch. ``thinking`` (``[rows]`` bool) switches the guide off on its rows
++    and keeps every row's control-token probabilities; None guides every position and token.
++    ``strength`` is a number or one value per row (``[rows, 1]``); ``adaptive`` scales it by
++    one minus the final pass's top-two probability margin; ``alpha`` masks the tokens of a
++    guided row whose final-pass probability is under alpha times the row's largest."""
++    strength = STRENGTH if strength is None else strength
++    adaptive = ADAPTIVE if adaptive is None else adaptive
++    alpha = ALPHA if alpha is None else alpha
+     top = final.topk(2, dim=-1).values
+-    total = torch.logsumexp(final, dim=-1, keepdim=True)
+-    weight = strength * (1.0 - ((top[:, :1] - total).exp() - (top[:, 1:] - total).exp()))
++    if adaptive:
++        total = torch.logsumexp(final, dim=-1, keepdim=True)
++        weight = strength * (1.0 - ((top[:, :1] - total).exp() - (top[:, 1:] - total).exp()))
++    else:
++        weight = strength * torch.ones_like(top[:, :1])
++    implausible = (final < top[:, :1] + math.log(alpha)) if alpha > 0 else None
+     if thinking is None:
+         # (1 + w) z_R - w z_1
+-        return final.copy_(reference.mul_(-weight).addcmul_(final, 1.0 + weight))
++        final.copy_(reference.mul_(-weight).addcmul_(final, 1.0 + weight))
++        return final if implausible is None else final.masked_fill_(implausible, float("-inf"))
+     ordinary, guided = final[:, :first_control], reference[:, :first_control]
+     mass = torch.logsumexp(ordinary, dim=-1, keepdim=True)
+     guided.mul_(-weight).addcmul_(ordinary, 1.0 + weight)
++    if implausible is not None:
++        implausible = implausible[:, :first_control]
++        guided.masked_fill_(implausible, float("-inf"))
++        # A row whose plausible tokens are all control tokens has nothing to guide.
++        thinking = thinking | implausible.all(dim=-1)
+     guided.add_(mass - torch.logsumexp(guided, dim=-1, keepdim=True))
+     torch.where(thinking[:, None], ordinary, guided, out=ordinary)
+     return final
++
++
++def contrast_hidden(hidden: torch.Tensor, blocks: list, first_hidden: torch.Tensor, first_blocks: list, weight: torch.Tensor):
++    """LoopCD-Hidden: the final pass's hidden state and block states pushed away from the first
++    pass's, ``x' = x_R + w (x_R - x_1)`` in FP32 with one weight per row (``[rows]``). Block
++    states both passes share (the prelude's, the loop's input) are left as they are."""
++    weight = weight.to(torch.float32)[:, None]
++
++    def push(final, first):
++        if final is first:
++            return final
++        x = final.to(torch.float32)
++        return torch.addcmul(x, weight, x - first.to(torch.float32)).to(final.dtype)
++
++    return push(hidden, first_hidden), [push(b, f) for b, f in zip(blocks, first_blocks, strict=True)]
+diff --git a/python/sglang/srt/sampling/sampling_batch_info.py b/python/sglang/srt/sampling/sampling_batch_info.py
+index fee776b..d0add3e 100644
+--- a/python/sglang/srt/sampling/sampling_batch_info.py
++++ b/python/sglang/srt/sampling/sampling_batch_info.py
+@@ -87,6 +87,10 @@ class SamplingBatchInfo:
+     has_custom_logit_processor: bool = False
+     # Custom parameters
+     custom_params: Optional[List[Optional[Dict[str, Any]]]] = None
++    # Each request's custom parameters as this batch was built (None: no request set any). Unlike
++    # custom_params it does not depend on a custom logit processor and is not kept across filter
++    # or merge: a model reads it on the prefill forward of a batch.
++    request_custom_params: Optional[List[Optional[Dict[str, Any]]]] = None
+     # Custom logit processor
+     custom_logit_processor: Optional[Dict[int, ProcessorEntry]] = None
+ 
+@@ -307,6 +311,11 @@ class SamplingBatchInfo:
+             penalizer_orchestrator=penalizer_orchestrator,
+             has_custom_logit_processor=has_custom_logit_processor,
+             custom_params=custom_params,
++            request_custom_params=(
++                [r.sampling_params.custom_params for r in reqs]
++                if any(r.sampling_params.custom_params for r in reqs)
++                else None
++            ),
+             custom_logit_processor=merged_custom_logit_processor,
+             device=device,
+             logit_bias=logit_bias,

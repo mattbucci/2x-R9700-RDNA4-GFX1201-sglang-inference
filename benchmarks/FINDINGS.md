@@ -3885,3 +3885,42 @@ unquantized) boots unpatched and accepts 2.5 to 3.9 of 4 drafted tokens, but one
 and 6.5 on AWQ: FP8 with graphs 21.3 to 22.1 tok/s against 17.4 to 19.9 plain, AWQ 10.4 to 13.8 against 27 eager
 plain. Not adopted. The AWQ loss is the 4-row verify (no fast AWQ path above one row); the FP8 cycle is draft-step
 bound. Rows use EOS-terminated 51 to 256 token continuations, so draft rows are continuation-bound.
+
+## Inkling-2-Mini: LoopCD-Hidden costs nothing per cycle; fixed strength, plausibility cutoff and per-request strength added (patch 153, issue #54, 2026-11-30)
+
+A read of the two LoopCD papers (arXiv:2610.02185, arXiv:2609.24196) and five other ports listed four options patch
+149 lacked. Patch 153 adds them, all off by default. Receipts:
+[gates](inkling2/loopcd-variants-2026-11-30/gates.json),
+[cost and quality](inkling2/loopcd-variants-2026-11-30/cost-quality-summary.json).
+
+| Option | Switch | Gate (DSpark preset, 1,799 warm and 114 cold prefill rows) |
+|---|---|---|
+| LoopCD-Hidden | `SGLANG_RDNA4_INKLING_LOOPCD_MODE=hidden` | strength 0 equals stock on every row; at 0.25 the coda input of a 109-row request is `h_R + 0.25 (h_R - h_1)` bit for bit on 80 rows and `h_R` on the 29 thinking rows, and all 43 dumps ahead of the contrast equal stock |
+| Fixed strength | `SGLANG_RDNA4_INKLING_LOOPCD_ADAPTIVE=0` | formula residual 0.0, control tokens unchanged |
+| Plausibility cutoff | `SGLANG_RDNA4_INKLING_LOOPCD_ALPHA=0.1` | formula residual 0.0 on the kept tokens, no token under the cutoff listed, 1,213 of 1,286 text rows had tokens masked |
+| Per-request strength | `"custom_params": {"loopcd_strength": x}` | a request asking 0 equals stock on every row; asking 0.25 matches the 0.25 formula (residual 1e-05) |
+
+The default logit mode is unchanged (formula residual 1e-05, as under patch 149), and two stock boots are identical.
+
+Cost, one request, boots in the order off, hidden, logits and back (median of both rounds; a DSpark cycle is one
+draft plus verify step, the unit that does not depend on the continuation):
+
+| | Stock | Hidden 0.25 | Logits 0.5 |
+|---|---|---|---|
+| ms per cycle at 27 / 8.8K / 70K / 237K input | 25.0 / 26.0 / 30.7 / 42.2 | 25.0 / 26.0 / 29.7 / 42.8 | 28.9 / 30.2 / 34.5 / 48.6 |
+| Cold prefill 8.8K / 70K, s | 2.97 / 27.8 | 2.98 / 27.9 | 3.31 / 31.0 |
+| 32 concurrent, tok/s (round 1, round 2) | 687, 779 | 727, 777 | 649, 644 |
+| KV pool, tokens | 359,770 | 359,770 | 323,640 |
+| Accept length, answer / thinking rows | 2.73 / 2.90 | 2.64 / 2.92 | 2.72 / 2.90 |
+
+Hidden mode keeps the stock cycle, prefill, concurrency and pool: the contrast is two FP32 `addcmul` over the row
+states. Both modes lower tok/s on answer rows through acceptance, not cycle time: the fixed 256-token answer at 8.8K
+took 58 cycles on stock, 84 hidden, 110 logits (167 / 111 / 77 tok/s), since the draft predicts the stock
+distribution. Quality, greedy, 32 at a time, one boot each: ARC-Challenge 1,130 / 1,136 / 1,134 of 1,172 (stock /
+hidden / logits), HumanEval 150 / 152 / 151 of 164 with default thinking and 157 / 160 / 156 without; no pair is
+significant (McNemar p 0.24 to 1.0). Capabilities 4/5 on all three. Natural needle at default sampling: 9/9 stock
+and logits, 8/9 hidden, the miss being a sampled refusal ("I can't reveal passwords or secrets") at 8K, one sample.
+
+Limits: hidden mode contrasts every row of every forward, prompt rows included, so its KV state differs from
+stock's and a server must not switch modes over a live cache; it does not combine with lazy mode or the per-request
+strength. The per-request strength holds for a request slot from its prefill.

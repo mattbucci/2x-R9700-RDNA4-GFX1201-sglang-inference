@@ -150,8 +150,14 @@ def post(base, path, body=None, timeout=300):
     return json.loads(raw) if raw.strip()[:1] in (b"{", b"[") else raw
 
 
+# collect --request-strength: every request of the run asks for this LoopCD strength (custom_params)
+REQUEST_STRENGTH = None
+
+
 def generate(base, ids, new_tokens=1, logprobs=True):
     body = {"input_ids": ids, "sampling_params": {"max_new_tokens": new_tokens, "temperature": 0}}
+    if REQUEST_STRENGTH is not None:
+        body["sampling_params"]["custom_params"] = {"loopcd_strength": REQUEST_STRENGTH}
     if logprobs:
         body |= {"return_logprob": True, "top_logprobs_num": TOP}
     r = post(base, "/generate", body)
@@ -173,6 +179,8 @@ def thinking(ids):
 
 
 def collect(a):
+    global REQUEST_STRENGTH
+    REQUEST_STRENGTH = a.request_strength
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(a.model_dir)
     base = f"http://127.0.0.1:{a.port}"
@@ -229,7 +237,16 @@ def collect(a):
 
 
 def load(path):
-    return json.load(open(path))
+    """A receipt; a masked token's logprob (null or -Infinity on the wire) reads as -inf."""
+    def clean(x):
+        if isinstance(x, dict):
+            return {k: clean(v) for k, v in x.items()}
+        if isinstance(x, list):
+            if len(x) == 2 and isinstance(x[0], int) and (x[1] is None or isinstance(x[1], float)):
+                return [x[0], -math.inf if x[1] is None else x[1]]
+            return [clean(v) for v in x]
+        return x
+    return clean(json.load(open(path)))
 
 
 def probs(top):
@@ -291,14 +308,23 @@ def identity(a):
     return out
 
 
-def residuals(off, ref, on, strength):
+def residuals(off, ref, on, strength, fixed=False, alpha=0.0):
     """Row of a text position: the guided logprobs against (1 + w) off - w ref, over the ordinary tokens the three
-    lists share (differences to the best of them, which cancels the normaliser); control tokens against off."""
+    lists share (differences to the best of them, which cancels the normaliser); control tokens against off.
+    ``fixed``: w is the strength itself. ``alpha``: the tokens the stock row holds under alpha times its best
+    are masked, so they leave the comparison (formula counts the ones the guided row still lists)."""
     o, r, g = dict(map(tuple, off)), dict(map(tuple, ref)), dict(map(tuple, on))
+    g = {t: lp for t, lp in g.items() if lp > -1e30}
     p1, p2 = (math.exp(lp) for _, lp in off[:2])
-    w = strength * (1.0 - (p1 - p2))
-    ordinary = sorted((t for t in set(o) & set(r) & set(g) if t < FIRST_CONTROL), key=lambda t: -g[t])
+    w = strength if fixed else strength * (1.0 - (p1 - p2))
+    floor = off[0][1] + math.log(alpha) if alpha > 0 else -math.inf
+    ordinary = sorted((t for t in set(o) & set(r) & set(g) if t < FIRST_CONTROL and o[t] >= floor), key=lambda t: -g[t])
+    if not any(t < FIRST_CONTROL and lp >= floor for t, lp in o.items()):
+        # a row whose plausible tokens are all control tokens is served unguided
+        return w, [], [], [abs(g[t] - o[t]) for t in set(o) & set(g)]
     control = [t for t in set(o) & set(g) if t >= FIRST_CONTROL]
+    if not ordinary:  # the three lists share no ordinary token
+        return w, [], [], [abs(g[t] - o[t]) for t in control]
     res = [abs((g[ordinary[0]] - g[t]) - ((1 + w) * (o[ordinary[0]] - o[t]) - w * (r[ordinary[0]] - r[t])))
            for t in ordinary[1:]]
     moved = [abs((g[ordinary[0]] - g[t]) - (o[ordinary[0]] - o[t])) for t in ordinary[1:]]
@@ -308,7 +334,8 @@ def residuals(off, ref, on, strength):
 
 def formula(a):
     off, ref, on = (load(f) for f in a.files)
-    out = {"off": off["label"], "reference": ref["label"], "on": on["label"], "strength": a.strength}
+    out = {"off": off["label"], "reference": ref["label"], "on": on["label"], "strength": a.strength,
+           "fixed": a.fixed, "alpha": a.alpha}
     for part in ("points", "cold"):
         rows = list(zip(off[part], ref[part], on[part]))
         assert all((p["doc"], p["cut"]) == (r["doc"], r["cut"]) == (q["doc"], q["cut"]) for p, r, q in rows)
@@ -318,7 +345,7 @@ def formula(a):
         for name, strength in (("formula", a.strength), ("if_strength_0.4", 0.4), ("if_strength_0.6", 0.6), ("if_unguided", 0.0)):
             res, kept, weights, pairs, moved = [], [], [], 0, []
             for p, r, q in text:
-                w, x, m, k = residuals(p["top"], r["top"], q["top"], strength)
+                w, x, m, k = residuals(p["top"], r["top"], q["top"], strength, a.fixed, a.alpha)
                 weights.append(w)
                 res.append(max(x, default=0.0))
                 moved.append(max(m, default=0.0))
@@ -332,6 +359,19 @@ def formula(a):
                                "guide_moved_max": round(max(moved), 4), "guide_moved_mean": round(statistics.fmean(moved), 5),
                                "argmax_changed": sum(p["top"][0][0] != q["top"][0][0] for p, _, q in text),
                                "tv_mean": round(statistics.fmean(tv(p["top"], q["top"]) for p, _, q in text), 5)}
+        if a.alpha > 0:
+            # ordinary tokens the guided row lists with a finite logprob although the stock row rules them out
+            leaked = rows_cut = 0
+            for p, _, q in text:
+                o = dict(map(tuple, p["top"]))
+                floor = p["top"][0][1] + math.log(a.alpha)
+                if not any(t < FIRST_CONTROL and lp >= floor for t, lp in o.items()):
+                    continue
+                listed_all_plausible = p["top"][-1][1] < floor
+                finite = [t for t, lp in q["top"] if lp > -1e30 and t < FIRST_CONTROL]
+                leaked += sum((t in o and o[t] < floor) or (t not in o and listed_all_plausible) for t in finite)
+                rows_cut += len(finite) < len(q["top"])
+            stat["cutoff"] = {"alpha": a.alpha, "implausible_tokens_listed": leaked, "rows_with_masked_tokens": rows_cut}
         out[part] = stat
     # Greedy streams. One at a time the request history is fixed: the guided server writes the stock server's
     # tokens up to its first text row that differs. Up to that row both servers hold the same prefix, so each
@@ -368,6 +408,7 @@ def formula(a):
     t = [out[p]["thinking_rows"] for p in ("points", "cold")]
     s = out["streams"]
     ok = (max(x["max_residual"] for x in f) <= a.tolerance and max(x["control_max_abs"] or 0 for x in f) <= a.tolerance
+          and all(out[p].get("cutoff", {}).get("implausible_tokens_listed", 0) == 0 for p in ("points", "cold"))
           and all(x["identical"] == x["rows"] for x in t) and not s["single"]["first_difference_at_thinking_row"])
     # the first-message streams hold a handful of guided rows: the decode mode decides about decode rows
     out["verdict"] = "ok" if ok else "fail"
@@ -582,6 +623,7 @@ def main():
     c.add_argument("--docs", default="", help="comma list of document names (default: all)")
     c.add_argument("--new-tokens", type=int, default=64)
     c.add_argument("--cold-every", type=int, default=16)
+    c.add_argument("--request-strength", type=float, help="every request asks for this strength (custom_params)")
     c.add_argument("--out", required=True)
     c = sub.add_parser("streams")
     c.add_argument("--port", type=int, default=23334)
@@ -601,6 +643,8 @@ def main():
         p.add_argument("--visible", type=float, default=0.02,
                        help="a text row shows the guide when its guided and stock prefill rows are this far apart")
         p.add_argument("--strength", type=float, default=0.5)
+        p.add_argument("--fixed", action="store_true", help="formula: the server ran SGLANG_RDNA4_INKLING_LOOPCD_ADAPTIVE=0")
+        p.add_argument("--alpha", type=float, default=0.0, help="formula: the server's plausibility cutoff")
         p.add_argument("--out")
     a = ap.parse_args()
     if a.mode in ("collect", "streams"):

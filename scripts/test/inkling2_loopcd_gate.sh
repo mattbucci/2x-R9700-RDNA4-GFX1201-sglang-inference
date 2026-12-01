@@ -16,6 +16,7 @@ preset=$1; shift
 trap 'bash scripts/free_gpu.sh >/dev/null 2>&1' EXIT
 mkdir -p $OUT
 for arm in "$@"; do
+  collect_args=()
   case $arm in
     off|off2) envs=() ;;
     s0|s0b)  envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH=0) ;;
@@ -24,6 +25,13 @@ for arm in "$@"; do
     lazyref) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_LAZY=1 SGLANG_RDNA4_INKLING_LOOPCD_DEBUG=reference) ;;
     ref) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_DEBUG=reference) ;;
     one) envs=(SGLANG_RDNA4_INKLING_LOOPCD_DEBUG=one_pass) ;;
+    # patch 153: fixed strength, the plausibility cutoff, a request's own strength (the server keeps 0.5), hidden mode
+    fix) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_ADAPTIVE=0 SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH=0.25) ;;
+    alpha) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_ALPHA=0.1) ;;
+    req025) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1); collect_args=(--request-strength 0.25) ;;
+    req0) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1); collect_args=(--request-strength 0) ;;
+    hid) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_MODE=hidden) ;;
+    hid0) envs=(SGLANG_RDNA4_INKLING_LOOPCD=1 SGLANG_RDNA4_INKLING_LOOPCD_MODE=hidden SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH=0) ;;
     *) echo "unknown arm $arm"; exit 2 ;;
   esac
   [ "$preset" = plain ] && envs+=(INKLING_SPEC=0)
@@ -44,7 +52,7 @@ for arm in "$@"; do
   echo "  $(grep -oE 'SWAKVPool mem usage.{0,90}' $L | head -2 | paste -sd'|') $(grep -oE 'full size: [0-9]+, swa size: [0-9]+' $L | head -1) $(grep -oE 'available_gpu_mem=[0-9.]+ GB' $L | tail -1)"
   : > $OUT/$tag.probe.err
   case " $PARTS " in *" collect "*)
-    $PY $PROBE collect --port $PORT --label $tag --out $OUT/$tag.json 2>> $OUT/$tag.probe.err | tail -1 ;;
+    $PY $PROBE collect --port $PORT --label $tag "${collect_args[@]}" --out $OUT/$tag.json 2>> $OUT/$tag.probe.err | tail -1 ;;
   esac
   case " $PARTS " in *" streams "*)
     case $arm in

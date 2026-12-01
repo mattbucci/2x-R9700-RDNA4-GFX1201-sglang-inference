@@ -1127,6 +1127,11 @@ PYEOF
             # Patch 150, with it: INKLING_LOOPCD_LAZY=1 puts the reference visits of thinking blocks off until a
             # guided row needs them (1 to 4 requests): thinking rows 0.96x of stock instead of 0.86x.
             export SGLANG_RDNA4_INKLING_LOOPCD_LAZY="${INKLING_LOOPCD_LAZY:-${SGLANG_RDNA4_INKLING_LOOPCD_LAZY:-0}}"
+            # Patch 153, read by the server directly: SGLANG_RDNA4_INKLING_LOOPCD_MODE=hidden contrasts the loop
+            # state ahead of the coda (strength 0.25 fixed; no reference visits, stock KV pool, stock decode
+            # cycle and prefill; not with LAZY), SGLANG_RDNA4_INKLING_LOOPCD_ADAPTIVE=0 fixes the logit-mode
+            # strength, SGLANG_RDNA4_INKLING_LOOPCD_ALPHA=0.1 adds the plausibility cutoff. A request sets its
+            # own logit-mode strength with "custom_params": {"loopcd_strength": 0.3} (0 = stock output).
             REASONING="--reasoning-parser inkling"
             TOOL_CALL_PARSER="inkling2"
             ;;

@@ -1,0 +1,879 @@
+{
+ "note": "Patch 153 server gates, DSpark preset, 32 slots, one boot per arm (scripts/test/inkling2_loopcd_gate.sh, scripts/eval/inkling2_loopcd_probe.py). The request-strength arms and their stock arm come from a second run after the custom_params plumbing fix; their reference arm is the first run's.",
+ "checks": {
+  "stock_vs_stock_second_boot": {
+   "a": "dspark-off",
+   "b": "dspark-off2",
+   "points": {
+    "rows": 1799,
+    "identical": 1799,
+    "max_tv": 0.0,
+    "mean_tv": 0.0,
+    "max_head_logprob": 0.0,
+    "argmax_equal": 1799,
+    "cached_equal": 1799
+   },
+   "cold": {
+    "rows": 114,
+    "identical": 114,
+    "max_tv": 0.0,
+    "mean_tv": 0.0,
+    "max_head_logprob": 0.0,
+    "argmax_equal": 114,
+    "cached_equal": 114
+   },
+   "generations": {
+    "single": {
+     "streams": 12,
+     "identical": 12
+    },
+    "batch": {
+     "streams": 12,
+     "identical": 9
+    },
+    "batch-plain": {
+     "streams": 12,
+     "identical": 9
+    }
+   },
+   "generation_differences": [
+    {
+     "run": "batch",
+     "prompt": "merge/none",
+     "tokens": 64,
+     "first_difference": 19
+    },
+    {
+     "run": "batch",
+     "prompt": "disk/high",
+     "tokens": 64,
+     "first_difference": 40
+    },
+    {
+     "run": "batch",
+     "prompt": "disk/none",
+     "tokens": 64,
+     "first_difference": 20
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "pytest/none",
+     "tokens": 52,
+     "first_difference": 2
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "btree/none",
+     "tokens": 64,
+     "first_difference": 44
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "merge/none",
+     "tokens": 64,
+     "first_difference": 37
+    }
+   ],
+   "verdict": "identical"
+  },
+  "stock_vs_hidden_strength_0": {
+   "a": "dspark-off",
+   "b": "dspark-hid0",
+   "points": {
+    "rows": 1799,
+    "identical": 1799,
+    "max_tv": 0.0,
+    "mean_tv": 0.0,
+    "max_head_logprob": 0.0,
+    "argmax_equal": 1799,
+    "cached_equal": 1799
+   },
+   "cold": {
+    "rows": 114,
+    "identical": 114,
+    "max_tv": 0.0,
+    "mean_tv": 0.0,
+    "max_head_logprob": 0.0,
+    "argmax_equal": 114,
+    "cached_equal": 114
+   },
+   "generations": {
+    "single": {
+     "streams": 12,
+     "identical": 12
+    },
+    "batch": {
+     "streams": 12,
+     "identical": 9
+    },
+    "batch-plain": {
+     "streams": 12,
+     "identical": 9
+    }
+   },
+   "generation_differences": [
+    {
+     "run": "batch",
+     "prompt": "pytest/none",
+     "tokens": 64,
+     "first_difference": 2
+    },
+    {
+     "run": "batch",
+     "prompt": "merge/none",
+     "tokens": 64,
+     "first_difference": 19
+    },
+    {
+     "run": "batch",
+     "prompt": "disk/none",
+     "tokens": 64,
+     "first_difference": 20
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "pytest/none",
+     "tokens": 52,
+     "first_difference": 2
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "btree/high",
+     "tokens": 64,
+     "first_difference": 53
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "haiku/high",
+     "tokens": 64,
+     "first_difference": 43
+    }
+   ],
+   "verdict": "identical"
+  },
+  "stock_vs_hidden_strength_0.25": {
+   "a": "dspark-off",
+   "b": "dspark-hid",
+   "points": {
+    "rows": 1799,
+    "identical": 0,
+    "max_tv": 0.96005,
+    "mean_tv": 0.021805,
+    "max_head_logprob": 12.46202,
+    "argmax_equal": 1759,
+    "cached_equal": 1799
+   },
+   "cold": {
+    "rows": 114,
+    "identical": 0,
+    "max_tv": 0.40077,
+    "mean_tv": 0.023033,
+    "max_head_logprob": 3.71117,
+    "argmax_equal": 109,
+    "cached_equal": 114
+   },
+   "generations": {
+    "single": {
+     "streams": 12,
+     "identical": 11
+    },
+    "batch": {
+     "streams": 12,
+     "identical": 9
+    },
+    "batch-plain": {
+     "streams": 12,
+     "identical": 10
+    }
+   },
+   "generation_differences": [
+    {
+     "run": "single",
+     "prompt": "btree/none",
+     "tokens": 64,
+     "first_difference": 44
+    },
+    {
+     "run": "batch",
+     "prompt": "merge/none",
+     "tokens": 64,
+     "first_difference": 19
+    },
+    {
+     "run": "batch",
+     "prompt": "disk/none",
+     "tokens": 64,
+     "first_difference": 20
+    },
+    {
+     "run": "batch",
+     "prompt": "haiku/high",
+     "tokens": 64,
+     "first_difference": 43
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "btree/none",
+     "tokens": 64,
+     "first_difference": 44
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "merge/none",
+     "tokens": 64,
+     "first_difference": 38
+    }
+   ],
+   "verdict": "differs"
+  },
+  "stock_vs_request_strength_0": {
+   "a": "dspark-off",
+   "b": "dspark-req0",
+   "points": {
+    "rows": 1799,
+    "identical": 1799,
+    "max_tv": 0.0,
+    "mean_tv": 0.0,
+    "max_head_logprob": 0.0,
+    "argmax_equal": 1799,
+    "cached_equal": 1799
+   },
+   "cold": {
+    "rows": 114,
+    "identical": 114,
+    "max_tv": 0.0,
+    "mean_tv": 0.0,
+    "max_head_logprob": 0.0,
+    "argmax_equal": 114,
+    "cached_equal": 114
+   },
+   "generations": {
+    "single": {
+     "streams": 12,
+     "identical": 12
+    },
+    "batch": {
+     "streams": 12,
+     "identical": 11
+    },
+    "batch-plain": {
+     "streams": 12,
+     "identical": 8
+    }
+   },
+   "generation_differences": [
+    {
+     "run": "batch",
+     "prompt": "disk/none",
+     "tokens": 64,
+     "first_difference": 20
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "btree/high",
+     "tokens": 64,
+     "first_difference": 53
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "btree/none",
+     "tokens": 64,
+     "first_difference": 44
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "merge/none",
+     "tokens": 64,
+     "first_difference": 50
+    },
+    {
+     "run": "batch-plain",
+     "prompt": "haiku/high",
+     "tokens": 64,
+     "first_difference": 43
+    }
+   ],
+   "verdict": "identical"
+  },
+  "formula_default_adaptive_0.5": {
+   "off": "dspark-off",
+   "reference": "dspark-ref",
+   "on": "dspark-on",
+   "strength": 0.5,
+   "fixed": false,
+   "alpha": 0.0,
+   "points": {
+    "thinking_rows": {
+     "rows": 513,
+     "identical": 513,
+     "max_tv": 0.0,
+     "mean_tv": 0.0,
+     "max_head_logprob": 0.0
+    },
+    "text_rows": 1286,
+    "formula": {
+     "max_residual": 1e-05,
+     "mean_residual": 2e-06,
+     "token_pairs": 18449,
+     "control_tokens": 451,
+     "control_max_abs": 0.0,
+     "weight_mean": 0.1241,
+     "weight_max": 0.4999,
+     "guide_moved_max": 6.4002,
+     "guide_moved_mean": 0.79746,
+     "argmax_changed": 98,
+     "tv_mean": 0.06326
+    },
+    "if_strength_0.4": {
+     "max_residual": 1.28003,
+     "mean_residual": 0.159493
+    },
+    "if_strength_0.6": {
+     "max_residual": 1.28003,
+     "mean_residual": 0.159493
+    },
+    "if_unguided": {
+     "max_residual": 6.40016,
+     "mean_residual": 0.797463
+    }
+   },
+   "cold": {
+    "thinking_rows": {
+     "rows": 36,
+     "identical": 36,
+     "max_tv": 0.0,
+     "mean_tv": 0.0,
+     "max_head_logprob": 0.0
+    },
+    "text_rows": 78,
+    "formula": {
+     "max_residual": 1e-05,
+     "mean_residual": 3e-06,
+     "token_pairs": 1170,
+     "control_tokens": 23,
+     "control_max_abs": 0.0,
+     "weight_mean": 0.1089,
+     "weight_max": 0.4986,
+     "guide_moved_max": 4.4544,
+     "guide_moved_mean": 0.76875,
+     "argmax_changed": 4,
+     "tv_mean": 0.05625
+    },
+    "if_strength_0.4": {
+     "max_residual": 0.89089,
+     "mean_residual": 0.15375
+    },
+    "if_strength_0.6": {
+     "max_residual": 0.89088,
+     "mean_residual": 0.15375
+    },
+    "if_unguided": {
+     "max_residual": 4.45443,
+     "mean_residual": 0.768748
+    }
+   },
+   "streams": {
+    "single": {
+     "streams": 12,
+     "identical": 12,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [],
+     "thinking_rows_matched": 635,
+     "text_rows_matched": 121,
+     "guide_visible_rows": 1,
+     "decode_row_closer_to_guided": 1,
+     "decode_row_max_tv_to_guided": 0.05537
+    },
+    "batch": {
+     "streams": 12,
+     "identical": 7,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [
+      {
+       "prompt": "pytest/none",
+       "row": 2
+      },
+      {
+       "prompt": "merge/none",
+       "row": 19
+      },
+      {
+       "prompt": "disk/high",
+       "row": 40
+      },
+      {
+       "prompt": "disk/none",
+       "row": 20
+      },
+      {
+       "prompt": "haiku/high",
+       "row": 43
+      }
+     ],
+     "thinking_rows_matched": 525,
+     "text_rows_matched": 47,
+     "guide_visible_rows": 0,
+     "decode_row_closer_to_guided": 0,
+     "decode_row_max_tv_to_guided": 0.02681
+    },
+    "batch-plain": {
+     "streams": 12,
+     "identical": 6,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [
+      {
+       "prompt": "pytest/none",
+       "row": 2
+      },
+      {
+       "prompt": "btree/high",
+       "row": 53
+      },
+      {
+       "prompt": "btree/none",
+       "row": 44
+      },
+      {
+       "prompt": "merge/none",
+       "row": 50
+      },
+      {
+       "prompt": "disk/none",
+       "row": 20
+      },
+      {
+       "prompt": "haiku/high",
+       "row": 43
+      }
+     ],
+     "thinking_rows_matched": 549,
+     "text_rows_matched": 47,
+     "guide_visible_rows": 0,
+     "decode_row_closer_to_guided": 0,
+     "decode_row_max_tv_to_guided": 0.0
+    }
+   },
+   "verdict": "ok"
+  },
+  "formula_fixed_0.25": {
+   "off": "dspark-off",
+   "reference": "dspark-ref",
+   "on": "dspark-fix",
+   "strength": 0.25,
+   "fixed": true,
+   "alpha": 0.0,
+   "points": {
+    "thinking_rows": {
+     "rows": 513,
+     "identical": 513,
+     "max_tv": 0.0,
+     "mean_tv": 0.0,
+     "max_head_logprob": 0.0
+    },
+    "text_rows": 1286,
+    "formula": {
+     "max_residual": 0.0,
+     "mean_residual": 2e-06,
+     "token_pairs": 16116,
+     "control_tokens": 444,
+     "control_max_abs": 0.0,
+     "weight_mean": 0.25,
+     "weight_max": 0.25,
+     "guide_moved_max": 7.6874,
+     "guide_moved_mean": 2.30455,
+     "argmax_changed": 71,
+     "tv_mean": 0.04965
+    },
+    "if_strength_0.4": {
+     "max_residual": 4.61243,
+     "mean_residual": 1.382731
+    },
+    "if_strength_0.6": {
+     "max_residual": 10.76234,
+     "mean_residual": 3.226372
+    },
+    "if_unguided": {
+     "max_residual": 7.68738,
+     "mean_residual": 2.304551
+    }
+   },
+   "cold": {
+    "thinking_rows": {
+     "rows": 36,
+     "identical": 36,
+     "max_tv": 0.0,
+     "mean_tv": 0.0,
+     "max_head_logprob": 0.0
+    },
+    "text_rows": 78,
+    "formula": {
+     "max_residual": 0.0,
+     "mean_residual": 2e-06,
+     "token_pairs": 1013,
+     "control_tokens": 23,
+     "control_max_abs": 0.0,
+     "weight_mean": 0.25,
+     "weight_max": 0.25,
+     "guide_moved_max": 5.7076,
+     "guide_moved_mean": 2.52872,
+     "argmax_changed": 3,
+     "tv_mean": 0.04932
+    },
+    "if_strength_0.4": {
+     "max_residual": 3.42454,
+     "mean_residual": 1.517232
+    },
+    "if_strength_0.6": {
+     "max_residual": 7.9906,
+     "mean_residual": 3.540208
+    },
+    "if_unguided": {
+     "max_residual": 5.70757,
+     "mean_residual": 2.52872
+    }
+   },
+   "streams": {
+    "single": {
+     "streams": 12,
+     "identical": 12,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [],
+     "thinking_rows_matched": 635,
+     "text_rows_matched": 121,
+     "guide_visible_rows": 2,
+     "decode_row_closer_to_guided": 1,
+     "decode_row_max_tv_to_guided": 0.05416
+    },
+    "batch": {
+     "streams": 12,
+     "identical": 11,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [
+      {
+       "prompt": "btree/high",
+       "row": 53
+      }
+     ],
+     "thinking_rows_matched": 640,
+     "text_rows_matched": 117,
+     "guide_visible_rows": 2,
+     "decode_row_closer_to_guided": 2,
+     "decode_row_max_tv_to_guided": 0.02773
+    },
+    "batch-plain": {
+     "streams": 12,
+     "identical": 10,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [
+      {
+       "prompt": "btree/none",
+       "row": 44
+      },
+      {
+       "prompt": "merge/none",
+       "row": 50
+      }
+     ],
+     "thinking_rows_matched": 613,
+     "text_rows_matched": 109,
+     "guide_visible_rows": 0,
+     "decode_row_closer_to_guided": 0,
+     "decode_row_max_tv_to_guided": 0.0
+    }
+   },
+   "verdict": "ok"
+  },
+  "formula_cutoff_0.1": {
+   "off": "dspark-off",
+   "reference": "dspark-ref",
+   "on": "dspark-alpha",
+   "strength": 0.5,
+   "fixed": false,
+   "alpha": 0.1,
+   "points": {
+    "thinking_rows": {
+     "rows": 513,
+     "identical": 513,
+     "max_tv": 0.0,
+     "mean_tv": 0.0,
+     "max_head_logprob": 0.0
+    },
+    "text_rows": 1286,
+    "formula": {
+     "max_residual": 0.0,
+     "mean_residual": 0.0,
+     "token_pairs": 1042,
+     "control_tokens": 3180,
+     "control_max_abs": 0.0,
+     "weight_mean": 0.1241,
+     "weight_max": 0.4999,
+     "guide_moved_max": 3.6103,
+     "guide_moved_mean": 0.2932,
+     "argmax_changed": 97,
+     "tv_mean": 0.08161
+    },
+    "if_strength_0.4": {
+     "max_residual": 0.72206,
+     "mean_residual": 0.05864
+    },
+    "if_strength_0.6": {
+     "max_residual": 0.72206,
+     "mean_residual": 0.05864
+    },
+    "if_unguided": {
+     "max_residual": 3.61031,
+     "mean_residual": 0.293199
+    },
+    "cutoff": {
+     "alpha": 0.1,
+     "implausible_tokens_listed": 0,
+     "rows_with_masked_tokens": 1213
+    }
+   },
+   "cold": {
+    "thinking_rows": {
+     "rows": 36,
+     "identical": 36,
+     "max_tv": 0.0,
+     "mean_tv": 0.0,
+     "max_head_logprob": 0.0
+    },
+    "text_rows": 78,
+    "formula": {
+     "max_residual": 0.0,
+     "mean_residual": 0.0,
+     "token_pairs": 61,
+     "control_tokens": 96,
+     "control_max_abs": 0.0,
+     "weight_mean": 0.1089,
+     "weight_max": 0.4986,
+     "guide_moved_max": 2.449,
+     "guide_moved_mean": 0.29447,
+     "argmax_changed": 3,
+     "tv_mean": 0.07651
+    },
+    "if_strength_0.4": {
+     "max_residual": 0.4898,
+     "mean_residual": 0.058893
+    },
+    "if_strength_0.6": {
+     "max_residual": 0.4898,
+     "mean_residual": 0.058893
+    },
+    "if_unguided": {
+     "max_residual": 2.44901,
+     "mean_residual": 0.294466
+    },
+    "cutoff": {
+     "alpha": 0.1,
+     "implausible_tokens_listed": 0,
+     "rows_with_masked_tokens": 76
+    }
+   },
+   "streams": {
+    "single": {
+     "streams": 12,
+     "identical": 12,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [],
+     "thinking_rows_matched": 635,
+     "text_rows_matched": 121,
+     "guide_visible_rows": 3,
+     "decode_row_closer_to_guided": 2,
+     "decode_row_max_tv_to_guided": 0.04406
+    },
+    "batch": {
+     "streams": 12,
+     "identical": 7,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [
+      {
+       "prompt": "pytest/none",
+       "row": 2
+      },
+      {
+       "prompt": "btree/none",
+       "row": 44
+      },
+      {
+       "prompt": "merge/none",
+       "row": 19
+      },
+      {
+       "prompt": "disk/high",
+       "row": 40
+      },
+      {
+       "prompt": "disk/none",
+       "row": 20
+      }
+     ],
+     "thinking_rows_matched": 526,
+     "text_rows_matched": 47,
+     "guide_visible_rows": 0,
+     "decode_row_closer_to_guided": 0,
+     "decode_row_max_tv_to_guided": 0.02681
+    },
+    "batch-plain": {
+     "streams": 12,
+     "identical": 12,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [],
+     "thinking_rows_matched": 647,
+     "text_rows_matched": 109,
+     "guide_visible_rows": 0,
+     "decode_row_closer_to_guided": 0,
+     "decode_row_max_tv_to_guided": 0.0
+    }
+   },
+   "verdict": "ok"
+  },
+  "formula_request_strength_0.25": {
+   "off": "dspark-off",
+   "reference": "dspark-ref",
+   "on": "dspark-req025",
+   "strength": 0.25,
+   "fixed": false,
+   "alpha": 0.0,
+   "points": {
+    "thinking_rows": {
+     "rows": 513,
+     "identical": 513,
+     "max_tv": 0.0,
+     "mean_tv": 0.0,
+     "max_head_logprob": 0.0
+    },
+    "text_rows": 1286,
+    "formula": {
+     "max_residual": 1e-05,
+     "mean_residual": 2e-06,
+     "token_pairs": 19155,
+     "control_tokens": 452,
+     "control_max_abs": 0.0,
+     "weight_mean": 0.062,
+     "weight_max": 0.25,
+     "guide_moved_max": 3.2288,
+     "guide_moved_mean": 0.42949,
+     "argmax_changed": 61,
+     "tv_mean": 0.03308
+    },
+    "if_strength_0.4": {
+     "max_residual": 1.93731,
+     "mean_residual": 0.257697
+    },
+    "if_strength_0.6": {
+     "max_residual": 4.52039,
+     "mean_residual": 0.601293
+    },
+    "if_unguided": {
+     "max_residual": 3.22885,
+     "mean_residual": 0.429495
+    }
+   },
+   "cold": {
+    "thinking_rows": {
+     "rows": 36,
+     "identical": 36,
+     "max_tv": 0.0,
+     "mean_tv": 0.0,
+     "max_head_logprob": 0.0
+    },
+    "text_rows": 78,
+    "formula": {
+     "max_residual": 1e-05,
+     "mean_residual": 2e-06,
+     "token_pairs": 1209,
+     "control_tokens": 23,
+     "control_max_abs": 0.0,
+     "weight_mean": 0.0544,
+     "weight_max": 0.2493,
+     "guide_moved_max": 2.3558,
+     "guide_moved_mean": 0.42384,
+     "argmax_changed": 3,
+     "tv_mean": 0.0301
+    },
+    "if_strength_0.4": {
+     "max_residual": 1.41351,
+     "mean_residual": 0.254302
+    },
+    "if_strength_0.6": {
+     "max_residual": 3.29819,
+     "mean_residual": 0.593372
+    },
+    "if_unguided": {
+     "max_residual": 2.35585,
+     "mean_residual": 0.423836
+    }
+   },
+   "streams": {
+    "single": {
+     "streams": 12,
+     "identical": 12,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [],
+     "thinking_rows_matched": 635,
+     "text_rows_matched": 121,
+     "guide_visible_rows": 2,
+     "decode_row_closer_to_guided": 2,
+     "decode_row_max_tv_to_guided": 0.04453
+    },
+    "batch": {
+     "streams": 12,
+     "identical": 10,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [
+      {
+       "prompt": "disk/none",
+       "row": 20
+      },
+      {
+       "prompt": "haiku/high",
+       "row": 43
+      }
+     ],
+     "thinking_rows_matched": 612,
+     "text_rows_matched": 91,
+     "guide_visible_rows": 3,
+     "decode_row_closer_to_guided": 2,
+     "decode_row_max_tv_to_guided": 0.06011
+    },
+    "batch-plain": {
+     "streams": 12,
+     "identical": 9,
+     "first_difference_at_text_row": 0,
+     "first_difference_at_thinking_row": [
+      {
+       "prompt": "btree/high",
+       "row": 53
+      },
+      {
+       "prompt": "btree/none",
+       "row": 44
+      },
+      {
+       "prompt": "merge/none",
+       "row": 50
+      }
+     ],
+     "thinking_rows_matched": 616,
+     "text_rows_matched": 107,
+     "guide_visible_rows": 0,
+     "decode_row_closer_to_guided": 0,
+     "decode_row_max_tv_to_guided": 0.0
+    }
+   },
+   "verdict": "ok"
+  }
+ },
+ "hidden_dump_check": {
+  "script": "scripts/test/inkling2_loopcd_hidden_dump_check.py",
+  "request": "109 token ids, one thinking block in the history, max_new_tokens 1",
+  "output": [
+   "core ends at layer 17, 3 passes, 109 rows",
+   "coda input == h_R + 0.25 (h_R - h_1) on 80 rows, == h_R on 29 rows (thinking blocks), neither on 0  (max |change| against h_R 69.0000)",
+   "ahead of the contrast: 43 of 43 dumps equal the stock server's",
+   "coda and readout: 7 of 7 dumps differ from the stock server's",
+   "verdict: ok"
+  ]
+ }
+}
