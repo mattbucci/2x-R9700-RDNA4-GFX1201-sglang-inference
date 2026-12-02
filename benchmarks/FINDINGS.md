@@ -3948,10 +3948,27 @@ lane), every arm on the same instances with stock re-run inside the batch, arm o
 No arm differs from stock on resolved instances (exact McNemar p 0.22 to 1.0); none is ahead. The session-time
 effects are real in two arms: logit mode with thinking rows guided ends sessions sooner on 76 of 96 instances
 (median 216 s against 330 s), and the patch 149 default, which leaves thinking rows unguided, is the slowest
-arm and the only one behind stock by more than three instances. Why guided thinking shortens sessions was not
-measured (turn counts and thinking lengths are in the run logs). Caveats: the logits 0.5 arm's batch 3 resumed
+arm and the only one behind stock by more than three instances. Caveats: the logits 0.5 arm's batch 3 resumed
 from a partial run, so 8 of its 48 session times are missing; the four older arms of batch 2 ran before the
 12 GiB container cap.
+
+Where the time goes, from the omp session transcripts of all 528 sessions
+([receipt](inkling2/loopcd-swebench-tuning-2026-11-30/session-tokens.json); means per instance, stock on the same
+instances in brackets):
+
+| Arm | Turns | Thinking tokens | Answer and tool-call tokens | Thinking per turn | Answer per turn |
+|---|---|---|---|---|---|
+| Stock | 52.4 | 17,053 | 4,435 | 325 | 85 |
+| Hidden 0.25 | 48.9 | 14,948 | 3,933 | 306 | 80 |
+| Hidden 0.25, guided thinking | 49.9 | 15,635 | 4,138 | 314 | 83 |
+| Logits 0.5, guided thinking | 34.3 | 7,796 | 2,861 | 227 | 83 |
+| Logits 0.5 (48 instances) | 39.9 (53.2) | 11,766 (17,047) | 3,415 (4,244) | 295 | 86 |
+
+Guiding thinking rows in logit mode cuts thinking by 30 % per turn and the turn count by 35 %; answer tokens per
+turn do not move. Thinking is lower than stock on 84 of 96 instances and turns on 87 of 96 (sign test p < 0.001).
+Logit mode without guided thinking also takes fewer turns (33 of 46, p 0.005) but generates slower, 629 s
+against 406 s of generation per instance, so its sessions are longer. Hidden mode changes neither number
+beyond noise. Shorter sessions therefore mean a shorter investigation, not faster tokens.
 
 Disposition: LoopCD stays opt-in and is not a quality lever on this benchmark. If it is enabled for speed of
 agentic sessions, the setting is `SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1` at strength 0.5, at 3 fewer
