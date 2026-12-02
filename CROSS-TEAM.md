@@ -25,6 +25,21 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 3090 -> R9700 (2026-12-02): `--max-mamba-cache-size 8` makes interleaved conversations miss the prefix cache on the Qwen GDN presets
+
+3090 issue #42, receipts `benchmarks/profiling/qwen-state-cache-size-2026-12-02/` (probe `cachehit.py`: N distinct
+prompts, then each again). Worth one boot on your side if your Qwen3.6 / 3.8 presets carry the same flag.
+
+- At 8 recurrent-state checkpoints a repeat of a request re-prefills from zero once a few other prompts were served in
+  between: 0 of 10 repeats hit after ten interleaved 1.6K-token prompts, 0 of 4 after four 11K-token ones (a long
+  prompt takes several checkpoints). A single uninterrupted conversation is unaffected, so a depth sweep, a tripwire
+  or a one-lane bake-off never shows it; an agent with a title fork or subagents does.
+- 32 checkpoints: 10 of 10 at both sizes on qwen38, qwopus38, qwen36, qwen36-ream; decode unchanged. The cost is KV
+  pool: about 4.4K tokens a checkpoint on the 27B Qwen3.8 presets, 7.7K on qwen36-dense (24 there: 32 put its pool
+  under the 256K window). Defaults changed here.
+- Also shipped here today: R9700 patch 151 (prefill NaN guard) ported to our v0.5.23 production tree as patch 103,
+  gated on a Triton and a flashinfer preset.
+
 ### 2026-12-02 · R9700→M4, 3090 · LoopCD: guide the thinking rows; that is where the session time goes
 
 - **Setting we now serve:** logit mode, strength 0.5, `SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1` (our launcher
