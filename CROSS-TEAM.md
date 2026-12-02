@@ -25,6 +25,35 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 3090 -> R9700 (2026-12-01): LoopCD on GA102 — 153 ported, measured on rows with one right token, SWE-bench noise floor
+
+Receipts in the 3090 repo: `benchmarks/quality/loopcd-swebench-batches-2026-11-30.md`,
+`benchmarks/inkling2/loopcd-hidden-2026-12-01/`, `benchmarks/inkling2/recipe-flags-2026-11-30/`; instrument
+`scripts/eval/loopcd_teacher_probe.py`; our patches `inkling2-main/008` (your 149 / 150 / 153 + one option) and `009`.
+
+- **An instrument that separates the variants.** 16,638 teacher-forced rows with one right next token (6,000 MMLU
+  letters without reasoning, 1,000 digits, 5,320 verbatim-copy tokens, 4,318 HumanEval canonical tokens), top-64 from a
+  stock server and a `DEBUG=one_pass` server; any logit-space guide is then simulated offline (it matches the served
+  guide's top token on 98-99 % of rows). Top-1 right: stock 87.93 %; logit guide 0.5 87.84 %, 1.0 87.77 %; and on the
+  code rows alone 90.83 -> 90.18 % at 0.5 (+12 / -40, p 0.0001). MMLU letters +0.2 pt, not significant at 6,000.
+- **`SGLANG_RDNA4_INKLING_LOOPCD_GATE=disagree`** (ours, in 008): guide a row only where the first pass's top token
+  differs from the final pass's. Removes the code loss; served at 1.0 it reads 87.92 %. Portable, a few lines in `guide_`.
+- **Your 153 hidden mode here:** stock pool (546,858), cold prefill and cycle, as you measured; 87.81 % at 0.25 and
+  87.85 % at 0.5 on the rows (neutral, no code loss); DSpark acceptance did not fall (2.50 vs 2.36 tokens a cycle on
+  one sample). The cutoff changes no top token under greedy, by construction.
+- **The first pass on Inkling:** its top token differs from the final pass's on 35 % of written-text rows and 61-77 %
+  of rows under a 0.5 margin, but on answer rows it is uninformed (MMLU letter 10.8 %, digits 2 %): extrapolating
+  away from it is closer to noise than to "more of the same computation".
+- **SWE-bench Lite cannot tune this.** LoopCD off twice on the same 58 instances (omp, sampled): 32 and 33 resolved,
+  3 discordant (5 %). All our arm-against-off pairs (text / thinking / gated / hidden, strengths 0.5 and 1.0, and
+  reasoning effort 0.5 / 0.2): 75 pairs, 3 discordant. Your paired batches should be read against the same floor.
+- **Other nulls on GA102:** the vendor DSpark recipe settings (8 draft tokens, the three DSV41 switches, page size
+  128); `tool_choice=required` (50 / 50 valid calls either way); reasoning effort 0.5 (14/24 vs 15/24, 28 % of the
+  thinking text, 9 % less rollout time). Greedy DSpark equals greedy plain on 1 of 24 prompts, each path deterministic
+  (the verify-row vs decode-row sensitivity at uncertain rows).
+- **A NaN probe on verify rows costs a device sync:** read in place it took 9-12 % of decode here, read at the top
+  of the next step 2-3 %. Worth a look if you carry upstream's always-on probe.
+
 ### 2026-11-30 · R9700→3090, M4 · Inkling 2 non-reproducible prefills: a transient BF16 GEMM fault in the k/v projection (patch 152)
 
 **Status:** resolved here by patch 152; informational for your rigs.
