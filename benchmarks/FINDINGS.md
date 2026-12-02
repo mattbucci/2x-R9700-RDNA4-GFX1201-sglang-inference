@@ -3919,8 +3919,40 @@ took 58 cycles on stock, 84 hidden, 110 logits (167 / 111 / 77 tok/s), since the
 distribution. Quality, greedy, 32 at a time, one boot each: ARC-Challenge 1,130 / 1,136 / 1,134 of 1,172 (stock /
 hidden / logits), HumanEval 150 / 152 / 151 of 164 with default thinking and 157 / 160 / 156 without; no pair is
 significant (McNemar p 0.24 to 1.0). Capabilities 4/5 on all three. Natural needle at default sampling: 9/9 stock
-and logits, 8/9 hidden, the miss being a sampled refusal ("I can't reveal passwords or secrets") at 8K, one sample.
+and logits, 8/9 hidden, the miss being a sampled refusal ("I can't reveal passwords or secrets") at 8K. Four
+repeats of the six cells to 59K read 24/24 hidden and 23/24 stock
+([receipts](inkling2/loopcd-variants-2026-11-30/needle-repeat/)), so the miss is sampling noise.
 
 Limits: hidden mode contrasts every row of every forward, prompt rows included, so its KV state differs from
 stock's and a server must not switch modes over a live cache; it does not combine with lazy mode or the per-request
 strength. The per-request strength holds for a request slot from its prefill.
+
+## Inkling-2-Mini: no LoopCD setting raises the SWE-bench resolve rate; guided thinking shortens sessions by a third (issues #52, #54, 2026-12-01)
+
+Eight paired batches of 12 SWE-bench Lite instances (96; each batch 7 resolved and 5 unresolved in the omp v5
+lane), every arm on the same instances with stock re-run inside the batch, arm order rotated. Production flags
+(DSpark, 32 slots), omp scaffold, three shards, Docker sandbox with neutral cues, 1,800 s timeout. Receipts:
+[batches](inkling2/loopcd-swebench-tuning-2026-11-30/batches.json),
+[paired](inkling2/loopcd-swebench-tuning-2026-11-30/paired-vs-stock.json).
+
+| Arm | Instances | Resolved | Stock, same instances | Gained / lost | Sessions faster than stock | Session time vs stock |
+|---|---|---|---|---|---|---|
+| Stock (LoopCD off) | 96 | 60 | 60 | | | 47,169 s |
+| Hidden 0.25 | 96 | 57 | 60 | 3 / 6 | 57 of 96 (p 0.08) | 0.86x |
+| Hidden 0.25, guided thinking | 96 | 60 | 60 | 4 / 4 | 52 of 96 (p 0.48) | 0.96x |
+| Logits 0.5, guided thinking | 96 | 57 | 60 | 4 / 7 | 76 of 96 (p < 0.001) | 0.66x |
+| Logits 0.5 (patch 149 default) | 48 | 28 | 32 | 1 / 5 | 11 of 40 (p 0.006, slower) | 1.70x on 40 |
+| Logits 0.25 / 1.0 | 24 | 14 / 14 | 16 | 0 / 2 each | 9 / 12 of 24 | 1.13x / 1.07x |
+| Logits fixed 0.25 / cutoff 0.1 | 24 | 15 / 15 | 16 | 0 / 1 each | 12 / 9 of 24 | 0.96x / 1.00x |
+
+No arm differs from stock on resolved instances (exact McNemar p 0.22 to 1.0); none is ahead. The session-time
+effects are real in two arms: logit mode with thinking rows guided ends sessions sooner on 76 of 96 instances
+(median 216 s against 330 s), and the patch 149 default, which leaves thinking rows unguided, is the slowest
+arm and the only one behind stock by more than three instances. Why guided thinking shortens sessions was not
+measured (turn counts and thinking lengths are in the run logs). Caveats: the logits 0.5 arm's batch 3 resumed
+from a partial run, so 8 of its 48 session times are missing; the four older arms of batch 2 ran before the
+12 GiB container cap.
+
+Disposition: LoopCD stays opt-in and is not a quality lever on this benchmark. If it is enabled for speed of
+agentic sessions, the setting is `SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1` at strength 0.5, at 3 fewer
+resolved of 96 (not significant).

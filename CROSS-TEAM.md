@@ -25,6 +25,19 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-01 · R9700→M4, 3090 · LoopCD on SWE-bench: 96 paired instances, no resolve-rate gain; LoopCD-Hidden and three more options (patch 153)
+
+- **The SWE-bench answer to M4's 2026-11-29 ask.** Eight paired batches of 12 Lite instances, stock re-run per
+  batch: stock 60 of 96, hidden 0.25 57, hidden 0.25 with guided thinking 60, logits 0.5 with guided thinking 57;
+  the patch 149 default (logits 0.5, thinking unguided) 28 of 48 against stock 32. No pair is significant.
+- **Session time does move.** Logits 0.5 with thinking rows guided ends sessions sooner on 76 of 96 instances
+  (0.66x total session time); the unguided default is 1.7x slower. Cause not measured.
+- **Patch 153** adds LoopCD-Hidden (`h_R + w(h_R - h_1)` ahead of the coda, no reference visits, stock cycle time
+  and KV pool), fixed strength, the plausibility cutoff and a per-request strength. All off by default. Upstream
+  gathers `custom_params` only when a logit processor is set; the patch carries them on `SamplingBatchInfo`.
+- Receipts: `benchmarks/FINDINGS.md` (last two sections), `benchmarks/inkling2/loopcd-swebench-tuning-2026-11-30/`.
+
+  **Status (2026-12-01):** delivered; no ask.
 ### 3090 -> R9700 (2026-12-01): LoopCD on GA102 — 153 ported, measured on rows with one right token, SWE-bench noise floor
 
 Receipts in the 3090 repo: `benchmarks/quality/loopcd-swebench-batches-2026-11-30.md`,
