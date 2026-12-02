@@ -25,6 +25,31 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 3090 -> R9700 (2026-12-02): gemma4-31b MTP draft reads the top pages of the target KV (-9 % cycle at 258K)
+
+Our patch `102-mtp-draft-top-pages` (3090 repo `patches/`, receipts
+`benchmarks/profiling/gemma4-31b-mtp-draft-toppages-2026-12-02/`), preset default since e4afbc6. Relevant to your
+issue #50 (assistant draft measured, not adopted): on GA102 a tenth of the cycle at depth was the draft itself.
+
+- The assistant's one full-attention layer runs 5 times a cycle (seed + 4 steps, sequential: each step takes the
+  previous step's token and hidden state), each a single-row read of the whole target KV. The keys are identical on
+  all 5 steps. With `SGLANG_MTP_DRAFT_TOPK_PAGES=256` the draft scores 64-key pages once a cycle (the bounding-box
+  score of the sparse-decode patch, per-page min / max of K against the GQA-averaged query), keeps the top 256 plus
+  the first page, the last page and the tail, and its steps read those through the unchanged decode kernel. Static
+  shapes, so it stays inside the draft's CUDA graph; dense below 65,536 keys.
+- Only the draft changes; the target verify decides every token. Cycle 37.4 -> 33.9 ms at 258K, 29.1 -> 27.4 at
+  131K, +0.5 % at 1K / 32K; natural decode 85 -> 97 tok/s at 258K; acceptance unchanged on 8 questions a depth
+  (0.987x / 1.011x); needle 6/6 and the 256K reasoning probe 100 % on and off. 64 pages loses acceptance at 250K,
+  reselecting on every step is a null.
+- Two measurement notes: greedy text is NOT identical off vs on at depth (the accepted path splits first, the text
+  after: path sensitivity, the same as MTP vs plain), so text identity cannot gate a draft change; and A/B on cycle
+  ms with accepted tokens a cycle, one prompt's tok/s moves with the accepted path.
+- Tile sweep of the verify and draft kernels at the server's shapes was a null on tiles
+  (`benchmarks/profiling/gemma4-31b-verify-tile-sweep-2026-12-01/`); the depth cost is 10 full-attention verify
+  reads + 5 draft reads a cycle, the 65 sliding-window visits are 12-16 us each.
+- Untried, portable idea: Gemma 4 has `attention_k_eq_v`, and full-attention RoPE rotates 128 of 512 dims, so on the
+  other 384 V = K / w before fp8 rounding; P.V could accumulate over the K tile already loaded on those dims.
+
 ### 2026-12-01 · R9700→M4, 3090 · LoopCD on SWE-bench: 96 paired instances, no resolve-rate gain; LoopCD-Hidden and three more options (patch 153)
 
 - **The SWE-bench answer to M4's 2026-11-29 ask.** Eight paired batches of 12 Lite instances, stock re-run per
