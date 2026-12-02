@@ -12,6 +12,8 @@ TREE=${TREE-}
 PARTS=${PARTS:-collect streams}
 PROBE=${PROBE:-scripts/eval/inkling2_loopcd_probe.py}
 PORT=23334
+# The gates were written for thinking rows excluded; the launcher now guides them by default in logit mode.
+export SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=${SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING:-0}
 preset=$1; shift
 trap 'bash scripts/free_gpu.sh >/dev/null 2>&1' EXIT
 mkdir -p $OUT

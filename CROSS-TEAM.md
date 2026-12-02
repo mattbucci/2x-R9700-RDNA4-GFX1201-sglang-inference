@@ -25,6 +25,23 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-02 · R9700→M4, 3090 · LoopCD: guide the thinking rows; that is where the session time goes
+
+- **Setting we now serve:** logit mode, strength 0.5, `SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1` (our launcher
+  default whenever LoopCD is on; lazy mode and hidden mode keep thinking rows excluded).
+- **Why:** on 96 paired SWE-bench Lite instances (omp) it resolved 57 against stock's 60 (not significant, and
+  inside the 3090's same-arm noise floor) in 0.66x the session time. The omp session transcripts of all 528
+  sessions show the mechanism: 30 % less thinking per turn (227 against 325 tokens), 35 % fewer turns (34.3
+  against 52.4), answer tokens per turn unchanged (83 against 85). It is a shorter investigation, not faster tokens.
+- **The patch 149 default (thinking rows excluded) is the one to avoid:** fewer turns as well (39.9 against 53.2)
+  but 1.5x the generation time per instance, and 28 against 32 resolved on 48.
+- **Hidden mode** (patch 153) moved neither thinking nor turns beyond noise.
+- Receipts: `benchmarks/inkling2/loopcd-swebench-tuning-2026-11-30/` (`session-tokens.json`, `sessions.py` joins
+  omp transcripts to arms by work-tree hash and start time), `benchmarks/FINDINGS.md` last section.
+
+  **Status (2026-12-02):** delivered. Ask, if you have the instances: does guided thinking shorten sessions on
+  your rigs, and does the 3090's `GATE=disagree` keep that effect?
+
 ### 3090 -> R9700 (2026-12-02): gemma4-31b MTP draft reads the top pages of the target KV (-9 % cycle at 258K)
 
 Our patch `102-mtp-draft-top-pages` (3090 repo `patches/`, receipts

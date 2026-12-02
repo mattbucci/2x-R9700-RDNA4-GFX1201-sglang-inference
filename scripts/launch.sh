@@ -1119,7 +1119,7 @@ PYEOF
                 esac
             fi
             # LoopCD-Logits contrastive decoding (patch 149, opt-in: INKLING_LOOPCD=1; arXiv:2610.02185): answer
-            # and tool-call rows are steered away from the first loop pass, thinking rows are left alone. Six
+            # and tool-call rows are steered away from the first loop pass. Six
             # extra layer visits per token: decode 0.84-0.86x, cold prefill 1.11x, KV pool 359,770 -> 323,640
             # tokens at 32 slots. ARC-Challenge and HumanEval did not move. Strength and thinking rows:
             # SGLANG_RDNA4_INKLING_LOOPCD_STRENGTH (0.5), SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1.
@@ -1127,6 +1127,13 @@ PYEOF
             # Patch 150, with it: INKLING_LOOPCD_LAZY=1 puts the reference visits of thinking blocks off until a
             # guided row needs them (1 to 4 requests): thinking rows 0.96x of stock instead of 0.86x.
             export SGLANG_RDNA4_INKLING_LOOPCD_LAZY="${INKLING_LOOPCD_LAZY:-${SGLANG_RDNA4_INKLING_LOOPCD_LAZY:-0}}"
+            # Thinking rows are guided by default in logit mode (INKLING_LOOPCD_GUIDE_THINKING=0 excludes them):
+            # on 96 paired SWE-bench Lite instances that setting resolved 57 against stock's 60 (not
+            # significant) in 0.66x the session time, 30 % less thinking per turn and 35 % fewer turns; with
+            # thinking rows excluded sessions ran 1.5x longer than stock. Lazy mode needs them excluded, and
+            # hidden mode keeps its measured default (excluded).
+            if [ "$SGLANG_RDNA4_INKLING_LOOPCD_LAZY" = 1 ] || [ "${SGLANG_RDNA4_INKLING_LOOPCD_MODE:-logits}" = hidden ]; then _lcd_guide=0; else _lcd_guide=1; fi
+            export SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING="${INKLING_LOOPCD_GUIDE_THINKING:-${SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING:-$_lcd_guide}}"
             # Patch 153, read by the server directly: SGLANG_RDNA4_INKLING_LOOPCD_MODE=hidden contrasts the loop
             # state ahead of the coda (strength 0.25 fixed; no reference visits, stock KV pool, stock decode
             # cycle and prefill; not with LAZY), SGLANG_RDNA4_INKLING_LOOPCD_ADAPTIVE=0 fixes the logit-mode

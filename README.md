@@ -21,8 +21,10 @@ in [experiments/](experiments/README.md).
 - **Inkling-2-Mini with DSpark is the serving default**: 125.2 tok/s at 27 input tokens and 70.5 at 237K for one
   request (77.0 and 49.1 without the draft), 792 tok/s total at 32 concurrent requests (drafting stops from 5),
   59.7 % on SWE-bench Lite at 6.9 min per session, 24/24 on the wide fan-out eval. LoopCD contrastive decoding is
-  an option (`INKLING_LOOPCD=1`, 0.85× decode; `INKLING_LOOPCD_LAZY=1` keeps thinking rows at 0.93–1.01×); it has
-  not shown a quality gain ([#52](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/52)).
+  an option (`INKLING_LOOPCD=1`, 0.85× decode, thinking rows guided): on 96 paired SWE-bench Lite instances it
+  resolved 57 against 60 without it (not significant) in 0.66× the session time, with 30 % less thinking per
+  turn and 35 % fewer turns. No LoopCD setting raised the resolve rate
+  ([findings](benchmarks/FINDINGS.md), [#52](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/52)).
 - **Laguna XS.2 FP8 is the fastest preset without a draft at depth**: 74.0 tok/s at 62 input tokens and 55.1 at
   220K on the native Triton block-FP8 lane, with a 21/21 seed-rung 256K agentic ladder. North-Mini Code passes
   the same ladder 21/21 to 245,172 actual tokens.
