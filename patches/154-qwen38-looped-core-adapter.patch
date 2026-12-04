@@ -1,0 +1,697 @@
+diff --git a/python/sglang/srt/configs/qwen3_5.py b/python/sglang/srt/configs/qwen3_5.py
+index 44eb096..8bf57f4 100644
+--- a/python/sglang/srt/configs/qwen3_5.py
++++ b/python/sglang/srt/configs/qwen3_5.py
+@@ -49,6 +49,14 @@ class Qwen3_5TextConfig(Qwen3NextConfig):
+         # Keep both names for compatibility with model code paths that read either.
+         self.rope_parameters = rope_parameters or self.rope_scaling
+ 
++        # RDNA4 looped Qwen3.8 (models/qwen3_5_loop.py): the extra core passes are layers past the
++        # stock stack, so the KV pool and the DeltaNet state pool count them.
++        from sglang.srt.models import qwen3_5_loop
++
++        if qwen3_5_loop.applies(self.num_hidden_layers, self.hidden_size):
++            self.loop_base_layers = self.num_hidden_layers
++            self.num_hidden_layers = qwen3_5_loop.total_layers()
++
+     @property
+     def mamba2_cache_params(self) -> Mamba2CacheParams:
+         # Qwen3.5 RDNA4 fix replicates DeltaNet projections (attn_tp_size=1 in
+diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_loader/loader.py
+index 18fde94..62695cb 100644
+--- a/python/sglang/srt/model_loader/loader.py
++++ b/python/sglang/srt/model_loader/loader.py
+@@ -1097,6 +1097,11 @@ class DefaultModelLoader(BaseModelLoader):
+             # parameters onto device for processing and back off after.
+             with device_loading_context(module, target_device):
+                 quant_method.process_weights_after_loading(module)
++        # RDNA4 looped Qwen3.8: the extra passes drop their copies of the core weights here, after the
++        # quantization methods have finished with them and before the KV pool is sized.
++        hook = getattr(model, "after_quant_postprocess", None)
++        if hook is not None:
++            hook()
+ 
+     @staticmethod
+     def restore_weights_before_loading(model, target_device):
+diff --git a/python/sglang/srt/models/qwen2_moe.py b/python/sglang/srt/models/qwen2_moe.py
+index ce39a63..f60cce5 100644
+--- a/python/sglang/srt/models/qwen2_moe.py
++++ b/python/sglang/srt/models/qwen2_moe.py
+@@ -168,6 +168,8 @@ def can_fuse_shared_expert(
+ 
+ 
+ class Qwen2MoeMLP(nn.Module):
++    _loop_lora = None
++
+     def __init__(
+         self,
+         hidden_size: int,
+@@ -243,6 +245,13 @@ class Qwen2MoeMLP(nn.Module):
+         x,
+     ):
+         gate_up, _ = self.gate_up_proj(x)
++        lora = self._loop_lora
++        if lora is not None:
++            # RDNA4 looped Qwen3.8: low-rank deltas on up_proj and down_proj.
++            gate_up = lora.add_col("gate_up_proj", gate_up, x)
++            act = self.act_fn(gate_up)
++            x, _ = self.down_proj(act)
++            return lora.add_row("down_proj", x, act)
+         if self._enable_silu_fp4_quant_fusion and not isinstance(gate_up, tuple):
+             x, _ = self.down_proj(self._silu_fp4_quant_fused(gate_up))
+             return x
+diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
+index 8a51898..4192395 100644
+--- a/python/sglang/srt/models/qwen3_5.py
++++ b/python/sglang/srt/models/qwen3_5.py
+@@ -75,6 +75,7 @@ from sglang.srt.layers.layer_boundary import (
+ 
+ # Layers - Attention
+ from sglang.srt.layers.layer_boundary.residual import batch as residual_batch
++from sglang.srt.models import qwen3_5_loop
+ 
+ # Layers - Others
+ from sglang.srt.layers.layer_boundary.residual.add_norm import (
+@@ -464,6 +465,8 @@ def _should_replicate_deltanet_for_tp(
+ 
+ 
+ class Qwen3_5GatedDeltaNet(nn.Module):
++    _loop_lora = None
++
+     def __init__(
+         self,
+         config: Qwen3_5TextConfig,
+@@ -1138,6 +1141,11 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+         projected_states_qkvz, projected_states_ba = self._forward_input_proj(
+             hidden_states
+         )
++        lora = self._loop_lora
++        if lora is not None:
++            x_bf16 = hidden_states[0] if isinstance(hidden_states, tuple) else hidden_states
++            projected_states_qkvz = lora.add_col("in_proj_qkvz", projected_states_qkvz, x_bf16)
++            projected_states_ba = lora.add_col("in_proj_ba", projected_states_ba, x_bf16)
+ 
+         if _is_xpu and get_exec().mamba.linear_attn_backend == "intel_xpu":
+             from sglang.srt.model_executor.forward_context import get_attn_backend
+@@ -1267,6 +1275,8 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+         )
+ 
+         output, _ = self.out_proj(core_attn_out)
++        if lora is not None:
++            output = lora.add_row("out_proj", output, core_attn_out)
+         if self.replicated and self.real_tp_size > 1:
+             output = output / self.real_tp_size
+         return output
+@@ -1430,6 +1440,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+ 
+     stage_facts = staticmethod(_qwen3_5_stage_facts)
+ 
++    _loop_lora = None
++
+     def __init__(
+         self,
+         config: Qwen3_5TextConfig,
+@@ -1579,6 +1591,9 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+         # Standard attention layers benefit from a fused quant epilogue only
+         # when qkv_proj can consume the returned quantized tuple.
+         accepts_fp8_input = _linear_accepts_fp8_tuple(self.qkv_proj)
++        if getattr(config, "loop_base_layers", None) and qwen3_5_loop.lora_layer(layer_id):
++            # The LoRA delta of qkv_proj reads the BF16 input.
++            accepts_fp8_input = False
+         boundary_fusions = _layer_fusions(config, is_nextn)
+         # A subclass that brings its own residual builds the stages itself.
+         if build_stages:
+@@ -1690,6 +1705,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+                 hidden_states, self.qkv_proj
+             )
+         qkv, _ = self.qkv_proj(hidden_states)
++        if self._loop_lora is not None:
++            qkv = self._loop_lora.add_col("qkv_proj", qkv, hidden_states)
+         if self.attn_output_gate:
+             q_gate, k, v = qkv.split(
+                 [self.q_size * 2, self.kv_size, self.kv_size], dim=-1
+@@ -1813,6 +1830,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+                 attn_output = npu_fused_sigmoid_mul(attn_output, gate_val.contiguous())
+ 
+         output, _ = self.o_proj(attn_output)
++        if self._loop_lora is not None:
++            output = self._loop_lora.add_row("o_proj", output, attn_output)
+         return output
+ 
+     def forward(
+@@ -2032,6 +2051,11 @@ class Qwen3_5ForCausalLM(nn.Module):
+         else:
+             self.norm = PPMissingLayer()
+ 
++        self.loop = None
++        if getattr(config, "loop_base_layers", None) and not is_nextn:
++            if self.pp_group.world_size != 1:
++                raise RuntimeError("the Qwen3.8 loop needs PP=1")
++            self.loop = qwen3_5_loop.LoopAdapters(qwen3_5_loop.passes() - 1, config.hidden_size)
+         self.layers_to_capture = []
+ 
+     def _build_embed_tokens(self, config: Qwen3_5TextConfig) -> nn.Module:
+@@ -2111,8 +2135,14 @@ class Qwen3_5ForCausalLM(nn.Module):
+             )
+ 
+         aux_hidden_states = AuxHiddenStateList()
++        if self.loop is not None:
++            if input_deepstack_embeds is not None and input_deepstack_embeds.numel() > 0:
++                raise RuntimeError("the Qwen3.8 loop serves text only")
++            hidden_states = qwen3_5_loop.run(
++                self, hidden_states, positions, forward_batch, residual_batch
++            )
+         # Pass through decoder layers
+-        for layer_idx in range(self.start_layer, self.end_layer):
++        for layer_idx in range(self.start_layer, self.end_layer if self.loop is None else self.start_layer):
+             layer = self.layers[layer_idx]
+             with get_global_expert_distribution_recorder().with_current_layer(
+                 layer_idx
+@@ -2157,6 +2187,9 @@ class Qwen3_5ForCausalLM(nn.Module):
+ 
+     def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
+         weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
++        _loop_cfg = getattr(self.config, "text_config", None) or self.config
++        if getattr(_loop_cfg, "loop_base_layers", None):
++            weights = qwen3_5_loop.expand_weights(weights, qwen3_5_loop.passes() - 1)
+         stacked_params_mapping = [
+             # (param_name, shard_name, shard_id)
+             ("qkv_proj", "q_proj", "q"),
+@@ -2263,6 +2296,9 @@ class Qwen3_5MoeForCausalLM(Qwen3_5ForCausalLM):
+ 
+     def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
+         weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
++        _loop_cfg = getattr(self.config, "text_config", None) or self.config
++        if getattr(_loop_cfg, "loop_base_layers", None):
++            weights = qwen3_5_loop.expand_weights(weights, qwen3_5_loop.passes() - 1)
+         stacked_params_mapping = [
+             # (param_name, shard_name, shard_id)
+             ("qkv_proj", "q_proj", "q"),
+@@ -2580,6 +2616,11 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
+                     JointSchemaHead(**joint_head_config), lambda: self.lm_head.weight
+                 )
+ 
++    def after_quant_postprocess(self) -> None:
++        loop = getattr(self.model, "loop", None)
++        if loop is not None and loop.extra > 0:
++            qwen3_5_loop.share_core_weights(self.model, loop.extra)
++
+     def get_hidden_dim(self, module_name: str, layer_idx: int):
+         return self.model.get_hidden_dim(module_name, layer_idx)
+ 
+@@ -2620,6 +2661,9 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
+ 
+     def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
+         weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
++        _loop_cfg = getattr(self.config, "text_config", None) or self.config
++        if getattr(_loop_cfg, "loop_base_layers", None):
++            weights = qwen3_5_loop.expand_weights(weights, qwen3_5_loop.passes() - 1)
+         stacked_params_mapping = [
+             # (param_name, shard_name, shard_id)
+             ("qkv_proj", "q_proj", "q"),
+@@ -2717,6 +2761,10 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
+                     )
+                     weight_loader(param_lm_head, loaded_weight)
+             loaded_params.add(name)
++        loop = getattr(self.model, "loop", None)
++        if loop is not None and not loop.loaded:
++            ref = self.model.norm.weight
++            loop.load(self.model, ref.device, torch.bfloat16)
+         if bare_backbone and self.pp_group.is_last_rank:
+             self._load_decision_readout()
+             loaded_params.add("lm_head.weight")
+@@ -2831,6 +2879,9 @@ class Qwen3_5MoeForConditionalGeneration(Qwen3VLForConditionalGeneration):
+ 
+     def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
+         weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
++        _loop_cfg = getattr(self.config, "text_config", None) or self.config
++        if getattr(_loop_cfg, "loop_base_layers", None):
++            weights = qwen3_5_loop.expand_weights(weights, qwen3_5_loop.passes() - 1)
+         stacked_params_mapping = [
+             # (param_name, shard_name, shard_id)
+             ("qkv_proj", "q_proj", "q"),
+diff --git a/python/sglang/srt/models/qwen3_5_loop.py b/python/sglang/srt/models/qwen3_5_loop.py
+new file mode 100644
+index 0000000..979e011
+--- /dev/null
++++ b/python/sglang/srt/models/qwen3_5_loop.py
+@@ -0,0 +1,459 @@
++"""Looped Qwen3.8-27B (RDNA4, opt-in): a recurrent core from a frozen checkpoint plus a small adapter.
++
++Port of the gated-workspace loop of github.com/jasontitus/loopedqwen (MIT) to this tree. Layers
++CORE_START..CORE_END-1 of the stock model run once as pass 0; every further pass runs them again with
++its own KV and DeltaNet state, a workspace entry ahead of the pass, a low-rank cross-pass mixer ahead of
++each layer and rank-16 LoRA on the projections. The first CODA_LORA layers after the core carry LoRA too.
++
++The extra passes are ordinary layers with ids past the stock stack (64 + 16 (p - 1) + i reads the weights
++of layer 24 + i), so the KV pool, the DeltaNet state pool and the hybrid cache size themselves from the
++config. SGLANG_RDNA4_QWEN38_LOOP_PASSES=T (2..8) and SGLANG_RDNA4_QWEN38_LOOP_CKPT=<adapter.safetensors>
++turn it on; SGLANG_RDNA4_QWEN38_LOOP_CD=w adds LoopCD-Hidden ahead of the coda (REF=prev|first,
++RMS=1|0), on every row.
++"""
++
++import json
++import logging
++import os
++import re
++from typing import Dict, List, Tuple
++
++import torch
++
++logger = logging.getLogger(__name__)
++
++BASE_LAYERS = 64
++CORE_START = 24
++CORE_END = 40
++CORE = CORE_END - CORE_START
++
++
++def passes() -> int:
++    try:
++        t = int(os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_PASSES", "1"))
++    except ValueError:
++        t = 1
++    return t if 2 <= t <= 8 else 1
++
++
++def applies(num_hidden_layers: int, hidden_size: int) -> bool:
++    return passes() > 1 and num_hidden_layers == BASE_LAYERS and hidden_size == 5120
++
++
++def total_layers() -> int:
++    return BASE_LAYERS + CORE * (passes() - 1)
++
++
++def virtual_id(p: int, i: int) -> int:
++    """Layer id of core step i in pass p (p >= 1)."""
++    return BASE_LAYERS + CORE * (p - 1) + i
++
++
++def source_layer(layer_id: int) -> int:
++    """The stock layer whose weights layer_id holds."""
++    if layer_id < BASE_LAYERS:
++        return layer_id
++    return CORE_START + (layer_id - BASE_LAYERS) % CORE
++
++
++def lora_layer(layer_id: int, coda_lora_layers: int = 12) -> bool:
++    return layer_id >= BASE_LAYERS or CORE_END <= layer_id < CORE_END + coda_lora_layers
++
++
++_LAYER_RE = re.compile(r"(\.layers\.)(\d+)(\.)")
++
++
++def expand_weights(weights, extra_passes: int):
++    """Yield every checkpoint tensor, and each core-layer tensor again under its virtual layer names."""
++    for name, tensor in weights:
++        yield name, tensor
++        m = _LAYER_RE.search(name)
++        if m is None or "visual" in name or "mtp" in name:
++            continue
++        lid = int(m.group(2))
++        if CORE_START <= lid < CORE_END:
++            for p in range(1, extra_passes + 1):
++                vid = virtual_id(p, lid - CORE_START)
++                yield name[: m.start(2)] + str(vid) + name[m.end(2) :], tensor
++
++
++def _rms_norm(x, weight, eps=1e-5):
++    return x * torch.rsqrt(torch.mean(x * x, dim=-1, keepdim=True) + eps) * weight
++
++
++def _rms_match(src, ref, eps=1e-6):
++    s = torch.sqrt(torch.mean(src * src, dim=-1, keepdim=True) + eps)
++    r = torch.sqrt(torch.mean(ref * ref, dim=-1, keepdim=True) + eps)
++    return src * (r / s)
++
++
++class LayerLora:
++    """Low-rank deltas of one layer, already cut to this rank's shard of each projection.
++
++    col: name -> list of (start, end, a_t [in, r], b_t [r, end - start]); the delta is added to columns
++    start..end of the projection's local output. row: name -> (a_t [in_local, r], b_t [r, out]).
++    """
++
++    def __init__(self):
++        self.col: Dict[str, List[Tuple[int, int, torch.Tensor, torch.Tensor]]] = {}
++        self.row: Dict[str, Tuple[torch.Tensor, torch.Tensor]] = {}
++        # (projection, "col" | "row", local slice, checkpoint weight suffix, checkpoint slice)
++        self.checks: List[tuple] = []
++
++    def add_col(self, name: str, out: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
++        items = self.col.get(name)
++        if not items or out.shape[0] == 0:
++            return out
++        for start, end, a_t, b_t in items:
++            out[:, start:end] += (x @ a_t) @ b_t
++        return out
++
++    def add_row(self, name: str, out: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
++        item = self.row.get(name)
++        if item is None or out.shape[0] == 0:
++            return out
++        return out + (x.reshape(out.shape[0], -1) @ item[0]) @ item[1]
++
++
++def _fold(tensors, prefix, alpha, p_idx, rem_idx):
++    ka, kb = prefix + ".lora_a", prefix + ".lora_b"
++    if ka not in tensors:
++        return None
++    a = tensors[ka].float()  # (r, in)
++    b = tensors[kb].float()  # (out, r)
++    rank = a.shape[0]
++    gate = torch.ones(rank)
++    if p_idx is not None and prefix + ".pass_delta" in tensors:
++        n = tensors[prefix + ".pass_delta"].shape[0]
++        gate = gate + tensors[prefix + ".pass_delta"][min(p_idx, n - 1)].float()
++        gate = gate + tensors[prefix + ".rem_delta"][min(rem_idx, n - 1)].float()
++    b = b * (gate * (alpha / rank)).unsqueeze(0)
++    return a.t().contiguous(), b.t().contiguous()  # (in, r), (r, out)
++
++
++def _shard(n: int, rank: int, size: int) -> slice:
++    step = n // size
++    return slice(rank * step, (rank + 1) * step)
++
++
++def _build_layer_lora(layer, tensors, prefix, alpha, p_idx, rem_idx, device, dtype) -> Tuple[LayerLora, int]:
++    """Cut the LoRA pairs of one layer to this rank's shards. Returns the object and the pair count."""
++    from sglang.srt.distributed.parallel_state import get_parallel
++
++    lo = LayerLora()
++    n = 0
++
++    def put(t):
++        return t.to(device=device, dtype=dtype)
++
++    def col(name, key, start, end, rows: slice):
++        nonlocal n
++        pair = _fold(tensors, prefix + "." + key, alpha, p_idx, rem_idx)
++        if pair is None:
++            return
++        a_t, b_t = pair
++        b_local = b_t[:, rows]
++        assert b_local.shape[1] == end - start, (name, key, b_local.shape, start, end)
++        lo.col.setdefault(name, []).append((start, end, put(a_t), put(b_local)))
++        lo.checks.append((name, "col", slice(start, end), key, rows))
++        n += 1
++
++    def row(name, key, cols: slice):
++        nonlocal n
++        pair = _fold(tensors, prefix + "." + key, alpha, p_idx, rem_idx)
++        if pair is None:
++            return
++        a_t, b_t = pair
++        lo.row[name] = (put(a_t[cols]), put(b_t))
++        lo.checks.append((name, "row", slice(None), key, cols))
++        n += 1
++
++    la = getattr(layer, "linear_attn", None)
++    if la is not None:
++        r, s = la.attn_tp_rank, la.attn_tp_size
++        k, v, nv = la.key_dim, la.value_dim, la.num_v_heads
++        k_tp, v_tp, nv_tp = k // s, v // s, nv // s
++        pair = _fold(tensors, prefix + ".linear_attn.in_proj_qkv", alpha, p_idx, rem_idx)
++        if pair is not None:
++            a_t, b_t = pair  # b_t (r, 2k + v) in the order q, k, v
++            parts = [
++                b_t[:, 0:k][:, _shard(k, r, s)],
++                b_t[:, k : 2 * k][:, _shard(k, r, s)],
++                b_t[:, 2 * k : 2 * k + v][:, _shard(v, r, s)],
++            ]
++            lo.col["in_proj_qkvz"] = [(0, 2 * k_tp + v_tp, put(a_t), put(torch.cat(parts, dim=1)))]
++            for lo_s, base, size in ((0, 0, k), (k_tp, k, k), (2 * k_tp, 2 * k, v)):
++                sh = _shard(size, r, s)
++                lo.checks.append(
++                    ("in_proj_qkvz", "col", slice(lo_s, lo_s + size // s), "linear_attn.in_proj_qkv",
++                     slice(base + sh.start, base + sh.stop))
++                )
++            n += 1
++        col("in_proj_ba", "linear_attn.in_proj_b", 0, nv_tp, _shard(nv, r, s))
++        col("in_proj_ba", "linear_attn.in_proj_a", nv_tp, 2 * nv_tp, _shard(nv, r, s))
++        row("out_proj", "linear_attn.out_proj", _shard(v, r, s))
++    else:
++        r, s = layer.attn_tp_rank, layer.attn_tp_size
++        kr, ks = layer.kv_tp_rank, layer.kv_tp_size
++        q_full = layer.total_num_heads * layer.head_dim * (2 if layer.attn_output_gate else 1)
++        kv_full = layer.total_num_kv_heads * layer.head_dim
++        q_loc = q_full // s
++        kv_loc = layer.kv_size
++        col("qkv_proj", "self_attn.q_proj", 0, q_loc, _shard(q_full, r, s))
++        col("qkv_proj", "self_attn.k_proj", q_loc, q_loc + kv_loc, _shard(kv_full, kr, ks))
++        col("qkv_proj", "self_attn.v_proj", q_loc + kv_loc, q_loc + 2 * kv_loc, _shard(kv_full, kr, ks))
++        row("o_proj", "self_attn.o_proj", _shard(layer.total_num_heads * layer.head_dim, r, s))
++
++    mlp = layer.mlp
++    if getattr(layer, "replicate_mlp", False):
++        r, s = 0, 1
++    else:
++        r, s = get_parallel().tp_rank, get_parallel().tp_size
++    inter = layer.config.intermediate_size
++    i_tp = inter // s
++    col("gate_up_proj", "mlp.up_proj", i_tp, 2 * i_tp, _shard(inter, r, s))
++    row("down_proj", "mlp.down_proj", _shard(inter, r, s))
++    # The MLP reads its own entries under the same object.
++    mlp._loop_lora = lo
++    if la is not None:
++        la._loop_lora = lo
++    layer._loop_lora = lo
++    return lo, n
++
++
++def _verify_shards(model, layer_ids, model_dir: str) -> None:
++    """Compare this rank's shard of every LoRA-carrying projection with the checkpoint rows the LoRA
++    slices assume. The stock weights and the LoRA factors are cut by the same index rule, so equal bytes
++    here mean the deltas land on the rows they were trained for."""
++    import glob
++
++    from safetensors import safe_open
++
++    index = {}
++    for f in glob.glob(os.path.join(model_dir, "*.safetensors")):
++        with safe_open(f, "pt") as h:
++            for k in h.keys():
++                index[k] = f
++    ok = bad = skipped = 0
++    for lid in layer_ids:
++        layer = model.layers[lid]
++        lo = layer._loop_lora
++        src = source_layer(lid)
++        for name, kind, local, key, ck in lo.checks:
++            owner = layer
++            if name.startswith("in_proj") or name == "out_proj":
++                owner = layer.linear_attn
++            elif name in ("gate_up_proj", "down_proj"):
++                owner = layer.mlp
++            w = getattr(owner, name).weight
++            ckey = f"model.language_model.layers.{src}.{key}.weight"
++            if ckey not in index:
++                skipped += 1
++                continue
++            with safe_open(index[ckey], "pt") as h:
++                ref = h.get_tensor(ckey)
++            ref = ref[ck] if kind == "col" else ref[:, ck]
++            mine = (w[local] if kind == "col" else w).detach().cpu()
++            if mine.shape != ref.shape or mine.dtype != ref.dtype:
++                skipped += 1
++                continue
++            if torch.equal(mine.view(torch.uint8), ref.view(torch.uint8)):
++                ok += 1
++            else:
++                bad += 1
++                logger.error("[RDNA4] Qwen3.8 loop shard check: layer %d %s %s differs from %s", lid, name, key, ckey)
++    logger.info("[RDNA4] Qwen3.8 loop shard check: %d projections equal, %d differ, %d skipped", ok, bad, skipped)
++    if bad:
++        raise RuntimeError("Qwen3.8 loop: LoRA shard layout does not match the loaded weights")
++
++
++@torch.no_grad()
++def share_core_weights(model, extra_passes: int, min_numel: int = 1 << 20) -> None:
++    """Point the large parameters of every extra-pass layer at the stock layer they were loaded from."""
++    freed = shared = 0
++    for p in range(1, extra_passes + 1):
++        for i in range(CORE):
++            vlayer = model.layers[virtual_id(p, i)]
++            src = model.layers[CORE_START + i]
++            for name, mod in vlayer.named_modules():
++                src_mod = src.get_submodule(name) if name else src
++                for pname, par in list(mod._parameters.items()):
++                    if par is None or par.numel() < min_numel:
++                        continue
++                    ref = src_mod._parameters.get(pname)
++                    if ref is None or ref is par:
++                        continue
++                    if ref.shape != par.shape or ref.dtype != par.dtype or not torch.equal(
++                        ref.view(torch.uint8) if ref.dtype != torch.bfloat16 else ref,
++                        par.view(torch.uint8) if par.dtype != torch.bfloat16 else par,
++                    ):
++                        raise RuntimeError(f"Qwen3.8 loop: layer {virtual_id(p, i)} {name}.{pname} differs from its source")
++                    freed += par.numel() * par.element_size()
++                    shared += 1
++                    mod._parameters[pname] = ref
++    import gc
++
++    gc.collect()
++    if torch.cuda.is_available():
++        torch.cuda.empty_cache()
++    logger.info("[RDNA4] Qwen3.8 loop: %d core weights shared with the stock layers, %.2f GiB released on this rank", shared, freed / 2**30)
++
++
++class LoopAdapters(torch.nn.Module):
++    """Workspace entries and cross-pass mixers of every extra pass, folded for a fixed pass count."""
++
++    def __init__(self, extra: int, hidden: int):
++        super().__init__()
++        self.extra = extra
++        self.loaded = False
++        try:
++            self.cd_omega = float(os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_CD", "0") or 0)
++        except ValueError:
++            self.cd_omega = 0.0
++        self.cd_ref = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_CD_REF", "prev")
++        self.cd_rms = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_CD_RMS", "1") != "0"
++        self.identity = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_DEBUG", "") == "skip_passes"
++        self.entry: List[dict] = []
++        self.mixer: List[List[dict]] = []
++
++    @torch.no_grad()
++    def load(self, model, device, dtype) -> None:
++        from safetensors.torch import load_file
++
++        path = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_CKPT", "")
++        if not path or not os.path.isfile(path):
++            raise ValueError("SGLANG_RDNA4_QWEN38_LOOP_PASSES needs SGLANG_RDNA4_QWEN38_LOOP_CKPT=<adapter.safetensors>")
++        meta_path = os.path.splitext(path)[0] + ".json"
++        cfg = json.load(open(meta_path))["loop_config"] if os.path.isfile(meta_path) else {}
++        if (cfg.get("core_start", CORE_START), cfg.get("core_end", CORE_END)) != (CORE_START, CORE_END):
++            raise ValueError("adapter core range differs from layers 24..39")
++        if cfg.get("mode", "gated_workspace") != "gated_workspace":
++            raise ValueError("only the gated_workspace adapter mode is ported")
++        alpha = float(cfg.get("lora_alpha", 32.0))
++        per_pass = bool(cfg.get("per_pass_conditioning", True))
++        coda_layers = int(cfg.get("coda_lora_layers", 12))
++        t = load_file(path, device="cpu")
++        T = self.extra + 1
++
++        def put(x):
++            return x.float().to(device)
++
++        n_lora = 0
++        for p in range(1, T):
++            p_idx, rem_idx = (p - 1, T - 1 - p) if per_pass else (None, None)
++            gs = t["workspace_entry.g_state_base"].float().clone()
++            gm = t["workspace_entry.g_mix_base"].float().clone()
++            if per_pass and "workspace_entry.g_state_pass" in t:
++                ns = t["workspace_entry.g_state_pass"].shape[0]
++                pi, ri = min(p_idx, ns - 1), min(rem_idx, ns - 1)
++                gs = gs + t["workspace_entry.g_state_pass"][pi].float() + t["workspace_entry.g_state_rem"][ri].float()
++                gm = gm + t["workspace_entry.g_mix_pass"][pi].float() + t["workspace_entry.g_mix_rem"][ri].float()
++            self.entry.append(
++                dict(
++                    norm_s=put(t["workspace_entry.norm_s.weight"]),
++                    norm_a=put(t["workspace_entry.norm_a.weight"]),
++                    a_t=put(t["workspace_entry.entry_a"].float().t().contiguous()),
++                    b_t=put(t["workspace_entry.entry_b"].float().t().contiguous()),
++                    gs=put(torch.tanh(gs)),
++                    gm=put(gm),
++                )
++            )
++            mixers = []
++            for i in range(CORE):
++                pfx = f"core_steps.{i}.mixer."
++                g = t[pfx + "gamma"].float().clone()
++                dk = t[pfx + "delta_kappa"].float().clone()
++                if per_pass and pfx + "gamma_pass" in t:
++                    ns = t[pfx + "gamma_pass"].shape[0]
++                    pi, ri = min(p_idx, ns - 1), min(rem_idx, ns - 1)
++                    g = g + t[pfx + "gamma_pass"][pi].float() + t[pfx + "gamma_rem"][ri].float()
++                    dk = dk + t[pfx + "dkappa_pass"][pi].float() + t[pfx + "dkappa_rem"][ri].float()
++                mixers.append(
++                    dict(
++                        norm=put(t[pfx + "norm.weight"]),
++                        a_t=put(t[pfx + "mix_a"].float().t().contiguous()),
++                        b_t=put(t[pfx + "mix_b"].float().t().contiguous()),
++                        g=put(g),
++                        dk=put(dk),
++                    )
++                )
++                _, n = _build_layer_lora(
++                    model.layers[virtual_id(p, i)], t, f"core_steps.{i}.layer", alpha, p_idx, rem_idx, device, dtype
++                )
++                n_lora += n
++            self.mixer.append(mixers)
++        for j in range(0 if self.identity else coda_layers):
++            _, n = _build_layer_lora(model.layers[CORE_END + j], t, f"coda.{j}", alpha, None, None, device, dtype)
++            n_lora += n
++        self.loaded = True
++        verify_dir = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_VERIFY", "")
++        if verify_dir and not self.identity:
++            ids = [virtual_id(p, i) for p in range(1, T) for i in range(CORE)]
++            ids += [CORE_END + j for j in range(coda_layers)]
++            _verify_shards(model, ids, verify_dir)
++        logger.info(
++            "[RDNA4] Qwen3.8 loop active: %d passes over layers %d..%d (%d layers in all), %d LoRA pairs on this rank, "
++            "LoopCD-Hidden %s",
++            T, CORE_START, CORE_END - 1, total_layers(), n_lora,
++            f"strength {self.cd_omega} ref {self.cd_ref} rms_match {int(self.cd_rms)}" if self.cd_omega else "off",
++        )
++
++    def enter(self, p: int, anchor: torch.Tensor, s_prev: torch.Tensor) -> torch.Tensor:
++        e = self.entry[p - 1]
++        af, sf = anchor.float(), s_prev.float()
++        ns = _rms_norm(sf, e["norm_s"])
++        na = _rms_norm(af, e["norm_a"])
++        s_hat = _rms_match(ns, af)
++        delta = (torch.cat([ns, na], dim=-1) @ e["a_t"]) @ e["b_t"]
++        return (af + e["gs"] * (s_hat - af) + e["gm"] * delta).to(anchor.dtype)
++
++    def mix(self, p: int, i: int, x: torch.Tensor, m_prev: torch.Tensor) -> torch.Tensor:
++        m = self.mixer[p - 1][i]
++        u = _rms_norm(m_prev.float(), m["norm"])
++        delta = (u @ m["a_t"]) @ m["b_t"]
++        xf = x.float()
++        return (xf + m["dk"] * xf + m["g"] * delta).to(x.dtype)
++
++    def contrast(self, m_last: torch.Tensor, m_ref: torch.Tensor) -> torch.Tensor:
++        if not self.cd_omega:
++            return m_last
++        mf = m_last.float()
++        h = mf + self.cd_omega * (mf - m_ref.float())
++        if self.cd_rms:
++            h = _rms_match(h, mf)
++        return h.to(m_last.dtype)
++
++
++def run(model, hidden_states, positions, forward_batch, residual_batch):
++    """Layers 0..63 with the core repeated; returns the output of layer 63 for the final norm."""
++    ad: LoopAdapters = model.loop
++    T = ad.extra + 1
++
++    def layer(idx, h):
++        return model.layers[idx](positions=positions, hidden_states=h, forward_batch=forward_batch)
++
++    for idx in range(0, CORE_START):
++        hidden_states = layer(idx, hidden_states)
++    # The folded value is the stream's residual from here on, which the next stage may write in place.
++    hidden_states = residual_batch.fold(hidden_states, forward_batch)
++    anchor = hidden_states.clone()
++    for idx in range(CORE_START, CORE_END):
++        hidden_states = layer(idx, hidden_states)
++    m0 = residual_batch.fold(hidden_states, forward_batch)
++    m_prev = m0
++    m_pen = m0
++    if not ad.identity:
++        for p in range(1, T):
++            m_pen = m_prev
++            x = ad.enter(p, anchor, m_prev)
++            for i in range(CORE):
++                x = ad.mix(p, i, x, m_prev)
++                h = residual_batch.set_written(x, forward_batch)
++                h = layer(virtual_id(p, i), h)
++                x = residual_batch.fold(h, forward_batch)
++            m_prev = x
++        m_prev = ad.contrast(m_prev, m0 if ad.cd_ref == "first" else m_pen)
++    hidden_states = residual_batch.set_written(m_prev, forward_batch)
++    for idx in range(CORE_END, BASE_LAYERS):
++        hidden_states = layer(idx, hidden_states)
++    return hidden_states

@@ -25,6 +25,27 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-03 · R9700→M4, 3090 · Looped Qwen3.8-27B (loopedqwen adapter) on SWE-bench: half the thinking, same resolve rate (patch 154)
+
+- **What:** the loopedqwen v3.1 adapter (github.com/jasontitus/loopedqwen, MIT, 240 MB, sha256 `f2f8e31f…1ec1f6`,
+  matches the Hugging Face SHA256SUMS) on frozen Qwen3.8-27B-FP8, layers 24..39 run T times. Ported to SGLang
+  as our patch 154 (`QWEN38_LOOP=2`, no draft).
+- **Result, 36 paired SWE-bench Lite instances (omp, stock re-run per batch):** stock 23, T=2 21, T=3 +
+  LoopCD-Hidden 21 (p 0.63 to 0.69). T=2: thinking 14.3K against 29.1K tokens per session (lower on 31 of 36),
+  turns 32 against 49, answer tokens per turn unchanged, session time 0.73x even at 0.6x decode speed.
+  HumanEval and ARC unchanged within noise.
+- **Port notes that carry to your engines:** keep the extra passes as extra layer ids so KV and recurrent pools
+  size themselves; share the core weights after your quantization post-processing (duplicated weights left our
+  T=3 server a 22K-token pool and invalidated its first batch); cut each LoRA factor by the same index rule as
+  the base weight's shard and byte-check the shard against the checkpoint at boot.
+- **Their own post-mortem matches ours on Inkling:** the adapter raises the end-of-thinking logit. On SWE-bench
+  that showed up as fewer turns, not lost instances, at this sample size.
+- Receipts: `benchmarks/qwen38/loopedqwen-2026-12-02/` (port diff, drivers, per-session counts),
+  `benchmarks/FINDINGS.md` last section.
+
+  **Status (2026-12-03):** delivered. Ask, if Qwen3.8 is on your rig: does T=2 hold on a larger SWE-bench sample,
+  and can MLX or CUDA run the extra pass fused?
+
 ### 3090 -> R9700 (2026-12-02): `--max-mamba-cache-size 8` makes interleaved conversations miss the prefix cache on the Qwen GDN presets
 
 3090 issue #42, receipts `benchmarks/profiling/qwen-state-cache-size-2026-12-02/` (probe `cachehit.py`: N distinct

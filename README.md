@@ -1,6 +1,6 @@
 # RDNA4 inference on 2× R9700
 
-SGLang v0.5.23 with 120 RDNA4 patches, tuned for coherent single-user inference at long context
+SGLang v0.5.23 with 121 RDNA4 patches, tuned for coherent single-user inference at long context
 (256K) on two AMD Radeon AI PRO R9700 GPUs (gfx1201, 32 GiB each, TP=2 over PCIe). The repository holds
 the patch series, the preset launcher, the benchmark and evaluation harnesses, the FP8/AWQ quantization
 pipeline, and the receipts behind every number below. Multi-user throughput is secondary.
@@ -34,7 +34,10 @@ in [experiments/](experiments/README.md).
   58K / 197K input** (canonical think-off sweep, 5-run medians; the rate follows the text's acceptance) against
   35.6 / 34.9 / 33.3 / 29.9 on the no-spec server (`QWEN38_SPEC=0`; pools 733K no-spec, 429K with DSpark). Cold
   prefill of a 197K prompt is 98 s; a 1-token agentic turn on a 176K cached prefix is 0.17–0.35 s
-  (`extra_buffer` hybrid cache + the 64-row split-KV turn route); capability probe 5/5.
+  (`extra_buffer` hybrid cache + the 64-row split-KV turn route); capability probe 5/5. `QWEN38_LOOP=2` serves the
+  looped model (loopedqwen v3.1 adapter, layers 24–39 twice, no draft): on 36 paired SWE-bench Lite instances it
+  resolved 21 against 23 (not significant) with half the thinking, a third fewer turns and 0.73× the session time
+  ([#55](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/55)).
 - **Flint FP8 serves** (patch 105, strict tool schemas) with an FP8 KV cache (1.05M full-attention pool
   tokens, 2× bf16's): 45.9 → 39.2 tok/s from 14 to 219K actual input; basic / tool-call / thinking probes pass, the
   learned-sink kernels match a PyTorch reference, a 1-token agentic turn on a 104K cached prefix is 0.20 s (split-KV
@@ -237,7 +240,7 @@ relaunch faults on a stale one.
 | Component | Version |
 |---|---|
 | GPUs | 2× AMD Radeon AI PRO R9700, gfx1201, 32 GiB each |
-| SGLang | v0.5.23 + 120 patches |
+| SGLang | v0.5.23 + 121 patches |
 | Python | 3.12 |
 | PyTorch | 2.11.0+rocm7.2 |
 | ROCm | 7.2 |

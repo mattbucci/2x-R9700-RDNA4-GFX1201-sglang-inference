@@ -770,6 +770,22 @@ PYEOF
             # QWEN38_SPEC=0 restores the no-spec server (mem 0.85, chunk 8192,
             # 735K pool on the split layout) for true 256K work. Receipts:
             # benchmarks/qwen38-27b-fp8/dspark-*.json, results.json.
+            # Looped Qwen3.8 (patch 154, opt-in: QWEN38_LOOP=2..8 passes over layers 24..39; github.com/jasontitus/
+            # loopedqwen v3.1 adapter, MIT): on 36 paired SWE-bench Lite instances T=2 resolved 21 against stock's
+            # 23 (not significant) with half the thinking, a third fewer turns and 0.73x the session time; HumanEval
+            # 161 vs 159, ARC 158 vs 161 of 164. Decode runs at ~0.6x (the extra pass is unfused). The loop forward
+            # does not capture the draft's hidden states, so it serves without DSpark. QWEN38_LOOP_CKPT overrides the
+            # adapter, QWEN38_LOOP_CD=w adds LoopCD-Hidden (every row). Receipts: benchmarks/qwen38/loopedqwen-2026-12-02/.
+            if [[ -n "${QWEN38_LOOP:-}" && "${QWEN38_LOOP}" != "1" && "${QWEN38_LOOP}" != "0" ]]; then
+                export SGLANG_RDNA4_QWEN38_LOOP_PASSES="$QWEN38_LOOP"
+                export SGLANG_RDNA4_QWEN38_LOOP_CKPT="${QWEN38_LOOP_CKPT:-/data/models/Looped-Qwen3.8-27B-v3.1/ckpt_200.safetensors}"
+                [[ -f "$SGLANG_RDNA4_QWEN38_LOOP_CKPT" ]] || { echo "[launch] qwen38: loop adapter not found at $SGLANG_RDNA4_QWEN38_LOOP_CKPT" >&2; exit 1; }
+                [[ -n "${QWEN38_LOOP_CD:-}" ]] && export SGLANG_RDNA4_QWEN38_LOOP_CD="$QWEN38_LOOP_CD"
+                if [[ "${QWEN38_SPEC:-1}" != "0" ]]; then
+                    echo "[launch] qwen38: QWEN38_LOOP serves without the DSpark draft" >&2
+                    QWEN38_SPEC=0
+                fi
+            fi
             if [[ "${QWEN38_SPEC:-1}" != "0" ]]; then
                 QWEN38_DRAFT="${QWEN38_DRAFT:-/data/models/Qwen3.8-27B-speculator.dspark-sgl}"
                 [[ -f "$QWEN38_DRAFT/config.json" ]] || { echo "[launch] qwen38: DSpark draft not found at $QWEN38_DRAFT (QWEN38_SPEC=0 for no-spec)" >&2; exit 1; }

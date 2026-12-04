@@ -3973,3 +3973,29 @@ beyond noise. Shorter sessions therefore mean a shorter investigation, not faste
 Disposition: LoopCD stays opt-in and is not a quality lever on this benchmark. If it is enabled for speed of
 agentic sessions, the setting is `SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1` at strength 0.5, at 3 fewer
 resolved of 96 (not significant).
+
+## Qwen3.8-27B looped: half the thinking at the same SWE-bench resolve rate (patch 154, opt-in, issue #55, 2026-12-03)
+
+A port of the loopedqwen v3.1 adapter (github.com/jasontitus/loopedqwen, MIT; 62.85M parameters trained on
+frozen Qwen3.8-27B: SFT with T sampled 2..4 and a KL anchor to the stock model, then unit-test RLVR) to the
+qwen38 preset: layers 24..39 run T times, each extra pass with a gated workspace entry, cross-pass mixers and
+rank-16 LoRA, plus LoRA on layers 40..51. `QWEN38_LOOP=2`; no draft. Receipts:
+[loopedqwen-2026-12-02](qwen38/loopedqwen-2026-12-02/).
+
+| Arm (SWE-bench Lite, omp, 36 paired instances) | Resolved | Gained / lost | Turns | Thinking tokens | Thinking per turn | Session time |
+|---|---|---|---|---|---|---|
+| Stock (no draft) | 23 | | 49.0 | 29,062 | 593 | 1,584 s |
+| T=2 | 21 | 2 / 4 | 32.2 | 14,311 | 445 | 1,164 s |
+| T=3 + LoopCD-Hidden 0.15 | 21 | 1 / 3 | 34.1 | 16,299 | 478 | 1,792 s |
+
+No resolve difference is significant (p 0.63 to 0.69). T=2 thinks less on 31 of 36 sessions and takes fewer
+turns on 28 (p < 0.002); answer tokens per turn do not move (146 against 160). HumanEval 161 / 162 / 161 against
+159 and ARC 158 / 159 / 160 against 161 of 164 (T=2 / T=3 / T=3 + CD; McNemar p 0.25 to 1.0); HumanEval tokens
+fall 42 to 46 %, all of it in stock's runaway answers (4 cap hits against 0 to 1), while easy ARC questions
+think twice as long. Decode runs at about 0.6x stock at T=2 because the extra pass is unfused (LoRA as separate
+GEMMs, fused input paths off on LoRA layers), so T=3 sessions end up longer than stock. The same mechanism as
+Inkling's guided LoopCD: a shorter investigation, not faster tokens.
+
+Disposition: opt-in at T=2. Open: fuse the extra pass, LoopCD-Hidden on thinking rows only, a draft for the
+looped model, a larger sample.
+
