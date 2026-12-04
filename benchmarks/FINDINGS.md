@@ -3974,6 +3974,26 @@ Disposition: LoopCD stays opt-in and is not a quality lever on this benchmark. I
 agentic sessions, the setting is `SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1` at strength 0.5, at 3 fewer
 resolved of 96 (not significant).
 
+## Paged experts on ROCm: a 37 GB MoE on one 32 GB card (patch 155, 2026-12-03)
+
+Upstream paged experts (`--enable-paged-experts`, LMSYS blog 2026-12-02) keeps K routed experts per layer on the
+GPU and pages the rest from pinned host RAM with a graph-captured decide and copy kernel. As shipped in v0.5.23 the
+JIT kernel did not build on ROCm (`cuda_runtime.h`, a 32-bit shuffle mask, CUDA-only tensor matchers); patch 155
+fixes that and adds an `active` log line. Upstream kernel and unit tests pass 28/28 on gfx1201.
+
+| Qwen3.6-35B-A3B-FP8, greedy, 4 prompts | GPU weights | Decode tok/s |
+|---|---:|---:|
+| TP=2, unpaged (reference) | 2 x 18.48 GB | 34 to 36 |
+| 1 card, K=128 of 256 | 19.98 GB | 27 to 29 |
+| 1 card, K=64 of 256 | 12.45 GB | 21 to 24 |
+
+K=64 and K=128 produce byte-identical text on all four prompts, so residency does not change the result; the TP=2
+reference diverges after 15 to 70 tokens by reduction order (an unpaged one-card reference does not fit). Disposition:
+keep as an opt-in Candidate. Inkling-2-Mini is not covered: `Inkling2MoE` calls its own HIP expert kernel and never
+builds a `FusedMoE`, so the flag is accepted and does nothing. The v0.5.23 code has no NVMe tier
+(`--paged-experts-enable-disk`, upstream PR 49195) and no pre-copy; DeepSeek-V4-Flash needs both plus a gfx1201 FP4
+expert runner (issue #56). Receipts: [`paged-experts/rocm-bringup-2026-12-03/`](paged-experts/rocm-bringup-2026-12-03/).
+
 ## Qwen3.8-27B looped: half the thinking at the same SWE-bench resolve rate (patch 154, opt-in, issue #55, 2026-12-03)
 
 A port of the loopedqwen v3.1 adapter (github.com/jasontitus/loopedqwen, MIT; 62.85M parameters trained on

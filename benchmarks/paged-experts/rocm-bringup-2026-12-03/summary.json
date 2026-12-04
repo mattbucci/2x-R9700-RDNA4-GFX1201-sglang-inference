@@ -1,0 +1,95 @@
+{
+ "what": "Paged experts on ROCm (patch 155): Qwen3.6-35B-A3B-FP8 (37 GB, 256 experts, top-8) greedy, 4 prompts x 512 max tokens, thinking off, ctx 32768, radix cache off",
+ "hardware": "one R9700 (gfx1201, 32 GiB) for paged arms; two for tp2",
+ "weights_gib_gpu": {
+  "k128": 19.98,
+  "k64": 12.45,
+  "tp2_per_rank": 18.48
+ },
+ "arms": {
+  "k128": {
+   "tokens": [
+    213,
+    223,
+    512,
+    154
+   ],
+   "tok_s": [
+    26.6,
+    29.2,
+    28.8,
+    28.9
+   ]
+  },
+  "k64-b": {
+   "tokens": [
+    213,
+    223,
+    512,
+    154
+   ],
+   "tok_s": [
+    21.3,
+    23.6,
+    20.9,
+    24.3
+   ]
+  },
+  "k64": {
+   "tokens": [
+    213,
+    223,
+    512,
+    154
+   ],
+   "tok_s": [
+    20.8,
+    23.6,
+    20.8,
+    24.3
+   ]
+  },
+  "tp2-b": {
+   "tokens": [
+    213,
+    229,
+    512,
+    160
+   ],
+   "tok_s": [
+    36.1,
+    36.0,
+    36.2,
+    36.1
+   ]
+  },
+  "tp2": {
+   "tokens": [
+    213,
+    229,
+    512,
+    160
+   ],
+   "tok_s": [
+    33.9,
+    35.9,
+    36.1,
+    36.0
+   ]
+  }
+ },
+ "k64_equals_k128_text": [
+  true,
+  true,
+  true,
+  true
+ ],
+ "paged_equals_tp2_text": [
+  true,
+  false,
+  false,
+  false
+ ],
+ "note": "tp2 differs by reduction order (TP=2 vs TP=1); an unpaged TP=1 reference does not fit one card. Inkling arms were not paged: Inkling2MoE bypasses FusedMoE.",
+ "unit_tests": "test_paged_experts_kernels.py + unit/layers/moe/paged_experts: 28 passed, 23 subtests, 0 skipped"
+}

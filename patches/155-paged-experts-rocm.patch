@@ -1,0 +1,117 @@
+diff --git a/python/sglang/kernels/jit/csrc/moe/paged_experts.cuh b/python/sglang/kernels/jit/csrc/moe/paged_experts.cuh
+index a2747ed..ff2d9cb 100644
+--- a/python/sglang/kernels/jit/csrc/moe/paged_experts.cuh
++++ b/python/sglang/kernels/jit/csrc/moe/paged_experts.cuh
+@@ -17,7 +17,16 @@
+ 
+ #include <climits>
+ #include <cstdint>
++#ifdef USE_ROCM
++#include <hip/hip_runtime.h>
++#define cudaError_t hipError_t
++#define cudaSuccess hipSuccess
++#define cudaHostGetDevicePointer hipHostGetDevicePointer
++#define PAGED_EXPERTS_FULL_MASK 0xffffffffull  // one wave32 warp (gfx11/gfx12)
++#else
+ #include <cuda_runtime.h>
++#define PAGED_EXPERTS_FULL_MASK 0xffffffffu
++#endif
+ 
+ namespace {
+ 
+@@ -38,7 +47,7 @@ __global__ void paged_experts_decide_kernel(
+   const int lane = threadIdx.x;
+   int now = 0;
+   if (lane == 0) now = ++(*step);
+-  now = __shfl_sync(0xffffffff, now, 0);
++  now = __shfl_sync(PAGED_EXPERTS_FULL_MASK, now, 0);
+   for (int i = lane; i < T; i += 32) {
+     const int e = topk[i];
+     if (e < 0 || e >= E) continue;
+@@ -61,14 +70,14 @@ __global__ void paged_experts_decide_kernel(
+       }
+     }
+     for (int offset = 16; offset > 0; offset >>= 1) {
+-      const int other_oldest = __shfl_down_sync(0xffffffff, oldest, offset);
+-      const int other_victim = __shfl_down_sync(0xffffffff, victim, offset);
++      const int other_oldest = __shfl_down_sync(PAGED_EXPERTS_FULL_MASK, oldest, offset);
++      const int other_victim = __shfl_down_sync(PAGED_EXPERTS_FULL_MASK, victim, offset);
+       if (other_oldest < oldest || (other_oldest == oldest && other_victim < victim)) {
+         oldest = other_oldest;
+         victim = other_victim;
+       }
+     }
+-    victim = __shfl_sync(0xffffffff, victim, 0);
++    victim = __shfl_sync(PAGED_EXPERTS_FULL_MASK, victim, 0);
+     if (victim == K) continue;
+     if (lane == 0) {
+       const int old = slot_expert[victim];
+@@ -154,17 +163,17 @@ void paged_experts_decide(
+ 
+   SymbolicSize E = {"num_experts"}, K = {"num_slots"}, T = {"num_entries"}, One = {"one"};
+   SymbolicDevice device_;
+-  device_.set_options<kDLCUDA>();
+-  TensorMatcher({E}).with_dtype<int32_t>().with_device<kDLCUDA>(device_).verify(expert_slot);
++  device_.set_options<sglang::kDLGPU>();
++  TensorMatcher({E}).with_dtype<int32_t>().with_device<sglang::kDLGPU>(device_).verify(expert_slot);
+   TensorMatcher({K})
+       .with_dtype<int32_t>()
+-      .with_device<kDLCUDA>(device_)
++      .with_device<sglang::kDLGPU>(device_)
+       .verify(slot_expert)
+       .verify(slot_lastuse)
+       .verify(src)
+       .verify(dst);
+-  TensorMatcher({T}).with_dtype<int32_t>().with_device<kDLCUDA>(device_).verify(topk);
+-  TensorMatcher({One}).with_dtype<int32_t>().with_device<kDLCUDA>(device_).verify(step).verify(count);
++  TensorMatcher({T}).with_dtype<int32_t>().with_device<sglang::kDLGPU>(device_).verify(topk);
++  TensorMatcher({One}).with_dtype<int32_t>().with_device<sglang::kDLGPU>(device_).verify(step).verify(count);
+   RuntimeCheck(T.unwrap() <= K.unwrap(), "paged_experts_decide needs at most K routed entries, got ", T.unwrap());
+ 
+   LaunchKernel(1, 32, device_.unwrap())(
+@@ -193,10 +202,10 @@ void paged_experts_gather(
+ 
+   SymbolicSize P = {"num_tensors"}, K = {"num_slots"}, One = {"one"};
+   SymbolicDevice device_;
+-  device_.set_options<kDLCUDA>();
+-  TensorMatcher({P}).with_dtype<int64_t>().with_device<kDLCUDA>(device_).verify(hosts).verify(gpus).verify(row_bytes);
+-  TensorMatcher({K}).with_dtype<int32_t>().with_device<kDLCUDA>(device_).verify(src).verify(dst);
+-  TensorMatcher({One}).with_dtype<int32_t>().with_device<kDLCUDA>(device_).verify(count);
++  device_.set_options<sglang::kDLGPU>();
++  TensorMatcher({P}).with_dtype<int64_t>().with_device<sglang::kDLGPU>(device_).verify(hosts).verify(gpus).verify(row_bytes);
++  TensorMatcher({K}).with_dtype<int32_t>().with_device<sglang::kDLGPU>(device_).verify(src).verify(dst);
++  TensorMatcher({One}).with_dtype<int32_t>().with_device<sglang::kDLGPU>(device_).verify(count);
+ 
+   // Decode pages few experts per step, so launch cost matters more than link saturation: a
+   // 2048x512 grid saturates the link better but measured 5% slower end to end (Qwen3-30B, K=90).
+diff --git a/python/sglang/srt/layers/moe/paged_experts/method.py b/python/sglang/srt/layers/moe/paged_experts/method.py
+index dfe1e92..de56673 100644
+--- a/python/sglang/srt/layers/moe/paged_experts/method.py
++++ b/python/sglang/srt/layers/moe/paged_experts/method.py
+@@ -262,6 +262,9 @@ class PagedExpertsMoEMethod(FusedMoEMethodBase, torch.nn.Module):
+     )
+ 
+ 
++_logged_active = False
++
++
+ def make_for_layer(layer, base_method) -> PagedExpertsMoEMethod:
+     expert_format = format_for(layer, base_method)
+     check_paged_experts_compat(layer=layer, expert_format=expert_format)
+@@ -270,6 +273,16 @@ def make_for_layer(layer, base_method) -> PagedExpertsMoEMethod:
+     if check_cuda_graph_backend(Phase.DECODE, Backend.FULL):
+         # A full decode graph cannot break out for host-planned waves.
+         _cap_decode_capture_batch_sizes(max(1, num_resident // _router_top_k(layer)))
++    global _logged_active
++    if not _logged_active:
++        _logged_active = True
++        logger.info(
++            "Paged experts active: %d of %d experts resident per layer (%s, base %s)",
++            num_resident,
++            num_experts,
++            expert_format.label,
++            type(base_method).__name__,
++        )
+     return PagedExpertsMoEMethod(
+         base_method=base_method,
+         expert_format=expert_format,
