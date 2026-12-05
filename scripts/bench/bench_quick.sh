@@ -35,7 +35,7 @@ for CONC in 1 8 16; do
         NP=64; RR=inf
     fi
 
-    RESULT=$(python -m sglang.bench_serving \
+    RESULT=$(python -m sglang.benchmark.serving \
         --backend sglang \
         --base-url "$BASE_URL" \
         --model "$MODEL" \

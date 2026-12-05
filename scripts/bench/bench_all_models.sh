@@ -2,7 +2,7 @@
 # Run benchmarks across all working models on 2x R9700 RDNA4.
 #
 # Uses launch.sh presets for each model and bench_all_unified.py for measurement.
-# All benchmarks use sglang.bench_serving for proper TPOT/TTFT.
+# All benchmarks use sglang.benchmark.serving for proper TPOT/TTFT.
 #
 # Usage: ./scripts/bench/bench_all_models.sh
 #        ./scripts/bench/bench_all_models.sh devstral coder-30b   # subset
