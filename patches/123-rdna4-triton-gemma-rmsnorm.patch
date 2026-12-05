@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/layers/layernorm.py b/python/sglang/srt/layers/layernorm.py
-index 6fe54e0..b9b166b 100644
+index ab0f5e6..fb3fec5 100644
 --- a/python/sglang/srt/layers/layernorm.py
 +++ b/python/sglang/srt/layers/layernorm.py
-@@ -60,6 +60,15 @@ _flashinfer_rmsnorm_quant_available = False
+@@ -64,6 +64,15 @@ _flashinfer_rmsnorm_quant_available = False
  _use_triton_hip_rmsnorm = _is_hip and get_bool_env_var(
      "SGLANG_RDNA4_TRITON_RMSNORM", "True"
  )
@@ -18,7 +18,7 @@ index 6fe54e0..b9b166b 100644
  
  if _is_cuda or _is_xpu or _is_musa:
      if _is_flashinfer_available:
-@@ -1124,6 +1133,13 @@ class LayerNorm(BaseFusedOp):
+@@ -1300,6 +1309,13 @@ class LayerNorm(BaseFusedOp):
              return self.forward_native(x)
  
  
@@ -30,9 +30,9 @@ index 6fe54e0..b9b166b 100644
 +
 +
  class GemmaRMSNorm(BaseFusedOp):
-     def __init__(
-         self,
-@@ -1203,7 +1219,13 @@ class GemmaRMSNorm(BaseFusedOp):
+     supports_non_attn_tp_allreduce = True
+ 
+@@ -1385,7 +1401,13 @@ class GemmaRMSNorm(BaseFusedOp):
          residual: Optional[torch.Tensor] = None,
          post_residual_addition: Optional[torch.Tensor] = None,
      ) -> Union[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:

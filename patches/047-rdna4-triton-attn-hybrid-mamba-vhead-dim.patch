@@ -1,26 +1,21 @@
 diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
-index f3d0d71b..766cb500 100644
+index d089082..e9eae4f 100644
 --- a/python/sglang/srt/layers/attention/triton_backend.py
 +++ b/python/sglang/srt/layers/attention/triton_backend.py
-@@ -224,12 +224,20 @@ class TritonAttnBackend(AttentionBackend):
+@@ -527,12 +527,15 @@ class TritonAttnBackend(AttentionBackend):
+         swa_v_head_dim = model_config.swa_v_head_dim
          if self.sliding_window_size is not None and swa_v_head_dim != full_v_head_dim:
-             self.v_head_dim = full_v_head_dim
-             self.swa_v_head_dim = swa_v_head_dim
--        elif mambaish_config(model_runner.model_config) is not None:
-+        elif mambaish_config(model_runner.model_config) is not None or hasattr(
-+            model_runner.token_to_kv_pool, "get_v_head_dim"
-+        ):
+             return full_v_head_dim, (swa_v_head_dim,)
+-        if mambaish_config(model_config) is not None:
++        if mambaish_config(model_config) is not None or hasattr(pool, "get_v_head_dim"):
              # For hybrid linear models, layer_id = 0 may not be full attention
              # (e.g. NemotronH's full-attn layers are [5,12,19,...]). mambaish_config
              # unions mamba2 (NemotronH/FalconH1/...), hybrid-GDN, kimi-linear, and
              # linear-attn specs, so we ask get_v_head_dim() instead of indexing
              # layer 0, which is not guaranteed to be a full-attention layer.
-+            # The config-class checks miss the Nano-Omni config class (loaded via
-+            # trust-remote-code, not an isinstance match in mamba2_config), so also
-+            # duck-type on the pool: a HybridLinearKVPool exposes get_v_head_dim(),
-+            # which samples the full_kv_pool's first full-attention layer. Without
-+            # this, get_value_buffer(start_layer) below raises 'layer_id=0 not in
-+            # full attention layers' and triton attention can't init.  (RDNA4 patch)
-             self.v_head_dim = model_runner.token_to_kv_pool.get_v_head_dim()
-             self.swa_v_head_dim = None
-         else:
++            # RDNA4 patch 047: the Nano-Omni config class (trust-remote-code) is not
++            # a mambaish_config match, so also duck-type on the pool: a hybrid
++            # linear pool exposes get_v_head_dim() from its first full layer.
+             return pool.get_v_head_dim(), ()
+         # Use start_layer instead of 0 to handle pipeline parallelism.
+         # In PP, start_layer may be > 0, so layer 0 isn't in this stage's buffer.

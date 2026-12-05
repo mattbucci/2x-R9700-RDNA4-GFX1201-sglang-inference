@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/models/gemma4_vision.py b/python/sglang/srt/models/gemma4_vision.py
-index c4c6fb1c29..810d941dfa 100644
+index 4123f8d..3d01f28 100644
 --- a/python/sglang/srt/models/gemma4_vision.py
 +++ b/python/sglang/srt/models/gemma4_vision.py
-@@ -482,7 +482,10 @@ class Gemma4VisionPooler(nn.Module):
+@@ -503,7 +503,10 @@ class Gemma4VisionPooler(nn.Module):
          kernel_idxs = kernel_idxs[..., 0] + (max_x // k) * kernel_idxs[..., 1]
  
          weights = F.one_hot(kernel_idxs.long(), length).float() / k_squared
@@ -14,7 +14,7 @@ index c4c6fb1c29..810d941dfa 100644
          mask = torch.logical_not((weights == 0).all(dim=1))
          return output, mask
  
-@@ -507,6 +510,14 @@ class Gemma4VisionPooler(nn.Module):
+@@ -528,6 +531,14 @@ class Gemma4VisionPooler(nn.Module):
          length = output_length
          if isinstance(length, (list, tuple)):
              length = length[0]

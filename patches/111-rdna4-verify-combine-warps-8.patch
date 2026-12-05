@@ -1,5 +1,5 @@
 diff --git a/python/sglang/kernels/ops/attention/verify_splitkv.py b/python/sglang/kernels/ops/attention/verify_splitkv.py
-index c409c64..649657b 100644
+index 50b9a3a..31343ae 100644
 --- a/python/sglang/kernels/ops/attention/verify_splitkv.py
 +++ b/python/sglang/kernels/ops/attention/verify_splitkv.py
 @@ -65,6 +65,12 @@ _IS_RDNA = _detect_rdna()
@@ -15,11 +15,13 @@ index c409c64..649657b 100644
  
  # Block-size config keyed on head_dim. The (BLOCK_N, num_warps) tile that best
  # hides latency depends on head_dim: at head_dim=256 (Qwen3 family) a narrower
-@@ -638,7 +644,7 @@ class VerifySplitKV:
+@@ -630,9 +636,7 @@ class VerifySplitKV:
              BLOCK_DMODEL=triton.next_power_of_2(self.head_dim),
              BLOCK_DV=triton.next_power_of_2(self.v_head_dim),
-             HAS_SINKS=sinks is not None,
--            num_warps=4,  # was 1: a one-wave program over [16, 256] fp32 tiles spilled (3090 070 v2)
+             HAS_SINK=sinks is not None,
+-            # 4 warps, not 1: a one-wave program over [16, 256] fp32 tiles spills
+-            # (RDNA4 patch 109, port of the 3090's 070 v2).
+-            num_warps=4,
 +            num_warps=_COMBINE_WARPS,  # was 1 (spilled, 3090 070 v2), then 4; 8 on gfx1201 (patch 111)
              num_stages=1,
          )

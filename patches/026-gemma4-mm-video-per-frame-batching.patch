@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/models/gemma4_mm.py b/python/sglang/srt/models/gemma4_mm.py
-index 0a3a0b091a..18b882d08e 100644
+index 358b9b3..23199ec 100644
 --- a/python/sglang/srt/models/gemma4_mm.py
 +++ b/python/sglang/srt/models/gemma4_mm.py
-@@ -464,10 +464,26 @@ class Gemma4ForConditionalGeneration(PreTrainedModel):
+@@ -507,10 +507,26 @@ class Gemma4ForConditionalGeneration(PreTrainedModel):
                  pv = pv.to(device=vt.device, dtype=self.language_model.dtype())
                  pp = pp.to(device=vt.device)
  
@@ -33,11 +33,7 @@ index 0a3a0b091a..18b882d08e 100644
                      all_embeds.append(
                          self.embed_vision(
                              inputs_embeds=real_tokens.unsqueeze(0)
-diff --git a/python/sglang/srt/models/gemma4_mm.py b/python/sglang/srt/models/gemma4_mm.py
-index f6b3483a..ce1c299a 100644
---- a/python/sglang/srt/models/gemma4_mm.py
-+++ b/python/sglang/srt/models/gemma4_mm.py
-@@ -556,10 +556,16 @@ class Gemma4ForConditionalGeneration(PreTrainedModel):
+@@ -570,10 +586,16 @@ class Gemma4ForConditionalGeneration(PreTrainedModel):
                  pv = pv.to(device=vt.device, dtype=self.language_model.dtype())
                  pp = pp.to(device=vt.device)
  

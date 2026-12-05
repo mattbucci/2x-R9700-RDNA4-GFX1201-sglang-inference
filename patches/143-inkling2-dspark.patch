@@ -1,7 +1,8 @@
 diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/python/sglang/kernels/ops/speculative/dspark/markov_sample.py
+index 0a1d24a..4f2a623 100644
 --- a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py
 +++ b/python/sglang/kernels/ops/speculative/dspark/markov_sample.py
-@@ -52,6 +52,8 @@
+@@ -49,6 +49,8 @@ def _markov_sample_partial_kernel(
      PARTS,
      KEY,
      STEP,
@@ -10,7 +11,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
      BLOCK: tl.constexpr,
      ROUND: tl.constexpr,
      HAS_BIAS: tl.constexpr,
-@@ -59,6 +61,8 @@
+@@ -56,6 +58,8 @@ def _markov_sample_partial_kernel(
      SELECT: tl.constexpr,
      SAMPLE: tl.constexpr,
      PHILOX_ROUNDS: tl.constexpr,
@@ -19,7 +20,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
  ):
      row, part = tl.program_id(0), tl.program_id(1)
      i = part * BLOCK + tl.arange(0, BLOCK)
-@@ -68,6 +72,11 @@
+@@ -65,6 +69,11 @@ def _markov_sample_partial_kernel(
      if HAS_BIAS:
          value += tl.load(B + row * BS + i, valid, 0).to(tl.float32)
      value = _round_to_step_dtype(value, ROUND)
@@ -31,7 +32,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
      if STORE:
          tl.store(L + row * LS + i, value.to(L.dtype.element_ty), in_shard)
      if SELECT:
-@@ -203,6 +212,8 @@
+@@ -200,6 +209,8 @@ def _launch_partial(
      has_sampled_rows,
      vocab_start=0,
      select=True,
@@ -40,7 +41,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
  ):
      # Returns the [rows, parts * 2] (value, index bits) candidates of each block.
      rows, padded = base_logits.shape
-@@ -228,6 +239,8 @@
+@@ -225,6 +236,8 @@ def _launch_partial(
          parts,
          key,
          step,
@@ -49,7 +50,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
          _BLOCK,
          _ROUND_CODE[step_dtype],
          bias is not None,
-@@ -235,6 +248,8 @@
+@@ -232,6 +245,8 @@ def _launch_partial(
          select,
          has_sampled_rows is not False,
          _PHILOX_ROUNDS,
@@ -58,7 +59,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
          num_warps=4,
      )
      return partial.view(rows, parts * 2)
-@@ -298,6 +313,8 @@
+@@ -300,6 +315,8 @@ class MarkovSampleStep:
          gather_logits: Optional[Callable[[torch.Tensor], torch.Tensor]] = None,
          logits_out: Optional[torch.Tensor] = None,
          has_sampled_rows: Optional[bool] = None,
@@ -67,7 +68,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
      ) -> torch.Tensor:
          cls._check(
              base_logits,
-@@ -324,7 +341,16 @@
+@@ -326,7 +343,16 @@ class MarkovSampleStep:
              local = torch.empty(
                  base_logits.shape, device=base_logits.device, dtype=step_dtype
              )
@@ -85,7 +86,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
              full = gather_logits(local)[:, : logits_out.shape[1]]
              gathered = launch(full, None, width=full.shape[1], store=logits_out)
          else:
-@@ -334,6 +360,8 @@
+@@ -336,6 +362,8 @@ class MarkovSampleStep:
                  width=width,
                  store=logits_out,
                  vocab_start=vocab_start,
@@ -94,7 +95,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
              )
              gathered = partial if gather is None else gather(partial)
          parts = gathered.shape[1] // 2
-@@ -366,6 +394,8 @@
+@@ -368,6 +396,8 @@ class MarkovSampleStep:
          gather_logits: Optional[Callable[[torch.Tensor], torch.Tensor]] = None,
          logits_out: Optional[torch.Tensor] = None,
          has_sampled_rows: Optional[bool] = None,
@@ -103,7 +104,7 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
      ) -> torch.Tensor:
          # None draws the noise for every row: reading the temperatures on the
          # host would break a graph capture.
-@@ -384,6 +414,11 @@
+@@ -386,6 +416,11 @@ class MarkovSampleStep:
          value = base_logits.to(torch.float32, copy=True)
          value[:, :width] += bias.float()
          value = value.to(step_dtype).float()
@@ -112,11 +113,12 @@ diff --git a/python/sglang/kernels/ops/speculative/dspark/markov_sample.py b/pyt
 +        if vocab_limit is not None:
 +            columns = vocab_start + torch.arange(value.shape[1], device=value.device)
 +            value[:, columns >= vocab_limit] = float("-inf")
-         if gather is not None and logits_out is not None:
+         if gather_logits is not None and logits_out is not None:
              full = gather_logits(value.to(step_dtype))[:, : logits_out.shape[1]]
              return cls.torch(
 diff --git a/python/sglang/kernels/ops/speculative/inkling2_mtp.py b/python/sglang/kernels/ops/speculative/inkling2_mtp.py
 new file mode 100644
+index 0000000..ead2997
 --- /dev/null
 +++ b/python/sglang/kernels/ops/speculative/inkling2_mtp.py
 @@ -0,0 +1,185 @@
@@ -306,9 +308,10 @@ new file mode 100644
 +        )
 +    return out
 diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/configs/model_config.py
+index cba3338..356e2a3 100644
 --- a/python/sglang/srt/configs/model_config.py
 +++ b/python/sglang/srt/configs/model_config.py
-@@ -1119,6 +1119,20 @@
+@@ -1265,6 +1265,20 @@ class ModelConfig:
                  self.sliding_window_size = (
                      self.hf_text_config.mtp_local_extent or self.sliding_window_size
                  )
@@ -329,7 +332,7 @@ diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/confi
          if (
              is_draft_model
              and self.hf_config.architectures[0] == "GigaChat35ForCausalLM"
-@@ -1600,8 +1614,11 @@
+@@ -1786,8 +1800,11 @@ class ModelConfig:
              loop_num = getattr(self.hf_text_config, "loop_num", 1)
              self.num_attention_layers = int(self.num_hidden_layers * int(loop_num))
          if any(a.startswith("Inkling2") for a in self.hf_config.architectures):
@@ -343,7 +346,7 @@ diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/confi
          if "NanbeigeForCausalLM" in self.hf_config.architectures:
              num_loops = getattr(self.hf_text_config, "num_loops", 1)
              self.num_attention_layers = int(self.num_hidden_layers * int(num_loops))
-@@ -1624,6 +1641,8 @@
+@@ -1810,6 +1827,8 @@ class ModelConfig:
          # Use vision_vocab_size for lm_head, LogitsProcessor, and graph-mode logits buffers.
          if _hf_arch(self.hf_config) == "GlmImageForConditionalGeneration":
              self.vocab_size = self.hf_text_config.vision_vocab_size
@@ -352,7 +355,7 @@ diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/confi
  
      def _init_mla_scaling(self, rope_scaling: Optional[dict]) -> None:
          """Base MLA attention scale from the head dims, then the rope mscale."""
-@@ -1742,6 +1761,8 @@
+@@ -1925,6 +1944,8 @@ class ModelConfig:
  
      # adapted from https://github.com/vllm-project/vllm/blob/v0.6.4.post1/vllm/config.py
      def _parse_quant_hf_config(self):
@@ -362,9 +365,10 @@ diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/confi
              getattr(self.hf_config, "quantization_config", None)
          )
 diff --git a/python/sglang/srt/model_executor/model_runner_components/spec_aux_hidden_state.py b/python/sglang/srt/model_executor/model_runner_components/spec_aux_hidden_state.py
+index 074fadc..b977d68 100644
 --- a/python/sglang/srt/model_executor/model_runner_components/spec_aux_hidden_state.py
 +++ b/python/sglang/srt/model_executor/model_runner_components/spec_aux_hidden_state.py
-@@ -117,10 +117,13 @@
+@@ -117,10 +117,13 @@ def _check_capture_layer_ids_in_range(layer_ids, model_config: ModelConfig) -> N
              "--return-aux-hidden-state-layer-ids requires target num_hidden_layers "
              "in config."
          )
@@ -382,7 +386,7 @@ diff --git a/python/sglang/srt/model_executor/model_runner_components/spec_aux_h
      out_of_range = [layer_id for layer_id in layer_ids if layer_id >= num_layers]
      if out_of_range:
          raise ValueError(
-@@ -229,9 +232,12 @@
+@@ -232,9 +235,12 @@ def _resolve_dflash_aux_hidden_state(
                  f"in config. Got target={target_num_layers}."
              )
          target_num_layers = int(target_num_layers)
@@ -399,9 +403,10 @@ diff --git a/python/sglang/srt/model_executor/model_runner_components/spec_aux_h
          if (
              trained_target_layers is not None
 diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_loader/loader.py
+index c25ce34..880abf5 100644
 --- a/python/sglang/srt/model_loader/loader.py
 +++ b/python/sglang/srt/model_loader/loader.py
-@@ -419,6 +419,10 @@
+@@ -458,6 +458,10 @@ class DefaultModelLoader(BaseModelLoader):
          model_config: Optional[ModelConfig] = None
          """The model configuration (for checking architecture, etc)."""
  
@@ -412,7 +417,7 @@ diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_
          @classmethod
          def init_new(cls, model_config: ModelConfig, model):
              return cls(
-@@ -430,6 +434,9 @@
+@@ -469,6 +473,9 @@ class DefaultModelLoader(BaseModelLoader):
                      model, "allow_patterns_overrides", None
                  ),
                  model_config=model_config,
@@ -422,7 +427,7 @@ diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_
              )
  
      @dataclasses.dataclass(frozen=True)
-@@ -483,6 +490,7 @@
+@@ -522,6 +529,7 @@ class DefaultModelLoader(BaseModelLoader):
          revision: Optional[str],
          fall_back_to_pt: bool,
          allow_patterns_overrides: Optional[list[str]] = None,
@@ -430,7 +435,7 @@ diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_
      ) -> Tuple[str, List[str], bool]:
          """Prepare weights for the model.
  
-@@ -494,7 +502,7 @@
+@@ -533,7 +541,7 @@ class DefaultModelLoader(BaseModelLoader):
          is_local = os.path.isdir(model_name_or_path)
          load_format = self.load_config.load_format
          use_safetensors = False
@@ -439,7 +444,7 @@ diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_
          # Some quantized models use .pt files for storing the weights.
          if load_format == LoadFormat.AUTO:
              allow_patterns = ["*.safetensors", "*.bin"]
-@@ -552,7 +560,7 @@
+@@ -591,7 +599,7 @@ class DefaultModelLoader(BaseModelLoader):
                      use_safetensors = True
                  break
  
@@ -448,7 +453,7 @@ diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_
              # For models like Mistral-7B-Instruct-v0.3
              # there are both sharded safetensors files and a consolidated
              # safetensors file. Using both breaks.
-@@ -618,6 +626,7 @@
+@@ -657,6 +665,7 @@ class DefaultModelLoader(BaseModelLoader):
                  source.revision,
                  source.fall_back_to_pt,
                  source.allow_patterns_overrides,
@@ -456,7 +461,7 @@ diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_
              )
              if use_safetensors and source.model_config is not None:
                  hf_weights_files = maybe_add_mtp_safetensors(
-@@ -792,6 +801,7 @@
+@@ -835,6 +844,7 @@ class DefaultModelLoader(BaseModelLoader):
                  source.revision,
                  source.fall_back_to_pt,
                  source.allow_patterns_overrides,
@@ -465,9 +470,10 @@ diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_
              if use_safetensors and source.model_config is not None:
                  weight_files = maybe_add_mtp_safetensors(
 diff --git a/python/sglang/srt/models/dspark.py b/python/sglang/srt/models/dspark.py
+index 17e4c86..8cf2770 100644
 --- a/python/sglang/srt/models/dspark.py
 +++ b/python/sglang/srt/models/dspark.py
-@@ -156,6 +156,9 @@
+@@ -157,6 +157,9 @@ class BaseDSparkMarkovHead(nn.Module, ABC):
      vocab_size: int
      # The rank's slice of a TP-sharded vocab; None when the vocab is whole.
      vocab_shard: Optional[VocabShard] = None
@@ -477,11 +483,110 @@ diff --git a/python/sglang/srt/models/dspark.py b/python/sglang/srt/models/dspar
  
      def init_state(
          self, hidden_states: Optional[torch.Tensor]
+diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
+index f1d51df..471d6ba 100644
+--- a/python/sglang/srt/models/inkling2.py
++++ b/python/sglang/srt/models/inkling2.py
+@@ -44,6 +44,7 @@ from sglang.srt.distributed.parallel_state import (
+     get_tensor_model_parallel_world_size,
+ )
+ from sglang.srt.layers.linear import ColumnParallelLinear, RowParallelLinear
++from sglang.srt.layers.aux_hidden_states import AuxHiddenStatePacker
+ from sglang.srt.layers.logits_processor import LogitsProcessor
+ from sglang.srt.layers.quantization.inkling2 import Inkling2QuantConfig
+ from sglang.srt.layers.radix_attention import RadixAttention
+@@ -701,6 +702,9 @@ class Inkling2LLM(nn.Module):
+         self.unembed = ParallelLMHead(config.vocab_size, H, prefix=add_prefix("unembed", prefix))
+         self.logits_processor = LogitsProcessor(config)
+         self._dumped = False
++        # DSpark draft features: layer visits (loop passes counted) whose input partial block is captured,
++        # ending with num_layer_visits, the final-norm output (set_dspark_layers_to_capture).
++        self.layers_to_capture: list = []
+ 
+     def get_input_embeddings(self):
+         if not hasattr(self, "_normed_embed"):
+@@ -731,8 +735,17 @@ class Inkling2LLM(nn.Module):
+             hidden = input_embeds.to(torch.bfloat16)
+         self._dump("embed", hidden, forward_batch)
+         blocks: list = []
++        captures = (
++            AuxHiddenStatePacker.for_batch(forward_batch, len(self.layers_to_capture))
++            if self.layers_to_capture
++            else None
++        )
++        visit = [0]
+ 
+         def run(layer, hidden, blocks, pass_idx=0, messages=None):
++            if captures is not None and visit[0] in self.layers_to_capture:
++                captures.append(hidden.to(self.unembed.weight.dtype))
++            visit[0] += 1
+             new = layer(hidden, blocks, positions, forward_batch, pass_idx=pass_idx, messages=messages)
+             if layer.is_block_boundary:
+                 blocks = [*blocks, hidden]
+@@ -761,6 +774,9 @@ class Inkling2LLM(nn.Module):
+         self._dump("final", hidden, forward_batch)
+         if _DUMP_TOKENS == 0 or hidden.shape[0] == _DUMP_TOKENS:
+             self._dumped = True
++        if captures is not None:
++            captures.append(hidden.to(self.unembed.weight.dtype))
++            return hidden, captures.finalize()
+         return hidden
+ 
+ 
+@@ -813,7 +829,32 @@ class Inkling2ForConditionalGeneration(nn.Module):
+         return self.text_config.num_attention_layers
+ 
+     def get_attention_sliding_window_size(self) -> Optional[int]:
+-        return self.text_config.sliding_window_size - 1
++        from sglang.srt.runtime_context import get_spec
++
++        window = self.text_config.sliding_window_size
++        return window if get_spec().speculative_algorithm == "DSPARK" else window - 1
++
++    @property
++    def capture_aux_hidden_states(self) -> bool:
++        return bool(self.llm.layers_to_capture)
++
++    def set_dspark_layers_to_capture(self, layer_ids: list) -> None:
++        num_visits = self.text_config.num_layer_visits
++        if (
++            not layer_ids
++            or list(layer_ids) != sorted(set(layer_ids))
++            or layer_ids[0] < 0
++            or layer_ids[-1] != num_visits
++        ):
++            raise ValueError(
++                "Inkling2 draft feature layer visits must be sorted, unique, and end "
++                f"with {num_visits}, the post-final-norm hidden state, got {layer_ids}"
++            )
++        self.llm.layers_to_capture = list(layer_ids)
++
++    def get_draft_input_embeddings(self) -> nn.Module:
++        # The draft's anchor embedding is the target's normalized token embedding.
++        return self.llm.get_input_embeddings()
+ 
+     def get_image_feature(self, items: list[MultimodalDataItem]) -> torch.Tensor:
+         if self.visual is None:
+@@ -833,7 +874,12 @@ class Inkling2ForConditionalGeneration(nn.Module):
+             data_embedding_funcs=funcs,
+             positions=positions,
+         )
+-        return self.llm.logits_processor(input_ids, hidden, self.llm.unembed, forward_batch)
++        auxiliary = None
++        if self.capture_aux_hidden_states:
++            hidden, auxiliary = hidden
++        return self.llm.logits_processor(
++            input_ids, hidden, self.llm.unembed, forward_batch, aux_hidden_states=auxiliary
++        )
+ 
+     # -- weights -------------------------------------------------------------
+ 
 diff --git a/python/sglang/srt/models/inkling2_mtp.py b/python/sglang/srt/models/inkling2_mtp.py
 new file mode 100644
+index 0000000..5d7465a
 --- /dev/null
 +++ b/python/sglang/srt/models/inkling2_mtp.py
-@@ -0,0 +1,410 @@
+@@ -0,0 +1,422 @@
 +from collections.abc import Iterable
 +
 +import torch
@@ -498,8 +603,7 @@ new file mode 100644
 +from sglang.srt.layers.layernorm import RMSNorm
 +from sglang.srt.layers.linear import QKVParallelLinear
 +from sglang.srt.layers.logits_processor import should_apply_lm_head_quant_method
-+from sglang.srt.mem_cache.memory_pool import KVWriteLoc
-+from sglang.srt.mem_cache.swa_memory_pool import SWAKVPool
++from sglang.srt.mem_cache.memory_pool import KVWriteLoc, layer_window_locs
 +from sglang.srt.model_loader.weight_utils import default_weight_loader
 +from sglang.srt.models.dflash import DFlashDraftModel
 +from sglang.srt.models.dspark import (
@@ -670,6 +774,7 @@ new file mode 100644
 +            shard = lm_head.shard_indices
 +            self.markov_head.vocab_shard = VocabShard(
 +                start=int(shard.org_vocab_start_index),
++                width=int(shard.org_vocab_end_index) - int(shard.org_vocab_start_index),
 +                gather=make_vocab_gather(
 +                    group,
 +                    local_width=int(lm_head.num_embeddings_per_partition),
@@ -783,17 +888,10 @@ new file mode 100644
 +        targets = target_hidden.view(
 +            target_hidden.shape[0], self.num_context_features, self.config.hidden_size
 +        )
-+        # The local (sliding-window) layers live in the SWA sub-pool: every write carries the
-+        # full->SWA translation of its locations. The SWA pool has no prefix-valid write, so a
-+        # verify commit sends rows past each request's commit length to slot 0 (the padding slot).
-+        swa = isinstance(pool, SWAKVPool)
-+        locs, swa_locs = cache_loc, None
-+        if swa:
-+            if cache_loc_2d is not None and commit_lens is not None:
-+                cols = torch.arange(cache_loc_2d.shape[1], device=cache_loc_2d.device)
-+                valid = cols[None, :] < commit_lens.view(-1, 1)
-+                locs = torch.where(valid, cache_loc_2d, torch.zeros_like(cache_loc_2d)).reshape(-1)
-+            swa_locs = pool.translate_loc_from_full_to_swa(locs)
++        # v1.0.0: the injector resolves the window sub-pool write ids (``swa_loc``) and each layer
++        # stores through the pool's layer router, which routes a local layer to its window sub-pool
++        # (models/dspark.py does the same).
++        swa_loc = kwargs.get("swa_loc")
 +        for i, layer in enumerate(self.layers):
 +            attn = layer.self_attn
 +            context = self._mix_norm(targets, i, layer.dflare_norm)
@@ -803,14 +901,33 @@ new file mode 100644
 +            k = attn.apply_k_rope(positions, k)
 +            k = k.view(-1, attn.num_kv_heads, attn.head_dim)
 +            v = v.view(-1, attn.num_kv_heads, attn.head_dim)
-+            if cache_loc_2d is not None and commit_lens is not None and not swa:
-+                pool.set_kv_buffer_prefix_valid(
-+                    attn.attn, cache_loc_2d, commit_lens, k, v, attn.attn.k_scale, attn.attn.v_scale
++            layer_id = attn.attn.layer_id
++            if cache_loc_2d is not None and commit_lens is not None:
++                pool.layer_router.layer(layer_id).store_prefix(
++                    attn.attn,
++                    KVWriteLoc(
++                        cache_loc_2d,
++                        window_locs=layer_window_locs(
++                            pool,
++                            layer_id,
++                            None if swa_loc is None else swa_loc.view_as(cache_loc_2d),
++                        ),
++                        physical=True,
++                    ),
++                    commit_lens,
++                    k,
++                    v,
++                    attn.attn.k_scale,
++                    attn.attn.v_scale,
 +                )
 +            else:
-+                pool.set_kv_buffer(
++                pool.layer_router.layer(layer_id).store(
 +                    attn.attn,
-+                    KVWriteLoc(locs, swa_loc=swa_locs, physical=True),
++                    KVWriteLoc(
++                        cache_loc,
++                        window_locs=layer_window_locs(pool, layer_id, swa_loc),
++                        physical=True,
++                    ),
 +                    k,
 +                    v,
 +                    attn.attn.k_scale,
@@ -892,107 +1009,11 @@ new file mode 100644
 +
 +
 +EntryClass = Inkling2ForConditionalGenerationMTP
-diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
---- a/python/sglang/srt/models/inkling2.py
-+++ b/python/sglang/srt/models/inkling2.py
-@@ -44,6 +44,7 @@
-     get_tensor_model_parallel_world_size,
- )
- from sglang.srt.layers.linear import ColumnParallelLinear, RowParallelLinear
-+from sglang.srt.layers.aux_hidden_states import AuxHiddenStatePacker
- from sglang.srt.layers.logits_processor import LogitsProcessor
- from sglang.srt.layers.quantization.inkling2 import Inkling2QuantConfig
- from sglang.srt.layers.radix_attention import RadixAttention
-@@ -701,6 +702,9 @@
-         self.unembed = ParallelLMHead(config.vocab_size, H, prefix=add_prefix("unembed", prefix))
-         self.logits_processor = LogitsProcessor(config)
-         self._dumped = False
-+        # DSpark draft features: layer visits (loop passes counted) whose input partial block is captured,
-+        # ending with num_layer_visits, the final-norm output (set_dspark_layers_to_capture).
-+        self.layers_to_capture: list = []
- 
-     def get_input_embeddings(self):
-         if not hasattr(self, "_normed_embed"):
-@@ -731,8 +735,17 @@
-             hidden = input_embeds.to(torch.bfloat16)
-         self._dump("embed", hidden, forward_batch)
-         blocks: list = []
-+        captures = (
-+            AuxHiddenStatePacker.for_batch(forward_batch, len(self.layers_to_capture))
-+            if self.layers_to_capture
-+            else None
-+        )
-+        visit = [0]
- 
-         def run(layer, hidden, blocks, pass_idx=0, messages=None):
-+            if captures is not None and visit[0] in self.layers_to_capture:
-+                captures.append(hidden.to(self.unembed.weight.dtype))
-+            visit[0] += 1
-             new = layer(hidden, blocks, positions, forward_batch, pass_idx=pass_idx, messages=messages)
-             if layer.is_block_boundary:
-                 blocks = [*blocks, hidden]
-@@ -761,6 +774,9 @@
-         self._dump("final", hidden, forward_batch)
-         if _DUMP_TOKENS == 0 or hidden.shape[0] == _DUMP_TOKENS:
-             self._dumped = True
-+        if captures is not None:
-+            captures.append(hidden.to(self.unembed.weight.dtype))
-+            return hidden, captures.finalize()
-         return hidden
- 
- 
-@@ -813,7 +829,32 @@
-         return self.text_config.num_attention_layers
- 
-     def get_attention_sliding_window_size(self) -> Optional[int]:
--        return self.text_config.sliding_window_size - 1
-+        from sglang.srt.runtime_context import get_spec
-+
-+        window = self.text_config.sliding_window_size
-+        return window if get_spec().speculative_algorithm == "DSPARK" else window - 1
-+
-+    @property
-+    def capture_aux_hidden_states(self) -> bool:
-+        return bool(self.llm.layers_to_capture)
-+
-+    def set_dspark_layers_to_capture(self, layer_ids: list) -> None:
-+        num_visits = self.text_config.num_layer_visits
-+        if (
-+            not layer_ids
-+            or list(layer_ids) != sorted(set(layer_ids))
-+            or layer_ids[0] < 0
-+            or layer_ids[-1] != num_visits
-+        ):
-+            raise ValueError(
-+                "Inkling2 draft feature layer visits must be sorted, unique, and end "
-+                f"with {num_visits}, the post-final-norm hidden state, got {layer_ids}"
-+            )
-+        self.llm.layers_to_capture = list(layer_ids)
-+
-+    def get_draft_input_embeddings(self) -> nn.Module:
-+        # The draft's anchor embedding is the target's normalized token embedding.
-+        return self.llm.get_input_embeddings()
- 
-     def get_image_feature(self, items: list[MultimodalDataItem]) -> torch.Tensor:
-         if self.visual is None:
-@@ -833,7 +874,12 @@
-             data_embedding_funcs=funcs,
-             positions=positions,
-         )
--        return self.llm.logits_processor(input_ids, hidden, self.llm.unembed, forward_batch)
-+        auxiliary = None
-+        if self.capture_aux_hidden_states:
-+            hidden, auxiliary = hidden
-+        return self.llm.logits_processor(
-+            input_ids, hidden, self.llm.unembed, forward_batch, aux_hidden_states=auxiliary
-+        )
- 
-     # -- weights -------------------------------------------------------------
- 
 diff --git a/python/sglang/srt/speculative/dspark_components/dspark_config.py b/python/sglang/srt/speculative/dspark_components/dspark_config.py
+index 4f40d11..88aaac4 100644
 --- a/python/sglang/srt/speculative/dspark_components/dspark_config.py
 +++ b/python/sglang/srt/speculative/dspark_components/dspark_config.py
-@@ -19,7 +19,7 @@
+@@ -24,7 +24,7 @@ if TYPE_CHECKING:
  logger = logging.getLogger(__name__)
  
  DEFAULT_DSPARK_GAMMA = 7
@@ -1001,7 +1022,7 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_config.py b/
  
  # The dsv4 self-drafting checkpoint runs its draft attention on the dedicated
  # DeepSeek-V4 backend instead of the generic draft-backend fallback.
-@@ -163,6 +163,10 @@
+@@ -185,6 +185,10 @@ def checkpoint_bundles_dspark_draft(hf_config: Any) -> bool:
      """The checkpoint carries a bundled DSpark draft head, marked by the
      prefixed dspark_* keys on the target hf config. Single source of truth
      for the bundling convention (draft-path defaulting, draft-arch remap)."""
@@ -1012,7 +1033,7 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_config.py b/
      return any(
          _cfg_get(hf_config, key, None) is not None
          for key in (
-@@ -212,6 +216,20 @@
+@@ -234,6 +238,20 @@ def _get_dspark_config(config: Any) -> dict:
  
  
  def parse_dspark_draft_config(*, draft_hf_config: Any) -> DSparkDraftConfig:
@@ -1034,11 +1055,12 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_config.py b/
  
      dspark_cfg = _get_dspark_config(draft_hf_config)
 diff --git a/python/sglang/srt/speculative/dspark_components/dspark_draft.py b/python/sglang/srt/speculative/dspark_components/dspark_draft.py
+index f12d8ea..4ef289e 100644
 --- a/python/sglang/srt/speculative/dspark_components/dspark_draft.py
 +++ b/python/sglang/srt/speculative/dspark_components/dspark_draft.py
-@@ -205,7 +205,13 @@
-     step: int,
+@@ -218,7 +218,13 @@ def _draft_step(
      logits_out: Optional[torch.Tensor],
+     sharded_accept: bool,
  ) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
 -    if logits_out is None and len(prev_tokens) == 1:
 +    # The fused kernel has no vocab mask, and softcap rounding can tie its argmax.
@@ -1051,7 +1073,7 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_draft.py b/p
          # One greedy row, no logits kept: one kernel does the GEMV, add and argmax.
          w2_weight = markov_head.greedy_w2_weight()
          # The kernel reads one w2 row per base-logit column.
-@@ -240,6 +246,8 @@
+@@ -253,6 +259,8 @@ def _draft_step(
          logits_out=logits_out,
          # Rows sample at their temperatures only when the step logits are kept.
          has_sampled_rows=None if logits_out is not None else False,
@@ -1061,9 +1083,10 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_draft.py b/p
      )
      return tokens, state
 diff --git a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py b/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
+index 9be5bb2..474617b 100644
 --- a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
 +++ b/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
-@@ -487,7 +487,7 @@
+@@ -518,7 +518,7 @@ class DSparkWorkerV2(BaseSpecWorker):
                  f"{self._simulate_acc_len}."
              )
  
@@ -1072,21 +1095,20 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
              target_worker=self.target_worker,
              gamma=self.gamma,
              verify_num_draft_tokens=self.verify_num_draft_tokens,
-@@ -516,6 +516,13 @@
-         if self._is_pd_prefill and not self._draft_is_moe:
-             self.draft_model.prune_to_ctx_kv_injection()
- 
+@@ -583,6 +583,12 @@ class DSparkWorkerV2(BaseSpecWorker):
+             num_correct_drafts=accept.correct_len + accept.cap_trim_lens,
+             num_graded_drafts=num_graded_drafts,
+         )
 +    def _build_verify_executor(self, **kwargs):
 +        # Drafts that keep per-request state off the target hidden (Inkling 2) wrap the executor.
 +        return TargetVerifyExecutor(**kwargs)
 +
 +    def _on_prefill_target_hidden(self, batch, target_hidden):
 +        pass
-+
+ 
      def _resolve_target_embed_tokens(self, target_model):
          if hasattr(target_model, "get_input_embeddings"):
-             return target_model.get_input_embeddings()
-@@ -879,6 +886,7 @@
+@@ -876,6 +882,7 @@ class DSparkWorkerV2(BaseSpecWorker):
                  token_indices=logits_output.hidden_states_token_indices,
                  target_hidden_is_projected=target_hidden_is_projected,
              )
@@ -1096,6 +1118,7 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
          logits_output.hidden_states_token_indices = None
 diff --git a/python/sglang/srt/speculative/inkling2_mtp_worker.py b/python/sglang/srt/speculative/inkling2_mtp_worker.py
 new file mode 100644
+index 0000000..200d8ef
 --- /dev/null
 +++ b/python/sglang/srt/speculative/inkling2_mtp_worker.py
 @@ -0,0 +1,83 @@
@@ -1183,9 +1206,10 @@ new file mode 100644
 +        last_rows = target_hidden.index_select(0, last_row_ids - 1)
 +        self.draft_model.store_f_rnn(batch.req_pool_indices, last_rows)
 diff --git a/python/sglang/srt/speculative/spec_info.py b/python/sglang/srt/speculative/spec_info.py
+index c86dd63..7803f99 100644
 --- a/python/sglang/srt/speculative/spec_info.py
 +++ b/python/sglang/srt/speculative/spec_info.py
-@@ -334,6 +334,15 @@
+@@ -333,6 +333,15 @@ class SpeculativeAlgorithm(Enum):
              return UnoWorkerV2
  
          if self.is_dspark():

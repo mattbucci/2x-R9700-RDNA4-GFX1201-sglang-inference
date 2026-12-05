@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/multimodal/processors/qwen_vl.py b/python/sglang/srt/multimodal/processors/qwen_vl.py
-index b8774ebade..b35555940b 100644
+index 7225ac6..2b1ac4e 100644
 --- a/python/sglang/srt/multimodal/processors/qwen_vl.py
 +++ b/python/sglang/srt/multimodal/processors/qwen_vl.py
-@@ -276,6 +276,14 @@ class QwenVLImageProcessor(SGLangBaseProcessor):
+@@ -248,6 +248,14 @@ class QwenVLImageProcessor(MediaArtifactCacheMixin, SGLangBaseProcessor):
          if hf_config.model_type == "qwen3_omni_moe":
              hf_config = hf_config.thinker_config
  

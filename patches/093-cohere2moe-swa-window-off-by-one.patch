@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/models/cohere2_moe.py b/python/sglang/srt/models/cohere2_moe.py
-index 540c6c7..2a4f86d 100644
+index 419e00c..27233cb 100644
 --- a/python/sglang/srt/models/cohere2_moe.py
 +++ b/python/sglang/srt/models/cohere2_moe.py
-@@ -73,6 +73,12 @@ def select_norm_impl(config: PretrainedConfig) -> nn.Module:
+@@ -75,6 +75,12 @@ def select_norm_impl(config: PretrainedConfig) -> nn.Module:
      )
  
  
@@ -15,7 +15,7 @@ index 540c6c7..2a4f86d 100644
  def cohere2_sigmoid_topk(
      hidden_states: torch.Tensor,
      gating_output: torch.Tensor,
-@@ -196,7 +202,7 @@ class Cohere2MoeAttention(nn.Module):
+@@ -198,7 +204,7 @@ class Cohere2MoeAttention(nn.Module):
              and prefix_dense_sliding_window_pattern == 1
              and layer_id < first_k_dense_replace
          )
@@ -24,7 +24,7 @@ index 540c6c7..2a4f86d 100644
          self.sliding_window_size = (
              sliding_window if (self.is_sliding and sliding_window is not None) else -1
          )
-@@ -524,6 +530,9 @@ class Cohere2MoeForCausalLM(nn.Module):
+@@ -563,6 +569,9 @@ class Cohere2MoeForCausalLM(nn.Module):
              return self.model.embed_tokens
          return self.model.get_input_embeddings(input_ids)
  

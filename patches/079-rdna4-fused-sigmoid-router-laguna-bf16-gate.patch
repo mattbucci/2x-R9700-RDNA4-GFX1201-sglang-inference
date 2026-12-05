@@ -1,30 +1,8 @@
-diff --git a/python/sglang/srt/layers/moe/topk.py b/python/sglang/srt/layers/moe/topk.py
-index dc1c0165..cab5018c 100644
---- a/python/sglang/srt/layers/moe/topk.py
-+++ b/python/sglang/srt/layers/moe/topk.py
-@@ -1335,8 +1335,15 @@ def fused_topk(
-                 topk_weights *= (
-                     routed_scaling_factor if routed_scaling_factor is not None else 1.0
-                 )
--        elif _is_cuda:
--            # Unified Triton router (subsumes the AOT topk_sigmoid CUDA kernel).
-+        elif _is_cuda or (
-+            _is_hip and get_bool_env_var("SGLANG_OPT_USE_JIT_KERNEL_FUSED_TOPK", "true")
-+        ):
-+            # Unified Triton router. Unlike the AOT topk_sigmoid HIP op, this
-+            # kernel is backend-portable and runs correctly on gfx1201. It also
-+            # collapses sigmoid + bias + top-k + gather + renormalize into one
-+            # launch instead of the multi-op torch fallback below. Upstream
-+            # dropped the SGLANG_OPT_USE_JIT_KERNEL_FUSED_TOPK gate; it is kept
-+            # for HIP only so the torch fallback stays reachable for A/B runs.
-             from sglang.kernels.ops.moe.moe_fused_gate import (
-                 moe_fused_gate as _jit_moe_fused_gate,
-             )
 diff --git a/python/sglang/srt/models/cohere2_moe.py b/python/sglang/srt/models/cohere2_moe.py
-index 4af05971..cda967a4 100644
+index 8e334b9..669054a 100644
 --- a/python/sglang/srt/models/cohere2_moe.py
 +++ b/python/sglang/srt/models/cohere2_moe.py
-@@ -274,14 +274,6 @@ class Cohere2MoeSparseMoeBlock(nn.Module):
+@@ -276,14 +276,6 @@ class Cohere2MoeSparseMoeBlock(nn.Module):
              prefix=add_prefix("gate", prefix),
          )
  
@@ -39,7 +17,7 @@ index 4af05971..cda967a4 100644
          self.experts = FusedMoE(
              num_experts=config.num_experts,
              top_k=self.top_k,
-@@ -295,6 +287,28 @@ class Cohere2MoeSparseMoeBlock(nn.Module):
+@@ -297,6 +289,28 @@ class Cohere2MoeSparseMoeBlock(nn.Module):
              # The decoder reads this buffer on another stream, so in-place races it.
              inplace=False,
          )
@@ -69,10 +47,10 @@ index 4af05971..cda967a4 100644
              self.experts.runner_backend,
              routing_method_type=self.experts.routing_method_type,
 diff --git a/python/sglang/srt/models/laguna.py b/python/sglang/srt/models/laguna.py
-index 67c987d5..a84be7e5 100644
+index 6247070..28128ec 100644
 --- a/python/sglang/srt/models/laguna.py
 +++ b/python/sglang/srt/models/laguna.py
-@@ -118,7 +118,7 @@ class LagunaMoEGate(nn.Module):
+@@ -120,7 +120,7 @@ class LagunaMoEGate(nn.Module):
      ):
          super().__init__()
          self.weight = nn.Parameter(
@@ -81,7 +59,7 @@ index 67c987d5..a84be7e5 100644
          )
          # Released checkpoint stores this under `mlp.experts.e_score_correction_bias`
          # (load_weights remaps it) but every value is 0.0; zero-init keeps us
-@@ -129,7 +129,11 @@ class LagunaMoEGate(nn.Module):
+@@ -131,7 +131,11 @@ class LagunaMoEGate(nn.Module):
          )
  
      def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
@@ -95,83 +73,103 @@ index 67c987d5..a84be7e5 100644
  
  class LagunaMoE(nn.Module):
 diff --git a/test/registered/unit/layers/moe/test_rdna4_sigmoid_topk.py b/test/registered/unit/layers/moe/test_rdna4_sigmoid_topk.py
-index b7350846..27b2e0a5 100644
+deleted file mode 100644
+index b735084..0000000
 --- a/test/registered/unit/layers/moe/test_rdna4_sigmoid_topk.py
-+++ b/test/registered/unit/layers/moe/test_rdna4_sigmoid_topk.py
-@@ -1,5 +1,6 @@
- """CPU regression coverage for the HIP sigmoid top-k fallback."""
- 
-+import os
- import unittest
- from unittest.mock import patch
- 
-@@ -29,6 +30,12 @@ class TestRDNA4SigmoidTopK(CustomTestCase):
-             patch.object(topk_module, "_is_hip", True),
-             patch.object(topk_module, "_is_cuda", False),
-             patch.object(topk_module, "_use_aiter", False),
-+            # Upstream dropped the JIT gate; patch 079 keeps it HIP-only as a
-+            # plain env var read at call time, so disable it to reach the
-+            # torch fallback under test.
-+            patch.dict(
-+                os.environ, {"SGLANG_OPT_USE_JIT_KERNEL_FUSED_TOPK": "false"}
-+            ),
-             patch.object(
-                 topk_module,
-                 "topk_sigmoid",
-@@ -67,6 +74,12 @@ class TestRDNA4SigmoidTopK(CustomTestCase):
-             patch.object(topk_module, "_is_hip", True),
-             patch.object(topk_module, "_is_cuda", False),
-             patch.object(topk_module, "_use_aiter", False),
-+            # Upstream dropped the JIT gate; patch 079 keeps it HIP-only as a
-+            # plain env var read at call time, so disable it to reach the
-+            # torch fallback under test.
-+            patch.dict(
-+                os.environ, {"SGLANG_OPT_USE_JIT_KERNEL_FUSED_TOPK": "false"}
-+            ),
-         ):
-             weights, ids = topk_module.fused_topk(
-                 hidden_states=hidden_states,
-@@ -84,6 +97,37 @@ class TestRDNA4SigmoidTopK(CustomTestCase):
-         torch.testing.assert_close(ids, expected_ids.to(torch.int32), rtol=0, atol=0)
-         torch.testing.assert_close(weights, expected_weights, rtol=0, atol=0)
- 
-+    def test_hip_prefers_fused_triton_router_when_enabled(self):
-+        hidden_states = torch.zeros((1, 8), dtype=torch.bfloat16)
-+        gating_output = torch.randn((1, 16), dtype=torch.float32)
-+        expected_weights = torch.randn((1, 4), dtype=torch.float32)
-+        expected_ids = torch.tensor([[1, 3, 5, 7]], dtype=torch.int32)
-+
-+        with (
-+            patch.object(topk_module, "_is_hip", True),
-+            patch.object(topk_module, "_is_cuda", False),
-+            patch.object(topk_module, "_use_aiter", False),
-+            patch.dict(
-+                os.environ, {"SGLANG_OPT_USE_JIT_KERNEL_FUSED_TOPK": "true"}
-+            ),
-+            patch(
-+                "sglang.kernels.ops.moe.moe_fused_gate.moe_fused_gate",
-+                return_value=(expected_weights, expected_ids),
-+            ) as fused_gate,
-+        ):
-+            weights, ids = topk_module.fused_topk(
-+                hidden_states=hidden_states,
-+                gating_output=gating_output,
-+                topk=4,
-+                renormalize=True,
-+                correction_bias=None,
-+                scoring_func="sigmoid",
-+            )
-+
-+        fused_gate.assert_called_once()
-+        self.assertIs(weights, expected_weights)
-+        self.assertIs(ids, expected_ids)
-+
- 
- if __name__ == "__main__":
-     unittest.main()
++++ /dev/null
+@@ -1,89 +0,0 @@
+-"""CPU regression coverage for the HIP sigmoid top-k fallback."""
+-
+-import unittest
+-from unittest.mock import patch
+-
+-import torch
+-
+-from sglang.test.ci.ci_register import register_cpu_ci
+-
+-register_cpu_ci(est_time=5, suite="base-a-test-cpu")
+-
+-from sglang.srt.layers.moe import topk as topk_module
+-from sglang.test.test_utils import CustomTestCase
+-
+-
+-class TestRDNA4SigmoidTopK(CustomTestCase):
+-    def test_hip_branch_preserves_correction_bias_selection_semantics(self):
+-        hidden_states = torch.zeros((2, 4), dtype=torch.bfloat16)
+-        gating_output = torch.tensor(
+-            [[4.0, 3.0, 2.0, 1.0], [-2.0, 0.0, 1.0, 3.0]],
+-            dtype=torch.float32,
+-        )
+-        correction_bias = torch.tensor(
+-            [-10.0, 0.25, 10.0, -0.5], dtype=torch.float32
+-        )
+-
+-        # If dispatch regresses to the broken AOT HIP op, fail before it can run.
+-        with (
+-            patch.object(topk_module, "_is_hip", True),
+-            patch.object(topk_module, "_is_cuda", False),
+-            patch.object(topk_module, "_use_aiter", False),
+-            patch.object(
+-                topk_module,
+-                "topk_sigmoid",
+-                side_effect=AssertionError("AOT topk_sigmoid must not run on HIP"),
+-            ),
+-        ):
+-            weights, ids = topk_module.fused_topk(
+-                hidden_states=hidden_states,
+-                gating_output=gating_output,
+-                topk=2,
+-                renormalize=True,
+-                correction_bias=correction_bias,
+-                scoring_func="sigmoid",
+-            )
+-
+-        scores = gating_output.sigmoid()
+-        expected_ids = torch.topk(
+-            scores + correction_bias.unsqueeze(0),
+-            k=2,
+-            dim=-1,
+-            sorted=False,
+-        ).indices
+-        expected_weights = scores.gather(1, expected_ids)
+-        expected_weights /= expected_weights.sum(dim=-1, keepdim=True)
+-
+-        self.assertEqual(weights.dtype, torch.float32)
+-        self.assertEqual(ids.dtype, torch.int32)
+-        torch.testing.assert_close(ids, expected_ids.to(torch.int32), rtol=0, atol=0)
+-        torch.testing.assert_close(weights, expected_weights, rtol=0, atol=0)
+-
+-    def test_hip_branch_returns_standard_dtypes_without_bias(self):
+-        hidden_states = torch.zeros((3, 8), dtype=torch.bfloat16)
+-        gating_output = torch.randn((3, 16), dtype=torch.bfloat16)
+-
+-        with (
+-            patch.object(topk_module, "_is_hip", True),
+-            patch.object(topk_module, "_is_cuda", False),
+-            patch.object(topk_module, "_use_aiter", False),
+-        ):
+-            weights, ids = topk_module.fused_topk(
+-                hidden_states=hidden_states,
+-                gating_output=gating_output,
+-                topk=4,
+-                renormalize=False,
+-                correction_bias=None,
+-                scoring_func="sigmoid",
+-            )
+-
+-        self.assertEqual(weights.dtype, torch.float32)
+-        self.assertEqual(ids.dtype, torch.int32)
+-        expected_scores = gating_output.float().sigmoid()
+-        expected_weights, expected_ids = torch.topk(expected_scores, 4, dim=-1)
+-        torch.testing.assert_close(ids, expected_ids.to(torch.int32), rtol=0, atol=0)
+-        torch.testing.assert_close(weights, expected_weights, rtol=0, atol=0)
+-
+-
+-if __name__ == "__main__":
+-    unittest.main()
 diff --git a/test/registered/unit/models/test_laguna_router.py b/test/registered/unit/models/test_laguna_router.py
 new file mode 100644
-index 00000000..c442a910
+index 0000000..c442a91
 --- /dev/null
 +++ b/test/registered/unit/models/test_laguna_router.py
 @@ -0,0 +1,33 @@

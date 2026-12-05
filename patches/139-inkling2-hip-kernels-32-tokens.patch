@@ -97,7 +97,7 @@ index a2574c8..dd22a1a 100644
      gate_up = torch.empty((tokens * top_k, w13.shape[1]), dtype=torch.float32, device=x.device)
      down = torch.empty((tokens * top_k, w2.shape[1]), dtype=torch.float32, device=x.device)
 diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
-index c47a5e7..11f0b62 100644
+index e8f9dae..f1d51df 100644
 --- a/python/sglang/srt/models/inkling2.py
 +++ b/python/sglang/srt/models/inkling2.py
 @@ -109,15 +109,24 @@ def _rms_norm_stack_fn(x, weights, eps: float):

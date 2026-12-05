@@ -653,7 +653,7 @@ index 7f967dc..724efc5 100644
      down = torch.empty((tokens * top_k, w2.shape[1]), dtype=torch.float32, device=x.device)
      if tokens * top_k <= GEMV_MAX_SLOTS:
 diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
-index 00b53ec..3a83a8d 100644
+index 30bad0d2..5d2197c 100644
 --- a/python/sglang/srt/models/inkling2.py
 +++ b/python/sglang/srt/models/inkling2.py
 @@ -107,6 +107,16 @@ def _rms_norm_stack_fn(x, weights, eps: float):

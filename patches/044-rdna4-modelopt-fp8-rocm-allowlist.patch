@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/configs/model_config.py
-index 4f16bfbb37..34ef001a6e 100644
+index fc45db7..2dd8f92 100644
 --- a/python/sglang/srt/configs/model_config.py
 +++ b/python/sglang/srt/configs/model_config.py
-@@ -1302,6 +1302,19 @@ class ModelConfig:
+@@ -2219,6 +2219,19 @@ class ModelConfig:
              # serving native AWQ) all hit "moe_wna16 quantization is currently
              # not supported in ROCm" config-time rejection.
              "moe_wna16",
@@ -20,5 +20,5 @@ index 4f16bfbb37..34ef001a6e 100644
 +            "modelopt",
 +            "modelopt_fp8",
          ]
-         optimized_quantization_methods = [
-             "fp8",
+         if is_gfx95_supported():
+             rocm_supported_quantization.append("modelopt_fp8")

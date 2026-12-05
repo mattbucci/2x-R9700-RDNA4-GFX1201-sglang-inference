@@ -1,5 +1,6 @@
 diff --git a/python/sglang/kernels/ops/attention/inkling2_rel_bias.py b/python/sglang/kernels/ops/attention/inkling2_rel_bias.py
 new file mode 100644
+index 0000000..933741c
 --- /dev/null
 +++ b/python/sglang/kernels/ops/attention/inkling2_rel_bias.py
 @@ -0,0 +1,403 @@
@@ -407,9 +408,10 @@ new file mode 100644
 +                                SPLITS_P2=triton.next_power_of_2(num_splits))
 +    return o, lse
 diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
+index 9da7ad1..70824d6 100644
 --- a/python/sglang/srt/layers/attention/triton_backend.py
 +++ b/python/sglang/srt/layers/attention/triton_backend.py
-@@ -74,6 +74,12 @@
+@@ -80,6 +80,12 @@ _HIP_PREFILL_ATTN = os.environ.get("SGLANG_HIP_PREFILL_ATTN", "").strip().lower(
  # RDNA4 (Inkling 2 DSpark, opt-in): run the speculative target verify through the decode kernel as one decode row
  # per draft token (see TritonAttnBackend._build_verify_as_decode). Eager metadata only for now.
  _VERIFY_AS_DECODE = os.environ.get("SGLANG_RDNA4_VERIFY_AS_DECODE", "0") == "1"
@@ -422,7 +424,7 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
  _HIP_PREFILL_ATTN_LEGS = {"exact": 0, "qk8": 1}.get(_HIP_PREFILL_ATTN)
  _HIP_PREFILL_ATTN_MIN_ROWS = int(os.environ.get("SGLANG_HIP_PREFILL_ATTN_MIN_ROWS", "1") or 1)
  _HIP_PREFILL_ATTN_STATE = {"ext": None, "tried": False, "active": False, "declined": set()}
-@@ -1270,6 +1276,100 @@
+@@ -1378,6 +1384,101 @@ class TritonAttnBackend(AttentionBackend):
                  self._target_verify_num_tokens_per_req(forward_batch.spec_info),
              )
  
@@ -480,13 +482,14 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
 +        seq = forward_batch.seq_lens[:bs].to(torch.int32)
 +        windowed = layer.sliding_window_size is not None and layer.sliding_window_size > -1
 +        if windowed:
-+            if md.window_kv_indptr is None or md.window_kv_indices is None:
++            rail = self._window_rail_of(layer)
++            if rail is None or rail.kv_indptr is None or rail.kv_indices is None:
 +                return False
-+            w_indptr = md.window_kv_indptr[: bs + 1].to(torch.int32)
++            w_indptr = rail.kv_indptr[: bs + 1].to(torch.int32)
 +            kv_first = seq - (w_indptr[1:] - w_indptr[:-1])
 +            kv_start = w_indptr[:bs] - kv_first
-+            kv_indices = md.window_kv_indices
-+            new_loc = md.swa_out_cache_loc if md.swa_out_cache_loc is not None else forward_batch.out_cache_loc
++            kv_indices = rail.kv_indices
++            new_loc = rail.out_cache_loc if rail.out_cache_loc is not None else forward_batch.out_cache_loc
 +            window = int(layer.sliding_window_size) + 1
 +        else:
 +            kv_first = torch.zeros_like(seq)
@@ -523,7 +526,7 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
      def _build_verify_as_decode(self, plan, req_pool_indices, seq_lens, bs, n):
          """Target verify of n draft tokens per request as bs * n decode rows: row (b, i) reads the request's
          committed context plus draft tokens 0 .. i (their K/V are in the pool before the attention runs), so the
-@@ -2092,6 +2192,42 @@
+@@ -2251,6 +2352,42 @@ class TritonAttnBackend(AttentionBackend):
          # extend_attention_fwd below. Correctness is never at risk.
          # Route target-verify to the grouped-head kernel when eligible, else the
          # per-head split-KV kernel.
@@ -567,9 +570,10 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
          if vad is not None and forward_batch.forward_mode.is_target_verify():
              windowed = layer.sliding_window_size is not None and layer.sliding_window_size > -1
 diff --git a/python/sglang/srt/speculative/inkling2_mtp_worker.py b/python/sglang/srt/speculative/inkling2_mtp_worker.py
+index 200d8ef..e0d7acc 100644
 --- a/python/sglang/srt/speculative/inkling2_mtp_worker.py
 +++ b/python/sglang/srt/speculative/inkling2_mtp_worker.py
-@@ -72,6 +72,17 @@
+@@ -72,6 +72,17 @@ class Inkling2MTPWorker(DSparkWorkerV2):
                  raise ValueError("MTP sliding window must not exceed the target window")
          req_pool = self.model_runner.req_to_token_pool
          self.draft_model.ensure_propose_staging(req_pool.req_to_token.shape[0])

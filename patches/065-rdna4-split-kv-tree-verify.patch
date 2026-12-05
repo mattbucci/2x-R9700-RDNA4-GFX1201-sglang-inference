@@ -1,6 +1,6 @@
 diff --git a/python/sglang/kernels/ops/attention/tree_verify_attention.py b/python/sglang/kernels/ops/attention/tree_verify_attention.py
 new file mode 100644
-index 00000000..e92fec5a
+index 0000000..e92fec5
 --- /dev/null
 +++ b/python/sglang/kernels/ops/attention/tree_verify_attention.py
 @@ -0,0 +1,360 @@
@@ -365,21 +365,21 @@ index 00000000..e92fec5a
 +    o.copy_(merged.to(o.dtype))
 +    return o
 diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
-index 277b7a99..44317887 100644
+index e9eae4f..e31a36c 100644
 --- a/python/sglang/srt/layers/attention/triton_backend.py
 +++ b/python/sglang/srt/layers/attention/triton_backend.py
-@@ -1,6 +1,7 @@
+@@ -1,5 +1,7 @@
  from __future__ import annotations
  
- import contextlib
++import contextlib
 +import os
- from dataclasses import dataclass
- from typing import TYPE_CHECKING, List, Optional
- 
-@@ -41,6 +42,13 @@ from sglang.srt.model_executor.cuda_graph_config import (
-     cuda_graph_fully_disabled,
+ import sys
+ from dataclasses import dataclass, field
+ from types import MappingProxyType
+@@ -46,6 +48,13 @@ from sglang.srt.model_executor.cuda_graph_config import (
  )
- from sglang.srt.model_executor.forward_batch_info import ForwardBatch, ForwardMode
+ from sglang.srt.model_executor.forward_batch_info import ForwardBatch
+ from sglang.srt.model_executor.forward_mode import ForwardMode
 +
 +# RDNA4 (gfx1201) opt-in split-KV (flash-decoding) tree-verify for spec-decode (patch 065,
 +# restored on v0.5.14). v0.5.14's native verify_splitkv is hard-gated to gfx95/CDNA4
@@ -388,9 +388,9 @@ index 277b7a99..44317887 100644
 +# decode does. Off by default; SGLANG_TREE_VERIFY_SPLITKV=1 enables it (launch.sh --spec sets it).
 +_TREE_VERIFY_SPLITKV = os.environ.get("SGLANG_TREE_VERIFY_SPLITKV", "") in ("1", "true", "True")
  from sglang.srt.runtime_context import get_exec, get_parallel, get_schedule, get_spec
- from sglang.srt.speculative.eagle_utils import per_step_draft_out_cache_loc
+ from sglang.srt.speculative.eagle_utils import draft_step_writes
  from sglang.srt.speculative.spec_utils import (
-@@ -1893,6 +1901,44 @@ class TritonAttnBackend(AttentionBackend):
+@@ -2060,6 +2069,44 @@ class TritonAttnBackend(AttentionBackend):
          ):
              return o
  
@@ -416,8 +416,8 @@ index 277b7a99..44317887 100644
 +                k.contiguous(),
 +                v.contiguous(),
 +                o.view(-1, layer.tp_q_head_num, layer.v_head_dim),
-+                self.token_to_kv_pool.get_key_buffer(layer.layer_id),
-+                self.token_to_kv_pool.get_value_buffer(layer.layer_id),
++                self.kv_layers.read(layer.layer_id).key(),
++                self.kv_layers.read(layer.layer_id).value(),
 +                self.forward_metadata.qo_indptr,
 +                kv_indptr,
 +                kv_indices,

@@ -1,8 +1,8 @@
 diff --git a/python/sglang/kernels/ops/layernorm/minimax_m3_rmsnorm.py b/python/sglang/kernels/ops/layernorm/minimax_m3_rmsnorm.py
-index 790c3141a0..a67a616443 100644
+index 611f6ac..9ea65dd 100644
 --- a/python/sglang/kernels/ops/layernorm/minimax_m3_rmsnorm.py
 +++ b/python/sglang/kernels/ops/layernorm/minimax_m3_rmsnorm.py
-@@ -25,6 +25,7 @@ def _gemma_rmsnorm_kernel(
+@@ -33,6 +33,7 @@ def _gemma_rmsnorm_kernel(
      stride_col,
      eps,
      BLOCK_N: tl.constexpr,
@@ -10,7 +10,7 @@ index 790c3141a0..a67a616443 100644
  ):
      row = tl.program_id(0)
      cols = tl.arange(0, BLOCK_N)
-@@ -35,7 +36,9 @@ def _gemma_rmsnorm_kernel(
+@@ -43,7 +44,9 @@ def _gemma_rmsnorm_kernel(
      var = tl.sum(x * x, axis=0) / n_cols
      rstd = 1.0 / tl.sqrt(var + eps)
      w = tl.load(w_ptr + cols, mask=mask, other=0.0).to(tl.float32)
@@ -21,15 +21,15 @@ index 790c3141a0..a67a616443 100644
      tl.store(
          out_ptr + row * n_cols + cols,
          out.to(out_ptr.dtype.element_ty),
-@@ -57,6 +60,7 @@ def _gemma_fused_add_rmsnorm_kernel(
+@@ -65,6 +68,7 @@ def _gemma_fused_add_rmsnorm_kernel(
      stride_rcol,
      eps,
      BLOCK_N: tl.constexpr,
-+    ADD_ONE: tl.constexpr,
++    ADD_ONE: tl.constexpr = True,
+     ROUND_SUM: tl.constexpr = False,
  ):
      row = tl.program_id(0)
-     cols = tl.arange(0, BLOCK_N)
-@@ -77,7 +81,9 @@ def _gemma_fused_add_rmsnorm_kernel(
+@@ -89,7 +93,9 @@ def _gemma_fused_add_rmsnorm_kernel(
      var = tl.sum(s * s, axis=0) / n_cols
      rstd = 1.0 / tl.sqrt(var + eps)
      w = tl.load(w_ptr + cols, mask=mask, other=0.0).to(tl.float32)
@@ -40,7 +40,7 @@ index 790c3141a0..a67a616443 100644
      tl.store(
          out_ptr + row * n_cols + cols,
          out.to(out_ptr.dtype.element_ty),
-@@ -95,6 +101,21 @@ def _num_warps(block_n: int) -> int:
+@@ -253,6 +259,21 @@ def _num_warps(block_n: int) -> int:
  
  def gemma_rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Tensor:
      """Gemma RMSNorm = normalize(x) * (1 + weight), fp32 math, single pass."""
@@ -62,7 +62,7 @@ index 790c3141a0..a67a616443 100644
      orig_shape = x.shape
      n = orig_shape[-1]
      x2 = x.reshape(-1, n)
-@@ -110,6 +131,7 @@ def gemma_rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Te
+@@ -268,6 +289,7 @@ def gemma_rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Te
          x2.stride(1),
          eps,
          BLOCK_N=block_n,
@@ -70,11 +70,13 @@ index 790c3141a0..a67a616443 100644
          num_warps=_num_warps(block_n),
      )
      return out.reshape(orig_shape)
-@@ -122,6 +144,27 @@ def gemma_fused_add_rmsnorm(
-     eps: float,
+@@ -282,6 +304,30 @@ def gemma_fused_add_rmsnorm(
  ):
-     """Fused (x + residual) then Gemma RMSNorm; returns (normed, pre-norm sum)."""
-+    return _fused_add_rmsnorm_impl(x, residual, weight, eps, add_one=True)
+     """Fused (x + residual) then Gemma RMSNorm; returns (normed, pre-norm sum).
+     ``round_sum`` normalizes the sum rounded to the activation dtype, as the eager path does."""
++    return _fused_add_rmsnorm_impl(
++        x, residual, weight, eps, add_one=True, round_sum=round_sum
++    )
 +
 +
 +def fused_add_rmsnorm(
@@ -94,23 +96,24 @@ index 790c3141a0..a67a616443 100644
 +    eps: float,
 +    *,
 +    add_one: bool,
++    round_sum: bool = False,
 +):
      orig_shape = x.shape
      n = orig_shape[-1]
      x2 = x.reshape(-1, n)
-@@ -143,6 +186,7 @@ def gemma_fused_add_rmsnorm(
+@@ -303,6 +349,7 @@ def gemma_fused_add_rmsnorm(
          r2.stride(1),
          eps,
          BLOCK_N=block_n,
 +        ADD_ONE=add_one,
+         ROUND_SUM=round_sum,
          num_warps=_num_warps(block_n),
      )
-     return out.reshape(orig_shape), res_out.reshape(orig_shape)
 diff --git a/python/sglang/srt/layers/layernorm.py b/python/sglang/srt/layers/layernorm.py
-index 2b23267465..6fe54e0212 100644
+index cdeedcc..ab0f5e6 100644
 --- a/python/sglang/srt/layers/layernorm.py
 +++ b/python/sglang/srt/layers/layernorm.py
-@@ -57,6 +57,9 @@ _is_cpu = is_cpu()
+@@ -61,6 +61,9 @@ _is_cpu = is_cpu()
  _is_xpu = is_xpu()
  _flashinfer_layernorm_available = False
  _flashinfer_rmsnorm_quant_available = False
@@ -120,7 +123,7 @@ index 2b23267465..6fe54e0212 100644
  
  if _is_cuda or _is_xpu or _is_musa:
      if _is_flashinfer_available:
-@@ -131,7 +134,14 @@ elif _is_hip:
+@@ -135,7 +138,14 @@ elif _is_hip:
  
          _has_vllm_rms_norm = True
      except ImportError:
@@ -136,7 +139,7 @@ index 2b23267465..6fe54e0212 100644
          _has_vllm_rms_norm = False
  
  if _is_hip:
-@@ -761,9 +771,30 @@ class RMSNorm(BaseFusedOp):
+@@ -905,9 +915,30 @@ class RMSNorm(BaseFusedOp):
          post_residual_addition: Optional[torch.Tensor] = None,
          quant_linear: Optional[nn.Module] = None,
      ) -> Union[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
@@ -168,20 +171,20 @@ index 2b23267465..6fe54e0212 100644
 +            return _triton_rmsnorm(x, self.weight.data, self.variance_epsilon)
  
          if is_batch_invariant_mode_enabled():
-             if (
+             if residual is not None:
 diff --git a/python/sglang/srt/models/laguna.py b/python/sglang/srt/models/laguna.py
-index ed7a4f6e73..38279c9fe8 100644
+index 82880fb..fb5230e 100644
 --- a/python/sglang/srt/models/laguna.py
 +++ b/python/sglang/srt/models/laguna.py
-@@ -57,11 +57,15 @@ from sglang.srt.model_loader.weight_utils import (
+@@ -59,11 +59,15 @@ from sglang.srt.model_loader.weight_utils import (
      default_weight_loader,
      maybe_remap_kv_scale_name,
  )
 -from sglang.srt.models.utils import apply_qk_norm
 +from sglang.srt.models.utils import apply_qk_norm, fused_qk_rmsnorm
  from sglang.srt.runtime_context import get_exec, get_parallel
--from sglang.srt.utils import LazyValue, add_prefix, make_pp_layers
-+from sglang.srt.utils import LazyValue, add_prefix, get_bool_env_var, make_pp_layers
+-from sglang.srt.utils import LazyValue
++from sglang.srt.utils import LazyValue, get_bool_env_var
  
  logger = logging.getLogger(__name__)
 +_is_hip = torch.version.hip is not None
@@ -191,7 +194,7 @@ index ed7a4f6e73..38279c9fe8 100644
  
  
  class LagunaMLP(nn.Module):
-@@ -353,13 +357,25 @@ class LagunaAttention(nn.Module):
+@@ -356,13 +360,25 @@ class LagunaAttention(nn.Module):
          qkv, _ = self.qkv_proj(hidden_states)
          q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
  
@@ -225,10 +228,10 @@ index ed7a4f6e73..38279c9fe8 100644
  
          attn_output = self.attn(q, k, v, forward_batch)
 diff --git a/python/sglang/srt/models/utils.py b/python/sglang/srt/models/utils.py
-index 80ada0c566..e791aa486b 100644
+index d56055c..3e4069a 100644
 --- a/python/sglang/srt/models/utils.py
 +++ b/python/sglang/srt/models/utils.py
-@@ -563,36 +563,51 @@ def _fused_qk_gemma_rmsnorm_kernel(
+@@ -815,36 +815,51 @@ def _fused_qk_gemma_rmsnorm_kernel(
      K_out_ptr,
      QW_ptr,
      KW_ptr,
@@ -288,7 +291,7 @@ index 80ada0c566..e791aa486b 100644
          k_out_off = pid * HEAD_DIM + cols
          tl.store(K_out_ptr + k_out_off, k_normed, mask=mask)
  
-@@ -612,11 +627,67 @@ def fused_qk_gemma_rmsnorm(
+@@ -864,11 +879,67 @@ def fused_qk_gemma_rmsnorm(
      Passes input strides to the kernel so non-contiguous tensors (e.g. from
      qkv.split()) are read correctly without an extra .contiguous() copy.
      """
@@ -303,7 +306,9 @@ index 80ada0c566..e791aa486b 100644
 +        head_dim,
 +        add_one=True,
 +    )
-+
+ 
+-    q_rows = q_flat.shape[0]
+-    k_rows = k_flat.shape[0]
 +
 +def fused_qk_rmsnorm(
 +    q: torch.Tensor,
@@ -350,9 +355,7 @@ index 80ada0c566..e791aa486b 100644
 +            f"Q/K widths must be divisible by head_dim={head_dim}, got "
 +            f"{q.shape[1]} and {k.shape[1]}"
 +        )
- 
--    q_rows = q_flat.shape[0]
--    k_rows = k_flat.shape[0]
++
 +    q_heads = q.shape[1] // head_dim
 +    k_heads = k.shape[1] // head_dim
 +    q_rows = q.shape[0] * q_heads
@@ -360,7 +363,7 @@ index 80ada0c566..e791aa486b 100644
  
      q_out = torch.empty(q_rows, head_dim, dtype=q.dtype, device=q.device)
      k_out = torch.empty(k_rows, head_dim, dtype=k.dtype, device=k.device)
-@@ -627,19 +698,24 @@ def fused_qk_gemma_rmsnorm(
+@@ -879,19 +950,24 @@ def fused_qk_gemma_rmsnorm(
      BLOCK_HD = triton.next_power_of_2(head_dim)
  
      _fused_qk_gemma_rmsnorm_kernel[(q_rows,)](
@@ -391,7 +394,7 @@ index 80ada0c566..e791aa486b 100644
      return q_out, k_out
 diff --git a/test/registered/kernels/test_rdna4_standard_rmsnorm.py b/test/registered/kernels/test_rdna4_standard_rmsnorm.py
 new file mode 100644
-index 0000000000..fbb9ef20d8
+index 0000000..fbb9ef2
 --- /dev/null
 +++ b/test/registered/kernels/test_rdna4_standard_rmsnorm.py
 @@ -0,0 +1,98 @@

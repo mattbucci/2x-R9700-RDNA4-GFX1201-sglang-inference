@@ -1,0 +1,33 @@
+diff --git a/python/sglang/srt/layers/moe/paged_experts/store.py b/python/sglang/srt/layers/moe/paged_experts/store.py
+index 005d8e8..0d7948f 100644
+--- a/python/sglang/srt/layers/moe/paged_experts/store.py
++++ b/python/sglang/srt/layers/moe/paged_experts/store.py
+@@ -31,6 +31,19 @@ import torch
+ logger = logging.getLogger(__name__)
+ 
+ 
++
++def _memfd_create(name: str) -> int:
++    """``os.memfd_create`` with ``MFD_CLOEXEC``; Python builds against an old sysroot
++    (conda-forge) lack the binding, so call libc directly there (RDNA4 patch 156)."""
++    if hasattr(os, "memfd_create"):
++        return os.memfd_create(name, os.MFD_CLOEXEC)
++    libc = ctypes.CDLL(None, use_errno=True)
++    fd = libc.memfd_create(name.encode(), 1)  # MFD_CLOEXEC
++    if fd < 0:
++        err = ctypes.get_errno()
++        raise OSError(err, os.strerror(err))
++    return fd
++
+ def _pin_until_freed(shape, dtype: torch.dtype) -> torch.Tensor:
+     """Page-locked host memory of exactly the tensor's size (torch's pinned allocator rounds
+     every allocation up to a power of two): shared memory of that size, registered with CUDA
+@@ -42,7 +55,7 @@ def _pin_until_freed(shape, dtype: torch.dtype) -> torch.Tensor:
+     as their model, so that sync happens only at exit or in tests.
+     """
+     nbytes = math.prod(shape) * dtype.itemsize
+-    fd = os.memfd_create("sglang-paged-experts", os.MFD_CLOEXEC)
++    fd = _memfd_create("sglang-paged-experts")
+     try:
+         os.ftruncate(fd, nbytes)
+         storage = torch.UntypedStorage.from_file(

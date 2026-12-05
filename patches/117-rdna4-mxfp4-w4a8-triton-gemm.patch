@@ -1,6 +1,6 @@
 diff --git a/python/sglang/kernels/ops/gemm/mxfp4_w4a8_rdna4.py b/python/sglang/kernels/ops/gemm/mxfp4_w4a8_rdna4.py
 new file mode 100644
-index 00000000..77bedb3d
+index 0000000..77bedb3
 --- /dev/null
 +++ b/python/sglang/kernels/ops/gemm/mxfp4_w4a8_rdna4.py
 @@ -0,0 +1,360 @@
@@ -365,10 +365,10 @@ index 00000000..77bedb3d
 +    scale = torch.where(w_scale == 255, torch.zeros_like(scale), scale)
 +    return (vals.view(N, K // 32, 32) * scale.view(N, K // 32, 1)).view(N, K)
 diff --git a/python/sglang/srt/layers/linear.py b/python/sglang/srt/layers/linear.py
-index feb1be2d..493d9ad3 100644
+index 28784a6..3e66617 100644
 --- a/python/sglang/srt/layers/linear.py
 +++ b/python/sglang/srt/layers/linear.py
-@@ -891,7 +891,12 @@ class MergedColumnParallelLinear(ColumnParallelLinear):
+@@ -899,7 +899,12 @@ class MergedColumnParallelLinear(ColumnParallelLinear):
                      "the same for all partitions."
                  )
  
@@ -383,18 +383,18 @@ index feb1be2d..493d9ad3 100644
  
      def _load_fused_module_from_checkpoint(
 diff --git a/python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4.py b/python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4.py
-index 4ffa925c..5fb5c36b 100644
+index ca81865..176c56b 100644
 --- a/python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4.py
 +++ b/python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4.py
-@@ -378,6 +378,7 @@ if _aiter_mxfp4_available:
+@@ -381,6 +381,7 @@ if _aiter_mxfp4_available:
  
- __all__ = ["QuarkW4A4MXFP4"]
+ __all__ = ["QuarkW4A4MXFP4", "AiterMxfp4OnlineLinearMethod"]
  logger = logging.getLogger(__name__)
 +_rdna4_path_logged = False
  
  OCP_MX_BLOCK_SIZE = 32
  
-@@ -420,6 +421,26 @@ class QuarkW4A4MXFP4(QuarkLinearScheme):
+@@ -423,6 +424,26 @@ class QuarkW4A4MXFP4(QuarkLinearScheme):
              assert layer.weight.dtype == torch.uint8
              assert layer.weight_scale.dtype == torch.uint8
  
@@ -421,7 +421,7 @@ index 4ffa925c..5fb5c36b 100644
          if _dequant_linear_to_bf16:
              w_bf16 = _dequant_mxfp4_to_bf16(layer.weight.data, layer.weight_scale.data)
              layer.weight = torch.nn.Parameter(w_bf16, requires_grad=False)
-@@ -879,6 +900,13 @@ class QuarkW4A4MXFP4(QuarkLinearScheme):
+@@ -882,6 +903,13 @@ class QuarkW4A4MXFP4(QuarkLinearScheme):
              if isinstance(x, tuple):
                  x = x[0]
              return torch.nn.functional.linear(x, layer.weight, bias)
@@ -436,10 +436,10 @@ index 4ffa925c..5fb5c36b 100644
          if getattr(layer, "use_aiter_asm_fp4_gemm", False):
              output_shape = None
 diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
-index 8d22fb96..7a823221 100644
+index 42dde15..c36b804 100644
 --- a/python/sglang/srt/models/qwen3_5.py
 +++ b/python/sglang/srt/models/qwen3_5.py
-@@ -475,10 +475,18 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+@@ -458,10 +458,18 @@ class Qwen3_5GatedDeltaNet(nn.Module):
          # quant_config=None for in_proj_ba: output dim 48 is not divisible
          # by TP=2 * 16 (hipBLASLt scaled_mm alignment), so FP8 quantization
          # would fail. Keep projections in full precision.

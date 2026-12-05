@@ -1,4 +1,5 @@
 diff --git a/python/sglang/srt/function_call/cohere_command4_detector.py b/python/sglang/srt/function_call/cohere_command4_detector.py
+index 079ecab..e19bef8 100644
 --- a/python/sglang/srt/function_call/cohere_command4_detector.py
 +++ b/python/sglang/srt/function_call/cohere_command4_detector.py
 @@ -33,11 +33,12 @@ class CohereCommand4Detector(BaseFormatDetector):
@@ -17,7 +18,7 @@ diff --git a/python/sglang/srt/function_call/cohere_command4_detector.py b/pytho
          if isinstance(arr, dict):
              arr = [arr]
          if not isinstance(arr, list):
-@@ -46,6 +47,18 @@ class CohereCommand4Detector(BaseFormatDetector):
+@@ -47,6 +48,18 @@ class CohereCommand4Detector(BaseFormatDetector):
              if not isinstance(act, dict):
                  continue
              normalized = dict(act)
@@ -47,6 +48,7 @@ diff --git a/python/sglang/srt/function_call/cohere_command4_detector.py b/pytho
              calls=self.parse_base_json(normalized, tools),
 diff --git a/test/registered/unit/function_call/test_cohere_command4_detector.py b/test/registered/unit/function_call/test_cohere_command4_detector.py
 new file mode 100644
+index 0000000..22ea681
 --- /dev/null
 +++ b/test/registered/unit/function_call/test_cohere_command4_detector.py
 @@ -0,0 +1,179 @@

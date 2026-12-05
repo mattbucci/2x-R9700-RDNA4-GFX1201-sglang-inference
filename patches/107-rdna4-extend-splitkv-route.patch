@@ -1,9 +1,9 @@
 diff --git a/python/sglang/kernels/ops/attention/verify_splitkv.py b/python/sglang/kernels/ops/attention/verify_splitkv.py
-index 308742de..dcd27e55 100644
+index c0b7a77..a1f3c72 100644
 --- a/python/sglang/kernels/ops/attention/verify_splitkv.py
 +++ b/python/sglang/kernels/ops/attention/verify_splitkv.py
-@@ -31,6 +31,8 @@ the caller falls back to ``extend_attention_fwd``. Supported case: causal
- sliding-window / logit-cap / xai-temperature. Correctness is never violated.
+@@ -32,6 +32,8 @@ per-head attention sinks (gpt-oss); no sliding-window / logit-cap /
+ xai-temperature. Correctness is never violated.
  """
  
 +import os
@@ -36,7 +36,7 @@ index 308742de..dcd27e55 100644
  # Block-size config keyed on head_dim. The (BLOCK_N, num_warps) tile that best
  # hides latency depends on head_dim: at head_dim=256 (Qwen3 family) a narrower
  # BLOCK_N with more warps wins, since the 256-wide QK/PV tiles are register
-@@ -166,6 +186,7 @@ def _verify_prefix_stage1(
+@@ -153,6 +173,7 @@ def _verify_prefix_stage1(
      BLOCK_DV: tl.constexpr,
      BLOCK_N: tl.constexpr,
      MIN_BLOCK_KV: tl.constexpr,
@@ -44,7 +44,7 @@ index 308742de..dcd27e55 100644
  ):
      cur_batch = tl.program_id(0)
      cur_head = tl.program_id(1)
-@@ -208,7 +229,13 @@ def _verify_prefix_stage1(
+@@ -195,7 +216,13 @@ def _verify_prefix_stage1(
              mask=mask_l[:, None] & (offs_d[None, :] < HEAD_DIM),
              other=0.0,
          )
@@ -59,7 +59,7 @@ index 308742de..dcd27e55 100644
  
          base_offs_k = cur_kv_head * stride_buf_kh + offs_d[:, None]
          base_offs_v = cur_kv_head * stride_buf_vh + offs_dv[None, :]
-@@ -228,7 +255,10 @@ def _verify_prefix_stage1(
+@@ -215,7 +242,10 @@ def _verify_prefix_stage1(
                  mask=(offs_d[:, None] < HEAD_DIM) & n_mask[None, :],
                  other=0.0,
              )
@@ -71,7 +71,7 @@ index 308742de..dcd27e55 100644
              qk *= sm_scale * k_scale  # fp8 dequant of prefix K (k_scale==1 if bf16)
              # NO causal mask: full prefix is visible to all draft tokens.
              qk = tl.where(n_mask[None, :], qk, float("-inf"))
-@@ -452,7 +482,10 @@ class VerifySplitKV:
+@@ -453,7 +483,10 @@ class VerifySplitKV:
          n_splits=DEFAULT_N_SPLITS,
          block_n=DEFAULT_BLOCK_N,
          num_warps=DEFAULT_NUM_WARPS,
@@ -82,7 +82,7 @@ index 308742de..dcd27e55 100644
          self.h_q = h_q
          self.h_kv = h_kv
          self.group = h_q // h_kv
-@@ -536,6 +569,7 @@ class VerifySplitKV:
+@@ -537,6 +570,7 @@ class VerifySplitKV:
              BLOCK_DV=triton.next_power_of_2(self.v_head_dim),
              BLOCK_N=self.block_n,
              MIN_BLOCK_KV=_MIN_BLOCK_KV,
@@ -90,7 +90,7 @@ index 308742de..dcd27e55 100644
              num_warps=self.num_warps,
              num_stages=1,
              **_AMD_LAUNCH_KWARGS,
-@@ -642,9 +676,10 @@ _VK_CACHE = {}
+@@ -647,9 +681,10 @@ _VK_CACHE = {}
  
  
  def _get_vk(
@@ -103,7 +103,7 @@ index 308742de..dcd27e55 100644
      vk = _VK_CACHE.get(key)
      if vk is None:
          block_n, num_warps = block_config(head_dim)
-@@ -659,6 +694,7 @@ def _get_vk(
+@@ -664,6 +699,7 @@ def _get_vk(
              n_splits=n_splits,
              block_n=block_n,
              num_warps=num_warps,
@@ -111,7 +111,7 @@ index 308742de..dcd27e55 100644
          )
          _VK_CACHE[key] = vk
      else:
-@@ -779,9 +815,12 @@ def verify_splitkv_fwd(
+@@ -785,9 +821,12 @@ def verify_splitkv_fwd(
      window_kv_offsets=None,
      xai_temperature_len=-1,
      max_bs=None,
@@ -125,7 +125,7 @@ index 308742de..dcd27e55 100644
      unsupported and the caller must fall back to extend_attention_fwd.
  
      ``max_bs`` (optional) is the stable maximum batch size used to size the
-@@ -853,6 +892,7 @@ def verify_splitkv_fwd(
+@@ -859,6 +898,7 @@ def verify_splitkv_fwd(
          l_ext,
          q_extend.device,
          n_splits=n_splits,
@@ -134,7 +134,7 @@ index 308742de..dcd27e55 100644
      vk(
          q_extend,
 diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
-index 09b7dbb4..604fd68e 100644
+index c343a2e..5d0e5a3 100644
 --- a/python/sglang/srt/layers/attention/triton_backend.py
 +++ b/python/sglang/srt/layers/attention/triton_backend.py
 @@ -1,6 +1,7 @@
@@ -143,9 +143,9 @@ index 09b7dbb4..604fd68e 100644
  import contextlib
 +import logging
  import os
- from dataclasses import dataclass
- from typing import TYPE_CHECKING, List, Optional
-@@ -48,7 +49,13 @@ from sglang.srt.model_executor.forward_batch_info import ForwardBatch, ForwardMo
+ import sys
+ from dataclasses import dataclass, field
+@@ -54,7 +55,13 @@ from sglang.srt.model_executor.forward_mode import ForwardMode
  # (is_gfx95_supported()), so it never fires on RDNA4 — this is the gfx1201 path. The default
  # extend verify reads the deep prefix KV unsplit (~2.7s @244K); this splits it across SMs like
  # decode does. Off by default; SGLANG_TREE_VERIFY_SPLITKV=1 enables it (launch.sh --spec sets it).
@@ -157,12 +157,12 @@ index 09b7dbb4..604fd68e 100644
 +_EXTEND_SPLITKV_MAX = int(os.environ.get("SGLANG_EXTEND_SPLITKV_MAX_TOKENS", "0") or 0)
 +_EXTEND_SPLITKV_MIN_PREFIX = int(os.environ.get("SGLANG_EXTEND_SPLITKV_MIN_PREFIX", "4096") or 0)
  from sglang.srt.runtime_context import get_exec, get_parallel, get_schedule, get_spec
- from sglang.srt.speculative.eagle_utils import per_step_draft_out_cache_loc
+ from sglang.srt.speculative.eagle_utils import draft_step_writes
  from sglang.srt.speculative.spec_utils import (
-@@ -1710,6 +1717,16 @@ class TritonAttnBackend(AttentionBackend):
-                 layer, loc, k, v, k_scale, v_scale, **kwargs
-             )
- 
+@@ -1847,6 +1854,15 @@ class TritonAttnBackend(AttentionBackend):
+             layer.scaling,
+         )
+         return True
 +    def _extend_splitkv_qo_indptr(self, n_pad: int, device) -> torch.Tensor:
 +        """[0, n_pad] int32 on device, cached per padded row count (one small tensor per power of two)."""
 +        cache = getattr(self, "_extend_splitkv_qo_cache", None)
@@ -172,11 +172,10 @@ index 09b7dbb4..604fd68e 100644
 +        if t is None:
 +            t = cache[n_pad] = torch.tensor([0, n_pad], dtype=torch.int32, device=device)
 +        return t
-+
+ 
      def forward_extend(
          self,
-         q: torch.Tensor,
-@@ -1928,6 +1945,76 @@ class TritonAttnBackend(AttentionBackend):
+@@ -2094,6 +2110,76 @@ class TritonAttnBackend(AttentionBackend):
          ):
              return o
  
@@ -225,8 +224,8 @@ index 09b7dbb4..604fd68e 100644
 +                k3,
 +                v3,
 +                o3,
-+                self.token_to_kv_pool.get_key_buffer(layer.layer_id),
-+                self.token_to_kv_pool.get_value_buffer(layer.layer_id),
++                self.kv_layers.read(layer.layer_id).key(),
++                self.kv_layers.read(layer.layer_id).value(),
 +                qo_pad,
 +                kv_indptr,
 +                kv_indices,

@@ -1,5 +1,5 @@
 diff --git a/python/sglang/kernels/aot/python/sgl_kernel/__init__.py b/python/sglang/kernels/aot/python/sgl_kernel/__init__.py
-index f725f62c..c22ae857 100644
+index 11bb30c..416db84 100644
 --- a/python/sglang/kernels/aot/python/sgl_kernel/__init__.py
 +++ b/python/sglang/kernels/aot/python/sgl_kernel/__init__.py
 @@ -15,8 +15,12 @@ else:
@@ -17,7 +17,7 @@ index f725f62c..c22ae857 100644
  
      # Preload the CUDA library to avoid the issue of libcudart.so.12 not found
      if torch.version.cuda is not None:
-@@ -66,10 +70,17 @@ else:
+@@ -57,10 +61,17 @@ else:
          shuffle_rows,
      )
      from sgl_kernel.grammar import apply_token_bitmask_inplace_cuda

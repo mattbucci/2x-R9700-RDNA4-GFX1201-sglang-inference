@@ -18,7 +18,7 @@ for r in $($PY -c 'import json;print(" ".join(json.load(open("/tmp/snap.json")))
   echo "### $r ctx=$C $(date +%T)"
   setsid env HF_HUB_OFFLINE=1 ROCR_VISIBLE_DEVICES=0,1 PYTHONPATH=kernels/awq_hip $PY -m sglang.launch_server \
     --model-path "$M" --quantization "$Q" --tp 2 --context-length "$C" --kv-cache-dtype fp8_e4m3 \
-    --attention-backend triton --disable-cuda-graph --disable-custom-all-reduce --disable-overlap-schedule \
+    --attention-backend triton --disable-decode-cuda-graph --disable-prefill-cuda-graph --disable-custom-all-reduce --disable-overlap-schedule \
     --mem-fraction-static 0.85 --tool-call-parser $(parser "$r") --port $PORT >"$OUT/$r.log" 2>&1 & disown
   for i in $(seq 1 50); do curl -sf localhost:$PORT/health>/dev/null && break; pgrep -f sglang.launch_server>/dev/null||break; sleep 10; done
   H=$(curl -sf localhost:$PORT/health>/dev/null && echo up || echo DOWN)

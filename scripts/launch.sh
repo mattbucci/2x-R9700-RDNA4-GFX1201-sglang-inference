@@ -53,7 +53,7 @@ MEM=0.85
 MAX_RUNNING=32
 CHUNKED=4096
 DECODE_STEPS=4
-CUDA_GRAPH="--disable-cuda-graph"; [[ "${CUDA_GRAPH_ENABLE:-}" == "1" ]] && CUDA_GRAPH=""  # default off; CUDA_GRAPH_ENABLE=1 turns graphs on (overridden off again by DeltaNet/mamba presets below)
+CUDA_GRAPH="--disable-decode-cuda-graph --disable-prefill-cuda-graph"; [[ "${CUDA_GRAPH_ENABLE:-}" == "1" ]] && CUDA_GRAPH=""  # default off; CUDA_GRAPH_ENABLE=1 turns graphs on (overridden off again by DeltaNet/mamba presets below)
 MAMBA_CACHE=""
 CHAT_TEMPLATE=""
 REASONING=""
@@ -500,7 +500,7 @@ PYEOF
             # generation on RDNA4. =8 (matching qwen36-moe sister) is the
             # proven-safe value across the family.
             CTX=262144; MEM=0.80; MAX_RUNNING=8; CHUNKED=8192; DECODE_STEPS=8
-            CUDA_GRAPH="--disable-cuda-graph"
+            CUDA_GRAPH="--disable-decode-cuda-graph --disable-prefill-cuda-graph"
             MAMBA_CACHE="--max-mamba-cache-size 8"
             # R97-R (2026-11-01, user decision): hybrid radix cache on extra_buffer (64-token Mamba state grid, overlap on)
             # so agentic turns hit the cached state at the exact prompt end — see the qwen38 block. Gates on this preset
@@ -835,7 +835,7 @@ PYEOF
             # help (18.3 ON vs 18.1 OFF) — the spec step is GPU-COMPUTE-bound (sequential
             # DeltaNet verify), not dispatch-bound, so there's nothing for a graph to
             # recover. Stays OFF.
-            CUDA_GRAPH="--disable-cuda-graph"
+            CUDA_GRAPH="--disable-decode-cuda-graph --disable-prefill-cuda-graph"
             MAMBA_CACHE="--max-mamba-cache-size 8"
             # R97-R (2026-11-01): hybrid radix cache on extra_buffer (64-token Mamba state grid, overlap on) — see the
             # qwen38 block. Same gates on this preset: 1-token agentic turn 4.80 / 3.45 / 11.4 s -> 0.28 / 0.75 / 1.34 s
@@ -1533,7 +1533,7 @@ fi
 # different trajectories/resolves (coder-30b SWE-bench smoke: graph-on 5/15 vs a v0.5.13
 # reference of 9/15 — eager A/B on v0.5.14 pending to confirm). Prior bake-offs ran
 # --disable-cuda-graph, so keep evals eager; cuda-graph-on stays the throughput default.
-[[ "${DISABLE_CUDA_GRAPH:-}" == "1" ]] && CUDA_GRAPH="--disable-cuda-graph"
+[[ "${DISABLE_CUDA_GRAPH:-}" == "1" ]] && CUDA_GRAPH="--disable-decode-cuda-graph --disable-prefill-cuda-graph"
 # FORCE_CUDA_GRAPH=1 turns graphs ON even for a preset that hard-disables them — the graph-on
 # arm of a decode A/B (README next step 2, qwen38 2026-09-19). Never set it for a bake-off lane.
 [[ "${FORCE_CUDA_GRAPH:-}" == "1" ]] && CUDA_GRAPH=""

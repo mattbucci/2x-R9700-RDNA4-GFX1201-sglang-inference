@@ -1,8 +1,26 @@
+diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglang/srt/entrypoints/openai/serving_chat.py
+index 6c83363..21371fa 100644
+--- a/python/sglang/srt/entrypoints/openai/serving_chat.py
++++ b/python/sglang/srt/entrypoints/openai/serving_chat.py
+@@ -1804,6 +1804,13 @@ class OpenAIServingChat(OpenAIServingBase):
+         kimi_k3_tool_grammar = (
+             self.chat_encoding_spec == "kimi_k3" and self.tool_call_parser == "kimi_k3"
+         )
++        if effective_tools and request.tool_choice == "none" and self.tool_call_parser:
++            none_tag = FunctionCallParser.ToolCallParserEnum[
++                self.tool_call_parser
++            ].tool_choice_none_structural_tag()
++            if none_tag is not None and request.tools:
++                tools = [item.model_dump() for item in request.tools]
++                tool_call_constraint = ("structural_tag", none_tag)
+         if effective_tools and request.tool_choice != "none":
+             request.skip_special_tokens = False
+             if not isinstance(request.tool_choice, str):
 diff --git a/python/sglang/srt/function_call/base_format_detector.py b/python/sglang/srt/function_call/base_format_detector.py
-index 86d11be..5e37094 100644
+index 4fe9ff6..cfe671c 100644
 --- a/python/sglang/srt/function_call/base_format_detector.py
 +++ b/python/sglang/srt/function_call/base_format_detector.py
-@@ -367,6 +367,13 @@ class BaseFormatDetector(ABC):
+@@ -410,6 +410,13 @@ class BaseFormatDetector(ABC):
          constraints and parse the model's native output format instead."""
          return False
  
@@ -82,29 +100,11 @@ index b453ca0..e44ee2d 100644
      def has_tool_call(self, text: str) -> bool:
          return self.bot_token in text or CONTENT_INVOKE_TOOL_TEXT in text
  
-diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglang/srt/entrypoints/openai/serving_chat.py
-index 44acb57..ccdcc42 100644
---- a/python/sglang/srt/entrypoints/openai/serving_chat.py
-+++ b/python/sglang/srt/entrypoints/openai/serving_chat.py
-@@ -1858,6 +1858,13 @@ class OpenAIServingChat(OpenAIServingBase):
-         tools = None
-         tool_call_stop = None
-         required_parsed_natively = glm_constraint
-+        if effective_tools and request.tool_choice == "none" and self.tool_call_parser:
-+            none_tag = FunctionCallParser.ToolCallParserEnum[
-+                self.tool_call_parser
-+            ].tool_choice_none_structural_tag()
-+            if none_tag is not None and request.tools:
-+                tools = [item.model_dump() for item in request.tools]
-+                tool_call_constraint = ("structural_tag", none_tag)
-         if effective_tools and request.tool_choice != "none":
-             request.skip_special_tokens = False
-             if not isinstance(request.tool_choice, str):
 diff --git a/test/registered/unit/entrypoints/openai/test_serving_chat.py b/test/registered/unit/entrypoints/openai/test_serving_chat.py
-index 08a567a..6e79d8f 100644
+index ee5e5a9..67a7959 100644
 --- a/test/registered/unit/entrypoints/openai/test_serving_chat.py
 +++ b/test/registered/unit/entrypoints/openai/test_serving_chat.py
-@@ -461,6 +461,33 @@ class ServingChatTestCase(CustomTestCase):
+@@ -477,6 +477,33 @@ class ServingChatTestCase(CustomTestCase):
          )
          self.assertFalse(self.chat._tool_call_parsing_active(declared_none))
  

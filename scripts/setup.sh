@@ -39,7 +39,7 @@ TORCHAUDIO_VERSION="${TORCHAUDIO_VERSION:-2.11.0+rocm7.2}"
 TORCH_INDEX="${TORCH_INDEX:-https://download.pytorch.org/whl/rocm7.2}"
 PYTHON_VERSION="${PYTHON_VERSION:-3.12.13}"
 LIBPROTOBUF_VERSION="${LIBPROTOBUF_VERSION:-7.35.1}"
-TRANSFORMERS_VERSION="${TRANSFORMERS_VERSION:-5.19.0}"  # upstream v0.5.23 pin (pyproject_other runtime_base)
+TRANSFORMERS_VERSION="${TRANSFORMERS_VERSION:-5.19.0}"  # upstream v1.0.0 pin (unchanged since v0.5.23)
 GGUF_VERSION="${GGUF_VERSION:-0.19.0}"
 IMAGEIO_VERSION="${IMAGEIO_VERSION:-2.37.3}"
 IMAGEIO_FFMPEG_VERSION="${IMAGEIO_FFMPEG_VERSION:-0.6.0}"
@@ -53,7 +53,7 @@ OPENAI_VERSION="${OPENAI_VERSION:-2.8.0}"
 TML_RENDERERS_VERSION="${TML_RENDERERS_VERSION:-0.1.0}"
 
 SGLANG_REPO="https://github.com/sgl-project/sglang.git"
-SGLANG_TAG="${SGLANG_TAG:-v0.5.23}"  # live baseline promoted 2026-11-15; overridable for version rebases
+SGLANG_TAG="${SGLANG_TAG:-v1.0.0}"  # v1.0.0 candidate series; overridable for version rebases
 SGLANG_COMMIT="${SGLANG_COMMIT:-}"
 STRICT_PATCHES="${STRICT_PATCHES:-0}"
 TRITON_PYPI_FALLBACK="${TRITON_PYPI_FALLBACK:-1}"
@@ -165,23 +165,14 @@ else
 fi
 
 if [ "$STRICT_PATCHES" = "1" ]; then
-    grep -qF "def server_args_to_public_dict(" \
+    # v1.0.0 ships the credential redaction and the local-file / remote-URL media
+    # policy upstream (patch 096 keeps only the loopback bootstrap); check theirs.
+    grep -qF "SERVER_ARGS_SECRET_FIELD_NAMES" \
         "$SGLANG_DIR/python/sglang/srt/server_args.py" \
-        || { echo "FATAL: security redaction patch marker is missing"; exit 1; }
-    grep -qF "def _require_media_source_enabled(" \
-        "$SGLANG_DIR/python/sglang/srt/utils/common.py" \
-        || { echo "FATAL: media-source policy patch marker is missing"; exit 1; }
-    grep -qF 'common._require_media_source_enabled(' \
-        "$SGLANG_DIR/python/sglang/srt/multimodal/processors/mimo_audio.py" \
-        || { echo "FATAL: MiMo audio media guard is missing"; exit 1; }
-    for guarded_processor in mimo_v2.py moss_vl.py; do
-        grep -qF '_require_media_source_enabled("SGLANG_ALLOW_REMOTE_MEDIA"' \
-            "$SGLANG_DIR/python/sglang/srt/multimodal/processors/$guarded_processor" \
-            || { echo "FATAL: $guarded_processor media guards are missing"; exit 1; }
-    done
-    grep -qF "_enforce_delegated_media_source_policy(video)" \
-        "$SGLANG_DIR/python/sglang/srt/multimodal/processors/transformers_auto.py" \
-        || { echo "FATAL: delegated Transformers media guard is missing"; exit 1; }
+        || { echo "FATAL: upstream server-args redaction is missing"; exit 1; }
+    grep -qF "def check_local_media_file(" \
+        "$SGLANG_DIR/python/sglang/srt/multimodal/media_io.py" \
+        || { echo "FATAL: upstream local-media policy is missing"; exit 1; }
     grep -qF '"127.0.0.1"' \
         "$SGLANG_DIR/python/sglang/srt/distributed/bootstrap.py" \
         || { echo "FATAL: loopback distributed-bootstrap guard is missing"; exit 1; }

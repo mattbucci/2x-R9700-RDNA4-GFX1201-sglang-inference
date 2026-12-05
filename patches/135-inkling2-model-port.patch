@@ -1,14 +1,12 @@
 diff --git a/python/sglang/kernels/ops/gemm/inkling2_linear.py b/python/sglang/kernels/ops/gemm/inkling2_linear.py
-new file mode 100644
-index 0000000..fee7b1b
---- /dev/null
+index 9469a5e..66380e6 100644
+--- a/python/sglang/kernels/ops/gemm/inkling2_linear.py
 +++ b/python/sglang/kernels/ops/gemm/inkling2_linear.py
-@@ -0,0 +1,328 @@
-+import torch
-+import torch.nn.functional as F
-+import triton
-+import triton.language as tl
-+
+@@ -3,7 +3,17 @@ import torch.nn.functional as F
+ import triton
+ import triton.language as tl
+ 
+-from sglang.kernels.jit.utils import is_arch_support_pdl
 +# RDNA4: the SM90/SM100 k-group and SM120 GEMV paths are NVIDIA-only; on HIP every
 +# call takes the torch fallback at the end of linear().
 +_IS_HIP = torch.version.hip is not None
@@ -20,939 +18,41 @@ index 0000000..fee7b1b
 +    def is_arch_support_pdl():
 +        return False
 +
-+from sglang.srt.batch_invariant_ops import is_batch_invariant_mode_enabled
-+
-+
-+@triton.jit
-+def _linear_k_groups(
-+    X,
-+    W,
-+    B,
-+    Y,
-+    M,
-+    N: tl.constexpr,
-+    K: tl.constexpr,
-+    SX: tl.constexpr,
-+    SW: tl.constexpr,
-+    HAS_BIAS: tl.constexpr,
-+    BM: tl.constexpr,
-+    BN: tl.constexpr,
-+    BK: tl.constexpr,
-+):
-+    rows = tl.program_id(0) * BM + tl.arange(0, BM)
-+    cols = tl.program_id(1) * BN + tl.arange(0, BN)
-+    ks = tl.arange(0, BK)
-+    total = tl.full((BM, BN), 0, tl.float32)
-+    for group in range(tl.cdiv(K, 1024)):
-+        partial = tl.full((BM, BN), 0, tl.float32)
-+        for tile in range(1024 // BK):
-+            k = group * 1024 + tile * BK + ks
-+            x = tl.load(
-+                X + rows[:, None] * SX + k[None, :],
-+                (rows[:, None] < M) & (k[None, :] < K),
-+                other=0,
-+            )
-+            w = tl.load(
-+                W + cols[None, :] * SW + k[:, None],
-+                (cols[None, :] < N) & (k[:, None] < K),
-+                other=0,
-+            )
-+            partial = tl.dot(x, w, partial)
-+        if group == 0:
-+            total = partial
-+        else:
-+            total = total + partial
-+    if HAS_BIAS:
-+        total = total + tl.load(B + cols, cols < N, other=0)[None, :]
-+    tl.store(
-+        Y + rows[:, None] * N + cols[None, :],
-+        total,
-+        (rows[:, None] < M) & (cols[None, :] < N),
-+    )
-+
-+
-+@triton.jit
-+def _linear_k_group_partials(
-+    X,
-+    W,
-+    P,
-+    M,
-+    N: tl.constexpr,
-+    K: tl.constexpr,
-+    SX: tl.constexpr,
-+    SW: tl.constexpr,
-+    BLOCK_N: tl.constexpr,
-+    BLOCK_K: tl.constexpr,
-+    BLOCK_M: tl.constexpr = 16,
-+    X2=None,
-+    W2=None,
-+    USE_PDL: tl.constexpr = False,
-+):
-+    """With X2 and W2, groups past the first cdiv(K, 1024) compute X2 @ W2.T
-+    into the next (groups, M, N) block of P."""
-+    if USE_PDL:
-+        tl.extra.cuda.gdc_wait()
-+        tl.extra.cuda.gdc_launch_dependents()
-+    rows = tl.program_id(0) * BLOCK_M + tl.arange(0, BLOCK_M)
-+    cols = tl.program_id(1) * BLOCK_N + tl.arange(0, BLOCK_N)
-+    group = tl.program_id(2)
-+    if X2 is not None:
-+        GROUPS: tl.constexpr = (K + 1023) // 1024
-+        if group >= GROUPS:
-+            X = X2
-+            W = W2
-+            P += GROUPS * M * N
-+            group -= GROUPS
-+    ks = tl.arange(0, BLOCK_K)
-+    partial = tl.full((BLOCK_M, BLOCK_N), 0, tl.float32)
-+    for tile in range(1024 // BLOCK_K):
-+        k = group * 1024 + tile * BLOCK_K + ks
-+        x = tl.load(
-+            X + rows[:, None] * SX + k[None, :],
-+            (rows[:, None] < M) & (k[None, :] < K),
-+            other=0,
-+        )
-+        w = tl.load(
-+            W + cols[None, :] * SW + k[:, None],
-+            (cols[None, :] < N) & (k[:, None] < K),
-+            other=0,
-+        )
-+        partial = tl.dot(x, w, partial)
-+    tl.store(
-+        P + (group * M + rows[:, None]) * N + cols[None, :],
-+        partial,
-+        (rows[:, None] < M) & (cols[None, :] < N),
-+    )
-+
-+
-+@triton.jit
-+def _linear_k_group_sum(
-+    P,
-+    B,
-+    Y,
-+    M,
-+    N: tl.constexpr,
-+    GROUPS: tl.constexpr,
-+    HAS_BIAS: tl.constexpr,
-+    USE_PDL: tl.constexpr = False,
-+):
-+    if USE_PDL:
-+        tl.extra.cuda.gdc_wait()
-+        tl.extra.cuda.gdc_launch_dependents()
-+    offsets = tl.program_id(0) * 256 + tl.arange(0, 256)
-+    mask = offsets < M * N
-+    total = tl.load(P + offsets, mask, other=0)
-+    for group in tl.static_range(1, GROUPS):
-+        total = total + tl.load(P + group * M * N + offsets, mask, other=0)
-+    if HAS_BIAS:
-+        total = total + tl.load(B + offsets % N, mask, other=0)
-+    tl.store(Y + offsets, total, mask)
-+
-+
-+def _k_group_blocks(m, n):
-+    return (
-+        (16, 16)
-+        if n < 32 or m <= 16
-+        else (16, 32)
-+        if m <= 32
-+        else (32, 32)
-+        if m <= 64
-+        else (64, 32)
-+        if m <= 128
-+        else (64, 64)
-+        if m <= 256 or n < 256
-+        else (64, 128)
-+    )
-+
-+
-+def _launch_k_group_partials(
-+    x, weight, partials, grid_groups, x2=None, weight2=None, block_k=256, num_stages=3
-+):
-+    m, n, k = x.shape[0], weight.shape[0], weight.shape[1]
-+    block_m, block_n = _k_group_blocks(m, n)
-+    wide = block_n == 128
-+    _linear_k_group_partials[
-+        (triton.cdiv(m, block_m), triton.cdiv(n, block_n), grid_groups)
-+    ](
-+        x,
-+        weight,
-+        partials,
-+        m,
-+        n,
-+        k,
-+        x.stride(0),
-+        weight.stride(0),
-+        block_n,
-+        block_k,
-+        block_m,
-+        x2,
-+        weight2,
-+        num_warps=8 if wide else 4,
-+        num_stages=min(num_stages, 2) if wide else num_stages,
-+        enable_fp_fusion=False,
-+        **({"USE_PDL": True, "launch_pdl": True} if is_arch_support_pdl() else {}),
-+    )
-+    return partials
-+
-+
-+def linear_k_group_partials(flat, weight, block_k=256, num_stages=3):
-+    """Per-1024-wide-K-group partial products of _linear_k_groups, shape (groups, m, n)."""
-+    groups = triton.cdiv(weight.shape[1], 1024)
-+    partials = torch.empty(
-+        (groups, flat.shape[0], weight.shape[0]),
-+        device=flat.device,
-+        dtype=torch.float32,
-+    )
-+    return _launch_k_group_partials(
-+        flat, weight, partials, groups, block_k=block_k, num_stages=num_stages
-+    )
-+
-+
-+def linear_k_group_partials_pair(x, weight, x2, weight2):
-+    """linear_k_group_partials of (x, weight) and (x2, weight2) in one launch,
-+    shape (2, groups, m, n); bitwise equal to the two separate calls."""
-+    assert x2.shape == x.shape and x2.stride() == x.stride()
-+    assert weight2.shape == weight.shape and weight2.stride() == weight.stride()
-+    groups = triton.cdiv(weight.shape[1], 1024)
-+    partials = torch.empty(
-+        (2, groups, x.shape[0], weight.shape[0]), device=x.device, dtype=torch.float32
-+    )
-+    return _launch_k_group_partials(x, weight, partials, 2 * groups, x2, weight2)
-+
-+
-+def _linear_k_groups_split(flat, weight, bias, out):
-+    m, n = flat.shape[0], weight.shape[0]
-+    partials = linear_k_group_partials(flat, weight)
-+    groups = partials.shape[0]
-+    _linear_k_group_sum[(triton.cdiv(m * n, 256),)](
-+        partials,
-+        bias,
-+        out,
-+        m,
-+        n,
-+        groups,
-+        bias is not None,
-+        enable_fp_fusion=False,
-+        **({"USE_PDL": True, "launch_pdl": True} if is_arch_support_pdl() else {}),
-+    )
-+
-+
-+def uses_k_groups(x: torch.Tensor, weight: torch.Tensor) -> bool:
-+    return (
-+        x.is_cuda
+ 
+ 
+ @triton.jit
+@@ -223,6 +233,7 @@ def _linear_k_groups_split(flat, weight, bias, out):
+ def uses_k_groups(x: torch.Tensor, weight: torch.Tensor) -> bool:
+     return (
+         x.is_cuda
 +        and not _IS_HIP
-+        and torch.cuda.get_device_capability(x.device)[0] in (9, 10)
-+        and x.dtype == weight.dtype == torch.bfloat16
-+        and x.stride(-1) == weight.stride(-1) == 1
-+        and weight.shape[1] >= 2560
-+        and weight.shape[0] not in (1, 2, 4)
-+    )
-+
-+
-+def _sm12() -> bool:
-+    from sglang.kernels.arch import current_arch
-+
-+    return current_arch().is_sm(12)
-+
-+
-+def _uses_sm120_gemv(x, weight, bias, out_dtype) -> bool:
-+    # cuBLAS on SM120 leaves its GEMV for a 16x16 WMMA tile kernel at 2+ rows
-+    # (2304->32 BF16: 15 us on RTX PRO 6000); b12x's SIMT GEMV stays under 5.5 us
-+    # up to 16 rows.
-+    return (
-+        bias is None
-+        and x.is_cuda
-+        and x.dtype == weight.dtype == torch.bfloat16
-+        and out_dtype in (torch.bfloat16, torch.float32)
-+        and weight.shape[0] <= 1024 <= weight.shape[1] == x.shape[-1]
-+        and 0 < x.numel() // x.shape[-1] <= 16
-+        and not _IS_HIP
-+        and _sm12()
-+        and not is_batch_invariant_mode_enabled()
-+    )
-+
-+
-+def linear(
-+    x: torch.Tensor,
-+    weight: torch.Tensor,
-+    bias: torch.Tensor | None = None,
-+    *,
-+    out_dtype: torch.dtype | None = None,
-+) -> torch.Tensor:
-+    out_dtype = out_dtype or x.dtype
-+    if _uses_sm120_gemv(x, weight, bias, out_dtype):
-+        flat = x.reshape(-1, x.shape[-1])
-+        out = torch.empty(
-+            (flat.shape[0], weight.shape[0]), device=x.device, dtype=out_dtype
-+        )
-+        from sglang.kernels.ops.gemm.sm12x_bf16_gemv import b12x_bf16_gemv
-+
-+        b12x_bf16_gemv(x=flat, weight=weight, out=out)
-+        return out.view(*x.shape[:-1], weight.shape[0])
-+    if uses_k_groups(x, weight):
-+        flat = x.reshape(-1, x.shape[-1])
-+        out = torch.empty(
-+            (flat.shape[0], weight.shape[0]), device=x.device, dtype=out_dtype
-+        )
-+        tiles = triton.cdiv(flat.shape[0], 16) * triton.cdiv(weight.shape[0], 32)
-+        if flat.shape[0] and tiles < 256:
-+            _linear_k_groups_split(flat, weight, bias, out)
-+        elif flat.shape[0]:
-+            block_n, block_k = (16, 128) if weight.shape[0] <= 16 else (128, 64)
-+            _linear_k_groups[
-+                (triton.cdiv(flat.shape[0], 64), triton.cdiv(weight.shape[0], block_n))
-+            ](
-+                flat,
-+                weight,
-+                bias,
-+                out,
-+                flat.shape[0],
-+                weight.shape[0],
-+                weight.shape[1],
-+                flat.stride(0),
-+                weight.stride(0),
-+                bias is not None,
-+                64,
-+                block_n,
-+                block_k,
-+                num_warps=4,
-+                num_stages=4,
-+                enable_fp_fusion=False,
-+            )
-+        return out.view(*x.shape[:-1], weight.shape[0])
+         and torch.cuda.get_device_capability(x.device)[0] in (9, 10)
+         and x.dtype == weight.dtype == torch.bfloat16
+         and x.stride(-1) == weight.stride(-1) == 1
+@@ -270,6 +281,9 @@ def linear(
+                 enable_fp_fusion=False,
+             )
+         return out.view(*x.shape[:-1], weight.shape[0])
 +    if out_dtype == torch.float32 and _IS_HIP and x.dtype != torch.float32:
 +        # BF16 inputs are exact in FP32; FP32 accumulation as the out_dtype mm.
 +        return F.linear(x.float(), weight.float(), None if bias is None else bias.float())
-+    if out_dtype == torch.float32 and x.is_cuda and x.dtype != torch.float32:
-+        flat = x.reshape(-1, x.shape[-1])
-+        out = (
-+            torch.mm(flat, weight.T, out_dtype=torch.float32)
-+            if bias is None
-+            else torch.addmm(bias, flat, weight.T, out_dtype=torch.float32)
-+        )
-+        return out.view(*x.shape[:-1], weight.shape[0])
-+    return F.linear(x, weight, bias).to(out_dtype)
+     if out_dtype == torch.float32 and x.is_cuda and x.dtype != torch.float32:
+         flat = x.reshape(-1, x.shape[-1])
+         out = (
 diff --git a/python/sglang/kernels/ops/mamba/inkling2_sconv.py b/python/sglang/kernels/ops/mamba/inkling2_sconv.py
-new file mode 100644
-index 0000000..ba58813
---- /dev/null
+index fd8700a..ba58813 100644
+--- a/python/sglang/kernels/ops/mamba/inkling2_sconv.py
 +++ b/python/sglang/kernels/ops/mamba/inkling2_sconv.py
-@@ -0,0 +1,615 @@
-+import torch
-+import triton
-+import triton.language as tl
-+
-+from sglang.kernels.jit.utils import cache_once, is_arch_support_pdl, load_jit
-+
-+_CUDA_TYPES = {torch.float32: "float", torch.bfloat16: "__nv_bfloat16"}
-+# safe_idx, cache_mask, cu, si, track mask, track indices, src2dst
-+_INT_DTYPES = (
-+    torch.int64,
-+    torch.bool,
-+    torch.int64,
-+    torch.int32,
-+    torch.bool,
-+    torch.int64,
-+    torch.int32,
-+)
-+# Extend batches of at least this many rows use the 2-D tiled kernel.
-+PREFILL_MIN_ROWS = 2048
-+
-+
-+@triton.jit
-+def _sconv_kernel(
-+    X,
-+    Weight,
-+    Dynamic,
-+    Cache,
-+    Indices,
-+    Mask,
-+    Cu,
-+    Seq,
-+    Y,
-+    TrackMask,
-+    TrackIndices,
-+    Src2Dst,
-+    Partial,
-+    Attention,
-+    Out,
-+    SX: tl.constexpr,
-+    SW0: tl.constexpr,
-+    SW1: tl.constexpr,
-+    SC0: tl.constexpr,
-+    SC1: tl.constexpr,
-+    SC2: tl.constexpr,
-+    D: tl.constexpr,
-+    W: tl.constexpr,
-+    HEAD_DIM: tl.constexpr,
-+    DYNAMIC: tl.constexpr,
-+    DECODE: tl.constexpr,
-+    TRACK: tl.constexpr,
-+    RESIDUAL: tl.constexpr,
-+    SCALE: tl.constexpr,
-+    BLOCK: tl.constexpr,
-+    TOP_K: tl.constexpr = 0,
-+    EPILOGUE: tl.constexpr = 0,
-+    Window=None,
-+    SWB: tl.constexpr = 0,
-+    SWT: tl.constexpr = 0,
-+    SWW: tl.constexpr = 0,
-+    WINDOW: tl.constexpr = False,
-+    ROUND_BF16: tl.constexpr = False,
-+    USE_PDL: tl.constexpr = False,
-+):
-+    if USE_PDL:
-+        tl.extra.cuda.gdc_wait()
-+        tl.extra.cuda.gdc_launch_dependents()
-+    row = tl.program_id(0)
-+    col = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
-+    valid = col < D
-+    seq = row if DECODE else tl.load(Seq + row)
-+    bos = row if DECODE else tl.load(Cu + seq)
-+    slot = tl.load(Indices + seq).to(tl.int64)
-+    # Every CUDA-graph padding row maps to the reserved slot 0; sharing its state
-+    # across padding rows corrupts real rows, so padding rows neither read nor write it.
-+    has_cache = (tl.load(Mask + seq) != 0) & (slot > 0)
-+    if TOP_K:
-+        gathered = tl.zeros([BLOCK], dtype=tl.float32)
-+        for k in tl.static_range(TOP_K):
-+            dst = tl.load(Src2Dst + row * TOP_K + k).to(tl.int64)
-+            gathered += tl.load(X + dst * SX + col, valid) * 1.0
-+        current = gathered.to(X.dtype.element_ty).to(tl.float32)
-+        if ROUND_BF16:
-+            current = current.to(tl.bfloat16).to(tl.float32)
-+    else:
-+        current = tl.load(X + row * SX + col, valid, other=0).to(tl.float32)
-+    acc = tl.full((BLOCK,), 0, tl.float32)
-+    for tap in tl.static_range(W):
-+        lag = tap if DYNAMIC else W - 1 - tap
-+        src = row - lag
-+        from_x = src >= bos
-+        if TOP_K and (DECODE or lag == 0):
-+            value = current
-+        elif TOP_K:
-+            gathered = tl.zeros([BLOCK], dtype=tl.float32)
-+            for k in tl.static_range(TOP_K):
-+                dst = tl.load(Src2Dst + src * TOP_K + k, from_x, other=0).to(tl.int64)
-+                gathered += tl.load(X + dst * SX + col, valid & from_x, other=0) * 1.0
-+            value = gathered.to(X.dtype.element_ty).to(tl.float32)
-+            if ROUND_BF16:
-+                value = value.to(tl.bfloat16).to(tl.float32)
-+        else:
-+            value = tl.load(X + src * SX + col, valid & from_x, other=0).to(tl.float32)
-+        prefix = tl.load(
-+            Cache + slot * SC0 + (src - bos + W - 1) * SC1 + col * SC2,
-+            valid & ~from_x & has_cache,
-+            other=0,
-+        ).to(tl.float32)
-+        value = tl.where(from_x, value, prefix)
-+        if WINDOW and lag < W - 1:
-+            # save_intermediate_conv_windows: raw inputs, cache read for every
-+            # pooled row (padding rows included).
-+            in_pool = tl.load(Mask + seq) != 0
-+            raw_prefix = tl.load(
-+                Cache + slot * SC0 + (src - bos + W - 1) * SC1 + col * SC2,
-+                valid & ~from_x & in_pool,
-+                other=0,
-+            ).to(tl.float32)
-+            tl.store(
-+                Window + seq * SWB + (row - bos) * SWT + (W - 2 - lag) * SWW + col,
-+                tl.where(from_x, value, raw_prefix),
-+                valid & in_pool,
-+            )
-+        if DYNAMIC:
-+            dyn = tl.load(
-+                Dynamic + row * (D // HEAD_DIM) * W + (col // HEAD_DIM) * W + lag,
-+                valid,
-+                other=0,
-+            ).to(tl.float32)
-+            weight = tl.load(Weight + lag * SW0 + col * SW1, valid, other=0).to(
-+                tl.float32
-+            )
-+            weight = weight + dyn
-+        else:
-+            weight = (
-+                tl.load(Weight + col * SW0 + tap * SW1, valid, other=0)
-+                .to(X.dtype.element_ty)
-+                .to(tl.float32)
-+            )
-+        if DYNAMIC and tap == 0:
-+            acc = value * weight
-+        else:
-+            acc = tl.fma(value, weight, acc)
-+    if RESIDUAL:
-+        acc = acc + current
-+    acc = acc * SCALE
-+    if EPILOGUE == 0:
-+        tl.store(Y + row * D + col, acc, valid)
-+    else:
-+        y = acc.to(X.dtype.element_ty).to(tl.float32)
-+        attention = tl.load(Attention + row * D + col, valid, other=0).to(tl.float32)
-+        if EPILOGUE == 1:
-+            total = tl.zeros([BLOCK], dtype=tl.float32)
-+            total += tl.load(Partial + row * D + col, valid, other=0).to(tl.float32)
-+            total += attention
-+            total += y
-+        else:
-+            total = attention + y
-+        tl.store(Out + row * D + col, total, valid)
-+    if DECODE:
-+        for tap in tl.static_range(W - 1):
-+            if tap == W - 2:
-+                value = current
-+            else:
-+                value = tl.load(
-+                    Cache + slot * SC0 + (tap + 1) * SC1 + col * SC2,
-+                    valid & has_cache,
-+                    other=0,
-+                )
-+            tl.store(
-+                Cache + slot * SC0 + tap * SC1 + col * SC2, value, valid & has_cache
-+            )
-+            if TRACK:
-+                track = tl.load(TrackMask + seq)
-+                dest = tl.load(TrackIndices + seq).to(tl.int64)
-+                tl.store(
-+                    Cache + dest * SC0 + tap * SC1 + col * SC2,
-+                    value,
-+                    valid & has_cache & track,
-+                )
-+
-+
-+@triton.jit
-+def _sconv_prefill_kernel(
-+    X,
-+    Weight,
-+    Dynamic,
-+    Cache,
-+    Indices,
-+    Mask,
-+    Cu,
-+    Seq,
-+    Y,
-+    n_rows,
-+    SX: tl.constexpr,
-+    SW0: tl.constexpr,
-+    SW1: tl.constexpr,
-+    SC0: tl.constexpr,
-+    SC1: tl.constexpr,
-+    SC2: tl.constexpr,
-+    D: tl.constexpr,
-+    W: tl.constexpr,
-+    HEAD_DIM: tl.constexpr,
-+    DYNAMIC: tl.constexpr,
-+    RESIDUAL: tl.constexpr,
-+    SCALE: tl.constexpr,
-+    BM: tl.constexpr,
-+    BN: tl.constexpr,
-+    USE_PDL: tl.constexpr = False,
-+):
-+    """_sconv_kernel for extend batches over (BM rows, BN columns) tiles."""
-+    if USE_PDL:
-+        tl.extra.cuda.gdc_wait()
-+        tl.extra.cuda.gdc_launch_dependents()
-+    rows = tl.program_id(0) * BM + tl.arange(0, BM)
-+    col = tl.program_id(1) * BN + tl.arange(0, BN)
-+    valid = (rows < n_rows)[:, None] & (col < D)[None, :]
-+    rows = tl.minimum(rows, n_rows - 1)
-+    seq = tl.load(Seq + rows)
-+    bos = tl.load(Cu + seq)
-+    slot = tl.load(Indices + seq).to(tl.int64)
-+    has_cache = (tl.load(Mask + seq) != 0) & (slot > 0)
-+    current = tl.load(X + rows[:, None] * SX + col[None, :], valid, other=0).to(
-+        tl.float32
-+    )
-+    acc = tl.full((BM, BN), 0, tl.float32)
-+    for tap in tl.static_range(W):
-+        lag = tap if DYNAMIC else W - 1 - tap
-+        src = rows - lag
-+        from_x = (src >= bos)[:, None]
-+        value = tl.load(
-+            X + src[:, None] * SX + col[None, :], valid & from_x, other=0
-+        ).to(tl.float32)
-+        prefix = tl.load(
-+            Cache
-+            + slot[:, None] * SC0
-+            + (src - bos + W - 1)[:, None] * SC1
-+            + col[None, :] * SC2,
-+            valid & ~from_x & has_cache[:, None],
-+            other=0,
-+        ).to(tl.float32)
-+        value = tl.where(from_x, value, prefix)
-+        if DYNAMIC:
-+            dyn = tl.load(
-+                Dynamic
-+                + rows[:, None] * (D // HEAD_DIM) * W
-+                + (col // HEAD_DIM)[None, :] * W
-+                + lag,
-+                valid,
-+                other=0,
-+            ).to(tl.float32)
-+            weight = tl.load(Weight + lag * SW0 + col * SW1, col < D, other=0).to(
-+                tl.float32
-+            )
-+            weight = weight[None, :] + dyn
-+        else:
-+            weight = (
-+                tl.load(Weight + col * SW0 + tap * SW1, col < D, other=0)
-+                .to(X.dtype.element_ty)
-+                .to(tl.float32)
-+            )[None, :]
-+        if DYNAMIC and tap == 0:
-+            acc = value * weight
-+        else:
-+            acc = tl.fma(value, weight, acc)
-+    if RESIDUAL:
-+        acc = acc + current
-+    acc = acc * SCALE
-+    tl.store(Y + rows[:, None] * D + col[None, :], acc, valid)
-+
-+
-+@cache_once
-+def _sconv_module(
-+    config, x_dtype, weight_dtype, cache_dtype, attention_dtype, out_dtype
-+):
-+    dtypes = (x_dtype, weight_dtype, cache_dtype, attention_dtype, out_dtype)
-+    args = ", ".join(
-+        [*(str(v).lower() for v in config), *(_CUDA_TYPES[t] for t in dtypes)]
-+    )
-+    return load_jit(
-+        "inkling2_sconv",
-+        *(str(v) for v in config),
-+        *(str(t).split(".")[-1] for t in dtypes),
-+        cuda_files=["inkling2/sconv.cuh"],
-+        cuda_wrappers=[("run", f"inkling2_sconv::run<{args}>")],
-+    )
-+
-+
-+def _cuda_sconv(
-+    x,
-+    weight,
-+    dynamic_weights,
-+    cache,
-+    metadata,
-+    output,
-+    *,
-+    width,
-+    head_dim,
-+    decode,
-+    residual,
-+    scale,
-+    track_mask=None,
-+    track_indices=None,
-+    src2dst=None,
-+    top_k=0,
-+    partial=None,
-+    attention=None,
-+    out=None,
-+    window=None,
-+    round_bf16=False,
-+):
-+    """_sconv_kernel in CUDA; False when an operand layout or dtype is unsupported.
-+    FP32 x only in the routed epilogue, and with top-k rows only under round_bf16
-+    (the CUDA gather rounds the sum to bf16)."""
+@@ -311,6 +311,9 @@ def _cuda_sconv(
+     """_sconv_kernel in CUDA; False when an operand layout or dtype is unsupported.
+     FP32 x only in the routed epilogue, and with top-k rows only under round_bf16
+     (the CUDA gather rounds the sum to bf16)."""
 +    if torch.version.hip is not None:
 +        # RDNA4: no CUDA JIT; the Triton _sconv_kernel serves every shape.
 +        return False
-+    rows, d = (attention if attention is not None else x).shape
-+    ints = (
-+        metadata["safe_idx"],
-+        metadata["cache_mask"],
-+        metadata["cu"],
-+        metadata["si"],
-+        track_mask,
-+        track_indices,
-+        src2dst,
-+    )
-+    tensors = (x, cache, dynamic_weights, attention, partial, out, output, window)
-+    if not (
-+        (
-+            x.dtype == torch.bfloat16
-+            or (
-+                x.dtype == torch.float32
-+                and output is None
-+                and (top_k == 0 or round_bf16)
-+            )
-+        )
-+        and (dynamic_weights is None or dynamic_weights.dtype == torch.bfloat16)
-+        and weight.dtype in _CUDA_TYPES
-+        and cache.dtype in _CUDA_TYPES
-+        and (window is None or window.dtype == cache.dtype)
-+        and (output is None or output.dtype == torch.bfloat16)
-+        and (attention is None or attention.dtype in _CUDA_TYPES)
-+        and (out is None or out.dtype in _CUDA_TYPES)
-+        and (partial is None or partial.dtype == out.dtype)
-+        and all(t is None or t.data_ptr() % 16 == 0 for t in tensors)
-+        and all(
-+            t is None or t.is_contiguous()
-+            for t in (dynamic_weights, attention, partial, out, output)
-+        )
-+        and d % 8 == 0
-+        and x.stride(0) % 8 == 0
-+        and cache.stride(2) == 1
-+        and cache.stride(0) % 8 == cache.stride(1) % 8 == 0
-+        and (window is None or window.stride(0) % 8 == window.stride(1) % 8 == 0)
-+        and (
-+            dynamic_weights is None
-+            or (
-+                weight.stride(1) == 1
-+                and weight.stride(0) % 8 == 0
-+                and weight.data_ptr() % 16 == 0
-+            )
-+        )
-+        and all(
-+            t is None or t.dtype == dtype
-+            for t, dtype in zip(ints, _INT_DTYPES, strict=True)
-+        )
-+    ):
-+        return False
-+    config = (
-+        width,
-+        top_k,
-+        dynamic_weights is not None,
-+        decode,
-+        window is not None,
-+        residual,
-+        0 if out is None else 2 if partial is None else 1,
-+    )
-+    dtypes = (
-+        x.dtype,
-+        weight.dtype,
-+        cache.dtype,
-+        attention.dtype if attention is not None else torch.float32,
-+        out.dtype if out is not None else torch.float32,
-+    )
-+    ptr = lambda t: 0 if t is None else t.data_ptr()  # noqa: E731
-+    _sconv_module(config, *dtypes).run(
-+        x,
-+        rows,
-+        x.stride(0),
-+        weight.data_ptr(),
-+        *weight.stride(),
-+        ptr(dynamic_weights),
-+        cache.data_ptr(),
-+        *cache.stride()[:2],
-+        *(t.data_ptr() for t in ints[:4]),
-+        ptr(output),
-+        ptr(track_mask),
-+        ptr(track_indices),
-+        ptr(src2dst),
-+        ptr(partial),
-+        ptr(attention),
-+        ptr(out),
-+        ptr(window),
-+        *(window.stride()[:3] if window is not None else (0, 0, 0)),
-+        d,
-+        head_dim,
-+        scale,
-+    )
-+    return True
-+
-+
-+def short_convolution(
-+    x: torch.Tensor,
-+    weight: torch.Tensor,
-+    cache: torch.Tensor,
-+    metadata: dict,
-+    *,
-+    dynamic_weights: torch.Tensor | None = None,
-+    decode: bool = False,
-+    use_residual: bool = True,
-+    track_mask: torch.Tensor | None = None,
-+    track_indices: torch.Tensor | None = None,
-+    window: torch.Tensor | None = None,
-+) -> torch.Tensor:
-+    """With window (MTP verify, [batch, tokens, W - 1, D]), also saves each row's
-+    conv window like save_intermediate_conv_windows."""
-+    dynamic = dynamic_weights is not None
-+    assert window is None or (not decode and window.stride(-1) == 1)
-+    width = weight.shape[0] if dynamic else weight.shape[1]
-+    head_dim = x.shape[1] // dynamic_weights.shape[1] if dynamic else x.shape[1]
-+    scale = (width * (2 if dynamic else 1) + int(use_residual)) ** -0.5
-+    output = torch.empty_like(x, memory_format=torch.contiguous_format)
-+    if x.shape[0]:
-+        assert x.is_cuda and x.stride(-1) == 1
-+        assert cache.ndim == 3 and cache.shape[1:] == (width - 1, x.shape[1])
-+        assert (track_mask is None) == (track_indices is None)
-+        if not decode and window is None and x.shape[0] >= PREFILL_MIN_ROWS:
-+            _sconv_prefill_kernel[
-+                (triton.cdiv(x.shape[0], 16), triton.cdiv(x.shape[1], 128))
-+            ](
-+                x,
-+                weight,
-+                dynamic_weights,
-+                cache,
-+                metadata["safe_idx"],
-+                metadata["cache_mask"],
-+                metadata["cu"],
-+                metadata["si"],
-+                output,
-+                x.shape[0],
-+                x.stride(0),
-+                *weight.stride(),
-+                *cache.stride(),
-+                x.shape[1],
-+                width,
-+                head_dim,
-+                dynamic,
-+                use_residual,
-+                scale,
-+                16,
-+                128,
-+                enable_fp_fusion=False,
-+                **(
-+                    {"USE_PDL": True, "launch_pdl": True}
-+                    if is_arch_support_pdl()
-+                    else {}
-+                ),
-+            )
-+            return output
-+        if _cuda_sconv(
-+            x,
-+            weight,
-+            dynamic_weights,
-+            cache,
-+            metadata,
-+            output,
-+            width=width,
-+            head_dim=head_dim,
-+            decode=decode,
-+            residual=use_residual,
-+            scale=scale,
-+            track_mask=track_mask,
-+            track_indices=track_indices,
-+            window=window,
-+        ):
-+            return output
-+        _sconv_kernel[(x.shape[0], triton.cdiv(x.shape[1], 256))](
-+            x,
-+            weight,
-+            dynamic_weights,
-+            cache,
-+            metadata["safe_idx"],
-+            metadata["cache_mask"],
-+            metadata["cu"],
-+            metadata["si"],
-+            output,
-+            track_mask,
-+            track_indices,
-+            None,
-+            None,
-+            None,
-+            None,
-+            x.stride(0),
-+            *weight.stride(),
-+            *cache.stride(),
-+            x.shape[1],
-+            width,
-+            head_dim,
-+            dynamic,
-+            decode,
-+            track_mask is not None,
-+            use_residual,
-+            scale,
-+            256,
-+            Window=window,
-+            SWB=window.stride(0) if window is not None else 0,
-+            SWT=window.stride(1) if window is not None else 0,
-+            SWW=window.stride(2) if window is not None else 0,
-+            WINDOW=window is not None,
-+            enable_fp_fusion=False,
-+            **({"USE_PDL": True, "launch_pdl": True} if is_arch_support_pdl() else {}),
-+        )
-+    return output
-+
-+
-+def routed_sconv_epilogue(
-+    down,
-+    src2dst,
-+    top_k,
-+    weight,
-+    cache,
-+    metadata,
-+    attention,
-+    partial=None,
-+    *,
-+    track_mask=None,
-+    track_indices=None,
-+    window=None,
-+    round_bf16=False,
-+):
-+    """Fusion of the routed-expert combine (unit weights, rounded like
-+    post_reorder), the short convolution and its cache update, and the residual
-+    update: returns partial + attention + conv, or attention + conv without partial.
-+    Decode, or MTP verify with window (each row's conv window saved instead of
-+    updating the cache)."""
-+    rows, width = attention.shape
-+    out = torch.empty_like(attention if partial is None else partial)
-+    scale = (weight.shape[1] + 1) ** -0.5
-+    if rows:
-+        assert down.stride(-1) == 1 and weight.ndim == 2
-+        assert cache.ndim == 3 and cache.shape[1:] == (weight.shape[1] - 1, width)
-+        assert (track_mask is None) == (track_indices is None)
-+        if _cuda_sconv(
-+            down,
-+            weight,
-+            None,
-+            cache,
-+            metadata,
-+            None,
-+            width=weight.shape[1],
-+            head_dim=width,
-+            decode=window is None,
-+            residual=True,
-+            scale=scale,
-+            track_mask=track_mask,
-+            track_indices=track_indices,
-+            src2dst=src2dst,
-+            top_k=top_k,
-+            partial=partial,
-+            attention=attention,
-+            out=out,
-+            window=window,
-+            round_bf16=round_bf16,
-+        ):
-+            return out
-+        _sconv_kernel[(rows, triton.cdiv(width, 256))](
-+            down,
-+            weight,
-+            None,
-+            cache,
-+            metadata["safe_idx"],
-+            metadata["cache_mask"],
-+            metadata["cu"],
-+            metadata["si"],
-+            None,
-+            track_mask,
-+            track_indices,
-+            src2dst,
-+            partial,
-+            attention,
-+            out,
-+            down.stride(0),
-+            *weight.stride(),
-+            *cache.stride(),
-+            width,
-+            weight.shape[1],
-+            width,
-+            False,
-+            window is None,
-+            track_mask is not None,
-+            True,
-+            scale,
-+            256,
-+            TOP_K=top_k,
-+            ROUND_BF16=round_bf16,
-+            EPILOGUE=2 if partial is None else 1,
-+            Window=window,
-+            SWB=window.stride(0) if window is not None else 0,
-+            SWT=window.stride(1) if window is not None else 0,
-+            SWW=window.stride(2) if window is not None else 0,
-+            WINDOW=window is not None,
-+            enable_fp_fusion=False,
-+            **({"USE_PDL": True, "launch_pdl": True} if is_arch_support_pdl() else {}),
-+        )
-+    return out
+     rows, d = (attention if attention is not None else x).shape
+     ints = (
+         metadata["safe_idx"],
 diff --git a/python/sglang/srt/arg_groups/model_overrides/inkling.py b/python/sglang/srt/arg_groups/model_overrides/inkling.py
 index 12f63ee..4e43a84 100644
 --- a/python/sglang/srt/arg_groups/model_overrides/inkling.py
@@ -967,10 +67,10 @@ index 12f63ee..4e43a84 100644
  )
  def _inkling_overrides(server_args: Any, hf_config: Any) -> dict:
 diff --git a/python/sglang/srt/arg_groups/overrides.py b/python/sglang/srt/arg_groups/overrides.py
-index c3a8f0e..64397ae 100644
+index e345abf..1377839 100644
 --- a/python/sglang/srt/arg_groups/overrides.py
 +++ b/python/sglang/srt/arg_groups/overrides.py
-@@ -439,6 +439,8 @@ _MAMBA_EXTRA_BUFFER_ARCHS = frozenset(
+@@ -449,6 +449,8 @@ _MAMBA_EXTRA_BUFFER_ARCHS = frozenset(
          # so validate_mamba_extra_buffer runs for these archs and must accept them.
          "InklingForConditionalGeneration",
          "InklingForConditionalGenerationMTP",
@@ -979,11 +79,11 @@ index c3a8f0e..64397ae 100644
      }
  )
  
-diff --git a/python/sglang/srt/configs/__init__.py b/python/sglang/srt/configs/__init__.py
-index c7c30d3..0487829 100644
---- a/python/sglang/srt/configs/__init__.py
-+++ b/python/sglang/srt/configs/__init__.py
-@@ -22,6 +22,11 @@ from sglang.srt.configs.gigachat35 import GigaChat35Config
+diff --git a/python/sglang/srt/configs/all_configs.py b/python/sglang/srt/configs/all_configs.py
+index 8255718..222e252 100644
+--- a/python/sglang/srt/configs/all_configs.py
++++ b/python/sglang/srt/configs/all_configs.py
+@@ -24,6 +24,11 @@ from sglang.srt.configs.gigachat35 import GigaChat35Config
  from sglang.srt.configs.glm5_next import Glm5NextConfig, Glm5NextTextConfig
  from sglang.srt.configs.granitemoehybrid import GraniteMoeHybridConfig
  from sglang.srt.configs.hy_v4 import HYV4Config
@@ -995,16 +95,16 @@ index c7c30d3..0487829 100644
  from sglang.srt.configs.inkling import (
      InklingAudioConfig,
      InklingMMConfig,
-@@ -178,6 +183,9 @@ __all__ = [
+@@ -181,6 +186,9 @@ __all__ = [
+     "Spark2_5Config",
+     "Step3p7Config",
      "Qwen3ASRConfig",
-     "InklingAudioConfig",
-     "InklingMMConfig",
 +    "Inkling2MMConfig",
 +    "Inkling2LoopMMConfig",
 +    "Inkling2ModelConfig",
+     "InklingAudioConfig",
+     "InklingMMConfig",
      "InklingModelConfig",
-     "InklingVisionConfig",
-     "UnlimitedVLConfig",
 diff --git a/python/sglang/srt/configs/inkling2.py b/python/sglang/srt/configs/inkling2.py
 new file mode 100644
 index 0000000..6a12584
@@ -1391,10 +491,10 @@ index 0000000..6a12584
 +
 +_register_processor()
 diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/configs/model_config.py
-index 7b906f0..0cd0caa 100644
+index ff94da1..cba3338 100644
 --- a/python/sglang/srt/configs/model_config.py
 +++ b/python/sglang/srt/configs/model_config.py
-@@ -697,6 +697,8 @@ class ModelConfig:
+@@ -817,6 +817,8 @@ class ModelConfig:
                  "Llama4ForConditionalGeneration",
                  "Step3VLForConditionalGeneration",
                  "InklingForConditionalGeneration",
@@ -1403,7 +503,7 @@ index 7b906f0..0cd0caa 100644
              ]
              if (
                  self.hf_config.architectures[0] in mm_disabled_models
-@@ -1260,6 +1262,8 @@ class ModelConfig:
+@@ -1405,6 +1407,8 @@ class ModelConfig:
              "Gemma4ForConditionalGeneration",
              "EmbeddingGemma2Model",
              "InklingForConditionalGeneration",
@@ -1412,7 +512,7 @@ index 7b906f0..0cd0caa 100644
              "InklingForConditionalGenerationMTP",
              "Gemma4UnifiedForConditionalGeneration",
              "DiffusionGemmaForBlockDiffusion",
-@@ -1595,6 +1599,9 @@ class ModelConfig:
+@@ -1781,6 +1785,9 @@ class ModelConfig:
          if "IQuestLoopCoderForCausalLM" in self.hf_config.architectures:
              loop_num = getattr(self.hf_text_config, "loop_num", 1)
              self.num_attention_layers = int(self.num_hidden_layers * int(loop_num))
@@ -1422,7 +522,7 @@ index 7b906f0..0cd0caa 100644
          if "NanbeigeForCausalLM" in self.hf_config.architectures:
              num_loops = getattr(self.hf_text_config, "num_loops", 1)
              self.num_attention_layers = int(self.num_hidden_layers * int(num_loops))
-@@ -2705,6 +2712,8 @@ def is_hybrid_swa_model(
+@@ -2947,6 +2954,8 @@ def _is_listed_hybrid_swa_model(
          "MuseGlimmerForCausalLM",
          "MuseGlimmerForConditionalGeneration",
          "InklingForConditionalGeneration",
@@ -1431,7 +531,7 @@ index 7b906f0..0cd0caa 100644
          "InklingForConditionalGenerationMTP",
          "UnlimitedOCRForCausalLM",
          # Cohere2Moe (North-Mini-Code) — 1:3 full:sliding (window 4096). Upstream has
-@@ -2805,6 +2814,12 @@ def get_hybrid_layer_ids(
+@@ -3047,6 +3056,12 @@ def get_hybrid_layer_ids(
          full_attention_layer_ids = [
              i for i, x in enumerate(layer_types) if x == "full_attention"
          ]
@@ -1445,18 +545,18 @@ index 7b906f0..0cd0caa 100644
          # Runner-local layer setup selects one depth from these shared lists,
          # including when every draft depth uses full attention.
 diff --git a/python/sglang/srt/function_call/function_call_parser.py b/python/sglang/srt/function_call/function_call_parser.py
-index 7013c31..4163cfe 100644
+index 7dac0bc..0c2c373 100644
 --- a/python/sglang/srt/function_call/function_call_parser.py
 +++ b/python/sglang/srt/function_call/function_call_parser.py
-@@ -35,6 +35,7 @@ from sglang.srt.function_call.glm47_moe_detector import Glm47MoeDetector
- from sglang.srt.function_call.gpt_oss_detector import GptOssDetector
+@@ -38,6 +38,7 @@ from sglang.srt.function_call.gpt_oss_detector import GptOssDetector
+ from sglang.srt.function_call.granite_toolcall_detector import GraniteToolCallDetector
  from sglang.srt.function_call.hermes_detector import HermesDetector
  from sglang.srt.function_call.hunyuan_detector import HunyuanDetector
 +from sglang.srt.function_call.inkling2_detector import Inkling2Detector
  from sglang.srt.function_call.inkling_detector import InklingDetector
  from sglang.srt.function_call.internlm_detector import InternlmDetector
  from sglang.srt.function_call.iquest_q1_detector import IQuestQ1Detector
-@@ -119,6 +120,7 @@ class FunctionCallParser:
+@@ -124,6 +125,7 @@ class FunctionCallParser:
          "gigachat35": GigaChat35Detector,
          "gemma4": Gemma4Detector,
          "inkling": InklingDetector,
@@ -1482,7 +582,7 @@ index 0000000..b58b084
 +        BaseFormatDetector.get_auto_tool_call_structural_tag
 +    )
 diff --git a/python/sglang/srt/function_call/parser_names.py b/python/sglang/srt/function_call/parser_names.py
-index 1ba11f9..fed8c98 100644
+index 6233439..14b56d9 100644
 --- a/python/sglang/srt/function_call/parser_names.py
 +++ b/python/sglang/srt/function_call/parser_names.py
 @@ -51,6 +51,7 @@ TOOL_CALL_PARSER_NAMES = [
@@ -1492,12 +592,36 @@ index 1ba11f9..fed8c98 100644
 +    "inkling2",
      "iquest_q1",
      "response_template",
- ]
+     "xing4_0",
+diff --git a/python/sglang/srt/hf_transformers/common.py b/python/sglang/srt/hf_transformers/common.py
+index 56c586e..fb0f64b 100644
+--- a/python/sglang/srt/hf_transformers/common.py
++++ b/python/sglang/srt/hf_transformers/common.py
+@@ -49,6 +49,9 @@ from sglang.srt.configs.all_configs import (
+     HYV4Config,
+     InklingAudioConfig,
+     InklingMMConfig,
++    Inkling2MMConfig,
++    Inkling2LoopMMConfig,
++    Inkling2ModelConfig,
+     InklingModelConfig,
+     InklingVisionConfig,
+     InternS2MobiusConfig,
+@@ -189,6 +192,9 @@ _CONFIG_REGISTRY: Dict[str, Type[PretrainedConfig]] = {
+         InklingAudioConfig,
+         InklingVisionConfig,
+         InklingMMConfig,
++    Inkling2MMConfig,
++    Inkling2LoopMMConfig,
++    Inkling2ModelConfig,
+         MiniMaxM3VLConfig,
+         Xing4_0Config,
+         XllmConfig,
 diff --git a/python/sglang/srt/layers/quantization/__init__.py b/python/sglang/srt/layers/quantization/__init__.py
-index 6b13848..d83bf5e 100644
+index 8c6da8c..15fe5d6 100644
 --- a/python/sglang/srt/layers/quantization/__init__.py
 +++ b/python/sglang/srt/layers/quantization/__init__.py
-@@ -60,7 +60,10 @@ from sglang.srt.utils import (
+@@ -62,7 +62,10 @@ from sglang.srt.utils import (
  _is_gfx95_supported = is_gfx95_supported()
  
  # Base quantization methods
@@ -1661,7 +785,7 @@ index 0000000..d135fe1
 +        )
 diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
 new file mode 100644
-index 0000000..00b53ec
+index 0000000..30bad0d2
 --- /dev/null
 +++ b/python/sglang/srt/models/inkling2.py
 @@ -0,0 +1,837 @@
@@ -1723,7 +847,7 @@ index 0000000..00b53ec
 +from sglang.srt.models.inkling_common.inkling2_sconv import ShortConvolution
 +from sglang.srt.models.inkling_common.sconv import SconvType
 +from sglang.srt.multimodal.modality import Modality
-+from sglang.srt.utils import add_prefix
++from sglang.srt.layers.utils.common import add_prefix
 +
 +logger = logging.getLogger(__name__)
 +
@@ -2870,7 +1994,7 @@ index 0000000..1dff5fc
 +        return self.proj_out(F.gelu(self.proj_in(hidden)))
 diff --git a/python/sglang/srt/models/inkling_common/inkling2_sconv.py b/python/sglang/srt/models/inkling_common/inkling2_sconv.py
 new file mode 100644
-index 0000000..0db7bde
+index 0000000..758f786
 --- /dev/null
 +++ b/python/sglang/srt/models/inkling_common/inkling2_sconv.py
 @@ -0,0 +1,147 @@
@@ -2884,7 +2008,7 @@ index 0000000..0db7bde
 +    routed_sconv_epilogue,
 +    short_convolution,
 +)
-+from sglang.srt.utils import set_weight_attrs
++from sglang.srt.layers.utils.common import set_weight_attrs
 +from sglang.srt.models.inkling_common.kernels.sconv import update_sconv_cache
 +from sglang.srt.models.inkling_common.sconv import (
 +    SconvType,
@@ -3328,7 +2452,7 @@ index 0000000..c968597
 +    return output
 diff --git a/python/sglang/srt/multimodal/processors/inkling2.py b/python/sglang/srt/multimodal/processors/inkling2.py
 new file mode 100644
-index 0000000..61743b4
+index 0000000..0955705
 --- /dev/null
 +++ b/python/sglang/srt/multimodal/processors/inkling2.py
 @@ -0,0 +1,110 @@
@@ -3340,7 +2464,7 @@ index 0000000..61743b4
 +import base64
 +from collections.abc import Mapping
 +
-+from sglang.srt.managers.schedule_batch import MultimodalDataItem, MultimodalProcessorOutput
++from sglang.srt.managers.req_types import MultimodalDataItem, MultimodalProcessorOutput
 +from sglang.srt.models.inkling2 import (
 +    Inkling2ForConditionalGeneration,
 +    Inkling2LoopForConditionalGeneration,
@@ -3349,7 +2473,7 @@ index 0000000..61743b4
 +from sglang.srt.multimodal.modality import Modality
 +from sglang.srt.multimodal.processors.base_processor import BaseMultimodalProcessor
 +from sglang.srt.parser.inkling_tokenizer import IMAGE_TOKEN_ID
-+from sglang.srt.utils.common import download_remote_media
++from sglang.srt.multimodal.media_io import download_remote_media, media_url_timeout
 +
 +# The chat template's image placeholder token.
 +TEMPLATE_IMAGE_TOKEN_ID = 200054
@@ -3362,7 +2486,7 @@ index 0000000..61743b4
 +
 +    @classmethod
 +    def from_pretrained(cls, path, *, revision=None, trust_remote_code=False, **kwargs):
-+        from sglang.srt.utils.hf_transformers.tokenizer import get_tokenizer
++        from sglang.srt.hf_transformers.tokenizer import get_tokenizer
 +
 +        return cls(
 +            get_tokenizer(path, revision=revision, trust_remote_code=trust_remote_code),
@@ -3385,7 +2509,7 @@ index 0000000..61743b4
 +        header, _, payload = url.partition(",")
 +        return base64.b64decode(payload) if ";base64" in header else payload.encode()
 +    if url.startswith(("http://", "https://")):
-+        return download_remote_media(url, timeout=30)
++        return download_remote_media(url, timeout=media_url_timeout(30))
 +    return url
 +
 +
@@ -3442,27 +2566,3 @@ index 0000000..61743b4
 +        if hasattr(input_ids, "tolist"):
 +            input_ids = input_ids.flatten().tolist()
 +        return self.assemble(list(input_ids), image_data)
-diff --git a/python/sglang/srt/utils/hf_transformers/common.py b/python/sglang/srt/utils/hf_transformers/common.py
-index 131b8e5..0a1c953 100644
---- a/python/sglang/srt/utils/hf_transformers/common.py
-+++ b/python/sglang/srt/utils/hf_transformers/common.py
-@@ -48,6 +48,9 @@ from sglang.srt.configs import (
-     HYV4Config,
-     InklingAudioConfig,
-     InklingMMConfig,
-+    Inkling2MMConfig,
-+    Inkling2LoopMMConfig,
-+    Inkling2ModelConfig,
-     InklingModelConfig,
-     InklingVisionConfig,
-     InternS2MobiusConfig,
-@@ -186,6 +189,9 @@ _CONFIG_REGISTRY: Dict[str, Type[PretrainedConfig]] = {
-         InklingAudioConfig,
-         InklingVisionConfig,
-         InklingMMConfig,
-+    Inkling2MMConfig,
-+    Inkling2LoopMMConfig,
-+    Inkling2ModelConfig,
-         MiniMaxM3VLConfig,
-         XllmConfig,
-     ]

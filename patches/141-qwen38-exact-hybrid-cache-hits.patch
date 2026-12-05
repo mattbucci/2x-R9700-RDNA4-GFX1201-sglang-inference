@@ -1,74 +1,76 @@
 diff --git a/python/sglang/kernels/ops/attention/fla/chunk.py b/python/sglang/kernels/ops/attention/fla/chunk.py
+index eebaf7c..81d1bfd 100644
 --- a/python/sglang/kernels/ops/attention/fla/chunk.py
 +++ b/python/sglang/kernels/ops/attention/fla/chunk.py
-@@ -45,6 +45,8 @@
-     cu_seqlens: Optional[torch.LongTensor] = None,
-     chunk_indices: torch.LongTensor | None = None,
-     inplace_update: bool = True,
+@@ -49,6 +49,8 @@ def chunk_gated_delta_rule_fwd(
+     o_chunk_indices: torch.LongTensor | None = None,
+     out: Optional[torch.Tensor] = None,
+     output_indices: Optional[torch.Tensor] = None,
 +    track_state: Optional[torch.Tensor] = None,
 +    track_chunk_idx: Optional[torch.Tensor] = None,
  ):
      g = chunk_local_cumsum(
          g, chunk_size=CHUNK_SIZE, cu_seqlens=cu_seqlens, chunk_indices=chunk_indices
-@@ -70,6 +72,8 @@
-         cu_seqlens=cu_seqlens,
+@@ -75,6 +77,8 @@ def chunk_gated_delta_rule_fwd(
          chunk_indices=chunk_indices,
          inplace_update=inplace_update,
+         chunk_offsets=chunk_offsets,
 +        track_state=track_state,
 +        track_chunk_idx=track_chunk_idx,
      )
      o = chunk_fwd_o(
          q=q,
-@@ -103,6 +107,8 @@
-         cu_seqlens: Optional[torch.LongTensor] = None,
-         use_qk_l2norm_in_kernel: bool = False,
-         inplace_update: bool = True,
+@@ -125,6 +129,8 @@ class ChunkGatedDeltaRuleFunction(torch.autograd.Function):
+         chunk_offsets: Optional[torch.LongTensor] = None,
+         out: Optional[torch.Tensor] = None,
+         output_indices: Optional[torch.Tensor] = None,
 +        track_state: Optional[torch.Tensor] = None,
 +        track_chunk_idx: Optional[torch.Tensor] = None,
      ):
          q_orig = q
          k_orig = k
-@@ -128,6 +134,8 @@
-             cu_seqlens=cu_seqlens,
-             chunk_indices=chunk_indices,
-             inplace_update=inplace_update,
+@@ -154,6 +160,8 @@ class ChunkGatedDeltaRuleFunction(torch.autograd.Function):
+             o_chunk_indices=o_chunk_indices,
+             out=out,
+             output_indices=output_indices,
 +            track_state=track_state,
 +            track_chunk_idx=track_chunk_idx,
          )
          return o.to(q.dtype), h
  
-@@ -146,6 +154,8 @@
-     head_first: bool = False,
-     use_qk_l2norm_in_kernel: bool = False,
-     inplace_update: bool = True,
+@@ -176,6 +184,8 @@ def chunk_gated_delta_rule(
+     chunk_offsets: Optional[torch.LongTensor] = None,
+     out: Optional[torch.Tensor] = None,
+     output_indices: Optional[torch.Tensor] = None,
 +    track_state: Optional[torch.Tensor] = None,
 +    track_chunk_idx: Optional[torch.Tensor] = None,
  ):
      r"""
      Args:
-@@ -176,6 +186,9 @@
-             Default: `False`.
-         inplace_update (Optional[bool]):
-             Whether to write final states back to `initial_state`. Default: `True`.
+@@ -210,6 +220,9 @@ def chunk_gated_delta_rule(
+             Inference-only contiguous output buffer and one destination per input token.
+             The caller supplies unique, in-range destinations and initializes unmapped
+             positions. Mapped output is only supported for flattened variable lengths.
 +        track_state (Optional[torch.Tensor]) / track_chunk_idx (Optional[torch.Tensor]):
 +            An fp32 buffer `[N, H, V, K]` and one chunk index per sequence: the kernel writes the state at the
 +            start of that chunk in fp32, before the per-chunk copy `h` rounds it to the activation dtype.
  
      Returns:
          o (torch.Tensor):
-@@ -263,6 +276,8 @@
-         cu_seqlens,
-         use_qk_l2norm_in_kernel,
-         inplace_update,
+@@ -326,6 +339,8 @@ def chunk_gated_delta_rule(
+         chunk_offsets,
+         out,
+         output_indices,
 +        track_state,
 +        track_chunk_idx,
      )
      if head_first:
          o = rearrange(o, "b t h ... -> b h t ...")
 diff --git a/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py b/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py
+index 4c24889..8ec0188 100644
 --- a/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py
 +++ b/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py
-@@ -3,7 +3,13 @@
+@@ -3,7 +3,13 @@ output rows (the Qwen3.5 DeltaNet in_proj_ba gate projection) in one launch.
  
  rocBLAS serves this shape with a tiled GEMM solution whose launch costs more than the
  1 MB of weight it reads. Each program owns one input row and BLOCK_N output rows and
@@ -83,7 +85,7 @@ diff --git a/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py b/python/sgl
  
  from __future__ import annotations
  
-@@ -69,6 +75,96 @@
+@@ -69,6 +75,96 @@ def _skinny_bf16_gemv_kernel(
      tl.store(out_ptr + pid_m * stride_om + offs_n, acc.to(tl.bfloat16), mask=n_mask)
  
  
@@ -181,9 +183,10 @@ diff --git a/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py b/python/sgl
      """x[M, K] @ w[N, K].T in bf16 with fp32 accumulation, one launch."""
      M, K = x.shape
 diff --git a/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py b/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py
+index 90709c9..8bed79d 100644
 --- a/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py
 +++ b/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py
-@@ -3,7 +3,7 @@
+@@ -5,7 +5,7 @@ import torch
  from sglang.srt.layers.attention.linear.kernels.kernel_backend import (
      LinearAttnKernelBase,
  )
@@ -192,10 +195,10 @@ diff --git a/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py b/p
  
  if not is_cpu():
      from sglang.kernels.ops.attention.fla.chunk import chunk_gated_delta_rule
-@@ -42,6 +42,14 @@
- 
-     supports_packed_decode: bool = not is_cpu() and not is_npu()
+@@ -46,6 +46,14 @@ class TritonGDNKernel(LinearAttnKernelBase):
      supports_strided_target_verify_qkv: bool = True
+     # The chunk kernel steps slots by the pool's stride(0) in int64.
+     extend_honors_slot_pitch: bool = True
 +    # The chunk kernel writes the tracked checkpoint in fp32 (track_state) instead of the backend gathering it
 +    # from the per-chunk states, which are rounded to bf16: a prompt end off the 64-token chunk grid stored a
 +    # rounded state and the next turn diverged from a cold prefill 64 tokens after the restore (issue #37).
@@ -207,7 +210,7 @@ diff --git a/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py b/p
  
      def packed_decode(
          self,
-@@ -200,6 +208,12 @@
+@@ -223,6 +231,12 @@ class TritonGDNKernel(LinearAttnKernelBase):
              # control. Its existing behavior is equivalent to True.
              inplace_update_args = {}
  
@@ -220,18 +223,19 @@ diff --git a/python/sglang/srt/layers/attention/linear/kernels/gdn_triton.py b/p
          return chunk_gated_delta_rule(
              q=q,
              k=k,
-@@ -212,6 +226,7 @@
-             use_qk_l2norm_in_kernel=True,
-             **recurrent_state_indices_args,
+@@ -237,6 +251,7 @@ class TritonGDNKernel(LinearAttnKernelBase):
              **inplace_update_args,
+             **graph_table_args,
+             **output_args,
 +            **track_args,
          )
  
      def target_verify(
 diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
+index 3a5d33e..ca2d52c 100644
 --- a/python/sglang/srt/models/qwen3_5.py
 +++ b/python/sglang/srt/models/qwen3_5.py
-@@ -33,6 +33,9 @@
+@@ -32,6 +32,9 @@ from sglang.kernels.ops.attention.triton_gdn_fused_proj import (
  )
  from sglang.kernels.ops.elementwise.elementwise import fused_sigmoid_mul
  from sglang.kernels.ops.gemm.skinny_bf16_gemv_hip import (
@@ -241,7 +245,7 @@ diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen
      rocm_skinny_bf16_gemv,
      rocm_skinny_bf16_gemv_supported,
  )
-@@ -214,12 +217,19 @@
+@@ -224,12 +227,19 @@ cached_get_processor = lru_cache(get_processor)
  _rdna4_skinny_ba_gemv = _is_hip and get_bool_env_var(
      "SGLANG_RDNA4_SKINNY_BA_GEMV", "False"
  )
@@ -261,7 +265,7 @@ diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen
  
      def apply(self, layer, x, bias=None):
          if rocm_skinny_bf16_gemv_supported(x, layer.weight, bias):
-@@ -229,6 +239,16 @@
+@@ -239,6 +249,16 @@ class _RocmSkinnyGemvLinearMethod(UnquantizedLinearMethod):
                      "[RDNA4] DeltaNet in_proj_ba: one-launch Triton GEMV active"
                  )
              return rocm_skinny_bf16_gemv(x, layer.weight)

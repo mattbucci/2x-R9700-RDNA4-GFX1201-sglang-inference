@@ -1,7 +1,8 @@
 diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglang/srt/entrypoints/openai/serving_chat.py
+index 21371fa..2888a63 100644
 --- a/python/sglang/srt/entrypoints/openai/serving_chat.py
 +++ b/python/sglang/srt/entrypoints/openai/serving_chat.py
-@@ -3,6 +3,7 @@
+@@ -3,6 +3,7 @@ from __future__ import annotations
  import copy
  import json
  import logging
@@ -9,7 +10,7 @@ diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglan
  import time
  import uuid
  from collections import OrderedDict
-@@ -145,6 +146,38 @@
+@@ -150,6 +151,38 @@ if TYPE_CHECKING:
      from sglang.srt.managers.tokenizer_manager import TokenizerManager
      from sglang.srt.parser.template_manager import TemplateManager
  
@@ -48,7 +49,7 @@ diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglan
  logger = logging.getLogger(__name__)
  
  _MEDIA_CONTENT_PART_TYPES = frozenset({"image_url", "video_url", "audio_url"})
-@@ -393,6 +426,8 @@
+@@ -402,6 +435,8 @@ class OpenAIServingChat(OpenAIServingBase):
          self.template_manager = template_manager
          self.tool_call_parser = self.tokenizer_manager.config_value("tool_call_parser")
          self.reasoning_parser = self.tokenizer_manager.config_value("reasoning_parser")
@@ -57,7 +58,7 @@ diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglan
          self.default_chat_template_kwargs = (
              get_serving().default_chat_template_kwargs or {}
          )
-@@ -1790,6 +1825,37 @@
+@@ -1732,6 +1767,37 @@ class OpenAIServingChat(OpenAIServingBase):
              and issubclass(tool_detector, ResponseTemplateToolDetector)
          )
  
@@ -95,7 +96,7 @@ diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglan
      def _process_messages(
          self,
          request: ChatCompletionRequest,
-@@ -1865,6 +1931,8 @@
+@@ -1811,6 +1877,8 @@ class OpenAIServingChat(OpenAIServingBase):
              if none_tag is not None and request.tools:
                  tools = [item.model_dump() for item in request.tools]
                  tool_call_constraint = ("structural_tag", none_tag)
@@ -105,9 +106,10 @@ diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglan
              request.skip_special_tokens = False
              if not isinstance(request.tool_choice, str):
 diff --git a/test/registered/unit/entrypoints/openai/test_serving_chat.py b/test/registered/unit/entrypoints/openai/test_serving_chat.py
+index 67a7959..b18169e 100644
 --- a/test/registered/unit/entrypoints/openai/test_serving_chat.py
 +++ b/test/registered/unit/entrypoints/openai/test_serving_chat.py
-@@ -488,6 +488,41 @@
+@@ -504,6 +504,41 @@ class ServingChatTestCase(CustomTestCase):
                      self.assertEqual(sorted(tag["exclude_tokens"]), [200049, 200057])
                  self.assertFalse(self.chat._tool_call_parsing_active(request))
  

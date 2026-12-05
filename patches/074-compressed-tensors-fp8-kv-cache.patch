@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/models/laguna.py b/python/sglang/srt/models/laguna.py
-index 71bfdac86f..4b37c24641 100644
+index cc5f08f..6247070 100644
 --- a/python/sglang/srt/models/laguna.py
 +++ b/python/sglang/srt/models/laguna.py
-@@ -52,7 +52,10 @@ from sglang.srt.layers.vocab_parallel_embedding import (
+@@ -54,7 +54,10 @@ from sglang.srt.layers.vocab_parallel_embedding import (
  )
  from sglang.srt.lora.utils import get_default_hidden_dim
  from sglang.srt.model_executor.forward_batch_info import ForwardBatch, PPProxyTensors
@@ -13,8 +13,8 @@ index 71bfdac86f..4b37c24641 100644
 +)
  from sglang.srt.models.utils import apply_qk_norm
  from sglang.srt.runtime_context import get_exec, get_parallel
- from sglang.srt.utils import LazyValue, add_prefix, make_pp_layers
-@@ -627,6 +630,7 @@ class LagunaForCausalLM(nn.Module):
+ from sglang.srt.utils import LazyValue
+@@ -630,6 +633,7 @@ class LagunaForCausalLM(nn.Module):
          super().__init__()
          self.pp_group = get_parallel().pp_group
          self.config = config
@@ -22,7 +22,7 @@ index 71bfdac86f..4b37c24641 100644
          self.model = LagunaModel(
              config, quant_config=quant_config, prefix=add_prefix("model", prefix)
          )
-@@ -735,6 +739,10 @@ class LagunaForCausalLM(nn.Module):
+@@ -738,6 +742,10 @@ class LagunaForCausalLM(nn.Module):
              if self.config.tie_word_embeddings and "lm_head.weight" in name:
                  continue
  

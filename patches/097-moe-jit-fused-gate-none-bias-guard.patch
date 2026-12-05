@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/layers/moe/topk.py b/python/sglang/srt/layers/moe/topk.py
-index 99c8e02ca..9dcb77e76 100644
+index e782721..8b0941d 100644
 --- a/python/sglang/srt/layers/moe/topk.py
 +++ b/python/sglang/srt/layers/moe/topk.py
-@@ -1428,6 +1428,18 @@ def biased_topk_jit_kernel_impl(
+@@ -1727,6 +1727,18 @@ def biased_topk_jit_kernel_impl(
          # sqrtsoftplus topk path). moe_fused_gate upcasts the bias to fp32
          # in-register, so pass it through directly rather than allocating a fresh
          # fp32 copy of this static routing bias on every MoE invocation.

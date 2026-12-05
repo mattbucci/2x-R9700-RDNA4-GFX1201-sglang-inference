@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
-index 18042df..e4bcb08 100644
+index d1416ca..4f22353 100644
 --- a/python/sglang/srt/layers/attention/triton_backend.py
 +++ b/python/sglang/srt/layers/attention/triton_backend.py
-@@ -1888,7 +1888,6 @@ class TritonAttnBackend(AttentionBackend):
+@@ -2129,7 +2129,6 @@ class TritonAttnBackend(AttentionBackend):
              and forward_batch.batch_size == 1
              and score_mod is None
              and aux_tensors is None
@@ -10,7 +10,7 @@ index 18042df..e4bcb08 100644
              and causal
              and sliding_window_size == -1
              and logits_soft_cap <= 0
-@@ -1951,6 +1950,7 @@ class TritonAttnBackend(AttentionBackend):
+@@ -2192,6 +2191,7 @@ class TritonAttnBackend(AttentionBackend):
                      v_descale,
                      layer.scaling,
                      logit_cap=0.0,

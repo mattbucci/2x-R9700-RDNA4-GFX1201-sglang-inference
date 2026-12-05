@@ -1,5 +1,5 @@
 diff --git a/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py b/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
-index 55c292c..6907ee8 100644
+index 39f3f83..41f4410 100644
 --- a/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
 +++ b/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
 @@ -4,6 +4,7 @@
@@ -10,7 +10,7 @@ index 55c292c..6907ee8 100644
  from contextlib import contextmanager
  from functools import partial
  from typing import Any, List, Optional, Union
-@@ -68,6 +69,8 @@ class CustomAllreduce:
+@@ -70,6 +71,8 @@ class CustomAllreduce:
          self.disabled = True  # This can be modified in-place by context manager in piecewise cuda graph runner
          self.original_disabled = True  # To store the original state
          self.use_amd_deterministic_impl = _use_amd_deterministic_impl()
@@ -19,7 +19,7 @@ index 55c292c..6907ee8 100644
  
          if not ops.IS_CUSTOM_AR_AVAILABLE:
              # disable because of missing custom allreduce library
-@@ -124,7 +127,26 @@ class CustomAllreduce:
+@@ -126,7 +129,26 @@ class CustomAllreduce:
          else:
              # meta data buffers need to be "uncached" for signal on MI200
              self.meta = ops.allocate_meta_buffer(ops.meta_size() + max_size)
@@ -47,7 +47,7 @@ index 55c292c..6907ee8 100644
              handle = ops.get_meta_buffer_ipc_handle(self.meta)
              shard_data = (
                  bytes(handle),  # ipc handle to base ptr
-@@ -275,6 +297,8 @@ class CustomAllreduce:
+@@ -279,6 +301,8 @@ class CustomAllreduce:
  
          if _is_hip:
              if self.use_amd_deterministic_impl:

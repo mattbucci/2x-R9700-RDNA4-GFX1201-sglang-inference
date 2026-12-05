@@ -1,7 +1,8 @@
 diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
+index db7b7f7..9da7ad1 100644
 --- a/python/sglang/srt/layers/attention/triton_backend.py
 +++ b/python/sglang/srt/layers/attention/triton_backend.py
-@@ -71,6 +71,9 @@
+@@ -77,6 +77,9 @@ _EXTEND_SPLITKV_MIN_PREFIX = int(os.environ.get("SGLANG_EXTEND_SPLITKV_MIN_PREFI
  # product, "qk8" forms it from the fp8 cache keys. Off unless SGLANG_HIP_PREFILL_ATTN is set; every other shape
  # stays on Triton.
  _HIP_PREFILL_ATTN = os.environ.get("SGLANG_HIP_PREFILL_ATTN", "").strip().lower()
@@ -11,16 +12,16 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
  _HIP_PREFILL_ATTN_LEGS = {"exact": 0, "qk8": 1}.get(_HIP_PREFILL_ATTN)
  _HIP_PREFILL_ATTN_MIN_ROWS = int(os.environ.get("SGLANG_HIP_PREFILL_ATTN_MIN_ROWS", "1") or 1)
  _HIP_PREFILL_ATTN_STATE = {"ext": None, "tried": False, "active": False, "declined": set()}
-@@ -223,6 +226,8 @@
+@@ -242,6 +245,8 @@ class ForwardMetadata:
      lean_locks: Optional[torch.Tensor] = None
      # One int32, set by get_num_kv_splits when the decode seq lens are uneven
      uneven_batch: Optional[torch.Tensor] = None
 +    # RDNA4 (Inkling 2 DSpark): the target verify as decode rows (see _build_verify_as_decode)
 +    verify_as_decode: Optional[object] = None
  
- 
- class TritonAttnBackend(AttentionBackend):
-@@ -1256,6 +1261,61 @@
+     @property
+     def swa_out_cache_loc(self) -> Optional[torch.Tensor]:
+@@ -1364,6 +1369,63 @@ class TritonAttnBackend(AttentionBackend):
              lean_locks=lean_locks,
              uneven_batch=uneven_batch,
          )
@@ -65,26 +66,28 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
 +        if self.sliding_window_size is not None and self.sliding_window_size > 0:
 +            w_indptr = torch.zeros(rows + 1, dtype=torch.int32, device=self.device)
 +            w_indptr, w_indices, w_lens, _ = update_sliding_window_buffer(
-+                w_indptr, self.kv_index_translator, plan, row_req, self.sliding_window_size, row_lens, rows,
++                w_indptr, self.runner_ids, plan, row_req, self.sliding_window_size, row_lens, rows,
 +                self.device, self.token_to_kv_pool,
 +            )
 +            w_splits = torch.empty((rows,), dtype=torch.int32, device=self.device)
 +            self.get_num_kv_splits(w_splits, w_lens)
 +            vad.window_indptr, vad.window_indices, vad.window_num_kv_splits = w_indptr, w_indices, w_splits
-+            vad.window_attn_logits = (
-+                torch.empty(
-+                    (rows, self.num_head, self.max_kv_splits, self.swa_v_head_dim), dtype=torch.float32, device=self.device
-+                )
-+                if self.swa_v_head_dim is not None
-+                else vad.attn_logits
++            vad.window_attn_logits = vad.attn_logits
++        # Layers whose value width differs from the shared scratch read their own (v1.0.0 keys
++        # the decode scratch by value width, see _value_widths).
++        vad.extra_attn_logits = {
++            width: torch.empty(
++                (rows, self.num_head, self.max_kv_splits, width), dtype=torch.float32, device=self.device
 +            )
++            for width in self.extra_v_head_dims
++        }
 +        return vad
  
      def init_cuda_graph_state(
          self,
-@@ -1376,6 +1436,70 @@
-                 device=self.device,
-             )
+@@ -1475,6 +1537,26 @@ class TritonAttnBackend(AttentionBackend):
+             for name in self.window_write_sub_pools
+         }
  
 +        if _VERIFY_AS_DECODE and not self.is_draft_runner:
 +            # Verify-as-decode rail: one decode row per verify token (bs * draft tokens rows).
@@ -106,6 +109,14 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
 +                    (max_num_tokens,), self.max_kv_splits, dtype=torch.int32, device=self.device
 +                )
 +
+     def _graph_window_rails(
+         self,
+         bs: int,
+@@ -1496,6 +1578,48 @@ class TritonAttnBackend(AttentionBackend):
+             for name in self.window_lengths
+         }
+ 
++
 +    def _fill_verify_as_decode_graph_buffers(self, plan, bs, seq_lens, req_pool_indices, n):
 +        """Graph-safe twin of _build_verify_as_decode: fills the static rail, no host sync."""
 +        rows = bs * n
@@ -119,7 +130,7 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
 +        if self.sliding_window_size is not None and self.sliding_window_size > 0:
 +            _, _, w_lens, _ = update_sliding_window_buffer(
 +                self.vad_window_indptr,
-+                self.kv_index_translator,
++                self.runner_ids,
 +                plan,
 +                row_req,
 +                self.sliding_window_size,
@@ -143,17 +154,14 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
 +            window_indptr=self.vad_window_indptr[: rows + 1] if swa else None,
 +            window_indices=self.vad_window_indices if swa else None,
 +            window_num_kv_splits=self.vad_window_num_kv_splits[:rows] if swa else None,
-+            window_attn_logits=(
-+                self.cuda_graph_swa_attn_logits
-+                if swa and self.cuda_graph_swa_attn_logits is not None
-+                else self.cuda_graph_attn_logits
-+            ),
++            window_attn_logits=self.cuda_graph_attn_logits,
++            extra_attn_logits=self.cuda_graph_extra_attn_logits,
 +        )
 +
      def _build_cuda_graph_forward_metadata(
          self,
          bs: int,
-@@ -1427,7 +1551,13 @@
+@@ -1542,7 +1666,13 @@ class TritonAttnBackend(AttentionBackend):
                  else None
              )
              max_extend_len = self._target_verify_num_tokens_per_req(spec_info)
@@ -167,7 +175,7 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
                  attn_logits=None,
                  attn_lse=None,
                  max_extend_len=max_extend_len,
-@@ -1526,6 +1656,11 @@
+@@ -1622,6 +1752,11 @@ class TritonAttnBackend(AttentionBackend):
              self._update_target_verify_buffers(
                  plan, bs, seq_lens, spec_info, req_pool_indices
              )
@@ -179,7 +187,7 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
          elif forward_mode.is_dllm_extend():
              self._update_dllm_buffers(plan, bs, seq_lens, req_pool_indices)
          elif forward_mode.is_draft_extend_v2():
-@@ -1957,6 +2092,42 @@
+@@ -2116,6 +2251,43 @@ class TritonAttnBackend(AttentionBackend):
          # extend_attention_fwd below. Correctness is never at risk.
          # Route target-verify to the grouped-head kernel when eligible, else the
          # per-head split-KV kernel.
@@ -192,11 +200,12 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
 +                )
 +            else:
 +                v_indptr, v_indices, v_splits, v_logits = vad.indptr, vad.indices, vad.num_kv_splits, vad.attn_logits
++            v_logits = vad.extra_attn_logits.get(layer.v_head_dim, v_logits)
 +            vk_descale, vv_descale = _get_kv_cache_descales(layer, self.token_to_kv_pool)
 +            self.decode_attention_fwd(
 +                q.view(-1, layer.tp_q_head_num, layer.qk_head_dim),
-+                self.token_to_kv_pool.get_key_buffer(layer.layer_id),
-+                self.token_to_kv_pool.get_value_buffer(layer.layer_id),
++                self.kv_layers.read(layer.layer_id).key(),
++                self.kv_layers.read(layer.layer_id).value(),
 +                o.view(-1, layer.tp_q_head_num, layer.v_head_dim),
 +                v_indptr,
 +                v_indices,
@@ -219,6 +228,17 @@ diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglan
 +            )
 +            return o
 +
-         if self.use_verify_shared_kv:
-             verify_fwd = self.verify_shared_kv_fwd
-         elif self.use_verify_gqa:
+         verify_options = {}
+         if self.verify_mla_draft_fwd is not None:
+             verify_fwd = self.verify_mla_draft_fwd
+@@ -2191,8 +2363,8 @@ class TritonAttnBackend(AttentionBackend):
+             n_new = int(forward_batch.extend_seq_lens_cpu[0])
+             n_prefix = int(forward_batch.extend_prefix_lens_cpu[0])
+             hip_ext = _hip_prefill_attn_ext()
+-            k_buf = self.token_to_kv_pool.get_key_buffer(layer.layer_id)
+-            v_buf = self.token_to_kv_pool.get_value_buffer(layer.layer_id)
++            k_buf = self.kv_layers.read(layer.layer_id).key()
++            v_buf = self.kv_layers.read(layer.layer_id).value()
+             pool_shape = (layer.tp_k_head_num, 256)
+             if hip_ext is None:
+                 pass

@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/models/glm4_moe.py b/python/sglang/srt/models/glm4_moe.py
-index fc8ebbb43e..5f9a475560 100644
+index 64f5ec0..8f5e244 100644
 --- a/python/sglang/srt/models/glm4_moe.py
 +++ b/python/sglang/srt/models/glm4_moe.py
-@@ -156,6 +156,25 @@ if _is_npu:
+@@ -157,6 +157,25 @@ if _is_npu:
      )
  
  
@@ -28,7 +28,7 @@ index fc8ebbb43e..5f9a475560 100644
  class Glm4MoeMLP(nn.Module):
      def __init__(
          self,
-@@ -475,7 +494,9 @@ class Glm4MoeSparseMoeBlock(nn.Module):
+@@ -477,7 +496,9 @@ class Glm4MoeSparseMoeBlock(nn.Module):
                  hidden_size=config.hidden_size,
                  intermediate_size=intermediate_size,
                  hidden_act=config.hidden_act,

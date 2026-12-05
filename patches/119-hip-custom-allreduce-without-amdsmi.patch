@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/distributed/device_communicators/custom_all_reduce_utils.py b/python/sglang/srt/distributed/device_communicators/custom_all_reduce_utils.py
-index 6656143..0d7c673 100644
+index beb7543..877ac94 100644
 --- a/python/sglang/srt/distributed/device_communicators/custom_all_reduce_utils.py
 +++ b/python/sglang/srt/distributed/device_communicators/custom_all_reduce_utils.py
-@@ -43,6 +43,7 @@ if _is_musa:
+@@ -44,6 +44,7 @@ if _is_musa:
      except ImportError as e:
          logger.warning("Failed to import pymtml with %r", e)
  
@@ -10,7 +10,7 @@ index 6656143..0d7c673 100644
  if _is_hip:
      try:
          from amdsmi import (
-@@ -52,6 +53,8 @@ if _is_hip:
+@@ -53,6 +54,8 @@ if _is_hip:
              amdsmi_shut_down,
              amdsmi_topo_get_link_type,
          )
@@ -19,7 +19,7 @@ index 6656143..0d7c673 100644
      except ImportError as e:
          logger.warning("Failed to import amdsmi with %r", e)
  
-@@ -335,6 +338,10 @@ def with_nvml_context(fn: Callable[_P, _R]) -> Callable[_P, _R]:
+@@ -336,6 +339,10 @@ def with_nvml_context(fn: Callable[_P, _R]) -> Callable[_P, _R]:
      @wraps(fn)
      def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
          if _is_hip:
@@ -30,7 +30,7 @@ index 6656143..0d7c673 100644
              try:
                  amdsmi_init()
                  return fn(*args, **kwargs)
-@@ -356,6 +363,12 @@ def is_full_nvlink(physical_device_ids: List[int], world_size: int) -> bool:
+@@ -357,6 +364,12 @@ def is_full_nvlink(physical_device_ids: List[int], world_size: int) -> bool:
          """
          query if the set of gpus are fully connected by xgmi (1 hop)
          """
@@ -44,13 +44,14 @@ index 6656143..0d7c673 100644
          for i, handle in enumerate(handles):
              for j, peer_handle in enumerate(handles):
 diff --git a/python/sglang/srt/distributed/parallel_state.py b/python/sglang/srt/distributed/parallel_state.py
-index 4524b21..13bf799 100644
+index db0c452..4042a0a 100644
 --- a/python/sglang/srt/distributed/parallel_state.py
 +++ b/python/sglang/srt/distributed/parallel_state.py
-@@ -530,6 +530,23 @@ class GroupCoordinator:
+@@ -527,6 +527,25 @@ class GroupCoordinator:
+                     "warning, specify --disable-custom-all-reduce explicitly."
                  )
  
-             if is_hip():
++            if is_hip():
 +                # Setup can leave the communicator disabled without raising, so
 +                # name the path this group reduces on (the disabled branch
 +                # below logs its own line).
@@ -68,6 +69,7 @@ index 4524b21..13bf799 100644
 +                        "not engage, group %s)",
 +                        group_name,
 +                    )
++
+             if self.use_quick_allreduce and is_hip():
                  try:
                      # Initialize a custom quick all-reduce implementation for AMD
-                     # when rocm >= gfx942. Quick reduce is designed as a

@@ -1,16 +1,16 @@
 diff --git a/python/sglang/srt/utils/hf_transformers_patches.py b/python/sglang/srt/utils/hf_transformers_patches.py
-index 79f85cdef6..5b776a3d99 100644
+index 3e9610c..b6a53f3 100644
 --- a/python/sglang/srt/utils/hf_transformers_patches.py
 +++ b/python/sglang/srt/utils/hf_transformers_patches.py
-@@ -61,6 +61,7 @@ def apply_all():
+@@ -51,6 +51,7 @@ def apply_all_hf_patches():
+ 
      # v5.4 patches
-     _patch_flash_attn_availability()
      _patch_rope_parameters_validation()
 +    _patch_llama_head_dim_validation()
      _patch_layer_types_validation()
      _patch_removed_symbols()
      _patch_image_processor_kwargs()
-@@ -182,6 +183,44 @@ def _patch_rope_parameters_validation():
+@@ -172,6 +173,44 @@ def _patch_rope_parameters_validation():
          PretrainedConfig.standardize_rope_params = _safe_standardize
  
  
@@ -52,6 +52,6 @@ index 79f85cdef6..5b776a3d99 100644
 +        LlamaConfig.__class_validators__ = kept
 +
 +
- def _patch_flash_attn_availability():
-     """Prevent flash-attn-4 from masquerading as flash-attn-2.
+ def _patch_layer_types_validation():
+     from transformers import PretrainedConfig
  

@@ -1,8 +1,8 @@
 diff --git a/python/sglang/kernels/ops/quantization/fp8_kernel.py b/python/sglang/kernels/ops/quantization/fp8_kernel.py
-index 4e48b97e53..a68ce60f89 100644
+index eb3d282..8fee781 100644
 --- a/python/sglang/kernels/ops/quantization/fp8_kernel.py
 +++ b/python/sglang/kernels/ops/quantization/fp8_kernel.py
-@@ -1196,10 +1196,12 @@ if _is_hip:
+@@ -1187,10 +1187,12 @@ if _is_hip:
          absmax = input.abs().max(dim=1, keepdim=True).values
          absmax = torch.clamp(absmax, min=eps)
          scale_val = absmax / fp8_max

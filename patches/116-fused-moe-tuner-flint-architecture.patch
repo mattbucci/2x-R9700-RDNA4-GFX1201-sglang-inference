@@ -1,8 +1,8 @@
 diff --git a/benchmark/kernels/fused_moe_triton/common_utils.py b/benchmark/kernels/fused_moe_triton/common_utils.py
-index 4b243e1a..239dd8aa 100644
+index 3a21ff3..3d3de6e 100644
 --- a/benchmark/kernels/fused_moe_triton/common_utils.py
 +++ b/benchmark/kernels/fused_moe_triton/common_utils.py
-@@ -149,6 +149,7 @@ def get_model_config(
+@@ -150,6 +150,7 @@ def get_model_config(
          "Qwen4ExpForConditionalGeneration",
          "InternS2PreviewForConditionalGeneration",
          "MellumForCausalLM",
@@ -11,11 +11,11 @@ index 4b243e1a..239dd8aa 100644
          E = config.num_experts // ep_size
          topk = config.num_experts_per_tok
 diff --git a/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py b/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py
-index 0fcd4c8e..65c5c2a8 100644
+index 468b209..0668d40 100644
 --- a/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py
 +++ b/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py
-@@ -25,7 +25,7 @@ from ray.experimental.tqdm_ray import tqdm
- 
+@@ -26,7 +26,7 @@ from ray.experimental.tqdm_ray import tqdm
+ from sglang.srt.hf_transformers import get_config
  from sglang.srt.layers.moe.fused_moe_triton import override_config
  from sglang.srt.layers.moe.moe_runner import MoeRunnerConfig
 -from sglang.srt.layers.quantization.fp8_kernel import fp8_dtype

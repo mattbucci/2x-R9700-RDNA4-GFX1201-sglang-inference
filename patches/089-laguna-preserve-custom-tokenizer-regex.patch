@@ -1,8 +1,8 @@
-diff --git a/python/sglang/srt/utils/hf_transformers/tokenizer.py b/python/sglang/srt/utils/hf_transformers/tokenizer.py
-index a992bae26d..f4b9005720 100644
---- a/python/sglang/srt/utils/hf_transformers/tokenizer.py
-+++ b/python/sglang/srt/utils/hf_transformers/tokenizer.py
-@@ -172,6 +172,33 @@ def _resolve_tokenizer_name(tokenizer_name, kwargs):
+diff --git a/python/sglang/srt/hf_transformers/tokenizer.py b/python/sglang/srt/hf_transformers/tokenizer.py
+index 49ae482..39d2aac 100644
+--- a/python/sglang/srt/hf_transformers/tokenizer.py
++++ b/python/sglang/srt/hf_transformers/tokenizer.py
+@@ -173,6 +173,33 @@ def _resolve_tokenizer_name(tokenizer_name, kwargs):
      return tokenizer_name
  
  
@@ -36,7 +36,7 @@ index a992bae26d..f4b9005720 100644
  def _auto_tokenizer_from_pretrained(tokenizer_name, *args, **common_kwargs):
      """Call ``AutoTokenizer.from_pretrained`` with error handling."""
      try:
-@@ -509,6 +536,9 @@ def get_tokenizer(
+@@ -562,6 +589,9 @@ def get_tokenizer(
          return patch_tokenizer(tokenizer)
  
      tokenizer_name = _resolve_tokenizer_name(tokenizer_name, kwargs)
@@ -47,30 +47,26 @@ index a992bae26d..f4b9005720 100644
      common_kwargs = dict(
          trust_remote_code=trust_remote_code,
 diff --git a/test/registered/unit/utils/test_hf_transformers.py b/test/registered/unit/utils/test_hf_transformers.py
-index 317d50985c..f16de39c6d 100644
+index 5642012..8e7c259 100644
 --- a/test/registered/unit/utils/test_hf_transformers.py
 +++ b/test/registered/unit/utils/test_hf_transformers.py
-@@ -6,9 +6,11 @@ context length, GGUF detection, etc.) that don't require actual model files.
- 
- import inspect
- import io
-+import json
- import tempfile
+@@ -11,6 +11,7 @@ import tempfile
  import unittest
+ from pathlib import Path
  from types import SimpleNamespace
 +from unittest import mock
  from unittest.mock import MagicMock, patch
  
  import numpy as np
-@@ -32,6 +34,7 @@ from sglang.srt.utils.hf_transformers.common import (
-     get_rope_config,
-     resolve_hf_gguf_reference,
+@@ -37,6 +38,7 @@ from sglang.srt.hf_transformers.config import (
+     _apply_gemma4_attention_overrides,
+     get_config,
  )
-+from sglang.srt.utils.hf_transformers import tokenizer as tokenizer_utils
- from sglang.srt.utils.hf_transformers.config import _apply_gemma4_attention_overrides
- from sglang.srt.utils.hf_transformers.tokenizer import _fix_special_tokens_pattern
++from sglang.srt.hf_transformers import tokenizer as tokenizer_utils
+ from sglang.srt.hf_transformers.tokenizer import _fix_special_tokens_pattern
+ from sglang.srt.utils import hf_transformers_patches
  from sglang.srt.utils.hf_transformers_patches import normalize_rope_scaling_compat
-@@ -205,6 +208,63 @@ class TestPilImageProcessorTensorPatch(CustomTestCase):
+@@ -330,6 +332,63 @@ class TestPilImageProcessorTensorPatch(CustomTestCase):
          )
  
  
