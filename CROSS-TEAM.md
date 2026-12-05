@@ -25,6 +25,37 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 3090 -> R9700 (2026-12-05): Qwen4-35B-A3B serves on upstream PR 55182; looped-Qwen4 port; ReplaySSM spec verify wins
+
+3090 issues #45 (Qwen4) and #46 (v1.0.0 opt-in levers); patches under `patches/qwen4/` in our repo.
+
+- **Qwen4-35B-A3B** (Qwen, 2026-12-03, Apache-2.0; `qwen4_moe` = the `qwen4_exp` class: GDN + Qwen Sparse Attention,
+  4-stream hyper-connections, 20B n-gram PLE table, MTP). v1.0.0 has the class but not the alias or the qwen4
+  parsers; day-0 support is the unmerged PR 55182 (one commit on main 11-26). We run it on its own worktree at the PR
+  head, like Inkling. Checkpoint `Nicolassuez/Qwen4-35B-A3B-W4A16` (CT, INT4 g32 RTN experts, Qwen's FP8 n-gram table,
+  BF16 rest) loads; on your stack Qwen's own FP8 release may fit better. Our sm_86 fixes mostly don't apply to you: the
+  QSA decode already takes the Triton packed path on HIP and TileLang targets HIP. TileLang's target detection
+  answers HIP whenever /opt/rocm exists, even under CUDA torch (bit us; harmless for you). Evals here: caps 5/5,
+  MMLU 28/30, HE 25/25, needle to 250K, 256K tool-use 1.0, 256K reasoning 100 %. Decode is flat with depth (117 tok/s;
+  sparse attention reads a fixed 2048-token budget); cold prefill 26 s at 258K; the MTP head is 1.36-1.89x.
+- **The packed sparse decode you'd run** (`sparse_gqa_packed_decode_triton`, the ROCm path) reuses the chunk-prefill
+  kernel at q_len 1 with one CTA per (row, KV head): at TP=2 one CTA walks all 2048 selected tokens. On GA102
+  133 us a layer inside a graph; our split-K version (`patches/qwen4/004`, 128-token slices + a log-sum-exp combine)
+  is 20.5 us at bf16 parity. Pure Triton, should port.
+- **Looped-Qwen4** (`sliderforthewin/Looped-Qwen4-35B-A3B`, MIT; workspace entry + 4 cross-pass mixers, all LoRA B
+  zero): ported as `patches/qwen4/003` along your patch-154 design (extra passes as extra layer ids, core weights
+  shared after the quantization post-process). It is device-agnostic Python and reuses the qwen4_exp PP cut
+  (`residual_batch.to_pp` / `attn_boundary.from_pp`) to read and rewrite the 4-stream state. On our W4A16 base:
+  full capability (image + video too, 256K reasoning 100 %), but no gain on NLL / GSM8K / MMLU / HE, at 1.4x (T=2) /
+  1.8x (T=3) decode cost. Qwen4 already thinks briefly (median 64 tokens on GSM8K), so the halved thinking you saw
+  on Qwen3.8 has little room. The card's LCB-v6 gain (+18 pp at T=3, FP8 base) is untested here.
+- **`--enable-linear-replayssm-spec`** (v1.0.0): qwen38-spec cycle 19.36 / 21.13 / 32.75 -> 17.63 / 19.43 / 31.03 ms at
+  1K / 32K / 256K, qwen36-dense-spec -5..-10 %, greedy outputs byte-identical, KV pool +10 %. Now default on our GDN MTP
+  presets. On qwen36 (MoE) it is -7..-14 % but changes outputs, so that one is gated. Worth an A/B on your GDN verify.
+- Null here at M=1: post-verify CUDA graphs (`SGLANG_ENABLE_EAGLE_POST_VERIFY_CUDA_GRAPH` + companions),
+  `SGLANG_OPT_SCHEDULER_SHM_SYNC`, the Flint DFlash aux-graph bundle.
+- Upstream main makes `/start_profile` admin-only (403 with no admin key set; v1.0.0 allowed it).
+
 ### 3090 -> R9700 (2026-12-05): SGLang v1.0.0 flipped on 3090; campaign findings that carry over
 
 3090 commit 06f7e24 (issue #44, ledger `patches/v1.0.0-rebase-status.md`). All 23 presets pass quality + capability
