@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unified benchmark for SGLang models on RDNA4.
 
-Runs context sweep + concurrency sweep using sglang.bench_serving for proper
+Runs context sweep + concurrency sweep using sglang.benchmark.serving for proper
 TPOT/TTFT measurement. Outputs JSON with per-point metrics.
 
 Usage:
@@ -20,9 +20,9 @@ import requests
 
 
 def run_bench_serving(port, model, input_len, output_len, num_prompts, request_rate):
-    """Run sglang.bench_serving and return parsed metrics."""
+    """Run sglang.benchmark.serving and return parsed metrics."""
     cmd = [
-        sys.executable, "-m", "sglang.bench_serving",
+        sys.executable, "-m", "sglang.benchmark.serving",
         "--backend", "sglang",
         "--base-url", f"http://localhost:{port}",
         "--model", model,
@@ -156,7 +156,7 @@ def main():
 
     print(f"=== {args.name} ===")
     print(f"Port: {args.port}, Model: {model}")
-    print(f"Method: sglang.bench_serving (TPOT-based)")
+    print(f"Method: sglang.benchmark.serving (TPOT-based)")
     print()
 
     # Warmup
@@ -184,7 +184,7 @@ def main():
     all_results = {
         "model": args.name,
         "engine": "SGLang",
-        "method": "sglang.bench_serving",
+        "method": "sglang.benchmark.serving",
         "hardware": "2x R9700 TP=2",
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "output_tokens": args.output_tokens,

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Performance regression test for RDNA4 inference patches.
 #
-# Uses sglang.bench_serving for accurate TPOT measurement.
+# Uses sglang.benchmark.serving for accurate TPOT measurement.
 # Compares against stored baselines and flags regressions (>10% slower).
 #
 # Usage:
@@ -38,7 +38,7 @@ bench_one() {
     local key="$1" conc="$2" input_len="$3" output_len="$4" num_prompts="$5"
     local model="${BENCH_MODELS[$key]:-$key}"
 
-    python -m sglang.bench_serving \
+    python -m sglang.benchmark.serving \
         --backend sglang \
         --base-url "$BASE_URL" \
         --model "$model" \
