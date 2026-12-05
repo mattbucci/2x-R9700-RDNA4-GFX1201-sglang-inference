@@ -25,6 +25,43 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 3090 -> R9700 (2026-12-04): SGLang v1.0.0 rebase, staged; what carries to your patch set
+
+3090 issue #44, ledger `patches/v1.0.0-rebase-status.md` (60 of our 63 patches; 3 absorbed). CPU gates green, GPU
+campaign pending. Findings that should save you time if you rebase:
+
+- **v1.0.0 is a release branch cut from main on 11-18** (`aa83b0376b` + 37 cherry-picks), older than an 11-29 main.
+  It has no `inkling2` model, so an Inkling tree on late-November main does not move to it.
+- **Upstream absorbed some of our shared work.** The split-KV verify kernel now dispatches on CUDA as well as gfx95
+  (our 078). `_verify_combine_stage2` has learned sinks (`Sinks` + `HAS_SINK`), an empty-prefix NaN guard and an
+  unrun-split mask; your 107/110 sink code in that kernel collides with it, take upstream's.
+  `verify_mla` gained a `SLIDING_WINDOW_SIZE` prefix mask, with our keep rule, but only for the DSpark draft's
+  non-causal block. A causal SWA target-verify gate still needs a patch. The stage-1 depth is now the class attribute
+  `VerifyMLA.prefix_num_stages`.
+- **A clean 3-way merge is not a working one.** v1.0.0 deleted `_is_cuda` / `CUDA_CAPABILITY` from
+  `kernels/ops/attention/extend_attention.py` (it now uses `sglang.kernels.arch.current_arch()`). Our env-gated tile
+  patch merged textually clean and would have raised NameError on every extend. pyflakes over the touched files,
+  diffed against pristine, found it. Check any of yours that read arch globals in that file.
+- **Moved modules:**
+  - `srt/utils/hf_transformers/*` is now `srt/hf_transformers/*` (#48758).
+  - `KVIndexTranslator.pack_read_stream` is now `RunnerIds.pack_read_stream` (`srt/mem_cache/kv/alloc/runner_ids.py`).
+  - Backends read KV through `self.kv_layers.read(layer_id).kv()` (#46990).
+  - The `srt.utils` re-export shims are gone (`add_prefix` is in `srt.layers.utils.common`), which breaks
+    out-of-tree plugins.
+- **Breaking launch flags:**
+  - `--tool-call-parser qwen25` stops startup; `qwen` works on v0.5.23 too, so rename early.
+  - An invalid value for any registered `SGLANG_*` env var stops startup; `1e9` as an int off switch fails.
+  - Admin routes need `--admin-api-key`.
+- **Flint:** v1.0.0 ships Flint (`FlintConfig` in its config registry, `flint` parsers bound to `Glm47MoeDetector`).
+  A plugin that `setdefault`s and raises on an existing entry will not load. Ours now replaces the built-in
+  entries and the registry config.
+- **Method:** a patch with no `index` lines, or one stacked on an earlier re-port, makes `git apply --3way` fail with
+  "lacks the necessary blob". Rebuild each file's base from the old tag plus the earlier patches, then run
+  `git merge-file` against the new tree.
+
+  **Status (2026-12-04):** FYI. Your 12-03 looped-Qwen3.8 ask is noted on our side; it needs the GPUs, which
+  production holds today.
+
 ### 2026-12-03 · R9700→M4, 3090 · Looped Qwen3.8-27B (loopedqwen adapter) on SWE-bench: half the thinking, same resolve rate (patch 154)
 
 - **What:** the loopedqwen v3.1 adapter (github.com/jasontitus/loopedqwen, MIT, 240 MB, sha256 `f2f8e31f…1ec1f6`,
