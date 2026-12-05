@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/layers/dcp/__init__.py b/python/sglang/srt/layers/dcp/__init__.py
-index 0cb9848295..5e44f12d6b 100644
+index a066399..90cb4f2 100644
 --- a/python/sglang/srt/layers/dcp/__init__.py
 +++ b/python/sglang/srt/layers/dcp/__init__.py
-@@ -43,6 +43,7 @@ from sglang.srt.layers.dcp.layout import (
+@@ -46,6 +46,7 @@ from sglang.srt.layers.dcp.layout import (
      filter_dcp_local_kv_indices,
      get_dcp_lens,
      update_local_kv_lens_for_dcp,
@@ -10,18 +10,18 @@ index 0cb9848295..5e44f12d6b 100644
  )
  from sglang.srt.layers.dcp.metadata import DecodeContextParallelMetadata
  
-@@ -69,4 +70,5 @@ __all__ = [
+@@ -75,4 +76,5 @@ __all__ = [
      "filter_dcp_local_kv_indices",
      "get_dcp_lens",
      "update_local_kv_lens_for_dcp",
 +    "validate_mha_dcp_kv_head_topology",
  ]
 diff --git a/python/sglang/srt/layers/dcp/layout.py b/python/sglang/srt/layers/dcp/layout.py
-index 8781ff86b3..68f479af41 100644
+index 2c2ecbc..33cf4dd 100644
 --- a/python/sglang/srt/layers/dcp/layout.py
 +++ b/python/sglang/srt/layers/dcp/layout.py
-@@ -20,6 +20,39 @@ import torch
- from sglang.srt.runtime_context import get_parallel
+@@ -49,6 +49,39 @@ def dsa_index_k_page_tokens(page_size: int) -> int:
+     return page_size
  
  
 +def validate_mha_dcp_kv_head_topology(
@@ -61,18 +61,18 @@ index 8781ff86b3..68f479af41 100644
      lens: torch.Tensor,
      dcp_size: int,
 diff --git a/python/sglang/srt/model_executor/model_runner.py b/python/sglang/srt/model_executor/model_runner.py
-index d779469e17..e69ae2087a 100644
+index 9476c47..e5b5c17 100644
 --- a/python/sglang/srt/model_executor/model_runner.py
 +++ b/python/sglang/srt/model_executor/model_runner.py
-@@ -80,6 +80,7 @@ from sglang.srt.layers.cp.utils import (
+@@ -96,6 +96,7 @@ from sglang.srt.layers.cp.utils import (
      is_cp_active,
      is_mla_cp_enabled,
  )
 +from sglang.srt.layers.dcp import validate_mha_dcp_kv_head_topology
- from sglang.srt.layers.dp_attention import get_dp_tp_group
+ from sglang.srt.layers.dp_attention import get_dp_tp_group, require_gathered_buffer
  from sglang.srt.layers.logits_processor import LogitsProcessorOutput
- from sglang.srt.layers.sampler import create_sampler
-@@ -390,6 +391,15 @@ class ModelRunner:
+ from sglang.srt.layers.moe.mega_moe import allocate_mega_moe_buffers
+@@ -440,6 +441,15 @@ class ModelRunner:
          self.is_hybrid_swa = model_config.is_hybrid_swa
          self.is_hybrid_swa_compress = model_config.is_hybrid_swa_compress
          self.use_mla_backend = self.model_config.attention_arch == AttentionArch.MLA
@@ -81,7 +81,7 @@ index d779469e17..e69ae2087a 100644
 +            and self.model_config.attention_arch == AttentionArch.MHA
 +        ):
 +            validate_mha_dcp_kv_head_topology(
-+                attention_tp_size=self.ps.attn_tp_size,
++                attention_tp_size=get_parallel().attn_tp_size,
 +                total_num_kv_heads=self.model_config.get_total_num_kv_heads(),
 +                dcp_size=get_parallel().dcp_size,
 +            )
@@ -89,18 +89,18 @@ index d779469e17..e69ae2087a 100644
          self.enable_elastic_ep = get_exec().moe.elastic_ep_backend is not None
          self.forward_pass_id = 0
 diff --git a/test/registered/dcp/test_dcp_layout_unit.py b/test/registered/dcp/test_dcp_layout_unit.py
-index c19b3d656e..66d9a72ed6 100644
+index eff61b6..31d49bc 100644
 --- a/test/registered/dcp/test_dcp_layout_unit.py
 +++ b/test/registered/dcp/test_dcp_layout_unit.py
-@@ -25,6 +25,7 @@ from sglang.srt.layers.attention.triton_backend import TritonAttnBackend
- from sglang.srt.layers.dcp.layout import (
+@@ -32,6 +32,7 @@ from sglang.srt.layers.dcp.layout import (
+     dsa_index_k_page_tokens,
      filter_dcp_local_chunk_kv_indices,
      get_dcp_lens,
 +    validate_mha_dcp_kv_head_topology,
  )
  from sglang.srt.layers.linear import QKVParallelLinear, ReplicatedParallelGroup
  from sglang.srt.mem_cache.allocator.paged import PagedTokenToKVPoolAllocator
-@@ -545,5 +546,50 @@ class TestGetDcpLens(CustomTestCase):
+@@ -671,5 +672,50 @@ class TestGetDcpLens(CustomTestCase):
          pool.full_kv_pool.get_kv_buffer_shape.assert_called_once_with()
  
  

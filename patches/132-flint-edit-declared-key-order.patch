@@ -1,7 +1,8 @@
 diff --git a/python/sglang/srt/constrained/flint_structural_tags.py b/python/sglang/srt/constrained/flint_structural_tags.py
+index 4fbb400..05d2ac9 100644
 --- a/python/sglang/srt/constrained/flint_structural_tags.py
 +++ b/python/sglang/srt/constrained/flint_structural_tags.py
-@@ -79,17 +79,27 @@
+@@ -79,17 +79,27 @@ ToolChoiceLike = Union[Literal["auto", "required"], Dict[str, Any]]
  # call inside the forced value). Moving these keys last keeps required-ness and lets the model
  # write ``command`` first.
  METADATA_KEYS_LAST = ("i", "description", "intent", "explanation", "reason", "summary")

@@ -1,25 +1,9 @@
 diff --git a/python/sglang/kernels/ops/attention/verify_splitkv.py b/python/sglang/kernels/ops/attention/verify_splitkv.py
-index dcd27e5..c409c64 100644
+index a1f3c72..50b9a3a 100644
 --- a/python/sglang/kernels/ops/attention/verify_splitkv.py
 +++ b/python/sglang/kernels/ops/attention/verify_splitkv.py
-@@ -327,6 +327,7 @@ def _verify_combine_stage2(
-     O_Out,  # [extend_tokens, H_Q, Dv]  (final, written)
-     sm_scale,
-     qo_indptr,  # [BS+1] int32
-+    Sinks,  # [H_Q] learned per-head sink logits (read only when HAS_SINKS)
-     stride_ob,
-     stride_oh,
-     stride_os,
-@@ -349,6 +350,7 @@ def _verify_combine_stage2(
-     V_HEAD_DIM: tl.constexpr,
-     BLOCK_DMODEL: tl.constexpr,
-     BLOCK_DV: tl.constexpr,
-+    HAS_SINKS: tl.constexpr = False,  # learned attention sinks (Flint); 3090 070 v2
- ):
-     cur_batch = tl.program_id(0)
-     cur_head = tl.program_id(1)
-@@ -380,21 +382,29 @@ def _verify_combine_stage2(
-     w = tl.exp(lse - m_p[None, :])  # [N_SPLITS, L_EXT]; -inf->0
+@@ -372,24 +372,33 @@ def _verify_combine_stage2(
+     w = tl.exp(lse - tl.where(has_prefix, m_p, 0.0)[None, :])  # [N_SPLITS, L_EXT]
      denom_p = tl.sum(w, 0)  # [L_EXT]
  
 -    # weighted-sum of partial outputs: o_prefix[L_EXT, Dv]
@@ -37,9 +21,12 @@ index dcd27e5..c409c64 100644
 +        + offs_l[:, None] * stride_ol
 +        + offs_dv[None, :]
      )
+-    # A split with no keys gets only the -inf lse sentinel from stage 1;
+-    # its Att_Out is uninitialized, and NaN there would survive the zero weight.
+-    split_ran = lse > float("-inf")  # [N_SPLITS, L_EXT]; implies mask_l
 -    ao = tl.load(
 -        offs_ao + Att_Out,
--        mask=mask_l[None, :, None] & (offs_dv[None, None, :] < V_HEAD_DIM),
+-        mask=split_ran[:, :, None] & (offs_dv[None, None, :] < V_HEAD_DIM),
 -        other=0.0,
 -    )  # [N_SPLITS, L_EXT, Dv]
 -    o_prefix = tl.sum(ao * w[:, :, None], 0)  # [L_EXT, Dv]
@@ -50,15 +37,19 @@ index dcd27e5..c409c64 100644
 +        lse_s = tl.load(
 +            Att_Lse + offs_lse_s + s * stride_ls, mask=mask_l, other=float("-inf")
 +        )  # [L_EXT]
-+        w_s = tl.exp(lse_s - m_p)  # [L_EXT]; -inf->0
++        w_s = tl.exp(lse_s - tl.where(has_prefix, m_p, 0.0))  # [L_EXT]; -inf->0
++        # A split with no keys gets only the -inf lse sentinel from stage 1; its
++        # Att_Out is uninitialized, and NaN there would survive the zero weight.
 +        ao_s = tl.load(
-+            Att_Out + offs_ao + s * stride_os, mask=mask_ao, other=0.0
++            Att_Out + offs_ao + s * stride_os,
++            mask=mask_ao & (lse_s > float("-inf"))[:, None],
++            other=0.0,
 +        )  # [L_EXT, Dv]
 +        o_prefix += ao_s * w_s[:, None]
-     o_prefix = o_prefix / denom_p[:, None]
+     o_prefix = tl.where(has_prefix[:, None], o_prefix / denom_p[:, None], 0.0)
      lse_prefix = m_p + tl.log(denom_p)  # [L_EXT]
  
-@@ -433,22 +443,38 @@ def _verify_combine_stage2(
+@@ -428,14 +437,22 @@ def _verify_combine_stage2(
      ).to(tl.float32)
  
      # scores[i,j] = q_i . k_j  (i query, j key)  -> [L_EXT, L_EXT]
@@ -83,85 +74,14 @@ index dcd27e5..c409c64 100644
      o_draft = o_draft / denom_d[:, None]
      lse_draft = m_d + tl.log(denom_d)  # [L_EXT]
  
-     # ---- (c) final LSE merge (prefix vs draft) ----------------------------
-     m = tl.maximum(lse_prefix, lse_draft)
-+    # A learned sink is a per-head logit with no value: it joins the softmax
-+    # denominator only (extend_attention does ``deno += exp(sink - e_max)``).
-+    if HAS_SINKS:
-+        cur_sink = tl.load(Sinks + cur_head).to(tl.float32)
-+        m = tl.maximum(m, cur_sink)
-+        ws = tl.exp(cur_sink - m)
-+    else:
-+        ws = tl.zeros([L_EXT], dtype=tl.float32)
-     wp = tl.exp(lse_prefix - m)
-     wd = tl.exp(lse_draft - m)
--    o = (o_prefix * wp[:, None] + o_draft * wd[:, None]) / (wp + wd)[:, None]
-+    o = (o_prefix * wp[:, None] + o_draft * wd[:, None]) / (wp + wd + ws)[:, None]
- 
-     offs_oo = (
-         (cur_q_start + offs_l)[:, None] * stride_oobs
-@@ -576,7 +602,7 @@ class VerifySplitKV:
-         )
- 
-     def _run_combine_kernel(
--        self, bs, q_extend, k_extend, v_extend, o_out, qo_indptr, sm_scale
-+        self, bs, q_extend, k_extend, v_extend, o_out, qo_indptr, sm_scale, sinks=None
-     ):
-         grid = (bs, self.h_q)
-         _verify_combine_stage2[grid](
-@@ -588,6 +614,7 @@ class VerifySplitKV:
-             o_out,
-             sm_scale,
-             qo_indptr,
-+            sinks if sinks is not None else qo_indptr,  # dummy pointer when HAS_SINKS is False
-             self.att_out.stride(0),
-             self.att_out.stride(1),
-             self.att_out.stride(2),
-@@ -610,7 +637,8 @@ class VerifySplitKV:
-             V_HEAD_DIM=self.v_head_dim,
+@@ -613,7 +630,9 @@ class VerifySplitKV:
              BLOCK_DMODEL=triton.next_power_of_2(self.head_dim),
              BLOCK_DV=triton.next_power_of_2(self.v_head_dim),
+             HAS_SINK=sinks is not None,
 -            num_warps=1,
-+            HAS_SINKS=sinks is not None,
-+            num_warps=4,  # was 1: a one-wave program over [16, 256] fp32 tiles spilled (3090 070 v2)
++            # 4 warps, not 1: a one-wave program over [16, 256] fp32 tiles spills
++            # (RDNA4 patch 109, port of the 3090's 070 v2).
++            num_warps=4,
              num_stages=1,
          )
  
-@@ -628,6 +656,7 @@ class VerifySplitKV:
-         o_out=None,
-         k_scale=1.0,
-         v_scale=1.0,
-+        sinks=None,
-     ):
-         if o_out is None:
-             o_out = torch.empty(
-@@ -660,6 +689,7 @@ class VerifySplitKV:
-             o_out,
-             qo_indptr,
-             sm_scale,
-+            sinks=sinks,  # was dropped here, so HAS_SINKS never fired (3090 070 v2)
-         )
-         return o_out
- 
-@@ -730,8 +760,11 @@ def can_handle(
-     speculative topk == 1. The caller therefore MUST gate enablement on topk == 1
-     (TritonAttnBackend does: ``use_verify_splitkv = ... and self.topk == 1``).
-     At topk > 1 the tree is not causal and this path must stay disabled."""
--    # No exotic features.
--    if sinks is not None:
-+    # No exotic features. Learned sinks ARE handled (3090 070 v2): a [H_Q] tensor
-+    # joins the final LSE merge denominator.
-+    if sinks is not None and (
-+        not torch.is_tensor(sinks) or sinks.dim() != 1 or sinks.shape[0] != q_extend.shape[1]
-+    ):
-         return False
-     if sliding_window_size is not None and sliding_window_size > 0:
-         return False
-@@ -907,6 +940,7 @@ def verify_splitkv_fwd(
-         o_out=o_extend,
-         k_scale=k_scale,
-         v_scale=v_scale,
-+        sinks=sinks,
-     )
- 
-     return True

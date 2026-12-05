@@ -21,7 +21,7 @@ index 5a498a8..aaf361d 100644
  
      def configure_loop(self, *, num_passes: int | None, share_cache: bool) -> None:
 diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
-index eb051d5..cb93a73 100644
+index 83413dc..c792a58 100644
 --- a/python/sglang/srt/models/inkling2.py
 +++ b/python/sglang/srt/models/inkling2.py
 @@ -120,6 +120,8 @@ def _linear_verified(x: torch.Tensor, w: torch.Tensor, what: str) -> torch.Tenso
@@ -328,10 +328,10 @@ index 9c4a8fc..edc8c0f 100644
 +
 +    return push(hidden, first_hidden), [push(b, f) for b, f in zip(blocks, first_blocks, strict=True)]
 diff --git a/python/sglang/srt/sampling/sampling_batch_info.py b/python/sglang/srt/sampling/sampling_batch_info.py
-index fee776b..d0add3e 100644
+index 56ba08d..7d1964b 100644
 --- a/python/sglang/srt/sampling/sampling_batch_info.py
 +++ b/python/sglang/srt/sampling/sampling_batch_info.py
-@@ -87,6 +87,10 @@ class SamplingBatchInfo:
+@@ -139,6 +139,10 @@ class SamplingBatchInfo:
      has_custom_logit_processor: bool = False
      # Custom parameters
      custom_params: Optional[List[Optional[Dict[str, Any]]]] = None
@@ -342,7 +342,7 @@ index fee776b..d0add3e 100644
      # Custom logit processor
      custom_logit_processor: Optional[Dict[int, ProcessorEntry]] = None
  
-@@ -307,6 +311,11 @@ class SamplingBatchInfo:
+@@ -357,6 +361,11 @@ class SamplingBatchInfo:
              penalizer_orchestrator=penalizer_orchestrator,
              has_custom_logit_processor=has_custom_logit_processor,
              custom_params=custom_params,

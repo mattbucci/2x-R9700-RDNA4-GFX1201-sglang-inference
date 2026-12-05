@@ -1,8 +1,8 @@
 diff --git a/python/sglang/kernels/aot/setup_rocm.py b/python/sglang/kernels/aot/setup_rocm.py
-index 471882f9b..600835884 100644
+index dbd7155..fcd9f7a 100644
 --- a/python/sglang/kernels/aot/setup_rocm.py
 +++ b/python/sglang/kernels/aot/setup_rocm.py
-@@ -75,12 +75,18 @@ if torch.cuda.is_available():
+@@ -74,12 +74,18 @@ if torch.cuda.is_available():
  else:
      print(f"Warning: torch.cuda not available. Using default target: {amdgpu_target}")
  
@@ -23,7 +23,7 @@ index 471882f9b..600835884 100644
  fp8_macro = (
      "-DHIP_FP8_TYPE_FNUZ" if amdgpu_target == "gfx942" else "-DHIP_FP8_TYPE_E4M3"
  )  # gfx950 and gfx1250 use E4M3
-@@ -90,7 +96,13 @@ fp8_macro = (
+@@ -89,7 +95,13 @@ fp8_macro = (
  #   (leaves room for static shared allocations in the kernel).
  # - gfx95x (MI350) and gfx1250: LDS is larger. Large dynamic budget wastes LDS
  #   and pins occupancy to 1 block/CU. Keep it small (40KB) for better occupancy.

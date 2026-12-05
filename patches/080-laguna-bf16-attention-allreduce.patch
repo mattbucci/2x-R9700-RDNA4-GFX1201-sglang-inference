@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/layers/layer_boundary/__init__.py b/python/sglang/srt/layers/layer_boundary/__init__.py
-index 06792217..9b95bf82 100644
+index dd34103..f5cf511 100644
 --- a/python/sglang/srt/layers/layer_boundary/__init__.py
 +++ b/python/sglang/srt/layers/layer_boundary/__init__.py
-@@ -64,6 +64,7 @@ from sglang.srt.layers.layer_boundary.residual.add_norm import (
+@@ -62,6 +62,7 @@ from sglang.srt.layers.layer_boundary.residual.add_norm import (
      FUSE_ALLREDUCE_MAX_BATCH_SIZE,
      NORM_QUANT_READOUT,
      PLAIN_ADD,
@@ -10,7 +10,7 @@ index 06792217..9b95bf82 100644
      PLAIN_RESIDUAL_OPS,
  )
  from sglang.srt.layers.layer_boundary.residual.gated import (
-@@ -82,6 +83,7 @@ __all__ = [
+@@ -80,6 +81,7 @@ __all__ = [
      "append_stages",
      "layer_stack",
      "PLAIN_ADD",
@@ -19,10 +19,10 @@ index 06792217..9b95bf82 100644
      "StagePath",
      "EdgeContract",
 diff --git a/python/sglang/srt/layers/layer_boundary/exit.py b/python/sglang/srt/layers/layer_boundary/exit.py
-index 1ebd9e57..46f76d67 100644
+index 933c0b1..5e91e21 100644
 --- a/python/sglang/srt/layers/layer_boundary/exit.py
 +++ b/python/sglang/srt/layers/layer_boundary/exit.py
-@@ -380,6 +380,7 @@ class ExitPolicy:
+@@ -395,6 +395,7 @@ class ExitPolicy:
                  steps.output.group,
                  forward_batch,
                  may_quantize=steps.output.update.quantized_sum,
@@ -30,7 +30,7 @@ index 1ebd9e57..46f76d67 100644
              )
          if steps.output.transform is not None:
              hidden_states = steps.output.transform.apply(hidden_states)
-@@ -561,6 +562,7 @@ class MixerExit:
+@@ -576,6 +577,7 @@ class MixerExit:
                  self._group,
                  self._forward_batch,
                  may_quantize=self._update.quantized_sum,
@@ -39,7 +39,7 @@ index 1ebd9e57..46f76d67 100644
          return self._stream.record(
              hidden_states, self._update, declared_sum=self._declared_sum
 diff --git a/python/sglang/srt/layers/layer_boundary/ops.py b/python/sglang/srt/layers/layer_boundary/ops.py
-index 383513f9..4fe7fbef 100644
+index 383513f..4fe7fbe 100644
 --- a/python/sglang/srt/layers/layer_boundary/ops.py
 +++ b/python/sglang/srt/layers/layer_boundary/ops.py
 @@ -210,11 +210,16 @@ def cp_take_back_in_token_order(
@@ -81,10 +81,10 @@ index 383513f9..4fe7fbef 100644
          if parallel.tp_size == 1:
              return hidden_states
 diff --git a/python/sglang/srt/layers/layer_boundary/prepare.py b/python/sglang/srt/layers/layer_boundary/prepare.py
-index 45a3eb53..5cafb476 100644
+index 8ea2753..3759fa9 100644
 --- a/python/sglang/srt/layers/layer_boundary/prepare.py
 +++ b/python/sglang/srt/layers/layer_boundary/prepare.py
-@@ -161,7 +161,10 @@ def _reduce_update_read(
+@@ -162,7 +162,10 @@ def _reduce_update_read(
              return result
      if group is SumGroup.ATTN_TP:
          hidden_states = attn_tp_all_reduce(
@@ -96,7 +96,7 @@ index 45a3eb53..5cafb476 100644
          )
      elif group is SumGroup.TP:
          hidden_states = tensor_model_parallel_all_reduce(hidden_states)
-@@ -202,7 +205,12 @@ def _reduce_update_read_dp_gather(
+@@ -205,7 +208,12 @@ def _reduce_update_read_dp_gather(
      if hidden_states.shape[0] != 0:
          if reduces_attention_tp:
              hidden_states = (
@@ -111,7 +111,7 @@ index 45a3eb53..5cafb476 100644
                  else _sum_group(group).all_reduce(hidden_states)
              )
 diff --git a/python/sglang/srt/layers/layer_boundary/residual/__init__.py b/python/sglang/srt/layers/layer_boundary/residual/__init__.py
-index 23d00cfd..e4273112 100644
+index 23d00cf..e427311 100644
 --- a/python/sglang/srt/layers/layer_boundary/residual/__init__.py
 +++ b/python/sglang/srt/layers/layer_boundary/residual/__init__.py
 @@ -38,6 +38,11 @@ class ResidualUpdate(Protocol):
@@ -127,10 +127,10 @@ index 23d00cfd..e4273112 100644
      An optional ``bind(forward_batch, context)`` returns an update owning this call's
      dynamic metadata. The stage binds it once before recording a contribution;
 diff --git a/python/sglang/srt/layers/layer_boundary/residual/add_norm.py b/python/sglang/srt/layers/layer_boundary/residual/add_norm.py
-index 13314767..b91dc4f4 100644
+index 10224b1..5e8005d 100644
 --- a/python/sglang/srt/layers/layer_boundary/residual/add_norm.py
 +++ b/python/sglang/srt/layers/layer_boundary/residual/add_norm.py
-@@ -279,6 +279,8 @@ class PlainAdd:
+@@ -291,6 +291,8 @@ class PlainAdd:
      outlives_layer = True
      writes_stream = False
      quantized_sum = True
@@ -139,7 +139,7 @@ index 13314767..b91dc4f4 100644
  
      def update(self, hidden_states, residual):
          hidden_states += residual
-@@ -445,7 +447,16 @@ class UnfusedNormReadout(NormReadout):
+@@ -457,7 +459,16 @@ class UnfusedNormReadout(NormReadout):
          return self.read(hidden_states, norm, quant_format, post_residual_addition)
  
  
@@ -157,7 +157,7 @@ index 13314767..b91dc4f4 100644
  NORM_QUANT_READOUT = NormQuantReadout()
  NORM_READOUT = NormReadout()
 diff --git a/python/sglang/srt/models/laguna.py b/python/sglang/srt/models/laguna.py
-index a84be7e5..0e3e7c40 100644
+index 28128ec..82880fb 100644
 --- a/python/sglang/srt/models/laguna.py
 +++ b/python/sglang/srt/models/laguna.py
 @@ -24,6 +24,7 @@ from sglang.srt.layers.dp_attention import (
@@ -168,7 +168,7 @@ index a84be7e5..0e3e7c40 100644
      append_stages,
      declare_attn,
      declare_ffn,
-@@ -467,7 +468,10 @@ class LagunaDecoderLayer(nn.Module):
+@@ -469,7 +470,10 @@ class LagunaDecoderLayer(nn.Module):
              and mlp_types[layer_id + 1] == "sparse"
          )
          return (

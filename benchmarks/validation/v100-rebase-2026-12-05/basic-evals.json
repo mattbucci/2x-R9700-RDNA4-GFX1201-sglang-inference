@@ -1,0 +1,566 @@
+{
+ "what": "SGLang v1.0.0 + 118-patch candidate series: capability suite (validate_capabilities.py) and a 256-token greedy decode probe (2 prompts, thinking off) per preset, one server at a time on 2x R9700",
+ "sglang": "v1.0.0 168f85b3a",
+ "env": "sglang-triton36-v100 (torch 2.11.0+rocm7.2, triton 3.6.0)",
+ "date": "2026-12-05",
+ "final_sweep": [
+  {
+   "config": "qwen38",
+   "capabilities": {
+    "v100-qwen38": {
+     "tag": "v100-qwen38",
+     "model": "/data/models/Qwen3.8-27B-FP8",
+     "timestamp": "2026-12-05 00:04",
+     "elapsed_sec": 5.2,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='paris'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (170 tok, finish=stop)"
+      },
+      "vision": {
+       "passed": true,
+       "message": "saw=['red', 'circle', 'round']  response='a red circle with a black border is centered on a white background.'"
+      },
+      "video": {
+       "passed": true,
+       "message": "saw=['move', 'right', 'travel', 'across', 'circle', 'red']  response='\\n\\na red circle with a dark outline travels horizontally from the left side of the screen to the right side.'"
+      }
+     },
+     "summary": {
+      "passed": 5,
+      "total": 5
+     }
+    }
+   },
+   "decode_tok_s": [
+    50.5,
+    68.2
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "qwen38-nospec",
+   "capabilities": {
+    "v100-qwen38-nospec": {
+     "tag": "v100-qwen38-nospec",
+     "model": "/data/models/Qwen3.8-27B-FP8",
+     "timestamp": "2026-12-05 00:05",
+     "elapsed_sec": 9.3,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='paris'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (156 tok, finish=stop)"
+      },
+      "vision": {
+       "passed": true,
+       "message": "saw=['red', 'circle', 'round']  response='a red circle with a black outline against a white background.'"
+      },
+      "video": {
+       "passed": true,
+       "message": "saw=['move', 'right', 'motion', 'across', 'circle', 'red']  response='\\n\\na red circle moves from the left side of the screen to the right side against a white background.'"
+      }
+     },
+     "summary": {
+      "passed": 5,
+      "total": 5
+     }
+    }
+   },
+   "decode_tok_s": [
+    35.1,
+    34.8
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "qwen38-loop2",
+   "capabilities": {
+    "v100-qwen38-loop2": {
+     "tag": "v100-qwen38-loop2",
+     "model": "/data/models/Qwen3.8-27B-FP8",
+     "timestamp": "2026-12-05 00:07",
+     "elapsed_sec": 16.8,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer=' paris'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (167 tok, finish=stop)"
+      },
+      "vision": {
+       "passed": true,
+       "message": "saw=['red', 'circle', 'round']  response=' a solid red circle with a thin black outline centered on a white background.'"
+      },
+      "video": {
+       "passed": true,
+       "message": "saw=['move', 'slide', 'right', 'motion', 'across', 'circle', 'red']  response='\\n\\na red circle slides horizontally from the left side of the screen toward the right.'"
+      }
+     },
+     "summary": {
+      "passed": 5,
+      "total": 5
+     }
+    }
+   },
+   "decode_tok_s": [
+    20.4,
+    20.4
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "inkling2",
+   "capabilities": {
+    "v100-inkling2": {
+     "tag": "v100-inkling2",
+     "model": "/data/models/Inkling-2-Mini",
+     "timestamp": "2026-12-05 00:09",
+     "elapsed_sec": 4.2,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='paris'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (298 tok, finish=stop)"
+      },
+      "vision": {
+       "passed": true,
+       "message": "saw=['red', 'circle', 'round']  response='a red circle with a thin black outline sits centered on a white background.'"
+      }
+     },
+     "summary": {
+      "passed": 4,
+      "total": 4
+     }
+    }
+   },
+   "decode_tok_s": [
+    89.3,
+    73.5
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "inkling2-plain",
+   "capabilities": {
+    "v100-inkling2-plain": {
+     "tag": "v100-inkling2-plain",
+     "model": "/data/models/Inkling-2-Mini",
+     "timestamp": "2026-12-05 00:11",
+     "elapsed_sec": 8.1,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='paris'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (291 tok, finish=stop)"
+      },
+      "vision": {
+       "passed": true,
+       "message": "saw=['red', 'circle', 'round']  response='a red circle with a thin black outline centered on a white background.'"
+      }
+     },
+     "summary": {
+      "passed": 4,
+      "total": 4
+     }
+    }
+   },
+   "decode_tok_s": [
+    48.2,
+    42.6
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "flint",
+   "capabilities": {
+    "v100-flint": {
+     "tag": "v100-flint",
+     "model": "/data/models/Flint-FP8",
+     "timestamp": "2026-12-05 00:13",
+     "elapsed_sec": 9.9,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='paris'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (297 tok, finish=stop)"
+      }
+     },
+     "summary": {
+      "passed": 3,
+      "total": 3
+     }
+    }
+   },
+   "decode_tok_s": [
+    43.9,
+    43.8
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "laguna",
+   "capabilities": {
+    "v100-laguna": {
+     "tag": "v100-laguna",
+     "model": "/data/models/Laguna-XS.2-FP8",
+     "timestamp": "2026-12-05 00:15",
+     "elapsed_sec": 6.9,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='\\nparis.\\n'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (382 tok, finish=stop)"
+      }
+     },
+     "summary": {
+      "passed": 3,
+      "total": 3
+     }
+    }
+   },
+   "decode_tok_s": [
+    69.8,
+    69.8
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "north-mini",
+   "capabilities": {
+    "v100-north-mini": {
+     "tag": "v100-north-mini",
+     "model": "/home/letsrtfm/AI/models/North-Mini-Code-1.0-fp8",
+     "timestamp": "2026-12-05 00:18",
+     "elapsed_sec": 5.2,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='paris'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (156 tok, finish=stop)"
+      }
+     },
+     "summary": {
+      "passed": 3,
+      "total": 3
+     }
+    }
+   },
+   "decode_tok_s": [
+    67.0,
+    67.1
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "nemotron-omni",
+   "capabilities": {
+    "v100-nemotron-omni": {
+     "tag": "v100-nemotron-omni",
+     "model": "/home/letsrtfm/AI/models/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8",
+     "timestamp": "2026-12-05 00:20",
+     "elapsed_sec": 9.6,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='\\nparis'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (284 tok, finish=stop)"
+      },
+      "vision": {
+       "passed": true,
+       "message": "saw=['red', 'circle', 'round']  response='a solid red circle with a black outline is centered on a white background.'"
+      },
+      "video": {
+       "passed": true,
+       "message": "saw=['move', 'right', 'across', 'circle', 'red']  response='(reasoning)the user wants a short sentence describing the video.\\n\\n1.  **analyze the video:**\\n    *   the video starts with a white '"
+      }
+     },
+     "summary": {
+      "passed": 5,
+      "total": 5
+     }
+    }
+   },
+   "decode_tok_s": [
+    89.0,
+    88.7
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "qwen36-moe",
+   "capabilities": {
+    "v100-qwen36-moe": {
+     "tag": "v100-qwen36-moe",
+     "model": "/home/letsrtfm/AI/models/Qwen3.6-35B-A3B-AWQ",
+     "timestamp": "2026-12-05 00:23",
+     "elapsed_sec": 19.9,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='paris'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen terminated answer_ok (1068 tok, finish=stop)"
+      },
+      "vision": {
+       "passed": true,
+       "message": "saw=['red', 'circle']  response=' a red circle with a black outline.'"
+      },
+      "video": {
+       "passed": true,
+       "message": "saw=['move', 'right', 'across', 'ball', 'circle', 'red']  response='\\n\\na red circle moves from the left to the right.'"
+      }
+     },
+     "summary": {
+      "passed": 5,
+      "total": 5
+     }
+    }
+   },
+   "decode_tok_s": [
+    73.8,
+    73.7
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  },
+  {
+   "config": "gemma4-12b",
+   "capabilities": {
+    "v100-gemma4-12b": {
+     "tag": "v100-gemma4-12b",
+     "model": "/home/letsrtfm/AI/models/gemma-4-12B-AWQ",
+     "timestamp": "2026-12-05 00:28",
+     "elapsed_sec": 253.7,
+     "checks": {
+      "basic": {
+       "passed": true,
+       "message": "finish=stop answer='paris'"
+      },
+      "tool_call": {
+       "passed": true,
+       "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+       "passed": true,
+       "message": "reasoning_seen answer_ok TRUNCATED (8192 tok, finish=length)"
+      },
+      "vision": {
+       "passed": true,
+       "message": "saw=['red', 'circle', 'round']  response='a red circle with a black outline is shown against a white background.'"
+      },
+      "video": {
+       "passed": true,
+       "message": "saw=['move', 'right', 'circle', 'red']  response='a red circle moves from the bottom right to the top left of the frame.'"
+      }
+     },
+     "summary": {
+      "passed": 5,
+      "total": 5
+     }
+    }
+   },
+   "decode_tok_s": [
+    32.8,
+    33.0
+   ],
+   "decode_tokens": [
+    256,
+    256
+   ]
+  }
+ ],
+ "ab_same_probe": {
+  "order": "old1 new1 new2 old2 (old = v0.5.23 + 122 patches)",
+  "decode_tok_s": {
+   "north-mini": {
+    "old1": [
+     66.6,
+     66.8
+    ],
+    "new1": [
+     63.1,
+     65.8
+    ],
+    "new2": [
+     16.5,
+     19.2
+    ],
+    "old2": [
+     65.9,
+     66.2
+    ],
+    "nm3(new)": [
+     66.1,
+     66.3
+    ],
+    "nm4(new)": [
+     66.7,
+     66.9
+    ]
+   },
+   "flint": {
+    "old1": [
+     23.1,
+     24.8
+    ],
+    "new1": [
+     44.0,
+     44.0
+    ],
+    "new2": [
+     44.5,
+     44.5
+    ],
+    "old2": [
+     43.1,
+     43.2
+    ]
+   },
+   "inkling2": {
+    "old1": [
+     89.1,
+     73.3
+    ],
+    "new1": [
+     89.5,
+     73.5
+    ],
+    "new2": [
+     89.2,
+     73.4
+    ],
+    "old2": [
+     88.4,
+     72.8
+    ]
+   }
+  }
+ },
+ "inkling2_plain_ab": {
+  "order": "new1 old1 new2 old2 new3",
+  "decode_tok_s": {
+   "new1": [
+    60.7,
+    57.7
+   ],
+   "old1": [
+    74.7,
+    75.7
+   ],
+   "new2": [
+    75.9,
+    75.9
+   ],
+   "old2": [
+    76.4,
+    76.5
+   ],
+   "new3": [
+    65.8,
+    64.5
+   ]
+  },
+  "note": "v1.0.0 plain Inkling (INKLING_SPEC=0) decodes with intermittent step-time jitter on some boots; v0.5.23 steady"
+ },
+ "kernel_unit_tests": "321 passed, 1 failed (Marlin-only paged-experts test), 28 skipped",
+ "replay_gate": "patches=118 apply_failures=0 paths=194 mismatches=0 second_apply_accepted=0"
+}

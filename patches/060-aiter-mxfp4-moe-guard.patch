@@ -1,9 +1,9 @@
 diff --git a/python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4_moe.py b/python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4_moe.py
-index 12243eb5c..923d0e0c2 100644
+index d93bcc7..d729c39 100644
 --- a/python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4_moe.py
 +++ b/python/sglang/srt/layers/quantization/quark/schemes/quark_w4a4_mxfp4_moe.py
-@@ -70,7 +70,16 @@ _shuffle_moe_gfx1250 = (
- )
+@@ -105,7 +105,16 @@ def _rank_chunk_padding_loader(weight_loader, *, tp_size: int):
+ _is_gfx1250 = is_gfx1250_supported()
  
  if _is_hip:
 -    from aiter.ops.triton.quant import dynamic_mxfp4_quant

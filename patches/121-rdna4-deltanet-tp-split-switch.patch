@@ -93,10 +93,10 @@ index 35252ef..44eb096 100644
              tp_world_size=1,
              intermediate_size=self.linear_value_head_dim * self.linear_num_value_heads,
 diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
-index 97f8763..cc9550b 100644
+index 0d00231..85330dd 100644
 --- a/python/sglang/srt/models/qwen3_5.py
 +++ b/python/sglang/srt/models/qwen3_5.py
-@@ -42,6 +42,7 @@ from sglang.srt.configs.qwen3_5 import (
+@@ -41,6 +41,7 @@ from sglang.srt.configs.qwen3_5 import (
      Qwen3_5Config,
      Qwen3_5MoeConfig,
      Qwen3_5TextConfig,
@@ -104,7 +104,7 @@ index 97f8763..cc9550b 100644
  )
  
  # Distributed
-@@ -429,10 +430,23 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+@@ -416,10 +417,23 @@ class Qwen3_5GatedDeltaNet(nn.Module):
          self.real_tp_rank, self.real_tp_size = resolve_linear_parallel_group(
              base_group
          )
@@ -129,16 +129,7 @@ index 97f8763..cc9550b 100644
          self.hidden_size = config.hidden_size
          self.num_v_heads = (
              config.linear_num_value_heads
-@@ -1048,7 +1062,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
-         core_attn_out = core_attn_out.reshape(*core_attn_out.shape[:-2], -1)
- 
-         output, _ = self.out_proj(core_attn_out)
--        if self.real_tp_size > 1:
-+        if self.replicated and self.real_tp_size > 1:
-             output = output / self.real_tp_size
-         return output
- 
-@@ -1180,7 +1194,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+@@ -1173,7 +1187,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
                  quant_heads=nv,
              )
              output = self.out_proj(fp8)[0]
@@ -147,7 +138,7 @@ index 97f8763..cc9550b 100644
                  output = output / self.real_tp_size
              return output
  
-@@ -1192,7 +1206,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+@@ -1185,7 +1199,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
          )
  
          output, _ = self.out_proj(core_attn_out)

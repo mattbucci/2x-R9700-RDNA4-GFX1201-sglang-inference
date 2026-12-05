@@ -1,6 +1,6 @@
 diff --git a/python/sglang/kernels/aot/csrc/quantization/int8/lm_head_int8_hip.cu b/python/sglang/kernels/aot/csrc/quantization/int8/lm_head_int8_hip.cu
 new file mode 100644
-index 00000000..28645dc3
+index 0000000..28645dc
 --- /dev/null
 +++ b/python/sglang/kernels/aot/csrc/quantization/int8/lm_head_int8_hip.cu
 @@ -0,0 +1,453 @@
@@ -459,7 +459,7 @@ index 00000000..28645dc3
 +#endif
 diff --git a/python/sglang/srt/layers/lm_head_int8_filter.py b/python/sglang/srt/layers/lm_head_int8_filter.py
 new file mode 100644
-index 00000000..588173f6
+index 0000000..588173f
 --- /dev/null
 +++ b/python/sglang/srt/layers/lm_head_int8_filter.py
 @@ -0,0 +1,139 @@
@@ -604,7 +604,7 @@ index 00000000..588173f6
 +        return self.pack
 diff --git a/python/sglang/srt/layers/lm_head_int8_tail.py b/python/sglang/srt/layers/lm_head_int8_tail.py
 new file mode 100644
-index 00000000..a32131b0
+index 0000000..a32131b
 --- /dev/null
 +++ b/python/sglang/srt/layers/lm_head_int8_tail.py
 @@ -0,0 +1,327 @@
@@ -936,10 +936,10 @@ index 00000000..a32131b0
 +    if _TIMING:
 +        logger.info("[RDNA4] LM head timing diagnostic on: every stage waits for the device")
 diff --git a/python/sglang/srt/layers/logits_processor.py b/python/sglang/srt/layers/logits_processor.py
-index 8178ba3e..8c5816b9 100644
+index a493098..4c27bff 100644
 --- a/python/sglang/srt/layers/logits_processor.py
 +++ b/python/sglang/srt/layers/logits_processor.py
-@@ -37,7 +37,7 @@ from sglang.kernels.ops.sampling.softcap_row_argmax import softcap_row_argmax
+@@ -41,7 +41,7 @@ from sglang.kernels.ops.sampling.softcap_row_argmax import (
  from sglang.srt.beam_search.logits_capture import BeamLogitsCapture
  from sglang.srt.distributed.device_communicators import triton_symm_mem_ag
  from sglang.srt.environ import envs
@@ -948,7 +948,7 @@ index 8178ba3e..8c5816b9 100644
  from sglang.srt.layers.aux_hidden_states import AuxHiddenStates, pack_aux_hidden_states
  from sglang.srt.layers.dp_attention import (
      DpPaddingMode,
-@@ -964,6 +964,19 @@ class LogitsProcessor(nn.Module):
+@@ -1167,6 +1167,19 @@ class LogitsProcessor(nn.Module):
          last position (e.g., extend without input logprobs). The caller should
          guarantee the given hidden_states follow this constraint.
          """
@@ -969,19 +969,19 @@ index 8178ba3e..8c5816b9 100644
              "get_logits_enter",
              hidden_shape=tuple(hidden_states.shape),
 diff --git a/python/sglang/srt/model_executor/model_runner.py b/python/sglang/srt/model_executor/model_runner.py
-index 41357cdd..5abf2b79 100644
+index e5b5c17..f9a14c8 100644
 --- a/python/sglang/srt/model_executor/model_runner.py
 +++ b/python/sglang/srt/model_executor/model_runner.py
-@@ -84,7 +84,7 @@ from sglang.srt.kernel_plugins.nvidia.binding import install_megakernel
+@@ -89,7 +89,7 @@ from sglang.srt.kernel_plugins.nvidia.binding import (
  from sglang.srt.kv_canary.api import install_canary
- from sglang.srt.kv_canary.runner.canary_manager import context_tuple
+ from sglang.srt.kv_canary.runner.canary_manager import CanaryManager, context_tuple
  from sglang.srt.kv_canary.token_oracle.install import install_token_oracle_from_env
 -from sglang.srt.layers import deep_gemm_wrapper, model_parallel
 +from sglang.srt.layers import deep_gemm_wrapper, lm_head_int8_tail, model_parallel
  from sglang.srt.layers.attention.dsa.utils import is_dsa_enable_prefill_cp
  from sglang.srt.layers.cp.utils import (
      get_cp_strategy,
-@@ -1371,6 +1371,10 @@ class ModelRunner:
+@@ -1482,6 +1482,10 @@ class ModelRunner:
  
          self.dtype = self.model_config.dtype
  
@@ -993,18 +993,18 @@ index 41357cdd..5abf2b79 100644
          # available memory. Some quant load paths (notably per-tensor FP8 requantize,
          # e.g. devstral2 / Mistral3) leave ~11 GB/card of intermediate GPU tensors held
 diff --git a/python/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py b/python/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py
-index dc70e106..9f73ebb3 100644
+index 147e7de..5537b4c 100644
 --- a/python/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py
 +++ b/python/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py
-@@ -42,6 +42,7 @@ from sglang.srt.compilation.torch_compile_decoration import set_torch_compile_co
- from sglang.srt.distributed.parallel_state import graph_capture
- from sglang.srt.dllm.config import DllmConfig
- from sglang.srt.environ import envs
+@@ -45,6 +45,7 @@ from sglang.srt.kernel_plugins.nvidia.binding import (
+     megakernel_tensor_graph_variants,
+     megakernel_verify_variants,
+ )
 +from sglang.srt.layers import lm_head_int8_tail
  from sglang.srt.layers.attention.base_attn_backend import (
-     AttentionBackend,
      SharedReadEnds,
-@@ -2064,6 +2065,9 @@ class DecodeCudaGraphRunner(BaseCudaGraphRunner):
+ )
+@@ -2211,6 +2212,9 @@ class DecodeCudaGraphRunner(BaseCudaGraphRunner):
  
      def _process_output_after_replay(self, output, forward_batch: ForwardBatch):
          """Optional eager tail executed after graph replay and inside its timer."""
@@ -1013,4 +1013,4 @@ index dc70e106..9f73ebb3 100644
 +            lm_head_int8_tail.ACTIVE.after_replay(output, forward_batch)
          return output
  
-     def get_spec_info(self, num_tokens: int):
+     def get_spec_info(self, num_tokens: int, ragged_verify_layout=None):

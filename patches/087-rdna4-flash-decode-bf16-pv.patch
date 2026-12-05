@@ -1,8 +1,8 @@
 diff --git a/python/sglang/kernels/ops/attention/decode_attention.py b/python/sglang/kernels/ops/attention/decode_attention.py
-index 1099a121a..f64773947 100644
+index 6de6f0d..ada1747 100644
 --- a/python/sglang/kernels/ops/attention/decode_attention.py
 +++ b/python/sglang/kernels/ops/attention/decode_attention.py
-@@ -734,8 +734,11 @@ def _fwd_grouped_kernel_stage1(
+@@ -759,8 +759,11 @@ def _fwd_grouped_kernel_stage1(
              if IS_GFX1250:
                  acc += tl.dot(p, v.to(tl.float32), out_dtype=tl.float32)
              else:

@@ -95,10 +95,10 @@ index 0000000..4c24889
 +    )
 +    return out
 diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
-index cc9550b..bcc6167 100644
+index 85330dd..3a5d33e 100644
 --- a/python/sglang/srt/models/qwen3_5.py
 +++ b/python/sglang/srt/models/qwen3_5.py
-@@ -32,6 +32,10 @@ from sglang.kernels.ops.attention.triton_gdn_fused_proj import (
+@@ -31,6 +31,10 @@ from sglang.kernels.ops.attention.triton_gdn_fused_proj import (
      qwen3_5_gdn_prefill_projection_views,
  )
  from sglang.kernels.ops.elementwise.elementwise import fused_sigmoid_mul
@@ -109,7 +109,7 @@ index cc9550b..bcc6167 100644
  
  # Configs
  from sglang.srt.configs.model_config import (
-@@ -202,6 +206,31 @@ _GDN_FUSED_QKVZBA_RATIOS = (
+@@ -213,6 +217,31 @@ _GDN_FUSED_QKVZBA_RATIOS = (
  cached_get_processor = lru_cache(get_processor)
  
  
@@ -141,7 +141,7 @@ index cc9550b..bcc6167 100644
  def _disable_shared_experts_fusion() -> bool:
      # Resolved lazily: the flag is written by the owning model's gate before
      # its layers build (per runner); models without a gate see the config
-@@ -510,6 +539,11 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+@@ -497,6 +526,11 @@ class Qwen3_5GatedDeltaNet(nn.Module):
              prefix=add_prefix("in_proj_ba", prefix),
              parallel_group=parallel_group,
          )

@@ -1,8 +1,8 @@
 diff --git a/benchmark/kernels/fused_moe_triton/common_utils.py b/benchmark/kernels/fused_moe_triton/common_utils.py
-index 354ec9a32b..4b243e1ad3 100644
+index 5f83bce..3a21ff3 100644
 --- a/benchmark/kernels/fused_moe_triton/common_utils.py
 +++ b/benchmark/kernels/fused_moe_triton/common_utils.py
-@@ -1,11 +1,13 @@
+@@ -1,12 +1,14 @@
  import json
 +import re
 +from pathlib import Path
@@ -12,6 +12,7 @@ index 354ec9a32b..4b243e1ad3 100644
  
  import torch
  
+ from sglang.srt.hf_transformers import get_config
 -from sglang.srt.layers.moe.moe_runner.triton_utils.fused_moe import get_config_dtype_str
  from sglang.srt.layers.moe.moe_runner.triton_utils.fused_moe_triton_config import (
 +    get_config_dtype_str,
@@ -109,7 +110,7 @@ index 354ec9a32b..4b243e1ad3 100644
      # Replace config with text_config for encoder-decoder models after getting block_shape and architecture
      if hasattr(config, "text_config"):
          text_config = config.get_text_config()
-@@ -171,6 +233,14 @@ def get_model_config(
+@@ -172,6 +234,14 @@ def get_model_config(
          E = config.num_experts // ep_size
          topk = config.num_experts_per_tok
          intermediate_size = config.moe_intermediate_size
@@ -124,7 +125,7 @@ index 354ec9a32b..4b243e1ad3 100644
      elif architecture == "MiniMaxM3SparseForConditionalGeneration":
          # Serving fuses the shared expert into the routed-expert tensor by
          # default (E = num_local_experts + 1), so tune for that shape unless
-@@ -228,8 +298,8 @@ def get_model_config(
+@@ -229,8 +299,8 @@ def get_model_config(
  def get_rocm_configs_compute_bound() -> List[Dict[str, int]]:
      configs: List[BenchmarkConfig] = []
      waves_per_eu_range = 0
@@ -135,7 +136,7 @@ index 354ec9a32b..4b243e1ad3 100644
              for block_k in [32, 64, 128, 256]:
                  for block_n in [16, 32, 64, 128, 256]:
                      for num_warps in [1, 2, 4, 8]:
-@@ -309,6 +379,7 @@ def get_config_filename(
+@@ -310,6 +380,7 @@ def get_config_filename(
      use_int4_w4a16: bool,
      per_channel_quant: bool,
      block_shape: List[int],
@@ -143,7 +144,7 @@ index 354ec9a32b..4b243e1ad3 100644
  ) -> str:
      dtype_str = get_config_dtype_str(
          dtype,
-@@ -328,6 +399,7 @@ def get_config_filename(
+@@ -329,6 +400,7 @@ def get_config_filename(
          dtype_str,
          block_shape,
          per_channel_quant,
@@ -152,7 +153,7 @@ index 354ec9a32b..4b243e1ad3 100644
  
      return filename
 diff --git a/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py b/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py
-index e1cbe9f6a7..0fcd4c8e7c 100644
+index 53e5fb8..468b209 100644
 --- a/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py
 +++ b/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton.py
 @@ -16,6 +16,7 @@ from common_utils import (
@@ -163,8 +164,8 @@ index e1cbe9f6a7..0fcd4c8e7c 100644
      get_model_config,
      save_configs,
      sort_config,
-@@ -24,6 +25,7 @@ from ray.experimental.tqdm_ray import tqdm
- 
+@@ -25,6 +26,7 @@ from ray.experimental.tqdm_ray import tqdm
+ from sglang.srt.hf_transformers import get_config
  from sglang.srt.layers.moe.fused_moe_triton import override_config
  from sglang.srt.layers.moe.moe_runner import MoeRunnerConfig
 +from sglang.srt.layers.quantization.fp8_kernel import fp8_dtype
@@ -205,7 +206,7 @@ index e1cbe9f6a7..0fcd4c8e7c 100644
      input_gating = torch.randn(num_tokens, num_experts, dtype=torch.float32)
      topk_config = TopKConfig(
 diff --git a/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton_sep.py b/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton_sep.py
-index 3e2f717d80..2b5da40d87 100644
+index 74b8c0b..db6cf9e 100644
 --- a/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton_sep.py
 +++ b/benchmark/kernels/fused_moe_triton/tuning_fused_moe_triton_sep.py
 @@ -10,7 +10,6 @@ from contextlib import nullcontext
@@ -709,7 +710,7 @@ index 3e2f717d80..2b5da40d87 100644
          "--enable-tune-up-tma",
 diff --git a/test/registered/unit/test_fused_moe_tuner_common_utils.py b/test/registered/unit/test_fused_moe_tuner_common_utils.py
 new file mode 100644
-index 0000000000..b19d8230a1
+index 0000000..b19d823
 --- /dev/null
 +++ b/test/registered/unit/test_fused_moe_tuner_common_utils.py
 @@ -0,0 +1,266 @@

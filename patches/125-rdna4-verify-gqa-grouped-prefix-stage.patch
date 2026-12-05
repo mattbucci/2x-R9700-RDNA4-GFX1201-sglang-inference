@@ -495,10 +495,10 @@ index 0000000..d4ba123
 +    )
 +    return True
 diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
-index e4bcb08..28875d2 100644
+index 4f22353..e55e8b3 100644
 --- a/python/sglang/srt/layers/attention/triton_backend.py
 +++ b/python/sglang/srt/layers/attention/triton_backend.py
-@@ -51,6 +51,11 @@ from sglang.srt.model_executor.forward_batch_info import ForwardBatch, ForwardMo
+@@ -58,6 +58,11 @@ from sglang.srt.model_executor.forward_mode import ForwardMode
  logger = logging.getLogger(__name__)
  
  _TREE_VERIFY_SPLITKV = os.environ.get("SGLANG_TREE_VERIFY_SPLITKV", "") in ("1", "true", "True")
@@ -510,7 +510,7 @@ index e4bcb08..28875d2 100644
  # RDNA4 R97-J: route short cache-hit extends (K <= MAX new tokens on a prefix >= MIN_PREFIX) through the
  # split-KV verify kernel. 0 (default) = off; the A/B receipt sets the shipped value.
  _EXTEND_SPLITKV_MAX = int(os.environ.get("SGLANG_EXTEND_SPLITKV_MAX_TOKENS", "0") or 0)
-@@ -291,6 +296,17 @@ class TritonAttnBackend(AttentionBackend):
+@@ -335,6 +340,17 @@ class TritonAttnBackend(AttentionBackend):
              self.use_mla,
              self.use_verify_splitkv,
          )
@@ -525,12 +525,12 @@ index e4bcb08..28875d2 100644
 +            from sglang.kernels.ops.attention.verify_gqa_rdna4 import verify_gqa_fwd
 +
 +            self.verify_gqa_fwd = torch.compiler.disable(verify_gqa_fwd)
-         # TODO: this logic should be fixed in non-hip platform
-         self.is_hip_dspark_draft = (
-             _is_hip
-@@ -1838,6 +1854,8 @@ class TritonAttnBackend(AttentionBackend):
-         # per-head split-KV kernel.
-         if self.use_verify_shared_kv:
+         # gfx1151 verify attention reads full-space slot ids straight from req_to_token
+         self.use_verify_gfx115 = (
+             use_gfx115_kernels()
+@@ -2077,6 +2093,8 @@ class TritonAttnBackend(AttentionBackend):
+             verify_options = {"bf16_dot": self.draft_bf16_dot}
+         elif self.use_verify_shared_kv:
              verify_fwd = self.verify_shared_kv_fwd
 +        elif self.use_verify_gqa:
 +            verify_fwd = self.verify_gqa_fwd

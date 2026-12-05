@@ -1,5 +1,5 @@
 diff --git a/python/sglang/kernels/ops/activation/softcap.py b/python/sglang/kernels/ops/activation/softcap.py
-index d1025c45..6528c8f3 100644
+index 0d42021..ffd6912 100644
 --- a/python/sglang/kernels/ops/activation/softcap.py
 +++ b/python/sglang/kernels/ops/activation/softcap.py
 @@ -24,9 +24,11 @@ def softcap_inplace_logits_kernel(
@@ -26,29 +26,18 @@ index d1025c45..6528c8f3 100644
  
  
  def _softcap_logits(full_logits, final_logit_softcapping, output=None):
-@@ -113,6 +115,9 @@ def _gathered_softcap_logits_kernel(
-         - shard * shard_width,
-         mask=mask,
-     )
-+    # RDNA4 patch 027: softcap the all-gathered logits in FP32 as well (the gathered
-+    # tensor keeps the BF16 logits dtype; the output is FP32).
-+    x = x.to(tl.float32)
-     x = x / softcapping_value
-     x = libdevice.tanh(x)
-     x = x * softcapping_value
 diff --git a/python/sglang/kernels/ops/attention/decode_attention.py b/python/sglang/kernels/ops/attention/decode_attention.py
-index 72ff0801..5963a7ab 100644
+index e76d963..6de6f0d 100644
 --- a/python/sglang/kernels/ops/attention/decode_attention.py
 +++ b/python/sglang/kernels/ops/attention/decode_attention.py
-@@ -31,6 +31,7 @@ import triton.language as tl
+@@ -30,12 +30,14 @@ from sglang.kernels.arch import current_arch
  from sglang.kernels.ops.attention.score_mod import unpack_aux_tensors
  from sglang.srt.environ import envs
  from sglang.srt.utils import (
 +    get_device_capability,
-     get_device_core_count,
      is_gfx95_supported,
      is_gfx1250_supported,
-@@ -38,6 +39,7 @@ from sglang.srt.utils import (
+     is_hip,
  )
  
  _is_hip = is_hip()
@@ -56,7 +45,7 @@ index 72ff0801..5963a7ab 100644
  _is_gfx1250 = _is_hip and is_gfx1250_supported()
  
  logger = logging.getLogger(__name__)
-@@ -228,7 +230,8 @@ def _extract_kv_strides(buf, page_size: int):
+@@ -218,7 +220,8 @@ def _extract_kv_strides(buf, page_size: int):
  @triton.jit
  def tanh(x):
      # Tanh is just a scaled sigmoid
@@ -66,7 +55,7 @@ index 72ff0801..5963a7ab 100644
  
  
  @triton.jit
-@@ -448,7 +451,7 @@ def _decode_att_m_fwd(
+@@ -438,7 +441,7 @@ def _decode_att_m_fwd(
      BLOCK = 64
      # [TODO] work around SGPR limit on MI3xx
      if _is_hip:
@@ -75,7 +64,7 @@ index 72ff0801..5963a7ab 100644
      MAX_KV_SPLITS = max_kv_splits
      Lk = k_buffer.shape[-1]
      Lv = v_buffer.shape[-1]
-@@ -464,7 +467,7 @@ def _decode_att_m_fwd(
+@@ -454,7 +457,7 @@ def _decode_att_m_fwd(
          num_warps = 4
      else:
          num_warps = 2
@@ -85,10 +74,10 @@ index 72ff0801..5963a7ab 100644
  
      BLOCK_DMODEL = triton.next_power_of_2(Lk)
 diff --git a/python/sglang/kernels/ops/attention/extend_attention.py b/python/sglang/kernels/ops/attention/extend_attention.py
-index 8001d38f..c25dc203 100644
+index 4689a66..71916f6 100644
 --- a/python/sglang/kernels/ops/attention/extend_attention.py
 +++ b/python/sglang/kernels/ops/attention/extend_attention.py
-@@ -207,7 +207,8 @@ def _compact_extend_q_tiles_per_head(
+@@ -229,7 +229,8 @@ def _compact_extend_q_tiles_per_head(
  @triton.jit
  def tanh(x):
      # Tanh is just a scaled sigmoid

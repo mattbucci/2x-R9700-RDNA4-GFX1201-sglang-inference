@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py b/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py
-index 3f61776b87..1ada3f5a26 100644
+index ef4d7a0..8504410 100644
 --- a/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py
 +++ b/python/sglang/srt/hardware_backend/gpu/quantization/awq_kernels.py
-@@ -75,6 +75,25 @@ else:
+@@ -72,6 +72,25 @@ else:
  
  _, scalar_types = get_scalar_types()
  
@@ -28,7 +28,7 @@ index 3f61776b87..1ada3f5a26 100644
  
  class AWQLinearKernel:
      def __init__(self, quant_config: Optional[QuantizationConfig] = None):
-@@ -83,7 +102,14 @@ class AWQLinearKernel:
+@@ -80,7 +99,14 @@ class AWQLinearKernel:
      def process_weights_after_loading(self, layer: torch.nn.Module) -> None:
          layer.qweight = torch.nn.Parameter(layer.qweight.data, requires_grad=False)
          layer.qzeros = torch.nn.Parameter(layer.qzeros.data, requires_grad=False)
@@ -44,7 +44,7 @@ index 3f61776b87..1ada3f5a26 100644
  
      def apply(
          self,
-@@ -97,8 +123,30 @@ class AWQLinearKernel:
+@@ -94,8 +120,30 @@ class AWQLinearKernel:
          pack_factor = self.quant_config.pack_factor
          out_shape = x.shape[:-1] + (qweight.shape[-1] * pack_factor,)
          reshaped_x = x.reshape(-1, x.shape[-1])

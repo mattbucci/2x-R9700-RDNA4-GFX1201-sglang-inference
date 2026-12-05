@@ -1,11 +1,11 @@
 diff --git a/python/sglang/kernels/ops/attention/verify_splitkv.py b/python/sglang/kernels/ops/attention/verify_splitkv.py
-index 649657b..89d4f10 100644
+index 31343ae..a87858d 100644
 --- a/python/sglang/kernels/ops/attention/verify_splitkv.py
 +++ b/python/sglang/kernels/ops/attention/verify_splitkv.py
-@@ -29,8 +29,11 @@ bit-equivalently and returns True, otherwise returns False (doing nothing) so
- the caller falls back to ``extend_attention_fwd``. Supported case: causal
- (topk=1) verify with a constant per-sequence extend length, no sinks /
- sliding-window / logit-cap / xai-temperature. Correctness is never violated.
+@@ -30,8 +30,11 @@ the caller falls back to ``extend_attention_fwd``. Supported case: causal
+ (topk=1) verify with a constant per-sequence extend length, optionally with
+ per-head attention sinks (gpt-oss); no sliding-window / logit-cap /
+ xai-temperature. Correctness is never violated.
 +RDNA4: a causal sliding window is also served under
 +``SGLANG_RDNA4_SPLITKV_WINDOW=1`` (see ``can_handle``).
  """
@@ -14,7 +14,7 @@ index 649657b..89d4f10 100644
  import os
  
  import torch
-@@ -39,6 +42,8 @@ import triton.language as tl
+@@ -40,6 +43,8 @@ import triton.language as tl
  
  from sglang.srt.utils import is_hip
  
@@ -38,7 +38,7 @@ index 649657b..89d4f10 100644
  
  # Block-size config keyed on head_dim. The (BLOCK_N, num_warps) tile that best
  # hides latency depends on head_dim: at head_dim=256 (Qwen3 family) a narrower
-@@ -193,6 +206,7 @@ def _verify_prefix_stage1(
+@@ -180,6 +193,7 @@ def _verify_prefix_stage1(
      BLOCK_N: tl.constexpr,
      MIN_BLOCK_KV: tl.constexpr,
      UPCAST_K: tl.constexpr = False,  # RDNA4: dot(q, k.to(q.dtype)) like extend_attention's gfx1201 branch
@@ -46,7 +46,7 @@ index 649657b..89d4f10 100644
  ):
      cur_batch = tl.program_id(0)
      cur_head = tl.program_id(1)
-@@ -268,6 +282,17 @@ def _verify_prefix_stage1(
+@@ -255,6 +269,17 @@ def _verify_prefix_stage1(
              qk *= sm_scale * k_scale  # fp8 dequant of prefix K (k_scale==1 if bf16)
              # NO causal mask: full prefix is visible to all draft tokens.
              qk = tl.where(n_mask[None, :], qk, float("-inf"))
@@ -64,7 +64,7 @@ index 649657b..89d4f10 100644
  
              # V block: [BLOCK_N, Dv]
              offs_buf_v = kv_loc[:, None] * stride_buf_vbs + base_offs_v
-@@ -515,9 +540,12 @@ class VerifySplitKV:
+@@ -507,9 +532,12 @@ class VerifySplitKV:
          block_n=DEFAULT_BLOCK_N,
          num_warps=DEFAULT_NUM_WARPS,
          upcast_k=None,
@@ -77,7 +77,7 @@ index 649657b..89d4f10 100644
          self.h_q = h_q
          self.h_kv = h_kv
          self.group = h_q // h_kv
-@@ -602,6 +630,7 @@ class VerifySplitKV:
+@@ -594,6 +622,7 @@ class VerifySplitKV:
              BLOCK_N=self.block_n,
              MIN_BLOCK_KV=_MIN_BLOCK_KV,
              UPCAST_K=self.upcast_k,
@@ -85,7 +85,7 @@ index 649657b..89d4f10 100644
              num_warps=self.num_warps,
              num_stages=1,
              **_AMD_LAUNCH_KWARGS,
-@@ -712,10 +741,11 @@ _VK_CACHE = {}
+@@ -704,10 +733,11 @@ _VK_CACHE = {}
  
  
  def _get_vk(
@@ -99,7 +99,7 @@ index 649657b..89d4f10 100644
      vk = _VK_CACHE.get(key)
      if vk is None:
          block_n, num_warps = block_config(head_dim)
-@@ -731,7 +761,14 @@ def _get_vk(
+@@ -723,7 +753,14 @@ def _get_vk(
              block_n=block_n,
              num_warps=num_warps,
              upcast_k=upcast_k,
@@ -114,9 +114,9 @@ index 649657b..89d4f10 100644
          _VK_CACHE[key] = vk
      else:
          vk.grow_buffers(max_bs)
-@@ -773,7 +810,21 @@ def can_handle(
-     ):
-         return False
+@@ -760,7 +797,21 @@ def can_handle(
+     At topk > 1 the tree is not causal and this path must stay disabled."""
+     # No exotic features (sinks excepted, checked below).
      if sliding_window_size is not None and sliding_window_size > 0:
 -        return False
 +        # RDNA4 RAD-28 (opt-in): a causal sliding window is served when the caller's prefix arguments span the
@@ -137,7 +137,7 @@ index 649657b..89d4f10 100644
      if logit_cap and logit_cap > 0:
          return False
      if xai_temperature_len is not None and xai_temperature_len > 0:
-@@ -916,7 +967,18 @@ def verify_splitkv_fwd(
+@@ -906,7 +957,18 @@ def verify_splitkv_fwd(
      # mixed-length batches stay correct -- shorter seqs simply write fewer
      # active splits (the rest emit the -inf lse sentinel, ignored in stage2).
      avg_seqlen = kv_indices.shape[0] / max(1, bs)
@@ -157,7 +157,7 @@ index 649657b..89d4f10 100644
  
      # Size scratch by the stable max_bs (backend passes req_to_token_pool size);
      # fall back to this call's bs if not provided / smaller.
-@@ -932,6 +994,7 @@ def verify_splitkv_fwd(
+@@ -922,6 +984,7 @@ def verify_splitkv_fwd(
          q_extend.device,
          n_splits=n_splits,
          upcast_k=upcast_k,

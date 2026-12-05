@@ -1,5 +1,5 @@
 diff --git a/python/sglang/kernels/ops/kvcache/triton_store_cache.py b/python/sglang/kernels/ops/kvcache/triton_store_cache.py
-index 12617206..1b0fbc6f 100644
+index 1261720..1b0fbc6 100644
 --- a/python/sglang/kernels/ops/kvcache/triton_store_cache.py
 +++ b/python/sglang/kernels/ops/kvcache/triton_store_cache.py
 @@ -259,3 +259,123 @@ def triton_fused_store_cache(
@@ -127,10 +127,10 @@ index 12617206..1b0fbc6f 100644
 +        num_warps=8 if block >= 512 else 4,
 +    )
 diff --git a/python/sglang/srt/mem_cache/memory_pool.py b/python/sglang/srt/mem_cache/memory_pool.py
-index cc2e2dca..bb40442c 100644
+index 81d3a1d..13ada74 100644
 --- a/python/sglang/srt/mem_cache/memory_pool.py
 +++ b/python/sglang/srt/mem_cache/memory_pool.py
-@@ -85,6 +85,7 @@ from sglang.srt.runtime_context import get_parallel, get_platform
+@@ -90,6 +90,7 @@ from sglang.srt.runtime_context import get_exec, get_flags, get_parallel, get_pl
  from sglang.srt.utils import (
      ceil_align,
      cpu_has_amx_support,
@@ -138,7 +138,7 @@ index cc2e2dca..bb40442c 100644
      is_cpu,
      is_cuda,
      is_gfx95_supported,
-@@ -132,6 +133,9 @@ _FP8_KV_CACHE_DTYPES = (
+@@ -138,6 +139,9 @@ _FP8_KV_CACHE_DTYPES = (
  # the SHUFFLE 5D pool layout has no consumer kernels, so the env var is
  # silently ignored and the legacy NHD layout is used.
  _use_aiter = bool(envs.SGLANG_USE_AITER.get()) and _is_hip
@@ -148,7 +148,7 @@ index cc2e2dca..bb40442c 100644
  
  if _is_xpu:
      from sgl_kernel import store_cache_xpu
-@@ -2928,6 +2932,40 @@ class MHATokenToKVPool(KVCache):
+@@ -3063,6 +3067,40 @@ class MHATokenToKVPool(KVCache, MHAKVView):
              )
              return
  
@@ -191,7 +191,7 @@ index cc2e2dca..bb40442c 100644
                  if k_scale is not None:
 diff --git a/test/registered/kernels/test_rdna4_fp8_kv_store.py b/test/registered/kernels/test_rdna4_fp8_kv_store.py
 new file mode 100644
-index 00000000..2a6282df
+index 0000000..2a6282d
 --- /dev/null
 +++ b/test/registered/kernels/test_rdna4_fp8_kv_store.py
 @@ -0,0 +1,135 @@

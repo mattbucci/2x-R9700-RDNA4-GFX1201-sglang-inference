@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
-index 44317887..83cfe88a 100644
+index e31a36c..5da04e1 100644
 --- a/python/sglang/srt/layers/attention/triton_backend.py
 +++ b/python/sglang/srt/layers/attention/triton_backend.py
-@@ -86,6 +86,11 @@ if TYPE_CHECKING:
+@@ -96,6 +96,11 @@ if TYPE_CHECKING:
  
  
  _MLA_DECODE_MIN_BLOCK_KV = 32
@@ -14,7 +14,7 @@ index 44317887..83cfe88a 100644
  
  
  def _mla_decode_kv_splits_cap(
-@@ -115,6 +120,26 @@ def _should_use_verify_shared_kv(model_config, topk, use_mla, use_verify_splitkv
+@@ -125,6 +130,26 @@ def _should_use_verify_shared_kv(model_config, topk, use_mla, use_verify_splitkv
      )
  
  
@@ -41,18 +41,7 @@ index 44317887..83cfe88a 100644
  def logit_capping_mod(logit_capping_method, logit_cap):
      # positive logit_cap -> tanh cap
      if logit_capping_method == "tanh":
-@@ -1740,7 +1765,9 @@ class TritonAttnBackend(AttentionBackend):
-                     # For MLA, scale K manually before storing since MLATokenToKVPool
-                     # doesn't accept scale parameters. Clone to protect k from mutation
-                     # since it's used later in the attention kernel.
--                    k_scaled = k.clone().div_(layer.k_scale)
-+                    k_scaled = k
-+                    if _kv_cache_uses_fp8(self.token_to_kv_pool):
-+                        k_scaled = k.clone().div_(layer.k_scale)
-                     self.token_to_kv_pool.set_kv_buffer(
-                         layer,
-                         loc_info,
-@@ -1848,12 +1875,9 @@ class TritonAttnBackend(AttentionBackend):
+@@ -1987,12 +2012,9 @@ class TritonAttnBackend(AttentionBackend):
              kv_indices = self.forward_metadata.kv_indices
              window_kv_offsets = None
  
@@ -66,9 +55,9 @@ index 44317887..83cfe88a 100644
 +            layer, self.token_to_kv_pool
 +        )
  
-         # Split-KV EAGLE-verify fast path (ROCm/Triton). On target-verify
-         # (topk=1 causal chain), run the bandwidth-efficient split-KV kernel
-@@ -2077,12 +2101,9 @@ class TritonAttnBackend(AttentionBackend):
+         if (
+             self.use_verify_gfx115
+@@ -2250,12 +2272,9 @@ class TritonAttnBackend(AttentionBackend):
          kv_indices = self.forward_metadata.kv_indices
          max_extend_len = self.forward_metadata.max_extend_len
  
@@ -82,9 +71,9 @@ index 44317887..83cfe88a 100644
 +            layer, self.token_to_kv_pool
 +        )
  
-         k_buffer = self.token_to_kv_pool.get_key_buffer(layer.layer_id)
-         v_buffer = self.token_to_kv_pool.get_value_buffer(layer.layer_id)
-@@ -2303,12 +2324,9 @@ class TritonAttnBackend(AttentionBackend):
+         k_buffer = self.kv_layers.read(layer.layer_id).key()
+         v_buffer = self.kv_layers.read(layer.layer_id).value()
+@@ -2478,12 +2497,9 @@ class TritonAttnBackend(AttentionBackend):
          # Convert prefix_lens to int32 for the kernel
          prefix_lens = prefix_lens.to(torch.int32)
  
@@ -100,18 +89,7 @@ index 44317887..83cfe88a 100644
  
          # Call unified kernel
          self.extend_attention_fwd_unified(
-@@ -2390,7 +2408,9 @@ class TritonAttnBackend(AttentionBackend):
-                     f"entries for {forward_batch.out_cache_loc.shape[0]} tokens"
-                 )
-             if self.use_mla:
--                if layer.k_scale is not None:
-+                if layer.k_scale is not None and _kv_cache_uses_fp8(
-+                    self.token_to_kv_pool
-+                ):
-                     # MLATokenToKVPool doesn't accept scale parameters; k is unused
-                     # after this point in decode, so scale in place.
-                     k.div_(layer.k_scale)
-@@ -2432,12 +2452,9 @@ class TritonAttnBackend(AttentionBackend):
+@@ -2590,12 +2606,9 @@ class TritonAttnBackend(AttentionBackend):
              kv_indptr = self.forward_metadata.kv_indptr
              kv_indices = self.forward_metadata.kv_indices
  
@@ -126,12 +104,12 @@ index 44317887..83cfe88a 100644
 +        )
  
          # Select the correctly-sized attn_logits buffer for this layer.
-         attn_logits = self.forward_metadata.attn_logits
+         # The triton kernel's // Lv stride trick requires attn_logits.shape[-1]
 diff --git a/python/sglang/srt/mem_cache/memory_pool.py b/python/sglang/srt/mem_cache/memory_pool.py
-index f6d0b71a..cc2e2dca 100644
+index f325a52..81d3a1d 100644
 --- a/python/sglang/srt/mem_cache/memory_pool.py
 +++ b/python/sglang/srt/mem_cache/memory_pool.py
-@@ -122,6 +122,11 @@ _cpu_has_amx_support = cpu_has_amx_support()
+@@ -128,6 +128,11 @@ _cpu_has_amx_support = cpu_has_amx_support()
  _is_hip = is_hip()
  _is_gfx95_supported = is_gfx95_supported()
  _is_fp8_fnuz = is_fp8_fnuz()
@@ -143,7 +121,7 @@ index f6d0b71a..cc2e2dca 100644
  # `SGLANG_AITER_KV_CACHE_LAYOUT` is only meaningful on the ROCm AITER backend
  # (HIP + --enable-aiter / SGLANG_USE_AITER=1). On any other platform / backend
  # the SHUFFLE 5D pool layout has no consumer kernels, so the env var is
-@@ -2924,10 +2929,18 @@ class MHATokenToKVPool(KVCache):
+@@ -3059,10 +3064,18 @@ class MHATokenToKVPool(KVCache, MHAKVView):
              return
  
          if cache_k.dtype != self.dtype:
@@ -168,7 +146,7 @@ index f6d0b71a..cc2e2dca 100644
  
 diff --git a/test/registered/unit/layers/attention/test_triton_backend_head_count.py b/test/registered/unit/layers/attention/test_triton_backend_head_count.py
 new file mode 100644
-index 00000000..33321f42
+index 0000000..33321f4
 --- /dev/null
 +++ b/test/registered/unit/layers/attention/test_triton_backend_head_count.py
 @@ -0,0 +1,35 @@
@@ -209,7 +187,7 @@ index 00000000..33321f42
 +    unittest.main()
 diff --git a/test/registered/unit/test_kv_cache_dtype_handling.py b/test/registered/unit/test_kv_cache_dtype_handling.py
 new file mode 100644
-index 00000000..a9cca8f3
+index 0000000..a9cca8f
 --- /dev/null
 +++ b/test/registered/unit/test_kv_cache_dtype_handling.py
 @@ -0,0 +1,83 @@

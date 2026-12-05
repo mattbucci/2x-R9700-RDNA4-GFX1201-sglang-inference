@@ -1,5 +1,5 @@
 diff --git a/python/sglang/srt/layers/attention/linear/inkling_sconv_backend.py b/python/sglang/srt/layers/attention/linear/inkling_sconv_backend.py
-index 4ecdaf0..6189e9e 100644
+index e8d0c1a..8fe38e7 100644
 --- a/python/sglang/srt/layers/attention/linear/inkling_sconv_backend.py
 +++ b/python/sglang/srt/layers/attention/linear/inkling_sconv_backend.py
 @@ -38,6 +38,7 @@ from __future__ import annotations
@@ -10,98 +10,97 @@ index 4ecdaf0..6189e9e 100644
  import msgspec
  import torch
  
-@@ -554,8 +555,10 @@ class InklingShortConvAttnBackend(ShortConvAttnBackend):
-         last_correct_step_indices: torch.Tensor,
+@@ -581,17 +582,28 @@ class InklingShortConvAttnBackend(ShortConvAttnBackend):
          mamba_track_indices: Optional[torch.Tensor],
          mamba_steps_to_track: Optional[torch.Tensor],
+         state_slots: Optional[ForwardStateSlots] = None,
 +        layer_limit: Optional[int] = None,
      ) -> None:
--        """Commit the TARGET_VERIFY conv windows at each request's last accepted step."""
-+        """Commit the TARGET_VERIFY conv windows at each request's last accepted step
-+        (``layer_limit``: of the pool layers below it only)."""
-         pool = self.req_to_token_pool
-         bs = req_pool_indices.shape[0]
-         if self._slot_gather_recordable:
-@@ -570,8 +573,15 @@ class InklingShortConvAttnBackend(ShortConvAttnBackend):
-             )
+         """Commit the TARGET_VERIFY conv windows at each request's last accepted
+-        step, into ``state_slots``: the verify forward's own by default."""
++        step, into ``state_slots``: the verify forward's own by default
++        (``layer_limit``: of the pool layers below it only, RDNA4 lazy LoopCD)."""
+         bs = last_correct_step_indices.shape[0]
+         if state_slots is None:
+             state_slots = self.forward_state_slots(bs, mamba_track_indices)
          if mamba_track_indices is not None:
-             mamba_track_indices = self._translate_mamba_indices(mamba_track_indices)
-+        caches = pool.get_speculative_mamba2_params_all_layers()
+             assert state_slots.track is not None
+             mamba_track_indices = state_slots.track[:bs]
++        caches = self.state_pool.get_speculative_mamba2_params_all_layers()
 +        if layer_limit is not None:
 +            caches = dataclasses.replace(
 +                caches,
 +                conv=[c[:layer_limit] for c in caches.conv],
-+                intermediate_conv_window=[w[:layer_limit] for w in caches.intermediate_conv_window],
++                intermediate_conv_window=[
++                    w[:layer_limit] for w in caches.intermediate_conv_window
++                ],
 +            )
          scatter_mamba_states_after_mtp_verify(
--            pool.get_speculative_mamba2_params_all_layers(),
+-            self.state_pool.get_speculative_mamba2_params_all_layers(),
 +            caches,
-             slot_ids,
+             state_slots.working[:bs],
              last_correct_step_indices,
              mamba_track_indices,
-@@ -670,7 +680,9 @@ class InklingShortConvHybridAttnBackend(ShortConvHybridAttnBackend):
+@@ -690,12 +702,16 @@ class InklingShortConvHybridAttnBackend(ShortConvHybridAttnBackend):
+         state_slots: Optional[ForwardStateSlots] = None,
      ):
-         """Overrides the generic mamba scatter, which sources slot ids from
-         ``forward_metadata`` -- stale once the forward context has exited."""
--        del model
+         """Inkling's own commit: conv windows only, with no SSM state to scatter."""
 +        # [RDNA4] Inkling 2 lazy LoopCD: a verify that skipped the reference visits left their
 +        # conv windows stale; the model names the first pool layer to leave alone.
 +        layer_limit = getattr(model, "conv_commit_layer_limit", None)
-         assert req_pool_indices is not None, (
-             "Inkling's conv-state commit needs req_pool_indices; the caller must "
-             "pass the verify batch's request slots."
-@@ -680,6 +692,7 @@ class InklingShortConvHybridAttnBackend(ShortConvHybridAttnBackend):
+         del model, req_pool_indices
+         self.short_conv_backend.commit_conv_state_after_mtp_verify(
              last_correct_step_indices=last_correct_step_indices,
              mamba_track_indices=mamba_track_indices,
              mamba_steps_to_track=mamba_steps_to_track,
+             state_slots=state_slots,
 +            layer_limit=layer_limit,
          )
  
      def init_forward_metadata(self, forward_batch: ForwardBatch):
 diff --git a/python/sglang/srt/managers/schedule_batch.py b/python/sglang/srt/managers/schedule_batch.py
-index f913abe..be63ecd 100644
+index 0a285fd..ff17254 100644
 --- a/python/sglang/srt/managers/schedule_batch.py
 +++ b/python/sglang/srt/managers/schedule_batch.py
-@@ -103,6 +103,7 @@ from sglang.srt.managers.kv_hints import KvHintsEnvelope
+@@ -110,6 +110,7 @@ from sglang.srt.managers.req_types import (
  from sglang.srt.managers.scheduler_components.new_token_ratio_tracker import (
      NewTokenRatioTracker,
  )
 +from sglang.srt.mem_cache import swa_evict_hold
- from sglang.srt.mem_cache.allocation import alloc_for_decode, alloc_for_extend
- from sglang.srt.mem_cache.allocation_sizing import get_alloc_reserve_per_decode
- from sglang.srt.mem_cache.allocator import BaseTokenToKVPoolAllocator
-@@ -4090,9 +4091,12 @@ class ScheduleBatch(ScheduleBatchDisaggregationDecodeMixin):
+ from sglang.srt.mem_cache.allocation import (
+     alloc_for_decode,
+     alloc_for_extend,
+@@ -3599,15 +3600,21 @@ class ScheduleBatch(ScheduleBatchDisaggregationDecodeMixin):
+                         and window_evict_due(req)
                      ):
-                         # The scheduler already gated the primary window,
-                         # including backends that use a forward-based cadence.
-+                        # [RDNA4] swa_evict_hold: the request still reads the window
-+                        # behind an earlier position.
+                         # Each window rechecks its own cursor against
+-                        # ``window_interval``.
++                        # ``window_interval``. [RDNA4] swa_evict_hold: the request
++                        # still reads the window behind an earlier position.
 +                        hold = swa_evict_hold.HOLD.get(req.kv.req_pool_idx)
                          self._evict_swa(
-                             req,
--                            req.seqlen - 1,
+-                            req, req.seqlen - 1, eviction_interval=window_interval
++                            req,
 +                            req.seqlen - 1 if hold is None else min(req.seqlen - 1, hold),
-                             eviction_interval=(
-                                 eviction_interval if has_auxiliary_swa else 1
-                             ),
-@@ -4100,7 +4104,11 @@ class ScheduleBatch(ScheduleBatchDisaggregationDecodeMixin):
++                            eviction_interval=window_interval,
+                         )
  
                      # Past the retain window the request no longer reads its prefill's
                      # SWA; release that part of the tree lock so SWA LRU can reclaim it.
--                    if release_leaf_lock and req.decode_batch_idx >= retain_window:
+-                    if release_leaf_lock and (
+-                        several_windows or req.decode_batch_idx >= retain_window
 +                    if (
 +                        release_leaf_lock
-+                        and req.decode_batch_idx >= retain_window
++                        and (several_windows or req.decode_batch_idx >= retain_window)
 +                        and req.kv.req_pool_idx not in swa_evict_hold.HOLD
-+                    ):
+                     ):
                          self.tree_cache.release_swa_prefix_lock(req)
                  elif (
-                     self.forward_mode.is_extend()
 diff --git a/python/sglang/srt/managers/tp_worker.py b/python/sglang/srt/managers/tp_worker.py
-index 5058c3f..11d0af7 100644
+index eaaa2e0..f32918b 100644
 --- a/python/sglang/srt/managers/tp_worker.py
 +++ b/python/sglang/srt/managers/tp_worker.py
-@@ -391,6 +391,14 @@ class TpModelWorker(BaseTpWorker):
+@@ -394,6 +394,14 @@ class TpModelWorker(BaseTpWorker):
          self.enable_spec = get_spec().speculative_algorithm is not None
          self.hicache_layer_transfer_counter = None
  
@@ -134,10 +133,10 @@ index 0000000..14045e8
 +# request slot (req_pool_idx) -> position whose window must stay readable
 +HOLD: dict[int, int] = {}
 diff --git a/python/sglang/srt/model_executor/model_runner.py b/python/sglang/srt/model_executor/model_runner.py
-index 5abf2b7..beea67c 100644
+index f9a14c8..78f9228 100644
 --- a/python/sglang/srt/model_executor/model_runner.py
 +++ b/python/sglang/srt/model_executor/model_runner.py
-@@ -1210,6 +1210,11 @@ class ModelRunner:
+@@ -1298,6 +1298,11 @@ class ModelRunner:
          self.eager_runner = capture.eager_runner
          self.prefill_cuda_graph_runner = capture.prefill.runner
          self.decode_cuda_graph_runner = capture.decode.runner
@@ -150,7 +149,7 @@ index 5abf2b7..beea67c 100644
          self.decode_cuda_graph_captured = self.decode_cuda_graph_runner is not None
          self.decode_cuda_graph_capture_bs = list(
 diff --git a/python/sglang/srt/models/inkling2.py b/python/sglang/srt/models/inkling2.py
-index 05db3f2..2237b25 100644
+index ce329ac..2edfb8c 100644
 --- a/python/sglang/srt/models/inkling2.py
 +++ b/python/sglang/srt/models/inkling2.py
 @@ -58,8 +58,14 @@ from sglang.srt.layers.vocab_parallel_embedding import (
@@ -394,7 +393,7 @@ index 05db3f2..2237b25 100644
 +            extend_prefix_lens_cpu=[start],
 +            extend_seq_lens_cpu=[n],
 +        )
-+        translator = runner.kv_index_translator
++        translator = runner.runner_ids
 +        translator.own_plan(batch).bind(batch, translator)
 +        blocks = [states[:, i] for i in range(states.shape[1] - 1)]
 +        with forward_context(ForwardContext(attn_backend=attn_backend), forward_batch=batch):
@@ -521,11 +520,11 @@ index e66f93c..9c4a8fc 100644
      """LoopCD-Logits with the adaptive rule, in place on ``final`` (FP32 ``[rows, vocab]``,
      softcapped); ``reference`` is consumed as scratch. ``thinking`` (``[rows]`` bool) switches
 diff --git a/python/sglang/srt/speculative/dflash_info.py b/python/sglang/srt/speculative/dflash_info.py
-index 5826777..1293bd7 100644
+index 4a7db4f..f3f5f10 100644
 --- a/python/sglang/srt/speculative/dflash_info.py
 +++ b/python/sglang/srt/speculative/dflash_info.py
-@@ -111,6 +111,13 @@ class DFlashVerifyInput(SpecInput):
-             write_cols=self.kv_loc_cols,
+@@ -122,6 +122,13 @@ class DFlashVerifyInput(SpecInput):
+             write_cols=self.iteration_cols,
          )
  
 +        # [RDNA4] A model that picks the graph set of a step itself (Inkling 2 lazy LoopCD) does

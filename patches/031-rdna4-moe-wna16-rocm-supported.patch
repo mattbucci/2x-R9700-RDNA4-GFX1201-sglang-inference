@@ -1,11 +1,11 @@
 diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/configs/model_config.py
-index 7c6b0836a5..4f16bfbb37 100644
+index e4c33fe..fc45db7 100644
 --- a/python/sglang/srt/configs/model_config.py
 +++ b/python/sglang/srt/configs/model_config.py
-@@ -1294,6 +1294,14 @@ class ModelConfig:
-             "auto-round-int8",
+@@ -2211,6 +2211,14 @@ class ModelConfig:
              "quark_int4fp8_moe",
              "quark_mxfp4",
+             "minimax_m3_nvfp4",
 +            # 2026-05-08 R9700 fix: moe_wna16 native-AWQ MoE serving on ROCm.
 +            # Triton kernels at moe_wna16.py work on RDNA4 (we route CT MoE
 +            # through SGLANG_FORCE_CT_MOE_TRITON via patch 008). Was in the
@@ -15,5 +15,5 @@ index 7c6b0836a5..4f16bfbb37 100644
 +            # not supported in ROCm" config-time rejection.
 +            "moe_wna16",
          ]
-         optimized_quantization_methods = [
-             "fp8",
+         if is_gfx95_supported():
+             rocm_supported_quantization.append("modelopt_fp8")

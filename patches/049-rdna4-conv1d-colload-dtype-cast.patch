@@ -1,8 +1,8 @@
 diff --git a/python/sglang/kernels/ops/mamba/causal_conv1d_triton.py b/python/sglang/kernels/ops/mamba/causal_conv1d_triton.py
-index 9449a3a43..5c47bce2a 100644
+index ab62972..ca90151 100644
 --- a/python/sglang/kernels/ops/mamba/causal_conv1d_triton.py
 +++ b/python/sglang/kernels/ops/mamba/causal_conv1d_triton.py
-@@ -702,16 +702,16 @@ def _causal_conv1d_update_kernel(
+@@ -840,16 +840,16 @@ def _causal_conv1d_update_kernel(
      prior_tokens = conv_states_base + conv_state_token_offset * stride_conv_state_tok
      if KERNEL_WIDTH >= 2:
          conv_states_ptrs = prior_tokens  # [BLOCK_N]

@@ -1,8 +1,8 @@
 diff --git a/python/sglang/kernels/ops/attention/decode_attention.py b/python/sglang/kernels/ops/attention/decode_attention.py
-index b85a566..37f6ef2 100644
+index ada1747..54ffd4a 100644
 --- a/python/sglang/kernels/ops/attention/decode_attention.py
 +++ b/python/sglang/kernels/ops/attention/decode_attention.py
-@@ -947,6 +947,7 @@ def _fwd_kernel_stage2(
+@@ -944,6 +944,7 @@ def _fwd_kernel_stage2(
      kv_indptr,
      num_kv_splits,
      sink_ptr,
@@ -10,7 +10,7 @@ index b85a566..37f6ef2 100644
      stride_mid_ob,
      stride_mid_oh,
      stride_mid_os,
-@@ -1015,7 +1016,8 @@ def _fwd_kernel_stage2(
+@@ -1012,7 +1013,8 @@ def _fwd_kernel_stage2(
              e_max = n_e_max
  
      if HAS_SINK:
@@ -20,7 +20,7 @@ index b85a566..37f6ef2 100644
          e_sum += tl.exp(cur_sink - e_max)
  
      tl.store(
-@@ -1061,6 +1063,7 @@ def _decode_softmax_reducev_fwd(
+@@ -1058,6 +1060,7 @@ def _decode_softmax_reducev_fwd(
          kv_indptr,
          num_kv_splits,
          sinks,
@@ -29,10 +29,10 @@ index b85a566..37f6ef2 100644
          logits.stride(1),
          logits.stride(2),
 diff --git a/python/sglang/kernels/ops/attention/extend_attention.py b/python/sglang/kernels/ops/attention/extend_attention.py
-index 917641e..8064930 100644
+index a3904ec..34ea6cd 100644
 --- a/python/sglang/kernels/ops/attention/extend_attention.py
 +++ b/python/sglang/kernels/ops/attention/extend_attention.py
-@@ -36,6 +36,14 @@ if _is_cuda:
+@@ -35,6 +35,14 @@ from sglang.srt.utils import is_gfx95_supported, is_gfx1250_supported, is_hip
  _is_hip = is_hip()
  _is_gfx95 = _is_hip and is_gfx95_supported()
  
@@ -47,7 +47,7 @@ index 917641e..8064930 100644
  def _parse_extend_tile():
      v = os.environ.get("SGLANG_EXTEND_TILE", "")
      if not v:
-@@ -464,6 +472,7 @@ def _fwd_kernel(
+@@ -487,6 +495,7 @@ def _fwd_kernel(
      aux0_stride_t=0,
      aux0_stride_h=0,
      aux0_len=0,
@@ -55,7 +55,7 @@ index 917641e..8064930 100644
  ):
      if USE_COMPACT_TILE_GRID:
          output_tile = tl.program_id(0)
-@@ -896,7 +905,17 @@ def _fwd_kernel(
+@@ -925,7 +934,17 @@ def _fwd_kernel(
              e_max = n_e_max
  
      if HAS_SINK:
@@ -74,7 +74,7 @@ index 917641e..8064930 100644
          if USE_EXP2:
              deno += tl.exp2(cur_sink * LOG2E - e_max)
          else:
-@@ -1188,6 +1207,7 @@ def extend_attention_fwd(
+@@ -1289,6 +1308,7 @@ def extend_attention_fwd(
          aux0_stride_t=aux0_stride_t,
          aux0_stride_h=aux0_stride_h,
          aux0_len=aux0_len,
@@ -82,7 +82,7 @@ index 917641e..8064930 100644
          num_warps=num_warps,
          num_stages=num_stages,
          **extra_kargs,
-@@ -1245,6 +1265,7 @@ def _fwd_kernel_unified(
+@@ -1346,6 +1366,7 @@ def _fwd_kernel_unified(
      aux0_stride_t=0,
      aux0_stride_h=0,
      aux0_len=0,
@@ -90,7 +90,7 @@ index 917641e..8064930 100644
  ):
      """
      Unified 1-stage kernel for deterministic extend attention.
-@@ -1520,7 +1541,16 @@ def _fwd_kernel_unified(
+@@ -1621,7 +1642,16 @@ def _fwd_kernel_unified(
  
      # Handle sink tokens
      if HAS_SINK:
@@ -108,7 +108,7 @@ index 917641e..8064930 100644
          deno += tl.exp(cur_sink - e_max)
  
      # Store output
-@@ -1680,6 +1710,7 @@ def extend_attention_fwd_unified(
+@@ -1781,6 +1811,7 @@ def extend_attention_fwd_unified(
          aux0_stride_t=aux0_stride_t,
          aux0_stride_h=aux0_stride_h,
          aux0_len=aux0_len,

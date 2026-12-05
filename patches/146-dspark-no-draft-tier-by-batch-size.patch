@@ -1,7 +1,8 @@
 diff --git a/python/sglang/srt/speculative/adaptive_spec_params.py b/python/sglang/srt/speculative/adaptive_spec_params.py
+index e761c9f..e514a2d 100644
 --- a/python/sglang/srt/speculative/adaptive_spec_params.py
 +++ b/python/sglang/srt/speculative/adaptive_spec_params.py
-@@ -107,7 +107,10 @@
+@@ -99,7 +99,10 @@ def _load_adaptive_config(
  
      Uses ``DEFAULT_ADAPTIVE_CONFIG`` when *cfg_path* is ``None``.
      """
@@ -14,6 +15,7 @@ diff --git a/python/sglang/srt/speculative/adaptive_spec_params.py b/python/sgla
              cfg = json.load(f)
      else:
 diff --git a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py b/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
+index 474617b..8643c51 100644
 --- a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
 +++ b/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
 @@ -1,4 +1,5 @@
@@ -22,18 +24,18 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
  from typing import TYPE_CHECKING, Callable, Optional, Protocol, runtime_checkable
  
  import torch
-@@ -22,6 +23,7 @@
- )
+@@ -19,6 +20,7 @@ from sglang.srt.model_executor.forward_batch_info import PPProxyTensors
+ from sglang.srt.model_executor.forward_mode import CaptureHiddenMode, ForwardMode
  from sglang.srt.model_loader.weight_utils import get_pp_stage_load_group
  from sglang.srt.runtime_context import (
 +    get_context,
      get_disagg,
      get_exec,
-     get_memory,
-@@ -626,6 +628,216 @@
+     get_parallel,
+@@ -693,6 +695,216 @@ class DSparkWorkerV2(BaseSpecWorker):
              )
-             if commit is not None:
-                 commit.disarm()
+             if deferred_draft_kv is not None:
+                 deferred_draft_kv.disarm()
 +        self._init_nodraft_tier()
 +
 +    _adaptive = None
@@ -171,7 +173,6 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
 +        target_runner.attn_backend = self._nodraft_attn_backend
 +        target_runner.decode_cuda_graph_runner = self._nodraft_graph_runner
 +        try:
-+            prepare_mamba_track_for_verify(batch)
 +            target_verify = self._nodraft_executor.run_non_compact(
 +                batch=batch,
 +                draft_input=draft_input,
@@ -244,10 +245,11 @@ diff --git a/python/sglang/srt/speculative/dspark_components/dspark_worker_v2.py
 +            speculative_num_draft_tokens=1,
 +            new_seq_lens=new_seq_lens,
 +        )
++
  
-     def _defer_context_kv_eligible(self, static_epilogue_supported: bool) -> bool:
-         """SGLANG_DSPARK_DEFER_CONTEXT_KV: only where nothing moves or reads draft KV
-@@ -1012,6 +1224,9 @@
+     def _maybe_build_draft_sampler(self):
+         return maybe_build_draft_sampler(
+@@ -1008,6 +1220,9 @@ class DSparkWorkerV2(BaseSpecWorker):
                  )
              return self._decode_idle_result(on_publish=on_publish)
  

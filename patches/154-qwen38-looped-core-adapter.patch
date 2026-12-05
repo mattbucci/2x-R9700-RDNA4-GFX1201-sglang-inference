@@ -18,13 +18,13 @@ index 44eb096..8bf57f4 100644
      def mamba2_cache_params(self) -> Mamba2CacheParams:
          # Qwen3.5 RDNA4 fix replicates DeltaNet projections (attn_tp_size=1 in
 diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_loader/loader.py
-index 18fde94..62695cb 100644
+index 880abf5..0cdce99 100644
 --- a/python/sglang/srt/model_loader/loader.py
 +++ b/python/sglang/srt/model_loader/loader.py
-@@ -1097,6 +1097,11 @@ class DefaultModelLoader(BaseModelLoader):
-             # parameters onto device for processing and back off after.
+@@ -1136,6 +1136,11 @@ class DefaultModelLoader(BaseModelLoader):
              with device_loading_context(module, target_device):
                  quant_method.process_weights_after_loading(module)
+         finalize_gfx115_weight_padding(model)
 +        # RDNA4 looped Qwen3.8: the extra passes drop their copies of the core weights here, after the
 +        # quantization methods have finished with them and before the KV pool is sized.
 +        hook = getattr(model, "after_quant_postprocess", None)
@@ -34,10 +34,10 @@ index 18fde94..62695cb 100644
      @staticmethod
      def restore_weights_before_loading(model, target_device):
 diff --git a/python/sglang/srt/models/qwen2_moe.py b/python/sglang/srt/models/qwen2_moe.py
-index ce39a63..f60cce5 100644
+index d6e566d..4387e00 100644
 --- a/python/sglang/srt/models/qwen2_moe.py
 +++ b/python/sglang/srt/models/qwen2_moe.py
-@@ -168,6 +168,8 @@ def can_fuse_shared_expert(
+@@ -185,6 +185,8 @@ def can_fuse_shared_expert(
  
  
  class Qwen2MoeMLP(nn.Module):
@@ -46,7 +46,7 @@ index ce39a63..f60cce5 100644
      def __init__(
          self,
          hidden_size: int,
-@@ -243,6 +245,13 @@ class Qwen2MoeMLP(nn.Module):
+@@ -234,6 +236,13 @@ class Qwen2MoeMLP(nn.Module):
          x,
      ):
          gate_up, _ = self.gate_up_proj(x)
@@ -57,11 +57,11 @@ index ce39a63..f60cce5 100644
 +            act = self.act_fn(gate_up)
 +            x, _ = self.down_proj(act)
 +            return lora.add_row("down_proj", x, act)
-         if self._enable_silu_fp4_quant_fusion and not isinstance(gate_up, tuple):
-             x, _ = self.down_proj(self._silu_fp4_quant_fused(gate_up))
+         if can_run_silu_fp4_quant_fusion(self, gate_up):
+             x, _ = self.down_proj(silu_and_mul_fp4_quant(self, gate_up))
              return x
 diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
-index 8a51898..4192395 100644
+index ca2d52c..a863e59 100644
 --- a/python/sglang/srt/models/qwen3_5.py
 +++ b/python/sglang/srt/models/qwen3_5.py
 @@ -75,6 +75,7 @@ from sglang.srt.layers.layer_boundary import (
@@ -72,7 +72,7 @@ index 8a51898..4192395 100644
  
  # Layers - Others
  from sglang.srt.layers.layer_boundary.residual.add_norm import (
-@@ -464,6 +465,8 @@ def _should_replicate_deltanet_for_tp(
+@@ -447,6 +448,8 @@ def _should_replicate_deltanet_for_tp(
  
  
  class Qwen3_5GatedDeltaNet(nn.Module):
@@ -81,7 +81,7 @@ index 8a51898..4192395 100644
      def __init__(
          self,
          config: Qwen3_5TextConfig,
-@@ -1138,6 +1141,11 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+@@ -1134,6 +1137,11 @@ class Qwen3_5GatedDeltaNet(nn.Module):
          projected_states_qkvz, projected_states_ba = self._forward_input_proj(
              hidden_states
          )
@@ -91,9 +91,9 @@ index 8a51898..4192395 100644
 +            projected_states_qkvz = lora.add_col("in_proj_qkvz", projected_states_qkvz, x_bf16)
 +            projected_states_ba = lora.add_col("in_proj_ba", projected_states_ba, x_bf16)
  
-         if _is_xpu and get_exec().mamba.linear_attn_backend == "intel_xpu":
-             from sglang.srt.model_executor.forward_context import get_attn_backend
-@@ -1267,6 +1275,8 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+         use_strided_prefill_z = False
+         packed_verify = False
+@@ -1253,6 +1261,8 @@ class Qwen3_5GatedDeltaNet(nn.Module):
          )
  
          output, _ = self.out_proj(core_attn_out)
@@ -102,7 +102,7 @@ index 8a51898..4192395 100644
          if self.replicated and self.real_tp_size > 1:
              output = output / self.real_tp_size
          return output
-@@ -1430,6 +1440,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+@@ -1416,6 +1426,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
  
      stage_facts = staticmethod(_qwen3_5_stage_facts)
  
@@ -111,7 +111,7 @@ index 8a51898..4192395 100644
      def __init__(
          self,
          config: Qwen3_5TextConfig,
-@@ -1579,6 +1591,9 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+@@ -1571,6 +1583,9 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
          # Standard attention layers benefit from a fused quant epilogue only
          # when qkv_proj can consume the returned quantized tuple.
          accepts_fp8_input = _linear_accepts_fp8_tuple(self.qkv_proj)
@@ -121,7 +121,7 @@ index 8a51898..4192395 100644
          boundary_fusions = _layer_fusions(config, is_nextn)
          # A subclass that brings its own residual builds the stages itself.
          if build_stages:
-@@ -1690,6 +1705,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+@@ -1682,6 +1697,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
                  hidden_states, self.qkv_proj
              )
          qkv, _ = self.qkv_proj(hidden_states)
@@ -130,7 +130,7 @@ index 8a51898..4192395 100644
          if self.attn_output_gate:
              q_gate, k, v = qkv.split(
                  [self.q_size * 2, self.kv_size, self.kv_size], dim=-1
-@@ -1813,6 +1830,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+@@ -1805,6 +1822,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
                  attn_output = npu_fused_sigmoid_mul(attn_output, gate_val.contiguous())
  
          output, _ = self.o_proj(attn_output)
@@ -139,7 +139,7 @@ index 8a51898..4192395 100644
          return output
  
      def forward(
-@@ -2032,6 +2051,11 @@ class Qwen3_5ForCausalLM(nn.Module):
+@@ -2024,6 +2043,11 @@ class Qwen3_5ForCausalLM(nn.Module):
          else:
              self.norm = PPMissingLayer()
  
@@ -151,7 +151,7 @@ index 8a51898..4192395 100644
          self.layers_to_capture = []
  
      def _build_embed_tokens(self, config: Qwen3_5TextConfig) -> nn.Module:
-@@ -2111,8 +2135,14 @@ class Qwen3_5ForCausalLM(nn.Module):
+@@ -2114,8 +2138,14 @@ class Qwen3_5ForCausalLM(nn.Module):
              )
  
          aux_hidden_states = AuxHiddenStateList()
@@ -167,7 +167,7 @@ index 8a51898..4192395 100644
              layer = self.layers[layer_idx]
              with get_global_expert_distribution_recorder().with_current_layer(
                  layer_idx
-@@ -2157,6 +2187,9 @@ class Qwen3_5ForCausalLM(nn.Module):
+@@ -2160,6 +2190,9 @@ class Qwen3_5ForCausalLM(nn.Module):
  
      def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
          weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
@@ -177,7 +177,7 @@ index 8a51898..4192395 100644
          stacked_params_mapping = [
              # (param_name, shard_name, shard_id)
              ("qkv_proj", "q_proj", "q"),
-@@ -2263,6 +2296,9 @@ class Qwen3_5MoeForCausalLM(Qwen3_5ForCausalLM):
+@@ -2272,6 +2305,9 @@ class Qwen3_5MoeForCausalLM(Qwen3_5ForCausalLM):
  
      def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
          weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
@@ -187,7 +187,7 @@ index 8a51898..4192395 100644
          stacked_params_mapping = [
              # (param_name, shard_name, shard_id)
              ("qkv_proj", "q_proj", "q"),
-@@ -2580,6 +2616,11 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
+@@ -2595,6 +2631,11 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
                      JointSchemaHead(**joint_head_config), lambda: self.lm_head.weight
                  )
  
@@ -199,7 +199,7 @@ index 8a51898..4192395 100644
      def get_hidden_dim(self, module_name: str, layer_idx: int):
          return self.model.get_hidden_dim(module_name, layer_idx)
  
-@@ -2620,6 +2661,9 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
+@@ -2635,6 +2676,9 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
  
      def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
          weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
@@ -209,7 +209,7 @@ index 8a51898..4192395 100644
          stacked_params_mapping = [
              # (param_name, shard_name, shard_id)
              ("qkv_proj", "q_proj", "q"),
-@@ -2717,6 +2761,10 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
+@@ -2738,6 +2782,10 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
                      )
                      weight_loader(param_lm_head, loaded_weight)
              loaded_params.add(name)
@@ -220,7 +220,7 @@ index 8a51898..4192395 100644
          if bare_backbone and self.pp_group.is_last_rank:
              self._load_decision_readout()
              loaded_params.add("lm_head.weight")
-@@ -2831,6 +2879,9 @@ class Qwen3_5MoeForConditionalGeneration(Qwen3VLForConditionalGeneration):
+@@ -2852,6 +2900,9 @@ class Qwen3_5MoeForConditionalGeneration(Qwen3VLForConditionalGeneration):
  
      def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
          weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)

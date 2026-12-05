@@ -1,7 +1,8 @@
 diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
+index 70824d6..28947f9 100644
 --- a/python/sglang/srt/layers/attention/triton_backend.py
 +++ b/python/sglang/srt/layers/attention/triton_backend.py
-@@ -2192,9 +2192,12 @@
+@@ -2352,9 +2352,12 @@ class TritonAttnBackend(AttentionBackend):
          # extend_attention_fwd below. Correctness is never at risk.
          # Route target-verify to the grouped-head kernel when eligible, else the
          # per-head split-KV kernel.

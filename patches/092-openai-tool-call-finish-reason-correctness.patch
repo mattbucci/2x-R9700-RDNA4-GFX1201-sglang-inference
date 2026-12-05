@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglang/srt/entrypoints/openai/serving_chat.py
-index f572e636..33176ed0 100644
+index 13e7efb..6c83363 100644
 --- a/python/sglang/srt/entrypoints/openai/serving_chat.py
 +++ b/python/sglang/srt/entrypoints/openai/serving_chat.py
-@@ -1999,6 +1999,10 @@ class OpenAIServingChat(OpenAIServingBase):
+@@ -3235,6 +3235,10 @@ class OpenAIServingChat(OpenAIServingBase):
          """Process tool calls in the response"""
  
          is_required = tool_choice == "required" or isinstance(tool_choice, ToolChoice)
@@ -13,7 +13,7 @@ index f572e636..33176ed0 100644
  
          # Try model-specific parser when output is in native format.
          # For required/named: only use parser when structural_tag was used
-@@ -2062,7 +2066,6 @@ class OpenAIServingChat(OpenAIServingBase):
+@@ -3302,7 +3306,6 @@ class OpenAIServingChat(OpenAIServingBase):
  
          # json_schema constraint → JSON array output for required/named
          if is_required:
@@ -21,7 +21,7 @@ index f572e636..33176ed0 100644
              if finish_reason["type"] == "stop":
                  finish_reason["type"] = "tool_calls"
                  finish_reason["matched"] = None
-@@ -2104,12 +2107,19 @@ class OpenAIServingChat(OpenAIServingBase):
+@@ -3344,12 +3347,19 @@ class OpenAIServingChat(OpenAIServingBase):
                              ),
                          )
                      )
@@ -44,10 +44,10 @@ index f572e636..33176ed0 100644
          return ToolCallProcessingResult(None, text, finish_reason)
  
 diff --git a/test/registered/unit/entrypoints/openai/test_serving_chat.py b/test/registered/unit/entrypoints/openai/test_serving_chat.py
-index 0e7861a1..61e848b6 100644
+index 7d59f97..ee5e5a9 100644
 --- a/test/registered/unit/entrypoints/openai/test_serving_chat.py
 +++ b/test/registered/unit/entrypoints/openai/test_serving_chat.py
-@@ -3224,6 +3224,25 @@ class TestProcessToolCallsWithRequiredToolChoice(unittest.TestCase):
+@@ -6296,6 +6296,25 @@ class TestProcessToolCallsWithRequiredToolChoice(unittest.TestCase):
  
          self.assertIsNone(tool_calls)
  

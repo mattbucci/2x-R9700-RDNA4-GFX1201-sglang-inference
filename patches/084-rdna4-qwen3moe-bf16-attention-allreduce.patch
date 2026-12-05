@@ -1,16 +1,16 @@
 diff --git a/python/sglang/srt/models/qwen3_moe.py b/python/sglang/srt/models/qwen3_moe.py
-index 41efdad5..589bf1cf 100644
+index 689fda3..c8f2d4f 100644
 --- a/python/sglang/srt/models/qwen3_moe.py
 +++ b/python/sglang/srt/models/qwen3_moe.py
-@@ -30,6 +30,7 @@ from sglang.srt.eplb.expert_distribution import get_global_expert_distribution_r
- from sglang.srt.eplb.expert_location import ModelConfigForExpertLocation
+@@ -31,6 +31,7 @@ from sglang.srt.eplb.expert_location import ModelConfigForExpertLocation
+ from sglang.srt.hf_transformers import get_rope_config
  from sglang.srt.layers.aux_hidden_states import AuxHiddenStateAccumulator
  from sglang.srt.layers.layer_boundary import (
 +    PLAIN_ADD_BF16_SUM,
      append_stages,
      declare_attn,
      declare_ffn,
-@@ -878,7 +879,12 @@ class Qwen3MoeDecoderLayer(nn.Module):
+@@ -902,7 +903,12 @@ class Qwen3MoeDecoderLayer(nn.Module):
          is_layer_sparse = True
          is_next_layer_sparse = True
          return (

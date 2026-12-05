@@ -1,5 +1,5 @@
 diff --git a/python/sglang/srt/layers/rotary_embedding/utils.py b/python/sglang/srt/layers/rotary_embedding/utils.py
-index bfc43ee..542eccd 100644
+index f25b7c5..3e17ef8 100644
 --- a/python/sglang/srt/layers/rotary_embedding/utils.py
 +++ b/python/sglang/srt/layers/rotary_embedding/utils.py
 @@ -7,7 +7,7 @@ from typing import Tuple
@@ -11,7 +11,7 @@ index bfc43ee..542eccd 100644
  
  _is_npu = is_npu()
  _is_cpu = is_cpu()
-@@ -93,7 +93,7 @@ def apply_rotary_pos_emb_native_eager(
+@@ -122,7 +122,7 @@ def apply_rotary_pos_emb_native_eager(
      return q_embed, k_embed
  
  
@@ -21,11 +21,11 @@ index bfc43ee..542eccd 100644
      q: torch.Tensor,
      k: torch.Tensor,
 diff --git a/python/sglang/srt/layers/sampler.py b/python/sglang/srt/layers/sampler.py
-index de587ec..da79312 100644
+index cb93887..e0709e0 100644
 --- a/python/sglang/srt/layers/sampler.py
 +++ b/python/sglang/srt/layers/sampler.py
-@@ -663,7 +663,7 @@ def top_k_top_p_min_p_sampling_from_logits_ascend(
-     return batch_next_token_ids.view(-1)
+@@ -977,7 +977,7 @@ def top_k_top_p_min_p_sampling_from_logits_ascend(
+     return batch_next_token_ids, filtered_probs
  
  
 -@torch.compile(dynamic=True, disable=is_npu())
@@ -34,18 +34,19 @@ index de587ec..da79312 100644
      logprobs: torch.Tensor, seed: torch.Tensor, positions: torch.Tensor
  ) -> torch.Tensor:
 diff --git a/python/sglang/srt/layers/vocab_parallel_embedding.py b/python/sglang/srt/layers/vocab_parallel_embedding.py
-index 42fdf6a..3a05499 100644
+index b2d1fd3..d208e78 100644
 --- a/python/sglang/srt/layers/vocab_parallel_embedding.py
 +++ b/python/sglang/srt/layers/vocab_parallel_embedding.py
-@@ -40,6 +40,7 @@ from sglang.srt.utils import (
-     cpu_has_amx_support,
-     get_compiler_backend,
-     is_cpu,
-+    is_hip,
-     is_npu,
-     set_weight_attrs,
- )
-@@ -135,7 +136,7 @@ class VocabParallelEmbeddingShardIndices:
+@@ -37,7 +37,7 @@ from sglang.srt.layers.quantization.base_config import (
+ from sglang.srt.layers.quantization.unquant import UnquantizedEmbeddingMethod
+ from sglang.srt.layers.utils.common import set_weight_attrs
+ from sglang.srt.runtime_context import get_parallel
+-from sglang.srt.utils import cpu_has_amx_support, get_compiler_backend, is_cpu, is_npu
++from sglang.srt.utils import cpu_has_amx_support, get_compiler_backend, is_cpu, is_hip, is_npu
+ from sglang.srt.utils.async_probe import maybe_detect_oob
+ 
+ DEFAULT_VOCAB_PADDING_SIZE = 64
+@@ -130,7 +130,7 @@ class VocabParallelEmbeddingShardIndices:
          assert self.num_added_elements <= self.num_added_elements_padded
  
  

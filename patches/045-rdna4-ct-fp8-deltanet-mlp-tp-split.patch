@@ -1,8 +1,8 @@
 diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
-index d794e0e..73da658 100644
+index 72fecc9..42dde15 100644
 --- a/python/sglang/srt/models/qwen3_5.py
 +++ b/python/sglang/srt/models/qwen3_5.py
-@@ -163,6 +163,30 @@ if _is_npu:
+@@ -339,6 +339,30 @@ if _is_npu:
      )
  
  
@@ -33,7 +33,7 @@ index d794e0e..73da658 100644
  def _should_replicate_deltanet_for_tp(
      quant_config: Optional[QuantizationConfig],
  ) -> bool:
-@@ -175,7 +199,15 @@ def _should_replicate_deltanet_for_tp(
+@@ -351,7 +375,15 @@ def _should_replicate_deltanet_for_tp(
      if quant_config is None:
          return True
      name = quant_config.get_name()
