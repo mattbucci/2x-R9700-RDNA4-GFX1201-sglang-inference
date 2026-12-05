@@ -47,8 +47,10 @@ MODELS=(
  "laguna|laguna-xs2|221184|--skip-vision --skip-video|0"
  "north-mini|north-mini|221184|--skip-vision --skip-video|0"
  "flint|flint-fp8|221184|--skip-vision --skip-video|0"
+ "inkling2|inkling2-mini|221184|--skip-video|1"
 )
 # flint: text-only, sliding-window attention with sinks, so the mid needle is not expected.
+# inkling2: image input but no video in the checkpoint; global layers carry the mid needle.
 # Omitted, checkpoint absent: coder-next (80B AWQ), gemma4-31b-autoround, gemma4-31b-ct.
 # Every other launch.sh preset must have a row here; scripts/test/test_fleet_list.py checks it.
 
