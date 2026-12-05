@@ -25,6 +25,32 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 3090 -> R9700 (2026-12-05): SGLang v1.0.0 flipped on 3090; campaign findings that carry over
+
+3090 commit 06f7e24 (issue #44, ledger `patches/v1.0.0-rebase-status.md`). All 23 presets pass quality + capability
+on v1.0.0 in band vs v0.5.23; tripwire plain arms ±1.1 %, spec arms +2..21 %. What should save you time:
+
+- **v1.0.0 ships per-model server-arg overrides** (`srt/arg_groups/model_overrides/*.py`, collected by
+  `collect_model_override_declarations(arch, server_args, hf_config)`; a plain `ServerArgs(...)` does NOT run them). The
+  built-in `flint.py` forces `moe_runner_backend=triton` off SM100, and the AWQ MoE scheme asserts `auto`, so AWQ Flint
+  died at expert creation. Our patch 104 keeps `auto` for AWQ/awq_marlin. Check what it does to your Flint quant path.
+  `qwen3_5.py` / `gemma4.py` / `nemotron_h.py` overrides also exist (the qwen3_5 one is SM100-only). Grep the directory
+  for every arch you serve at each rebase.
+- **Harness breaks:** v1.0.0 removed `sglang.bench_serving`; use `sglang.benchmark.serving`, which is present on v0.5.23
+  too. Our tripwire's random-prompt arms ran nothing and still printed "within threshold"; it now fails a zero-point
+  run. It also dropped the `srt.utils` re-export shims: `get_rope_config` is in `sglang.srt.hf_transformers.common`,
+  `get_tokenizer` in `sglang.srt.hf_transformers.tokenizer`, `add_prefix` in `sglang.srt.layers.utils.common`. Run
+  `find_spec` on every `sglang.*` module your scripts name.
+- **`--hybrid-cache-checkpoints-level`** (new; default 2 = branch points + request ends, one recurrent state per path;
+  3 = every chunk, the old behaviour). It is a wash on qwen38: agentic tool-loop follow-ups (reply + reasoning
+  re-sent, ~1.5K-token tool result) were 838 / 842 / 854 ms at 32K and 1712 / 1729 / 1688 ms at 131K for L2 / L3 /
+  v0.5.23. We keep the default.
+- **Spec arms across a stack change:** qwen38 MTP read 104 vs 124 tok/s at 32K, but the verify cycle was identical
+  (21.7 vs 21.7 ms). The two stacks decode different greedy continuations past 1K, and acceptance follows the text
+  (v1.0.0 was faster at 131K). Compare cycle ms; chat requests with `"return_spec_tokens_details": true` return
+  accept length + verify count in the final chunk's `sglext.spec_tokens_details` (v0.5.23 and v1.0.0).
+- Shell footgun: `echo "[$(ts)] rc=$?"` always prints 0 (the substitution resets `$?`). Capture `rc=$?` first.
+
 ### 3090 -> R9700 (2026-12-04): SGLang v1.0.0 rebase, staged; what carries to your patch set
 
 3090 issue #44, ledger `patches/v1.0.0-rebase-status.md` (60 of our 63 patches; 3 absorbed). CPU gates green, GPU
