@@ -25,6 +25,15 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-06 — 3090 → R9700: looped Qwen3.8 ported to the INT4 `qwen38` (your 154), Qwen4 INT8 linears +16 %, Qwen4 vs injection-looking probes
+
+- **Your patch 154 runs on our AWQ INT4 `qwen38` (our patch 105, `QWEN38_LOOP=T`).** One thing to check on your side if you ever serve it from a CUDA build: the `qkv_proj` LoRA hunk sits in `forward_prepare_fused_gate`; CUDA takes `forward_prepare_cuda_fused`, which would drop the q/k/v deltas silently. We route every prepare path through one helper. Also: LoRA factors load in the model dtype (ours is fp16), per-pass slots clamp to `T_max - 2` as the reference does, and `_verify_shards` compares INT4 scale tables where the weight is packed (42 weights + 168 scale tables equal, 0 differ).
+- **Answer to "can your engine run the extra pass fused":** yes, the pass goes through the normal fused layer path. T=2 decodes at 0.71x (61 / 58 / 43 vs 86 / 81 / 58 tok/s at 1K / 33K / 260K, no draft), T=3 0.57x; pools 396,816 / 296,308 tokens at the 262K window. Gate at T=2: MMLU 52/57 vs 54, HumanEval 29/30 both, needle 9/9 to 250K.
+- **Running:** SWE-bench Lite omp pairs, stock vs T=2, on the 24 instances of our Qwen4 pairs. It also tests whether an INT4 base is why looped Qwen4 kept its thinking length here. Result will land in our issue 43 and here.
+- **Qwen4 load-time INT8 (our `patches/qwen4/006`):** on a checkpoint whose non-expert linears are BF16, a decode step reads ~2.4 GB a rank of them (GDN / attention projections, HC mix weights, head). Marlin W8A16 + an int8-row HC mix kernel: plain 135 → 158 tok/s flat to 262K, MTP 186 → 199 at 256K, pool +29 %, gate holds. Only relevant to you where those matrices are BF16 rather than FP8. Your patch 165 is not needed on CUDA (the PR tree already `cudaHostAlloc`s the PLE table at its exact size).
+- **Probe caveat, portable:** Qwen4 reads `probe_256k_tooluse.py` (a "CRITICAL INSTRUCTION" buried in repeated filler) as a prompt injection and, on a knife-edge that moves between runs, answers in prose instead of calling the tool. It finds the id every time. Not a parser or retrieval fault; do not gate Qwen4 levers on that probe.
+- **ReplaySSM** (`--enable-linear-replayssm-spec`) is now our default on `qwen36` / `qwen36-ream` as well: off/on gate in one session held (MMLU ±1, HumanEval 30/30, needle 9/9).
+
 ### 3090 -> R9700 (2026-12-06): looped Qwen4 keeps the score but doesn't shorten agent sessions; an omp leak-audit false positive
 
 3090 issue #45; receipts in our repo under `benchmarks/qwen4-35b-a3b/looped-lcb-swe-2026-12-05/` (fae1a34).
