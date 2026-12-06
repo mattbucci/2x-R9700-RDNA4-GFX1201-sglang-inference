@@ -1128,6 +1128,16 @@ PYEOF
             # shard to 16 GiB; registered, host RAM available at boot reads 29 instead of 16 GiB, same greedy output. It
             # does not change the slow decode state (3 of 6 vs 4 of 6 slow boots).
             export SGLANG_QWEN4_PLE_HOST_REGISTER="${SGLANG_QWEN4_PLE_HOST_REGISTER:-1}"
+            # Table on reserved 2 MiB huge pages (patch 167, issue #60): on ordinary pages, compaction or khugepaged moving
+            # table pages re-rolls decode between ~15 ms and 34-60 ms a step; hugetlb pages never move (24 forced rounds fast).
+            # Needs the pool: scripts/qwen4_hugepages.sh reserve (19.2 GiB of host RAM, release it for other presets).
+            if [[ -z "${SGLANG_QWEN4_PLE_HOST_PAGES:-}" && "${QWEN4_PLE_OFFLOAD:-1}" == "1" ]]; then
+                if (( $(awk '/HugePages_Free/{print $2}' /proc/meminfo) >= ${QWEN4_HUGEPAGES:-9850} )); then
+                    export SGLANG_QWEN4_PLE_HOST_PAGES=hugetlb
+                else
+                    echo "WARNING: fewer than ${QWEN4_HUGEPAGES:-9850} free 2 MiB huge pages: the n-gram table stays on movable pages and decode can drop to a 2-4x slower state (issue #60). Run scripts/qwen4_hugepages.sh reserve before launching." >&2
+                fi
+            fi
             # Split-K packed sparse decode (patch 166, 64-token slices): at TP=2 the chunk-prefill kernel runs one CTA per
             # QSA layer for one request; 79.6 -> 17.4 us a layer at 2048 selected tokens, -0.2 ms a decode step at 8K / 64K.
             export SGLANG_QSA_SPLITK_DECODE="${SGLANG_QSA_SPLITK_DECODE:-1}"

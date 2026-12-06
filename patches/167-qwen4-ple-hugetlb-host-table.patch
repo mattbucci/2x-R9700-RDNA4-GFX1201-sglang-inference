@@ -1,0 +1,78 @@
+diff --git a/python/sglang/srt/models/qwen4_exp_ple_table.py b/python/sglang/srt/models/qwen4_exp_ple_table.py
+index ea9c3b4..a3d3b1d 100644
+--- a/python/sglang/srt/models/qwen4_exp_ple_table.py
++++ b/python/sglang/srt/models/qwen4_exp_ple_table.py
+@@ -225,6 +225,64 @@ class PleFileRssTrimmer:
+         self._stop.set()
+ 
+ 
++_HUGE_2M = 2 << 20
++_MAP_HUGETLB = 0x40000
++_HOST_TABLE_MAPPINGS: list = []  # keep the mmap objects alive for the process lifetime
++
++
++def _host_table_storage(shape: Sequence[int], dtype: torch.dtype) -> torch.Tensor:
++    """Host memory for the registered table (SGLANG_QWEN4_PLE_HOST_PAGES = default | thp | hugetlb).
++
++    A registered host range is a KFD userptr: its pages are not pinned, so compaction may migrate
++    them and khugepaged may collapse them, and every such move evicts the process's queues and
++    rebuilds the GPU mapping from the new pages. amdgpu can map a physically contiguous, aligned
++    2 MiB run as one PTE fragment; a run of scattered 4 KiB pages costs one PTE per page.
++
++    ``default``: plain ``torch.empty`` (the THP share is whatever the fault path finds free).
++    ``thp``: a 2 MiB-aligned anonymous mapping with ``MADV_HUGEPAGE``, so the faults taken during
++    registration compact for huge pages.
++    ``hugetlb``: ``MAP_HUGETLB`` 2 MiB pages from the reserved pool (``vm.nr_hugepages``); never
++    migrated or split. Falls back to ``thp`` when the pool is short.
++    """
++    import mmap
++
++    mode = os.environ.get("SGLANG_QWEN4_PLE_HOST_PAGES", "default").strip().lower()
++    numel = 1
++    for d in shape:
++        numel *= int(d)
++    nbytes = numel * torch.empty(0, dtype=dtype).element_size()
++    if mode == "default":
++        return torch.empty(tuple(int(d) for d in shape), dtype=dtype, device="cpu")
++    if mode not in ("thp", "hugetlb"):
++        raise ValueError(f"SGLANG_QWEN4_PLE_HOST_PAGES={mode!r}; choose default, thp or hugetlb")
++    size = (nbytes + _HUGE_2M - 1) // _HUGE_2M * _HUGE_2M
++    mm, offset = None, 0
++    if mode == "hugetlb":
++        try:
++            mm = mmap.mmap(
++                -1, size, flags=mmap.MAP_PRIVATE | _MAP_HUGETLB, prot=mmap.PROT_READ | mmap.PROT_WRITE
++            )
++        except OSError as exc:
++            logger.warning(
++                "PLE table: MAP_HUGETLB of %.2f GiB failed (%s); reserve vm.nr_hugepages >= %d. "
++                "Falling back to THP.",
++                size / 2**30,
++                exc,
++                size // _HUGE_2M,
++            )
++            mode = "thp"
++    if mm is None:
++        mm = mmap.mmap(-1, size + _HUGE_2M, flags=mmap.MAP_PRIVATE, prot=mmap.PROT_READ | mmap.PROT_WRITE)
++        base = ctypes.addressof(ctypes.c_char.from_buffer(mm))
++        offset = (-base) % _HUGE_2M
++        mm.madvise(mmap.MADV_HUGEPAGE)
++    _HOST_TABLE_MAPPINGS.append(mm)
++    flat = torch.frombuffer(mm, dtype=torch.uint8, count=nbytes, offset=offset)
++    table = flat.view(dtype).view(*[int(d) for d in shape])
++    logger.info("PLE table: host pages %s (%.2f GiB mapping)", mode, size / 2**30)
++    return table
++
++
+ def _registered_host_table(shape: Sequence[int], dtype: torch.dtype) -> torch.Tensor:
+     """The pinned table at its exact size (SGLANG_QWEN4_PLE_HOST_REGISTER=1).
+ 
+@@ -234,7 +292,7 @@ def _registered_host_table(shape: Sequence[int], dtype: torch.dtype) -> torch.Te
+     registered with the runtime (mapped on every device at the same address), which
+     pins only its own pages.
+     """
+-    table = torch.empty(tuple(int(d) for d in shape), dtype=dtype, device="cpu")
++    table = _host_table_storage(shape, dtype)
+     nbytes = table.numel() * table.element_size()
+     err = torch.cuda.cudart().cudaHostRegister(table.data_ptr(), nbytes, 0)
+     if int(err) != 0:

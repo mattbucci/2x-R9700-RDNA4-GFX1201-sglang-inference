@@ -1,0 +1,17 @@
+[11:35:37] pages-hugetlb-1: reserved 9850/9850 hugepages
+[11:42:02] pages-hugetlb-1: 2 hugetlb lines, 0 fallbacks; fast check attempt 1: step p50 15.25 ms 
+[11:42:02] pages-hugetlb-1 rounds (trigger:p50): none:15.17 compact:15.23 collapse:15.23 compact:15.22 collapse:15.21 compact:15.19 collapse:15.21 compact:15.29 collapse:15.3 compact:15.25 collapse:15.24 compact:15.25 collapse:15.22 
+[11:42:04] pages-default-2: hugepages released (0)
+[11:51:02] pages-default-2: 0 hugetlb lines, 0 fallbacks; fast check attempt 1: step p50 58.19 ms 
+[11:51:02] pages-default-2 rounds (trigger:p50): none:61.04 compact:47.17 collapse:15.46 compact:15.45 collapse:15.41 compact:41.0 collapse:15.19 compact:15.3 collapse:38.16 compact:34.28 collapse:15.22 compact:15.25 collapse:36.74 
+[11:51:04] pages-hugetlb-3: reserved 9850/9850 hugepages
+[11:57:29] pages-hugetlb-3: 2 hugetlb lines, 0 fallbacks; fast check attempt 1: step p50 15.14 ms 
+[11:57:29] pages-hugetlb-3 rounds (trigger:p50): none:15.11 compact:15.14 collapse:15.14 compact:15.21 collapse:15.17 compact:15.07 collapse:15.06 compact:15.15 collapse:15.15 compact:15.18 collapse:15.17 compact:15.17 collapse:15.15 
+[11:57:31] pages-default-4: hugepages released (0)
+[12:06:26] pages-default-4: 0 hugetlb lines, 0 fallbacks; fast check attempt 1: step p50 15.11 ms 
+[12:06:26] pages-default-4 rounds (trigger:p50): none:15.12 compact:15.23 collapse:15.24 compact:37.87 collapse:37.74 compact:34.33 collapse:34.34 compact:34.27 collapse:34.23 compact:34.29 collapse:34.28 compact:34.26 collapse:34.2 
+pages-default-2        boot_p50 58.19 rounds 13 slow 6 p50s [61.04, 47.17, 15.46, 15.45, 15.41, 41.0, 15.19, 15.3, 38.16, 34.28, 15.22, 15.25, 36.74] kfd_deltas [0, 3292, 105, 284, 102, 132, 106, 145, 107, 39, 127, 0, 132] hugetlb_lines 0 fallbacks 0
+pages-default-4        boot_p50 15.11 rounds 13 slow 10 p50s [15.12, 15.23, 15.24, 37.87, 37.74, 34.33, 34.34, 34.27, 34.23, 34.29, 34.28, 34.26, 34.2] kfd_deltas [0, 109, 0, 42, 0, 0, 0, 0, 0, 0, 0, 0, 0] hugetlb_lines 0 fallbacks 0
+pages-hugetlb-1        boot_p50 15.25 rounds 13 slow 0 p50s [15.17, 15.23, 15.23, 15.22, 15.21, 15.19, 15.21, 15.29, 15.3, 15.25, 15.24, 15.25, 15.22] kfd_deltas [0, 20, 0, 0, 0, 37, 0, 42, 0, 0, 0, 0, 0] hugetlb_lines 2 fallbacks 0
+pages-hugetlb-3        boot_p50 15.14 rounds 13 slow 0 p50s [15.11, 15.14, 15.14, 15.21, 15.17, 15.07, 15.06, 15.15, 15.15, 15.18, 15.17, 15.17, 15.15] kfd_deltas [0, 4762, 0, 796, 0, 89, 0, 37, 0, 0, 0, 0, 0] hugetlb_lines 2 fallbacks 0
+VERDICT hugetlb | hugetlb fast-round median 15.184999999999999 ms, default 15.245000000000001 ms; default slow rounds 16/26; all hugetlb gates passed | 

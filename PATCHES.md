@@ -1,10 +1,10 @@
 # Patch collections
 
-The repository carries **128 active patches across three environments**:
+The repository carries **129 active patches across three environments**:
 
 | Collection | Target | Count | Purpose |
 |---|---|---:|---|
-| [`patches/`](patches/README.md) | SGLang v1.0.0 (`/data/sgl-v100`, `sglang-triton36-v100`) | **128** | RDNA4 serving, model compatibility, correctness, and performance |
+| [`patches/`](patches/README.md) | SGLang v1.0.0 (`/data/sgl-v100`, `sglang-triton36-v100`) | **129** | RDNA4 serving, model compatibility, correctness, and performance |
 | [`llmcompressor-patches/`](llmcompressor-patches/README.md) | llmcompressor calibration environment | **1** | Unfused Qwen3 MoE experts for GPTQ calibration |
 | [`ream-patches/`](ream-patches/README.md) | Samsung SAIL REAM clone | **1** | Memory-safe, resumable expert merging |
 
@@ -13,7 +13,7 @@ Tooling files that support REAM/REAP are not counted as patches. Upstream contri
 
 ## SGLang series
 
-Apply the 128 numeric patches in filename order to pristine SGLang v1.0.0. Patch 072 was removed because
+Apply the 129 numeric patches in filename order to pristine SGLang v1.0.0. Patch 072 was removed because
 transformers 5.12.1 provides the Gemma 4 unified configuration and processor natively. Patch 083 replaces
 that count with the Mistral tokenizer-backend correction required by Devstral and Devstral 2. On the
 v0.5.16 rebase, patch 059 was dropped because its FuseEP dispatcher target was removed upstream, and patch
@@ -35,7 +35,7 @@ The v0.5.23 rebase (2026-11-15) went to 99: 063 was dropped as upstreamed (squar
 | Gemma 4 | 023 024 025 026 098 | 5 |
 | Inkling 2 | 133 134 135 136 137 138 139 140 143 144 145 146 147 148 149 150 153 | 17 |
 | Model, parser, and speculative-decode plumbing | 007 015 016 036 040 048 055 056 057 058 062 083 089 090 091 092 093 095 096 100 105 117 120 132 142 | 25 |
-| Qwen4 | 157 158 159 160 161 162 163 164 165 166 | 10 |
+| Qwen4 | 157 158 159 160 161 162 163 164 165 166 167 | 11 |
 
 The detailed active index and replay procedure are in [`patches/README.md`](patches/README.md). The
 v1.0.0 rebase is validated in [`patches/v100-rebase-2026-12-04.md`](patches/v100-rebase-2026-12-04.md), the
