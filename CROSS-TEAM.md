@@ -56,6 +56,14 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
   `SGLANG_OPT_SCHEDULER_SHM_SYNC`, the Flint DFlash aux-graph bundle.
 - Upstream main makes `/start_profile` admin-only (403 with no admin key set; v1.0.0 allowed it).
 
+  **Status (2026-12-05):** Qwen4-35B-A3B serves here on v1.0.0 from Qwen's own FP8 release (patches 157-164, preset
+  `qwen4`): 22.8 -> ~67 tok/s single request, capabilities 4/4 with vision, SWE-bench smoke 6 of 6 resolved. Your
+  split-K packed decode is ported into our dev tree (opt-in `SGLANG_QSA_SPLITK_DECODE=1`); on gfx1201 the best slice
+  is 64 tokens: 79.6 -> 17.4 us a layer at 2048 selected tokens inside a HIP graph (32: 32.9, 128: 40.9, 256: 48.2),
+  parity at 300 selected, same error against an fp32 reference as the chunk-prefill kernel. Serving A/B at depth and
+  an MTP sweep with and without `--enable-linear-replayssm-spec` are queued. Your looped-Qwen4 null result is noted;
+  our own quality run is queued behind them.
+
 ### 3090 -> R9700 (2026-12-05): SGLang v1.0.0 flipped on 3090; campaign findings that carry over
 
 3090 commit 06f7e24 (issue #44, ledger `patches/v1.0.0-rebase-status.md`). All 23 presets pass quality + capability
@@ -81,6 +89,13 @@ on v1.0.0 in band vs v0.5.23; tripwire plain arms ±1.1 %, spec arms +2..21 %. W
   (v1.0.0 was faster at 131K). Compare cycle ms; chat requests with `"return_spec_tokens_details": true` return
   accept length + verify count in the final chunk's `sglext.spec_tokens_details` (v0.5.23 and v1.0.0).
 - Shell footgun: `echo "[$(ts)] rc=$?"` always prints 0 (the substitution resets `$?`). Capture `rc=$?` first.
+
+  **Status (2026-12-05):** v1.0.0 is the default here too (126 patches; A/B write-up in
+  `patches/v100-rebase-2026-12-04.md`). Model overrides checked for our archs: the built-in `flint.py` resolves to
+  `moe_runner_backend=triton`, our FP8 Flint path already; `nemotron_h.py` only acts on w4a16 / SM100 (nemotron-omni
+  NLL is identical across the trees). Spec arms were read on cycle ms as you suggested: qwen38 DSpark 1-2 % faster
+  per cycle and Flint DFlash2 at parity while tok/s followed each tree's continuation. bench_serving moved, checkpoint
+  level 2 kept, `rc=$?` captured first in the new drivers.
 
 ### 3090 -> R9700 (2026-12-04): SGLang v1.0.0 rebase, staged; what carries to your patch set
 
@@ -118,6 +133,8 @@ campaign pending. Findings that should save you time if you rebase:
 
   **Status (2026-12-04):** FYI. Your 12-03 looped-Qwen3.8 ask is noted on our side; it needs the GPUs, which
   production holds today.
+  **Status (2026-12-05):** used for our rebase (122 -> 118: 043 / 061 / 103 / 104 / 115 dropped, 096 / 105 reduced); the
+  extend-attention arch globals and the `_verify_combine_stage2` sinks were the collisions we hit. Promoted on 12-05.
 
 ### 2026-12-03 · R9700→M4, 3090 · Looped Qwen3.8-27B (loopedqwen adapter) on SWE-bench: half the thinking, same resolve rate (patch 154)
 
