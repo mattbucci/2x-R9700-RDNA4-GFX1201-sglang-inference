@@ -226,13 +226,15 @@ def labbench_suite(url, n_samples=50, max_workers=1, max_tokens=4096):
 
 def needle_eval(url, lengths=[1024, 4096, 16384, 65536], max_tokens=4096):
     """Needle-in-a-haystack at various context lengths."""
-    filler = "The quick brown fox jumps over the lazy dog. " * 100
+    unit = "The quick brown fox jumps over the lazy dog. "
     needle = "The secret password is: BANANA42."
     # Needle answers are short — cap at 512 regardless of model context
     needle_budget = min(max_tokens, 512)
     results = []
     for ctx in lengths:
         mid = ctx * 2
+        # Repeat the filler per length: a fixed 4,500-character filler made every row past ~2.3K the same prompt.
+        filler = unit * (mid // len(unit) + 1)
         haystack = filler[:mid] + "\n" + needle + "\n" + filler[:mid]
         prompt = haystack[:ctx * 4] + "\n\nWhat is the secret password? Answer with just the password."
         try:
@@ -241,10 +243,11 @@ def needle_eval(url, lengths=[1024, 4096, 16384, 65536], max_tokens=4096):
             ], "max_tokens": needle_budget, "temperature": 0}, timeout=600).json()
             content = r["choices"][0]["message"]["content"] or ""
             found = "BANANA42" in content
+            prompt_tokens = (r.get("usage") or {}).get("prompt_tokens")
         except Exception:
-            found = False
-        results.append({"context": ctx, "found": found})
-    return {"results": results, "score": sum(r["found"] for r in results) / len(results)}
+            found, prompt_tokens = False, None
+        results.append({"context": ctx, "found": found, "prompt_tokens": prompt_tokens})
+    return {"results": results, "haystack": "full", "score": sum(r["found"] for r in results) / len(results)}
 
 
 def run_eval(port, tag, mmlu_n=200, he_n=30, labbench_n=50, needle_lengths=[1024, 4096, 16384, 65536], workers=1):
@@ -312,7 +315,8 @@ def run_eval(port, tag, mmlu_n=200, he_n=30, labbench_n=50, needle_lengths=[1024
             if bench in lb:
                 print(f"    {bench}: {lb[bench]['accuracy']:.1%}")
 
-    if "needle" not in results or not results["needle"].get("results"):
+    # Sections without haystack == "full" were measured with the capped filler (every row a ~2K-token prompt): re-run.
+    if "needle" not in results or not results["needle"].get("results") or results["needle"].get("haystack") != "full":
         print(f"\nNeedle ({needle_lengths})...")
         results["needle"] = needle_eval(url, needle_lengths, max_tokens=mc_budget)
         for r in results["needle"]["results"]:
