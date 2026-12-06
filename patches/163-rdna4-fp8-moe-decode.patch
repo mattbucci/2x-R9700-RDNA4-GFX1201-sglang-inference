@@ -1,0 +1,203 @@
+diff --git a/python/sglang/kernels/ops/moe/rdna4_fp8_moe_decode.py b/python/sglang/kernels/ops/moe/rdna4_fp8_moe_decode.py
+new file mode 100644
+index 0000000..4462ea2
+--- /dev/null
++++ b/python/sglang/kernels/ops/moe/rdna4_fp8_moe_decode.py
+@@ -0,0 +1,131 @@
++"""Block-FP8 routed experts for decode rows on gfx1201 (W8A16, M <= 4).
++
++Qwen4-35B-A3B's routed experts are E4M3 with one fp32 scale per 128 x 128 block. At
++decode row counts the Triton fused-MoE path spends most of a layer on its satellites
++(per-token FP8 activation quant, block alignment, expert sort) around two GEMMs. Here
++two launches do the layer with bf16 activations:
++  A: per routed slot s and BLOCK_N intermediate columns, gate and up rows of w13 dequantized
++     on the fly, h[s] = silu(x @ w1.T) * (x @ w3.T);
++  B: per BLOCK_J output columns, out[m] = sum over row m's slots of topk_weight * (h[s] @ w2.T),
++     slots summed in their fixed order, so a row's result does not depend on M.
++"""
++from __future__ import annotations
++
++import os
++
++import torch
++import triton
++import triton.language as tl
++
++RDNA4_FP8_MOE_DECODE_MAX_ROWS = 4
++_BLOCK = 128  # checkpoint weight block
++
++
++def rdna4_fp8_moe_decode_enabled() -> bool:
++    return os.environ.get("SGLANG_RDNA4_FP8_MOE_DECODE", "0") == "1"
++
++
++def rdna4_fp8_moe_decode_applies(x, w13, w2, w13_scale, w2_scale, block_size) -> bool:
++    if block_size is None or list(block_size) != [_BLOCK, _BLOCK]:
++        return False
++    if not (x.dim() == 2 and 0 < x.shape[0] <= RDNA4_FP8_MOE_DECODE_MAX_ROWS and x.dtype == torch.bfloat16):
++        return False
++    if w13.dtype != torch.float8_e4m3fn or w2.dtype != torch.float8_e4m3fn:
++        return False
++    e, two_n, k = w13.shape
++    n = two_n // 2
++    return (
++        w2.shape == (e, k, n)
++        and k == x.shape[1]
++        and k % _BLOCK == 0
++        and n % 16 == 0
++        and w13_scale.shape == (e, triton.cdiv(two_n, _BLOCK), k // _BLOCK)
++        and w2_scale.shape == (e, triton.cdiv(k, _BLOCK), triton.cdiv(n, _BLOCK))
++        and w13.is_contiguous() and w2.is_contiguous()
++        and w13_scale.is_contiguous() and w2_scale.is_contiguous()
++    )
++
++
++@triton.jit
++def _moe_gate_up_kernel(
++    x_ptr, ids_ptr, w13_ptr, s13_ptr, h_ptr,
++    K, N, TOPK: tl.constexpr,
++    S13_R, S13_C,
++    BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
++):
++    s = tl.program_id(0)
++    nb = tl.program_id(1)
++    m = s // TOPK
++    e = tl.load(ids_ptr + s).to(tl.int64)
++    offs_n = nb * BLOCK_N + tl.arange(0, BLOCK_N)
++    mask_n = offs_n < N
++    w_base = w13_ptr + e * (2 * N) * K
++    s_base = s13_ptr + e * S13_R * S13_C
++    acc_g = tl.zeros((BLOCK_N,), dtype=tl.float32)
++    acc_u = tl.zeros((BLOCK_N,), dtype=tl.float32)
++    for k0 in range(0, K, BLOCK_K):
++        offs_k = k0 + tl.arange(0, BLOCK_K)
++        x = tl.load(x_ptr + m * K + offs_k).to(tl.float32)
++        wg = tl.load(w_base + offs_n[:, None] * K + offs_k[None, :], mask=mask_n[:, None], other=0.0).to(tl.float32)
++        wu = tl.load(w_base + (N + offs_n)[:, None] * K + offs_k[None, :], mask=mask_n[:, None], other=0.0).to(tl.float32)
++        kb = k0 // 128
++        sg = tl.load(s_base + (offs_n // 128) * S13_C + kb, mask=mask_n, other=0.0)
++        su = tl.load(s_base + ((N + offs_n) // 128) * S13_C + kb, mask=mask_n, other=0.0)
++        acc_g += tl.sum(wg * x[None, :], axis=1) * sg
++        acc_u += tl.sum(wu * x[None, :], axis=1) * su
++    h = acc_g * tl.sigmoid(acc_g) * acc_u
++    tl.store(h_ptr + s * N + offs_n, h.to(tl.bfloat16), mask=mask_n)
++
++
++@triton.jit
++def _moe_down_kernel(
++    h_ptr, ids_ptr, tw_ptr, w2_ptr, s2_ptr, out_ptr,
++    M, S, KH, N, TOPK: tl.constexpr,
++    S2_R, S2_C,
++    M_PAD: tl.constexpr, BLOCK_J: tl.constexpr, BLOCK_N: tl.constexpr,
++):
++    pid = tl.program_id(0)
++    offs_j = pid * BLOCK_J + tl.arange(0, BLOCK_J)
++    offs_m = tl.arange(0, M_PAD)
++    mask_j = offs_j < KH
++    acc = tl.zeros((M_PAD, BLOCK_J), dtype=tl.float32)
++    for s in range(0, S):
++        m = s // TOPK
++        e = tl.load(ids_ptr + s).to(tl.int64)
++        tw = tl.load(tw_ptr + s).to(tl.float32)
++        w_base = w2_ptr + e * KH * N
++        s_base = s2_ptr + e * S2_R * S2_C
++        part = tl.zeros((BLOCK_J,), dtype=tl.float32)
++        for n0 in range(0, N, BLOCK_N):
++            offs_n = n0 + tl.arange(0, BLOCK_N)
++            mask_n = offs_n < N
++            h = tl.load(h_ptr + s * N + offs_n, mask=mask_n, other=0.0).to(tl.float32)
++            w = tl.load(w_base + offs_j[:, None] * N + offs_n[None, :], mask=mask_j[:, None] & mask_n[None, :], other=0.0).to(tl.float32)
++            sc = tl.load(s_base + (offs_j // 128) * S2_C + n0 // 128, mask=mask_j, other=0.0)
++            part += tl.sum(w * h[None, :], axis=1) * sc
++        acc += tl.where(offs_m[:, None] == m, (part * tw)[None, :], 0.0)
++    tl.store(out_ptr + offs_m[:, None] * KH + offs_j[None, :], acc.to(out_ptr.dtype.element_ty),
++             mask=(offs_m[:, None] < M) & mask_j[None, :])
++
++
++def rdna4_fp8_moe_decode(x, topk_weights, topk_ids, w13, w2, w13_scale, w2_scale) -> torch.Tensor:
++    m, k = x.shape
++    e, two_n, _ = w13.shape
++    n = two_n // 2
++    topk = topk_ids.shape[1]
++    s = m * topk
++    ids = topk_ids.to(torch.int32).contiguous().view(-1)
++    tw = topk_weights.to(torch.float32).contiguous().view(-1)
++    h = torch.empty((s, n), dtype=torch.bfloat16, device=x.device)
++    block_n = 16
++    _moe_gate_up_kernel[(s, triton.cdiv(n, block_n))](
++        x.contiguous(), ids, w13, w13_scale, h, k, n, TOPK=topk,
++        S13_R=w13_scale.shape[1], S13_C=w13_scale.shape[2],
++        BLOCK_N=block_n, BLOCK_K=_BLOCK, num_warps=4)
++    out = torch.empty((m, k), dtype=x.dtype, device=x.device)
++    m_pad = 1 if m == 1 else 2 if m == 2 else 4
++    _moe_down_kernel[(triton.cdiv(k, 16),)](
++        h, ids, tw, w2, w2_scale, out, m, s, k, n, TOPK=topk,
++        S2_R=w2_scale.shape[1], S2_C=w2_scale.shape[2],
++        M_PAD=m_pad, BLOCK_J=16, BLOCK_N=min(_BLOCK, triton.next_power_of_2(n)), num_warps=4)
++    return out
+diff --git a/python/sglang/srt/layers/quantization/fp8.py b/python/sglang/srt/layers/quantization/fp8.py
+index 9c065df..073fef3 100644
+--- a/python/sglang/srt/layers/quantization/fp8.py
++++ b/python/sglang/srt/layers/quantization/fp8.py
+@@ -6,6 +6,7 @@ from __future__ import annotations
+ 
+ import logging
+ import math
++import os
+ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+ 
+ import torch
+@@ -136,6 +137,8 @@ if TYPE_CHECKING:
+     from sglang.srt.models.utils import WeightsMapper
+ 
+ _is_hip = is_hip()
++# RDNA4: decode-row block-FP8 experts in two W8A16 launches (kernels/ops/moe/rdna4_fp8_moe_decode.py).
++_rdna4_fp8_moe_decode_on = _is_hip and os.environ.get("SGLANG_RDNA4_FP8_MOE_DECODE", "0") == "1"
+ _is_cuda = is_cuda()
+ _is_musa = is_musa()
+ _is_npu = is_npu()
+@@ -3381,6 +3384,44 @@ class Fp8MoEMethod(FusedMoEMethodBase):
+         x = dispatch_output.hidden_states
+         moe_runner_config = self.moe_runner_config
+ 
++        if (
++            _is_hip
++            and _rdna4_fp8_moe_decode_on
++            and self.block_quant
++            and not getattr(self, "use_mxfp8", False)
++            and self.w2_weight_block_size is None
++            and moe_runner_config.activation == "silu"
++            and not moe_runner_config.apply_router_weight_on_input
++            and not moe_runner_config.no_combine
++            and moe_runner_config.routed_scaling_factor in (None, 1.0)
++            and moe_runner_config.num_experts in (None, moe_runner_config.num_local_experts)
++        ):
++            from sglang.kernels.ops.moe.rdna4_fp8_moe_decode import (
++                rdna4_fp8_moe_decode,
++                rdna4_fp8_moe_decode_applies,
++            )
++
++            if rdna4_fp8_moe_decode_applies(
++                x,
++                layer.w13_weight,
++                layer.w2_weight,
++                layer.w13_weight_scale_inv,
++                layer.w2_weight_scale_inv,
++                self.weight_block_size,
++            ):
++                topk_weights, topk_ids, _ = dispatch_output.topk_output
++                return StandardCombineInput(
++                    hidden_states=rdna4_fp8_moe_decode(
++                        x,
++                        topk_weights,
++                        topk_ids,
++                        layer.w13_weight,
++                        layer.w2_weight,
++                        layer.w13_weight_scale_inv,
++                        layer.w2_weight_scale_inv,
++                    )
++                )
++
+         if _is_npu and self.is_fp4_expert:
+             from sglang.srt.hardware_backend.npu.quantization.moe_utils import (
+                 build_ascend_quant_info,

@@ -1,0 +1,174 @@
+diff --git a/python/sglang/kernels/ops/gemm/rdna4_bf16_gemv.py b/python/sglang/kernels/ops/gemm/rdna4_bf16_gemv.py
+new file mode 100644
+index 0000000..5ad1b38
+--- /dev/null
++++ b/python/sglang/kernels/ops/gemm/rdna4_bf16_gemv.py
+@@ -0,0 +1,123 @@
++"""bf16 GEMV for decode row counts on gfx1201: y[M, N] = x[M, K] @ w[N, K].T (+ bias), M <= 4.
++
++Inside a captured decode graph a hipBLASLt call costs about 40 us whatever its size
++(Qwen4-35B-A3B keeps everything but the routed experts in bf16: the DeltaNet
++in_proj / out_proj, the sparse-attention projections, the shared experts, the
++router, lm_head). Each program here owns BLOCK_N output columns, streams its weight
++rows once for all M input rows and accumulates in fp32 in a fixed K order. The tile
++depends on (N, K) only and every row is reduced alone, so a row's result does not
++depend on M (batch-invariant, as the skinny GEMV of issue #37).
++"""
++from __future__ import annotations
++
++import os
++
++import torch
++import triton
++import triton.language as tl
++
++RDNA4_BF16_GEMV_MAX_ROWS = 4
++# Coverage knobs (bisecting which shapes win inside a captured graph).
++RDNA4_BF16_GEMV_MIN_N = int(os.environ.get("SGLANG_RDNA4_BF16_GEMV_MIN_N", "1"))
++RDNA4_BF16_GEMV_MIN_K = int(os.environ.get("SGLANG_RDNA4_BF16_GEMV_MIN_K", "64"))
++# Below this many programs the GPU idles; BLOCK_N shrinks until the grid has them.
++_MIN_PROGRAMS = 128
++
++
++def rdna4_bf16_gemv_enabled() -> bool:
++    return os.environ.get("SGLANG_RDNA4_BF16_GEMV", "0") == "1"
++
++
++def rdna4_bf16_gemv_applies(x: torch.Tensor, w: torch.Tensor, bias) -> bool:
++    return (
++        x.dim() == 2
++        and w.dim() == 2
++        and x.dtype == torch.bfloat16
++        and w.dtype == torch.bfloat16
++        and 0 < x.shape[0] <= RDNA4_BF16_GEMV_MAX_ROWS
++        and w.shape[0] >= RDNA4_BF16_GEMV_MIN_N
++        and x.shape[1] == w.shape[1]
++        and x.shape[1] >= max(64, RDNA4_BF16_GEMV_MIN_K)
++        and x.stride(1) == 1
++        and w.stride(1) == 1
++        and (bias is None or bias.dtype == torch.bfloat16)
++    )
++
++
++@triton.jit
++def _rdna4_bf16_gemv_kernel(
++    x_ptr,
++    w_ptr,
++    b_ptr,
++    out_ptr,
++    M,
++    N,
++    K,
++    stride_xm,
++    stride_wn,
++    stride_om,
++    HAS_BIAS: tl.constexpr,
++    M_PAD: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++    BLOCK_K: tl.constexpr,
++):
++    pid = tl.program_id(0)
++    offs_n = pid * BLOCK_N + tl.arange(0, BLOCK_N)
++    offs_m = tl.arange(0, M_PAD)
++    mask_n = offs_n < N
++    acc = tl.zeros((M_PAD, BLOCK_N), dtype=tl.float32)
++    for k0 in range(0, K, BLOCK_K):
++        offs_k = k0 + tl.arange(0, BLOCK_K)
++        mask_k = offs_k < K
++        w = tl.load(
++            w_ptr + offs_n[:, None] * stride_wn + offs_k[None, :],
++            mask=mask_n[:, None] & mask_k[None, :],
++            other=0.0,
++        ).to(tl.float32)  # [BLOCK_N, BLOCK_K]
++        for m in tl.static_range(M_PAD):
++            xm = tl.load(
++                x_ptr + m * stride_xm + offs_k, mask=mask_k & (m < M), other=0.0
++            ).to(tl.float32)
++            part = tl.sum(w * xm[None, :], axis=1)  # [BLOCK_N]
++            acc += tl.where(offs_m[:, None] == m, part[None, :], 0.0)
++    if HAS_BIAS:
++        acc += tl.load(b_ptr + offs_n, mask=mask_n, other=0.0).to(tl.float32)[None, :]
++    tl.store(
++        out_ptr + offs_m[:, None] * stride_om + offs_n[None, :],
++        acc.to(out_ptr.dtype.element_ty),
++        mask=(offs_m[:, None] < M) & mask_n[None, :],
++    )
++
++
++def _tile(n: int, k: int):
++    block_k = min(256, triton.next_power_of_2(k))
++    block_n = 16
++    while block_n > 1 and triton.cdiv(n, block_n) < _MIN_PROGRAMS:
++        block_n //= 2
++    return block_n, block_k
++
++
++def rdna4_bf16_gemv(x: torch.Tensor, w: torch.Tensor, bias=None) -> torch.Tensor:
++    m, k = x.shape
++    n = w.shape[0]
++    out = torch.empty((m, n), dtype=x.dtype, device=x.device)
++    block_n, block_k = _tile(n, k)
++    m_pad = 1 if m == 1 else 2 if m == 2 else 4
++    _rdna4_bf16_gemv_kernel[(triton.cdiv(n, block_n),)](
++        x,
++        w,
++        bias if bias is not None else x,
++        out,
++        m,
++        n,
++        k,
++        x.stride(0),
++        w.stride(0),
++        out.stride(0),
++        HAS_BIAS=bias is not None,
++        M_PAD=m_pad,
++        BLOCK_N=block_n,
++        BLOCK_K=block_k,
++        num_warps=4,
++    )
++    return out
+diff --git a/python/sglang/srt/layers/quantization/unquant.py b/python/sglang/srt/layers/quantization/unquant.py
+index 5626095..4accbb8 100644
+--- a/python/sglang/srt/layers/quantization/unquant.py
++++ b/python/sglang/srt/layers/quantization/unquant.py
+@@ -82,6 +82,9 @@ _is_npu = is_npu()
+ _use_aiter = get_bool_env_var("SGLANG_USE_AITER") and _is_hip
+ _is_gfx95 = _is_hip and is_gfx95_supported()
+ _is_gfx115 = _is_hip and is_gfx115_supported()
++# RDNA4: decode-row bf16 GEMV (kernels/ops/gemm/rdna4_bf16_gemv.py) in place of hipBLASLt.
++_rdna4_bf16_gemv_on = _is_hip and os.environ.get("SGLANG_RDNA4_BF16_GEMV", "0") == "1"
++_rdna4_bf16_gemv_lm_head = os.environ.get("SGLANG_RDNA4_BF16_GEMV_LM_HEAD", "0") == "1"  # 57.0 -> 25.0 tok/s in the stock decode graph (bisect 2026-12-05)
+ # AITER picks the GEMM kernel, tile and split-K by the number of tokens, so
+ # initialize_bf16_gemm_config sets this on gfx95 in deterministic mode and
+ # unquantized layers then skip AITER.
+@@ -948,6 +951,14 @@ class UnquantizedEmbeddingMethod(QuantizeMethodBase):
+         x: torch.Tensor,
+         bias: Optional[torch.Tensor] = None,
+     ) -> torch.Tensor:
++        if _is_hip and x.is_cuda and _rdna4_bf16_gemv_on and _rdna4_bf16_gemv_lm_head:
++            from sglang.kernels.ops.gemm.rdna4_bf16_gemv import (
++                rdna4_bf16_gemv,
++                rdna4_bf16_gemv_applies,
++            )
++
++            if rdna4_bf16_gemv_applies(x, layer.weight, bias):
++                return rdna4_bf16_gemv(x, layer.weight, bias)
+         return F.linear(x, layer.weight, bias)
+ 
+     def embedding(self, layer: torch.nn.Module, input_: torch.Tensor) -> torch.Tensor:
+@@ -1083,6 +1094,15 @@ class UnquantizedLinearMethod(LinearMethodBase):
+                 return bf16_gemm_dispatch(x, layer.weight, bias)
+             return _bf16_gemm_dispatch_impl(x, layer.weight, bias)
+ 
++        if _is_hip and x.is_cuda and _rdna4_bf16_gemv_on:
++            from sglang.kernels.ops.gemm.rdna4_bf16_gemv import (
++                rdna4_bf16_gemv,
++                rdna4_bf16_gemv_applies,
++            )
++
++            if rdna4_bf16_gemv_applies(x, layer.weight, bias):
++                return rdna4_bf16_gemv(x, layer.weight, bias)
++
+         if bias is not None:
+             # RowParallelLinear holds its bias on TP rank 0 only, and FlashInfer
+             # syncs each tuning call across TP ranks.

@@ -200,12 +200,12 @@ plt.rcParams.update({
 # unique inside its class: a FLEET_PALETTE colour and a marker shape. Marker fill carries the
 # class (filled = MoE, hollow = dense) and the dash carries the quantization (solid = FP8,
 # dashed = 4-bit), which keeps an ungrouped chart readable where a colour repeats across classes.
-# The six FP8 models have six colours, and the two models that share a colour never share a
+# The seven FP8 models have seven colours, and the two models that share a colour never share a
 # marker and are the pairs whose context curves stay furthest apart.
 FLEET_PALETTE = {
     "blue": "#4ea1ff", "orange": "#ff9a3c", "green": "#3ddc84", "red": "#ff5c5c",
     "violet": "#b48cff", "yellow": "#ffe45e", "cyan": "#3fd6e0", "pink": "#ff79c6",
-    "white": "#f0f6fc", "tan": "#b89b7a", "magenta": "#ff3df2",
+    "white": "#f0f6fc", "tan": "#b89b7a", "magenta": "#ff3df2", "lime": "#9cff2e",
 }
 MODEL_CLASSES = {"moe": "MoE", "dense": "Dense"}
 MODEL_QUANTS = {"fp8": "FP8", "4bit": "4-bit (AWQ / GPTQ)"}
@@ -242,6 +242,8 @@ MODELS = {
     # NVFP4 experts with MXFP8 attention: drawn with the 4-bit lines.
     "inkling2-mini":            _model("Inkling-2-Mini NVFP4 + DSpark (looped MoE + SWA)", "moe", "4bit", "magenta", "h"),
     "qwen38-27b-fp8":           _model("Qwen3.8-27B FP8 + DSpark (Dense DeltaNet VL)", "dense", "fp8", "blue", "o"),
+    # Experts FP8, everything else BF16; 20B n-gram embedding in pinned host RAM. No speculative decoding.
+    "qwen4-35b-a3b-fp8":        _model("Qwen4-35B-A3B FP8 (MoE + DeltaNet + QSA)", "moe", "fp8", "lime", "p"),
     # The no-spec qwen38 server (QWEN38_SPEC=0; 530K-token pool, true 256K) kept as the
     # reference curve since DSpark became the preset default on 2026-09-27.
     "qwen38-27b-fp8-nospec":    _model("Qwen3.8-27B FP8 no-spec (reference)", "dense", "fp8", "green", "v"),

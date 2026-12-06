@@ -1,0 +1,161 @@
+diff --git a/python/sglang/kernels/ops/gemm/rdna4_hc_mix.py b/python/sglang/kernels/ops/gemm/rdna4_hc_mix.py
+new file mode 100644
+index 0000000..4a4883c
+--- /dev/null
++++ b/python/sglang/kernels/ops/gemm/rdna4_hc_mix.py
+@@ -0,0 +1,106 @@
++"""Hyper-connection low-rank mix for decode rows on gfx1201, in two plain launches.
++
++Same math as GatedResidual._mix_compute (and the persistent kernel in hc_mix.py):
++    t   = silu((x @ w_down.T) / hc)                 x [M, hc*hs], w_down [R, hc*hs]
++    g   = sigmoid(t @ w_up.T)                       w_up [hc*hs, R]
++    out = mean_g(g[:, g*hs + j] * x[:, g*hs + j])   out [M, hs]
++The persistent kernel spins on software grid barriers and splits K with atomics
++(about 40 us a call on gfx1201, run-to-run summation order). Here the down
++projection is a row-parallel GEMV with a fixed K order and the up projection
++carries the gate and the stream mean in its epilogue: deterministic, and each row's
++result does not depend on how many rows share the launch.
++"""
++from __future__ import annotations
++
++import os
++
++import torch
++import triton
++import triton.language as tl
++
++RDNA4_HC_MIX_MAX_ROWS = 2  # rows 3-4 measured slower than the persistent kernel (64 vs 37 us)
++
++
++def rdna4_hc_mix_enabled() -> bool:
++    return os.environ.get("SGLANG_RDNA4_HC_MIX", "0") == "1"
++
++
++def rdna4_hc_mix_applies(x: torch.Tensor, w_down: torch.Tensor, w_up: torch.Tensor, hc: int, hs: int) -> bool:
++    return (
++        x.is_cuda
++        and x.dim() == 2
++        and 0 < x.shape[0] <= RDNA4_HC_MIX_MAX_ROWS
++        and x.dtype == torch.bfloat16
++        and w_down.dtype == torch.bfloat16
++        and w_up.dtype == torch.bfloat16
++        and x.shape[1] == hc * hs
++        and w_down.shape[1] == hc * hs
++        and w_up.shape == (hc * hs, w_down.shape[0])
++        and x.is_contiguous()
++        and w_down.is_contiguous()
++        and w_up.is_contiguous()
++        and (w_down.shape[0] & (w_down.shape[0] - 1)) == 0
++        and hc & (hc - 1) == 0
++    )
++
++
++@triton.jit
++def _hc_down_kernel(
++    x_ptr, wd_ptr, t_ptr, M, K, R, inv_hc,
++    M_PAD: tl.constexpr, BLOCK_R: tl.constexpr, BLOCK_K: tl.constexpr,
++):
++    pid = tl.program_id(0)
++    offs_r = pid * BLOCK_R + tl.arange(0, BLOCK_R)
++    offs_m = tl.arange(0, M_PAD)
++    mask_r = offs_r < R
++    acc = tl.zeros((M_PAD, BLOCK_R), dtype=tl.float32)
++    for k0 in range(0, K, BLOCK_K):
++        offs_k = k0 + tl.arange(0, BLOCK_K)
++        w = tl.load(wd_ptr + offs_r[:, None] * K + offs_k[None, :], mask=mask_r[:, None], other=0.0).to(tl.float32)
++        for m in tl.static_range(M_PAD):
++            xm = tl.load(x_ptr + m * K + offs_k, mask=(offs_k < K) & (m < M), other=0.0).to(tl.float32)
++            part = tl.sum(w * xm[None, :], axis=1)
++            acc += tl.where(offs_m[:, None] == m, part[None, :], 0.0)
++    a = acc * inv_hc
++    t = a * tl.sigmoid(a)
++    tl.store(t_ptr + offs_m[:, None] * R + offs_r[None, :], t.to(tl.bfloat16),
++             mask=(offs_m[:, None] < M) & mask_r[None, :])
++
++
++@triton.jit
++def _hc_up_combine_kernel(
++    x_ptr, wu_ptr, t_ptr, out_ptr, M, HS, inv_hc,
++    R: tl.constexpr, HC: tl.constexpr, M_PAD: tl.constexpr, BLOCK_J: tl.constexpr,
++):
++    pid = tl.program_id(0)
++    offs_j = pid * BLOCK_J + tl.arange(0, BLOCK_J)
++    offs_r = tl.arange(0, R)
++    offs_m = tl.arange(0, M_PAD)
++    mask_j = offs_j < HS
++    out = tl.zeros((M_PAD, BLOCK_J), dtype=tl.float32)
++    for g in tl.static_range(HC):
++        rows = g * HS + offs_j
++        w = tl.load(wu_ptr + rows[:, None] * R + offs_r[None, :], mask=mask_j[:, None], other=0.0).to(tl.float32)
++        for m in tl.static_range(M_PAD):
++            tm = tl.load(t_ptr + m * R + offs_r, mask=(offs_r < R) & (m < M), other=0.0).to(tl.float32)
++            gate = tl.sigmoid(tl.sum(w * tm[None, :], axis=1))  # [BLOCK_J]
++            xg = tl.load(x_ptr + m * (HC * HS) + rows, mask=mask_j & (m < M), other=0.0).to(tl.float32)
++            out += tl.where(offs_m[:, None] == m, (gate * xg)[None, :], 0.0)
++    out = out * inv_hc
++    tl.store(out_ptr + offs_m[:, None] * HS + offs_j[None, :], out.to(out_ptr.dtype.element_ty),
++             mask=(offs_m[:, None] < M) & mask_j[None, :])
++
++
++def rdna4_hc_mix(x: torch.Tensor, w_down: torch.Tensor, w_up: torch.Tensor, hc: int, hs: int) -> torch.Tensor:
++    m, k = x.shape
++    r = w_down.shape[0]
++    m_pad = 1 if m == 1 else 2 if m == 2 else 4
++    t = torch.empty((m, r), dtype=torch.bfloat16, device=x.device)
++    out = torch.empty((m, hs), dtype=x.dtype, device=x.device)
++    block_r = 2
++    _hc_down_kernel[(triton.cdiv(r, block_r),)](
++        x, w_down, t, m, k, r, 1.0 / hc, M_PAD=m_pad, BLOCK_R=block_r, BLOCK_K=256, num_warps=4)
++    block_j = 16
++    _hc_up_combine_kernel[(triton.cdiv(hs, block_j),)](
++        x, w_up, t, out, m, hs, 1.0 / hc, R=r, HC=hc, M_PAD=m_pad, BLOCK_J=block_j, num_warps=4)
++    return out
+diff --git a/python/sglang/srt/layers/hyperconnection.py b/python/sglang/srt/layers/hyperconnection.py
+index 7be2c1a..0524239 100644
+--- a/python/sglang/srt/layers/hyperconnection.py
++++ b/python/sglang/srt/layers/hyperconnection.py
+@@ -7,13 +7,21 @@ import torch.nn as nn
+ import torch.nn.functional as F
+ 
+ from sglang.kernels.ops.gemm.hc_mix import fused_hc_mix, fused_hc_mix_supported
++from sglang.kernels.ops.gemm.rdna4_hc_mix import rdna4_hc_mix, rdna4_hc_mix_applies
+ from sglang.srt.layers.hc_mix_flydsl import (
+     flydsl_hc_mix_supported,
+     flydsl_hc_mix_weights_supported,
+     weight_cache_key,
+ )
++import os
++
+ from sglang.srt.utils import is_npu
+ 
++# RDNA4 A/B knob: SGLANG_HC_FUSED_MIX=0 keeps decode rows on the torch.compile mix chain.
++_HC_FUSED_MIX = os.environ.get("SGLANG_HC_FUSED_MIX", "1") != "0"
++# RDNA4: decode-row mix in two plain launches (kernels/ops/gemm/rdna4_hc_mix.py).
++_RDNA4_HC_MIX = os.environ.get("SGLANG_RDNA4_HC_MIX", "0") == "1"
++
+ _is_npu = is_npu()
+ 
+ 
+@@ -333,7 +341,21 @@ class GatedResidual(HyperConnectionBase):
+             mixed_input = hc_mix(hyper_input_normed, *self._mix_flydsl_weights).to(
+                 self.params_dtype
+             )
+-        elif fused_hc_mix_supported(
++        elif _RDNA4_HC_MIX and rdna4_hc_mix_applies(
++            hyper_input_normed,
++            self.input_mix_weight_down.weight,
++            self.input_mix_weight_up.weight,
++            self.hc_count,
++            self.hidden_size,
++        ):
++            mixed_input = rdna4_hc_mix(
++                hyper_input_normed,
++                self.input_mix_weight_down.weight,
++                self.input_mix_weight_up.weight,
++                self.hc_count,
++                self.hidden_size,
++            ).to(self.params_dtype)
++        elif _HC_FUSED_MIX and fused_hc_mix_supported(
+             hyper_input_normed,
+             self.input_mix_weight_down.weight,
+             self.input_mix_weight_up.weight,

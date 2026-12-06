@@ -48,6 +48,7 @@ MODELS=(
  "north-mini|north-mini|221184|--skip-vision --skip-video|0"
  "flint|flint-fp8|221184|--skip-vision --skip-video|0"
  "inkling2|inkling2-mini|221184|--skip-video|1"
+ "qwen4|qwen4-35b-a3b-fp8|221184||1"
 )
 # flint: text-only, sliding-window attention with sinks, so the mid needle is not expected.
 # inkling2: image input but no video in the checkpoint; global layers carry the mid needle.

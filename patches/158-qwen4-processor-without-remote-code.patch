@@ -1,0 +1,44 @@
+diff --git a/python/sglang/srt/hf_transformers/processor.py b/python/sglang/srt/hf_transformers/processor.py
+index bb95716..b73621b 100644
+--- a/python/sglang/srt/hf_transformers/processor.py
++++ b/python/sglang/srt/hf_transformers/processor.py
+@@ -233,6 +233,30 @@ def _get_minimax_m31_processor(model_path, config, revision):
+     )
+ 
+ 
++def _get_qwen4_processor(tokenizer_name, model_name, revision):
++    """The Qwen4-35B-A3B release ships its processor as remote code (Qwen4VLProcessor,
++    whose multimodal glue is vendored from transformers' Qwen3VLProcessor) and its
++    tokenizer as remote code plus a plain fast tokenizer in tokenizer-compat/. Without
++    trust_remote_code, build the stock processor from the checkpoint's image and video
++    processor configs and the plain tokenizer."""
++    from transformers import (
++        Qwen2VLImageProcessorFast,
++        Qwen3VLProcessor,
++        Qwen3VLVideoProcessor,
++    )
++
++    root = model_name or tokenizer_name
++    tokenizer = AutoTokenizer.from_pretrained(
++        tokenizer_name, trust_remote_code=False, revision=revision
++    )
++    return Qwen3VLProcessor(
++        image_processor=Qwen2VLImageProcessorFast.from_pretrained(root, revision=revision),
++        video_processor=Qwen3VLVideoProcessor.from_pretrained(root, revision=revision),
++        tokenizer=tokenizer,
++        chat_template=getattr(tokenizer, "chat_template", None),
++    )
++
++
+ def get_processor(
+     tokenizer_name: str,
+     *args,
+@@ -346,6 +370,8 @@ def _get_processor(
+     try:
+         if config.model_type == "minimax_m3_vl":
+             processor = _get_minimax_m31_processor(tokenizer_name, config, revision)
++        elif config.model_type == "qwen4_exp" and not trust_remote_code:
++            processor = _get_qwen4_processor(tokenizer_name, model_name, revision)
+         elif "InternVL3_5" in tokenizer_name:
+             processor = AutoTokenizer.from_pretrained(
+                 tokenizer_name,

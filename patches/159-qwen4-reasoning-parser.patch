@@ -1,0 +1,124 @@
+diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglang/srt/entrypoints/openai/serving_chat.py
+index 2888a63..1ad4ef0 100644
+--- a/python/sglang/srt/entrypoints/openai/serving_chat.py
++++ b/python/sglang/srt/entrypoints/openai/serving_chat.py
+@@ -364,6 +364,46 @@ def _tool_call_pairing_error(messages: list) -> str | None:
+     return None
+ 
+ 
++# Qwen4's chat template accepts reasoning efforts xhigh / high / low / off and raises on
++# anything else; map the OpenAI tiers (and float efforts) onto them.
++_QWEN4_EFFORTS = {
++    "none": "off",
++    "off": "off",
++    "minimal": "low",
++    "low": "low",
++    "medium": "high",
++    "high": "high",
++    "xhigh": "xhigh",
++    "ultra": "xhigh",
++    "max": "xhigh",
++}
++
++
++def _qwen4_effort(value):
++    if value is None:
++        return None
++    if isinstance(value, (int, float)) and not isinstance(value, bool):
++        return "off" if value <= 0 else "low" if value < 0.4 else "high" if value < 0.8 else "xhigh"
++    mapped = _QWEN4_EFFORTS.get(str(value).lower())
++    if mapped is None:
++        raise ValueError(
++            f"reasoning_effort {value!r} is not supported by Qwen4; "
++            f"use one of {', '.join(sorted(_QWEN4_EFFORTS))}"
++        )
++    return mapped
++
++
++def _normalize_qwen4_reasoning_effort(request) -> None:
++    ctk = request.chat_template_kwargs
++    if ctk and ctk.get("reasoning_effort") is not None:
++        request.chat_template_kwargs = {
++            **ctk,
++            "reasoning_effort": _qwen4_effort(ctk["reasoning_effort"]),
++        }
++    if request.reasoning_effort is not None:
++        request.reasoning_effort = _qwen4_effort(request.reasoning_effort)
++
++
+ def _normalize_minimax_m3_request(request: ChatCompletionRequest) -> None:
+     """Map the thinking config and effort aliases onto what the M3 template reads."""
+     template_kwargs = dict(request.chat_template_kwargs or {})
+@@ -1810,6 +1850,8 @@ class OpenAIServingChat(OpenAIServingBase):
+             # Settle the request's own thinking and effort first; server defaults
+             # only fill what it left unset.
+             _normalize_minimax_m3_request(request)
++        if self.reasoning_parser == "qwen4":
++            _normalize_qwen4_reasoning_effort(request)
+         if self.default_chat_template_kwargs:
+             ctk = dict(request.chat_template_kwargs or {})
+             for k, v in self.default_chat_template_kwargs.items():
+@@ -3535,6 +3577,9 @@ class OpenAIServingChat(OpenAIServingBase):
+             request.skip_special_tokens = False
+         elif self.reasoning_parser == "inkling":
+             request.skip_special_tokens = False
++        elif self.reasoning_parser == "qwen4":
++            # </think>, <tool_call> and </tool_call> are special tokens in Qwen4's tokenizer.
++            request.skip_special_tokens = False
+         elif self.reasoning_parser == "muse":
+             request.skip_special_tokens = False
+ 
+diff --git a/python/sglang/srt/parser/reasoning_parser.py b/python/sglang/srt/parser/reasoning_parser.py
+index f8958c4..0e0577e 100644
+--- a/python/sglang/srt/parser/reasoning_parser.py
++++ b/python/sglang/srt/parser/reasoning_parser.py
+@@ -444,6 +444,17 @@ class IQuestQ1ReasoningDetector(BaseReasoningFormatDetector):
+         )
+ 
+ 
++def qwen4_thinking_off(request) -> bool:
++    """True when a Qwen4 request turns thinking off (template prefills ``<think></think>``)."""
++    if request is None:
++        return False
++    ctk = getattr(request, "chat_template_kwargs", None) or {}
++    if ctk.get("enable_thinking") is False:
++        return True
++    effort = ctk.get("reasoning_effort", getattr(request, "reasoning_effort", None))
++    return effort in ("off", "none")
++
++
+ class Qwen3Detector(BaseReasoningFormatDetector):
+     """
+     Detector for Qwen3 models (e.g., Qwen/Qwen3-235B-A22B).
+@@ -2377,6 +2388,7 @@ class ReasoningParser:
+         "poolside_v1": _PoolsideV1Detector,
+         "qwen3": Qwen3Detector,
+         "qwen3-thinking": Qwen3Detector,
++        "qwen4": Qwen3Detector,
+         "ernie55": Ernie5_5ReasoningDetector,
+         "minimax": Qwen3Detector,
+         "minimax-append-think": MiniMaxAppendThinkDetector,
+@@ -2432,6 +2444,11 @@ class ReasoningParser:
+         }:
+             force_reasoning = True
+ 
++        # Qwen4's generation prompt opens <think> and closes it there only when the
++        # effort is off, so the output starts inside the reasoning otherwise.
++        if model_type.lower() == "qwen4":
++            force_reasoning = not qwen4_thinking_off(request)
++
+         # M3 consumes the <mm:think> start tag only for thinking_mode=enabled
+         # (absent from output → must force); mirror serving_chat's M3 branch.
+         if model_type.lower() == "minimax-m3" and force_reasoning is None:
+diff --git a/python/sglang/srt/parser/reasoning_parser_names.py b/python/sglang/srt/parser/reasoning_parser_names.py
+index 6510573..e468a93 100644
+--- a/python/sglang/srt/parser/reasoning_parser_names.py
++++ b/python/sglang/srt/parser/reasoning_parser_names.py
+@@ -25,6 +25,7 @@ REASONING_PARSER_NAMES = [
+     "poolside_v1",
+     "qwen3",
+     "qwen3-thinking",
++    "qwen4",
+     "minimax",
+     "minimax-append-think",
+     "minimax-m3",

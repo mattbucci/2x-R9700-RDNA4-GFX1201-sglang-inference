@@ -1079,6 +1079,69 @@ PYEOF
             REASONING="--reasoning-parser flint"
             TOOL_CALL_PARSER="flint"
             ;;
+        qwen4|qwen4-35b-a3b)
+            # Qwen/Qwen4-35B-A3B-FP8 (2026-12-03): 35B-total / 3B-active MoE (256 experts top-8 plus a shared
+            # expert), 40 layers = 30 Gated DeltaNet + 10 Qwen Sparse Attention (an indexer picks 2048 keys per
+            # query from 4-token block keys), four hyper-connection streams, a 20B n-gram embedding (PLE) at
+            # layer 2, a 1-layer MTP head and a 27-layer vision tower. Qwen's block-FP8 checkpoint, served as
+            # shipped through SGLang's qwen4_exp model (Qwen4ExpConfig maps the release qwen4_moe names onto it).
+            # The ~19 GiB FP8 n-gram table sits in pinned host RAM (--ple-offload-embedding). The repo's tokenizer
+            # and processor are remote code: tokenizer-compat/ is a plain fast tokenizer, so remote code stays off.
+            MODEL="${MODEL:-/data/models/Qwen4-35B-A3B-FP8}"
+            TOKENIZER="--tokenizer-path $MODEL/tokenizer-compat"
+            SGLANG_TRUST_REMOTE_CODE=0
+            QUANT="fp8"
+            DTYPE="bfloat16"
+            KV_DTYPE="${_ENV_KV_DTYPE:-auto}"
+            CTX="${_ENV_CTX:-262144}"; MAX_RUNNING="${_ENV_MAX_RUNNING:-8}"; CHUNKED="${_ENV_CHUNKED:-8192}"
+            DECODE_STEPS=8; MEM="${_ENV_MEM:-0.85}"
+            # Compressed QSA forces page_size 64, which needs the extra-buffer mamba strategy.
+            # QWEN4_PLE_OFFLOAD=0 keeps each rank's ~9.5 GiB vocabulary shard of the n-gram table in VRAM (needs a short CTX).
+            if [[ "${QWEN4_PLE_OFFLOAD:-1}" == "1" ]]; then
+                EXTRA_ARGS="${EXTRA_ARGS:-} --ple-offload-embedding --mamba-radix-cache-strategy extra_buffer"
+            else
+                EXTRA_ARGS="${EXTRA_ARGS:-} --no-ple-offload-embedding --mamba-radix-cache-strategy extra_buffer"
+            fi
+            # Head-sharded DeltaNet: Qwen4ExpTextConfig sizes the recurrent state per rank (the replicated layout of
+            # the Qwen3.5 / 3.8 presets would hand the kernel 32 heads against a 16-head state).
+            export SGLANG_RDNA4_DELTANET_TP_SPLIT="${SGLANG_RDNA4_DELTANET_TP_SPLIT:-1}"
+            # Decode-row bf16 GEMV (everything but the routed experts is bf16 in this checkpoint; inside the decode graph a
+            # hipBLASLt call costs ~40 us whatever its size): 25.4 -> 62.3 tok/s single request, 39.4 -> 15.9 ms per step
+            # (wide projections alone: 56.2). lm_head stays on hipBLASLt (the GEMV there read 25 tok/s in the stock graph;
+            # SGLANG_RDNA4_BF16_GEMV_LM_HEAD=1 opts in). SGLANG_RDNA4_BF16_GEMV=0 restores hipBLASLt everywhere.
+            export SGLANG_RDNA4_BF16_GEMV="${SGLANG_RDNA4_BF16_GEMV:-1}"
+            # RCCL, not the custom all-reduce: with the one-stage custom kernel 5 of 11 boots decoded at ~37 ms per step
+            # instead of ~16 (both cards 100 % busy at 12 % memory activity, clocks normal) and the fast boots read no
+            # better than RCCL (55.8 vs 56.2 tok/s). ENABLE_CUSTOM_ALL_REDUCE=1 opts back in.
+            if [[ "${ENABLE_CUSTOM_ALL_REDUCE:-0}" == "1" ]]; then
+                CUSTOM_AR=""
+                export SGLANG_USE_1STAGE_ALLREDUCE="${SGLANG_USE_1STAGE_ALLREDUCE:-1}"
+            fi
+            export SGLANG_HIP_BF16_ATTN_SUM="${SGLANG_HIP_BF16_ATTN_SUM:-1}"
+            # Decode-row hyper-connection mix in two plain launches (no grid barrier, no atomics: deterministic, 29.9 vs
+            # 37.3 us at one row) and block-FP8 routed experts as W8A16 in two launches (47 us per layer at one row in
+            # place of quant + align + sort + two fused-MoE GEMMs). SGLANG_RDNA4_HC_MIX=0 / SGLANG_RDNA4_FP8_MOE_DECODE=0
+            # restore the stock paths.
+            export SGLANG_RDNA4_HC_MIX="${SGLANG_RDNA4_HC_MIX:-1}"
+            export SGLANG_RDNA4_FP8_MOE_DECODE="${SGLANG_RDNA4_FP8_MOE_DECODE:-1}"
+            # Speculative decoding: QWEN4_SPEC=mtp (the in-checkpoint MTP head through NEXTN: 3 steps, top-k 1, 4 draft
+            # tokens, the SGLang cookbook recipe), dflash (RadixArk/Qwen4-35B-A3B-Dflash2: block 8, block verification)
+            # or 0 (none).
+            case "${QWEN4_SPEC:-0}" in
+                mtp) EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4" ;;
+                dflash) EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm DFLASH --speculative-draft-model-path ${QWEN4_DRAFT:-/data/models/Qwen4-35B-A3B-Dflash2} --speculative-dflash-block-size 8 --speculative-draft-kv-cache-dtype bf16 --speculative-use-block-verification" ;;
+                0) ;;
+                *) echo "ERROR: QWEN4_SPEC must be mtp, dflash or 0" >&2; exit 2 ;;
+            esac
+            # qwen4 reasoning parser (Qwen3 detector, reasoning forced unless the effort is off, special tokens kept:
+            # </think> and <tool_call> are special) and the qwen3_coder XML tool format Qwen4's template renders.
+            REASONING="--reasoning-parser qwen4"
+            TOOL_CALL_PARSER="qwen3_coder"
+            WARMUP="--skip-server-warmup"
+            OVERLAP=""
+            CUDA_GRAPH=""
+            WATCHDOG=1800
+            ;;
         inkling2|inkling2-mini)
             # thinkingmachines/Inkling-2-Mini — 26.4B-total / 3.4B-active looped MoE (24 layers, the
             # 6..17 core runs 3 passes = 48 layer visits; 128 experts top-8 sigmoid routing), local
