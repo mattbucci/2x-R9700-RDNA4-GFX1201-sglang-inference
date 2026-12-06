@@ -85,7 +85,7 @@ setup_rdna4_env() {
     # ROCm
     export HIP_FORCE_DEV_KERNARG=1
     export HSA_FORCE_FINE_GRAIN_PCIE=1
-    export GPU_MAX_HW_QUEUES=8
+    export GPU_MAX_HW_QUEUES="${GPU_MAX_HW_QUEUES:-8}"
     export PYTORCH_HIP_ALLOC_CONF=expandable_segments:True
 
     # Triton

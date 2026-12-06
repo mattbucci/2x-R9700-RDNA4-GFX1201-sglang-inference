@@ -1138,6 +1138,10 @@ PYEOF
                     echo "WARNING: fewer than ${QWEN4_HUGEPAGES:-9850} free 2 MiB huge pages: the n-gram table stays on movable pages and decode can drop to a 2-4x slower state (issue #60). Run scripts/qwen4_hugepages.sh reserve before launching." >&2
                 fi
             fi
+            # Four HIP hardware queues (the runtime default), not the fleet's 8: with 8, each captured decode graph lands
+            # at random in a state ~20 ms a step slower and flips between them (21 of 99 batch-size cells slow over three
+            # boots, the one-request graph included; 0 of 99 with 4 and 0 of 66 with 1, same fast-state speed).
+            export GPU_MAX_HW_QUEUES="${GPU_MAX_HW_QUEUES:-4}"
             # Split-K packed sparse decode (patch 166, 64-token slices): at TP=2 the chunk-prefill kernel runs one CTA per
             # QSA layer for one request; 79.6 -> 17.4 us a layer at 2048 selected tokens, -0.2 ms a decode step at 8K / 64K.
             export SGLANG_QSA_SPLITK_DECODE="${SGLANG_QSA_SPLITK_DECODE:-1}"
