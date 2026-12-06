@@ -14,7 +14,7 @@
 set -u
 PCI="${1:?usage: gpu_recover.sh <pci-address> [--dry-run]}"
 DRY="${2:-}"
-PY="${PY:-$HOME/miniforge3/envs/sglang-triton36-v0523/bin/python}"
+PY="${PY:-$HOME/miniforge3/envs/sglang-triton36-v100/bin/python}"
 
 node=$(sudo -n sh -c 'for d in /sys/kernel/debug/dri/[0-9]*; do [ -f "$d/name" ] && echo "$d $(cat "$d/name")"; done' \
        | awk -v pci="$PCI" '$0 ~ "dev="pci && $1 !~ /\/1[0-9][0-9]$/ {print $1; exit}')

@@ -6,7 +6,7 @@
 # "think" (thinking-then-answer streams, arms lazy, on, then off) gates lazy mode.
 # TREE= a python/ directory serves that tree instead of the installed one (it needs a rust/ sibling).
 cd "$(dirname "$0")/../.."
-PY=${PY:-$HOME/miniforge3/envs/sglang-triton36-v0523/bin/python}
+PY=${PY:-$HOME/miniforge3/envs/sglang-triton36-v100/bin/python}
 OUT=${OUT:-/data/logs/loopcd}
 TREE=${TREE-}
 PARTS=${PARTS:-collect streams}

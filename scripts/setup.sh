@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version-constrained RDNA4 inference setup: SGLang v0.5.23 + numbered patch series
+# Version-constrained RDNA4 inference setup: SGLang v1.0.0 + numbered patch series
 # + system RCCL + Triton 3.6.0.
 #
 # No custom RCCL build. The repository's ordered patches are applied to a
@@ -53,7 +53,7 @@ OPENAI_VERSION="${OPENAI_VERSION:-2.8.0}"
 TML_RENDERERS_VERSION="${TML_RENDERERS_VERSION:-0.1.0}"
 
 SGLANG_REPO="https://github.com/sgl-project/sglang.git"
-SGLANG_TAG="${SGLANG_TAG:-v1.0.0}"  # v1.0.0 candidate series; overridable for version rebases
+SGLANG_TAG="${SGLANG_TAG:-v1.0.0}"  # overridable for version rebases
 SGLANG_COMMIT="${SGLANG_COMMIT:-}"
 STRICT_PATCHES="${STRICT_PATCHES:-0}"
 TRITON_PYPI_FALLBACK="${TRITON_PYPI_FALLBACK:-1}"
@@ -253,7 +253,7 @@ PYEOF
         # torchcodec: video decode). torchcodec is --no-deps so its torch
         # requirement cannot disturb the ROCm pin.
         pip install "numba==$NUMBA_VERSION" zstandard watchfiles
-        # v0.5.23: pyproject_other still pins openai 2.6.1, but the Responses
+        # v0.5.23 and v1.0.0: pyproject_other still pins openai 2.6.1, but the Responses
         # tool code (responses_tools/beam.py) imports types that first ship in
         # 2.8.0, the CUDA pyproject's pin; tml-renderers backs the Inkling
         # serving tests; python-dateutil<3 is the CUDA pyproject's botocore cap.

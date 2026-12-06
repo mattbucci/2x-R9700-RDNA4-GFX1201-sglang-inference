@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: prefill_nan_guard_gate.sh <dspark|plain>:<guard|control>...   one boot per arm, poisoned prefill number INJECT
 cd "$(dirname "$0")/../.."
-PY=$HOME/miniforge3/envs/sglang-triton36-v0523/bin/python
+PY=$HOME/miniforge3/envs/sglang-triton36-v100/bin/python
 OUT=${OUT:-/data/logs/nanguard}; TREE=${TREE-}; PORT=23334; INJECT=${INJECT:-6}
 PROBE=${PROBE:-scripts/eval/prefill_nan_guard_probe.py}
 trap 'bash scripts/free_gpu.sh >/dev/null 2>&1' EXIT

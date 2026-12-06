@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Ported from the 2x RTX 3090 rig (patches/inkling2-main/tests/test_bidir.py) for kernels/ops/attention/inkling2_rel_bias.py
-# (patch 145). One GPU, no server: PYTHONPATH=/data/sgl-v0523/python python scripts/test/inkling2_rel_bias_bidir.py  ->  WORST <err> PASS
+# (patch 145). One GPU, no server: PYTHONPATH=/data/sgl-v100/python python scripts/test/inkling2_rel_bias_bidir.py  ->  WORST <err> PASS
 # Bidirectional block attention (the DSpark draft) vs an fp32 reference: every block row sees the cached prefix
 # and the whole block; a window starts WINDOW + 1 positions before the block (FA4's block-anchored window).
 # bf16 on CUDA; under TRITON_INTERPRET=1 (CPU) the interpreter is only valid in fp32, so the test switches dtype.

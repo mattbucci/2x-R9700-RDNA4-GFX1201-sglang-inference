@@ -1,6 +1,6 @@
 # SGLang v1.0.0 RDNA4 patches
 
-This directory contains the **118 active numeric patches** applied to pristine SGLang v1.0.0 for the
+This directory contains the **126 active numeric patches** applied to pristine SGLang v1.0.0 for the
 2× Radeon AI PRO R9700 serving stack. The v1.0.0 tree is `/data/sgl-v100` with the conda environment
 `sglang-triton36-v100`; v0.5.23 (`/data/sgl-v0523`, `sglang-triton36-v0523`) is the rollback.
 
@@ -29,12 +29,12 @@ The supported setup path applies the numeric series in filename order:
 scripts/setup.sh
 ```
 
-For an isolated replay, start with a pristine v0.5.23 worktree and fail immediately on any bad patch:
+For an isolated replay, start with a pristine v1.0.0 worktree and fail immediately on any bad patch:
 
 ```bash
-target=/tmp/sglang-v0523-replay
-git clone --branch v0.5.23 --depth 1 https://github.com/sgl-project/sglang.git "$target"
-for patch in "$PWD"/patches/0*.patch; do
+target=/tmp/sglang-v100-replay
+git clone --branch v1.0.0 --depth 1 https://github.com/sgl-project/sglang.git "$target"
+for patch in "$PWD"/patches/[0-9]*.patch; do
     git -C "$target" apply --check "$patch"
     git -C "$target" apply "$patch"
 done
@@ -43,7 +43,7 @@ done
 Every series change must pass:
 
 1. **Pristine replay:** every numeric patch applies, with no skips or fallback mode.
-2. **Tree equivalence:** the replayed delta matches the intended `/data/sgl-v0523` delta byte-for-byte.
+2. **Tree equivalence:** the replayed delta matches the intended `/data/sgl-v100` delta byte-for-byte.
 3. **No double apply:** each patch is rejected on the fully patched tree. (Patch 026 was the documented
    non-unique-anchor exception through v0.5.16; since it also covers `get_video_feature` it is rejected too.)
 
@@ -55,10 +55,9 @@ symbol upstream removed (073 on v0.5.20; an `EVSDataItem` import on the 3090's f
 
 ```bash
 # undefined names in every file the series touches (from an env that has pyflakes; assert it loaded)
-grep -h '^+++ b/.*\.py$' patches/0*.patch | sed 's#^+++ b/##' | sort -u \
-  | (cd /data/sgl-v0523 && xargs ~/miniforge3/envs/sglang-triton36-v0518/bin/python -m pyflakes) | grep 'undefined name'
-# expected residue on v0.5.23: six hits in arg_groups/fields/serving.py -- pyflakes reading the quoted words
-# of upstream `Annotated[..., Arg(help="...")]` strings as forward references; those lines are pristine
+grep -h '^+++ b/.*\.py$' patches/[0-9]*.patch | sed 's#^+++ b/##' | sort -u \
+  | (cd /data/sgl-v100 && xargs ~/miniforge3/envs/sglang-triton36-v0518/bin/python -m pyflakes) | grep 'undefined name'
+# expected residue on v1.0.0: none (two star-import notices in kernels/aot/python/sgl_kernel/__init__.py)
 # every model module imports (GPU hidden; "driver-init-only" modules need a real card and are not a verdict)
 HIP_VISIBLE_DEVICES= python scripts/eval/registry_import_preflight.py
 ```
@@ -70,7 +69,8 @@ resolver test) before the first GPU boot.
 
 | Path | Role |
 |---|---|
-| `/data/sgl-v0523` | Serving and development tree for v0.5.23 plus this series |
+| `/data/sgl-v100` | Serving and development tree for v1.0.0 plus this series |
+| `/data/sgl-v0523` | Retained v0.5.23 rollback tree (`sglang-triton36-v0523`); its series is the repository before the v1.0.0 promotion |
 | `/data/sgl-v0522` | Retained v0.5.22 rollback tree (`sglang-triton36-v0522`), untouched |
 | `/data/sgl-v0520` | Retained v0.5.20 rollback tree (`sglang-triton36-v0520`), untouched |
 | `/data/sgl-v0518` | Retained v0.5.18 rollback tree (`sglang-triton36-v0518`), untouched |
@@ -237,6 +237,14 @@ can be proposed upstream. `Partial` requires a fresh comparison with upstream be
 | 154 | `qwen38-looped-core-adapter` | Candidate | Looped Qwen3.8-27B (issue #55; port of github.com/jasontitus/loopedqwen, MIT): `SGLANG_RDNA4_QWEN38_LOOP_PASSES=T` (2..8, launcher `QWEN38_LOOP`) with `SGLANG_RDNA4_QWEN38_LOOP_CKPT` runs layers 24..39 T times. The extra passes are layers 64+ in the config (KV and DeltaNet pools size themselves; `expand_weights` loads them from the core), whose large weights are shared with the stock core after the FP8 post-processing (`after_quant_postprocess` hook in the loader, byte-compared, 5.7 GiB per rank). `srt/models/qwen3_5_loop.py` holds the gated workspace entry, the cross-pass mixers (FP32) and rank-16 LoRA on qkv/o, in_proj_qkvz/ba/out_proj and up/down (core passes, per-pass folded, and coda layers 40..51), cut to each rank's shard like the base weight (`SGLANG_RDNA4_QWEN38_LOOP_VERIFY=<model dir>` byte-checks every shard against the checkpoint). `SGLANG_RDNA4_QWEN38_LOOP_CD=w` adds LoopCD-Hidden ahead of layer 40 on every row. Text only, PP=1, no draft. Off: no change to any path. |
 | 155 | `paged-experts-rocm` | Candidate | Builds upstream paged experts (`--enable-paged-experts`) on ROCm: the JIT kernel includes `hip_runtime.h`, maps three CUDA runtime names, uses a 64-bit wave32 shuffle and ballot mask, and the disk tier's wait kernel reads `wall_clock64()` (100 MHz) for its timeout and sleeps with `s_sleep`; logs `Paged experts active: K of E` once. Upstream kernel and unit tests pass on gfx1201 except one Marlin-only case. |
 | 156 | `paged-experts-memfd-fallback` | Candidate | The paged-experts pinned host store calls `os.memfd_create`, which conda-forge's Python 3.12 build lacks (old sysroot); fall back to libc's `memfd_create` through ctypes. |
+| 157 | `qwen4-release-config-names` | Candidate | Qwen4-35B-A3B release (`qwen4_moe`, `Qwen4MoeForConditionalGeneration`, text `qwen4_moe_text`, vision `qwen4_moe_vision`) loads as SGLang's `qwen4_exp` architecture: `Qwen4ExpConfig` maps the names (the model code, server-arg overrides and multimodal processors key on the preview names) and an alias class lets `AutoConfig` resolve the release type. No checkpoint edits. |
+| 158 | `qwen4-processor-without-remote-code` | Candidate | The release ships its processor and tokenizer as remote code; without `--trust-remote-code` the processor is the stock `Qwen3VLProcessor` built from the checkpoint's image / video processor configs and `tokenizer-compat/` (the remote processor's multimodal glue is vendored from it): image tokens and ids match (300 tokens for 640x480), vision 4/4 in the capability probe. |
+| 159 | `qwen4-reasoning-parser` | Candidate | `--reasoning-parser qwen4`: the Qwen3 detector with reasoning forced unless the request turns thinking off (the template opens `<think>` in the prompt and closes it there only at effort `off`), special tokens kept (`</think>`, `<tool_call>` are special in this tokenizer), and reasoning efforts mapped onto the template's xhigh / high / low / off (none -> off, minimal -> low, medium -> high, ultra / max -> xhigh; the template raises on anything else). |
+| 160 | `qsa-triton-indexer-scoring` | Candidate | Triton kernels for the QSA indexer's head-summed ReLU scores when TileLang is absent: the torch fallback scored every page of the static decode page table (65,536 compressed positions at 262K) in fp32 on every step and materialized `[rows, keys, heads]` in prefill. Decode 0.25 -> 0.019 ms per layer, prefill 8192x2048 9.15 -> 0.36 ms, max rel err <= 1e-4; Qwen4 decode 22.8 -> 25.4 tok/s. `SGLANG_QSA_TRITON_MQA=0` restores torch. |
+| 161 | `rdna4-bf16-gemv-decode` | Candidate | `SGLANG_RDNA4_BF16_GEMV=1` (qwen4 preset default): decode-row (M <= 4) bf16 linears through a Triton GEMV in place of hipBLASLt, which costs ~40 us a call inside the decode graph whatever the size (Qwen4 keeps everything but the routed experts in bf16). Tile from (N, K) only, rows reduced alone: batch-invariant. Qwen4 decode 25.4 -> 62.3 tok/s single request. lm_head stays on hipBLASLt unless `SGLANG_RDNA4_BF16_GEMV_LM_HEAD=1` (no gain measured). |
+| 162 | `rdna4-hc-mix-decode` | Candidate | `SGLANG_RDNA4_HC_MIX=1` (qwen4 preset default): the hyper-connection low-rank mix for 1-2 decode rows in two plain launches (down GEMV with silu; up GEMV with the sigmoid gate and stream mean in its epilogue) instead of the persistent kernel with a software grid barrier and atomic split-K: 29.9 vs 37.3 us at one row, deterministic (repeated greedy runs and boots byte-identical). `SGLANG_HC_FUSED_MIX=0` also keeps rows on the torch.compile chain for A/B. |
+| 163 | `rdna4-fp8-moe-decode` | Candidate | `SGLANG_RDNA4_FP8_MOE_DECODE=1` (qwen4 preset default): block-FP8 (128x128, fp32 scales) routed experts for <= 4 decode rows as W8A16 in two launches (gate/up + silu-mul per routed slot; down + top-k weighted sum in fixed slot order) instead of per-token activation quant, block alignment, expert sort and two fused-MoE GEMMs: 47 us per layer at one row, batch-invariant. With 160-162 Qwen4 decode reads 66-69 tok/s single request. |
+| 164 | `looped-qwen4` | Candidate | Looped Qwen4-35B-A3B (sliderforthewin/Looped-Qwen4-35B-A3B, format looped-qwen4-exp-v1, MIT; port of github.com/jasontitus/loopedqwen-next's math, read as text): `SGLANG_RDNA4_QWEN4_LOOP_PASSES=T` with `SGLANG_RDNA4_QWEN4_LOOP_CKPT` runs layers 12..27 T times with the workspace entry and four cross-pass mixers (rms_match, delta_rms_match). Extra passes are layer ids 40+ with their own KV, QSA index and DeltaNet state; their MoE blocks and hyper connections are the stock layer's (shared at build), attention-side weights shared after quant post-processing. `DEBUG=skip_passes` / `anchor_only` reproduce stock greedy output byte for byte; T=3 31 tok/s, T=2 41.5, capabilities 4/4. |
 | 117 | `rdna4-mxfp4-w4a8-triton-gemm` | Candidate | Serves Quark MXFP4 checkpoints on gfx1201 without aiter (also lets the Quark scheme own Qwen3.5 DeltaNet `in_proj_ba`, which AMD’s export quantizes, and makes the merged-column loader’s shape assertion name the tensor): a Triton GEMM/GEMV over the packed e2m1 + e8m0 group-32 weight layout with per-token fp8 activations (decode-shaped GEMV for M ≤ 2, WMMA tiles above), wired into `QuarkW4A4MXFP4` where the aiter ops are absent; N < 256 linears dequantize to bf16 at load. Kernel-level: 1.3× the block-FP8 GEMM at M=1 on the large shapes, parity on the rest, slower from M ≥ 3 (receipt `benchmarks/profiling/mxfp4-w4a8-kernel-2026-11-09.json`). |
 | 120 | `rdna4-quark-mxfp4-tp-split-mlp` | Candidate | Serves the Qwen3.5/3.8 dense MLP TP-split for Quark (MXFP4) checkpoints on HIP. `_should_replicate_deltanet_for_tp` kept the split layout only for quantisations it recognises as FP8, so the `quark` scheme replicated the MLP: each rank streamed the whole 34816 × 5120 and 5120 × 17408 linears every decode step, halved the result, and the stage all-reduce added two identical halves. `SGLANG_RDNA4_REPLICATE_MLP=1` restores the replicated layout; the layout is logged at boot (`[RDNA4] dense MLP: TP-split over 2 ranks`). Same-session A/B on `amd/Qwen3.8-27B-Quark-AWQ-MXFP4` without speculation, split → replicated → split: decode 29.92 / 29.56 / 28.04 / 25.22 tok/s at 24 / 7.3K / 58K / 197K input tokens against 23.22 / 22.83 / 21.89 / 20.23 (+25–30 %, second split arm within 0.2 %), cold prefill 798 / 725 against 544 / 510 tok/s, token pool 953,836 against 667,116, weights per rank 10.55 against 14.92 GB; capabilities 4/4, greedy needle 4/4 to 137K tokens; greedy text is not byte-identical between layouts (2 of 6 probes match to the token). Receipts: `benchmarks/profiling/rad11-mxfp4-mlp-split-2026-11-09/`. AWQ and unquantised checkpoints keep the replicated MLP. |
 
@@ -244,7 +252,7 @@ can be proposed upstream. `Partial` requires a fresh comparison with upstream be
 
 | Component | Version |
 |---|---|
-| SGLang | v0.5.23 plus this 99-patch series |
+| SGLang | v1.0.0 plus this 126-patch series |
 | transformers | 5.19.0 |
 | Triton | 3.6.0 |
 | PyTorch | 2.11.0+rocm7.2 |

@@ -1,6 +1,6 @@
 # RDNA4 inference on 2× R9700
 
-SGLang v0.5.23 with 122 RDNA4 patches, tuned for coherent single-user inference at long context
+SGLang v1.0.0 with 126 RDNA4 patches, tuned for coherent single-user inference at long context
 (256K) on two AMD Radeon AI PRO R9700 GPUs (gfx1201, 32 GiB each, TP=2 over PCIe). The repository holds
 the patch series, the preset launcher, the benchmark and evaluation harnesses, the FP8/AWQ quantization
 pipeline, and the receipts behind every number below. Multi-user throughput is secondary.
@@ -43,7 +43,7 @@ in [experiments/](experiments/README.md).
   learned-sink kernels match a PyTorch reference, a 1-token agentic turn on a 104K cached prefix is 0.20 s (split-KV
   route), and natural-text needle retrieval holds to 131K at every depth, with a soft edge at 243–248K ([#14](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/14))
   ([receipt](benchmarks/quality/flint/needle-natural-fp8-2026-10-31.md), [KV A/B](benchmarks/profiling/flint-ab-2026-11-01.md)).
-- **The patch series replays byte-identically** onto pristine v0.5.23 under the strict gate in
+- **The patch series replays byte-identically** onto pristine v1.0.0 under the strict gate in
   [`patches/README.md`](patches/README.md).
 
 ### Single-user decode across the fleet
@@ -146,6 +146,7 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 | Preset | Model family | Primary lane | Context |
 |---|---|---|---:|
 | `inkling2` | Inkling-2-Mini (patches 133–151) | NVFP4 + MXFP8 looped MoE + hybrid SWA + DSpark draft (`INKLING_SPEC=0` plain) | 262K |
+| `qwen4` | Qwen4-35B-A3B (patches 157–164) | FP8 routed experts + DeltaNet + QSA sparse attention + vision, n-gram table in host RAM | 262K (398K pool) |
 | `north-mini` | North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 256K |
 | `laguna` | Laguna-XS.2 | FP8 MoE + hybrid SWA | 256K |
 | `flint` | RecursiveSI Flint (patch 105) | FP8 MoE + hybrid SWA + learned sinks, FP8 KV | 262K |
@@ -240,7 +241,7 @@ relaunch faults on a stale one.
 | Component | Version |
 |---|---|
 | GPUs | 2× AMD Radeon AI PRO R9700, gfx1201, 32 GiB each |
-| SGLang | v0.5.23 + 122 patches |
+| SGLang | v1.0.0 + 126 patches |
 | Python | 3.12 |
 | PyTorch | 2.11.0+rocm7.2 |
 | ROCm | 7.2 |
@@ -248,9 +249,9 @@ relaunch faults on a stale one.
 | RCCL | 2.27.7 |
 | transformers | 5.19.0 |
 
-Serving tree `/data/sgl-v0523` on the peeled commit `297e54fd1` of v0.5.23, conda environment
-`sglang-triton36-v0523`. Upstream `main` is not tracked: the series and the native HIP kernel builds pin
-to release tags. v0.5.22 is retained at `/data/sgl-v0522` / `sglang-triton36-v0522` as the rollback. Rebase
+Serving tree `/data/sgl-v100` on the peeled commit `168f85b3a` of v1.0.0, conda environment
+`sglang-triton36-v100`. Upstream `main` is not tracked: the series and the native HIP kernel builds pin
+to release tags. v0.5.23 is retained at `/data/sgl-v0523` / `sglang-triton36-v0523` as the rollback. Rebase
 procedure and per-version receipts: [`patches/README.md`](patches/README.md).
 
 TP=2 requires `CONFIG_HSA_AMD_P2P=y`, `CONFIG_PCI_P2PDMA=y` (`zcat /proc/config.gz`) and the boot argument
@@ -261,7 +262,7 @@ operational invariants are in [`rules-for-agents.md`](rules-for-agents.md).
 
 ### OCI image
 
-`Dockerfile` builds the ROCm 7.2/v0.5.23 stack without a GPU; GitHub Actions promotes verified digests
+`Dockerfile` builds the ROCm 7.2/v1.0.0 stack without a GPU; GitHub Actions promotes verified digests
 to `ghcr.io/<owner>/sglang-rdna4`. The image is hardened for untrusted networks (keyed API, fail-closed
 preset launcher, disabled remote code and media by default) and must still sit behind a private network
 and an authenticating TLS proxy. Device selection, secrets, `docker run` recipes, the read-only
@@ -272,7 +273,7 @@ root-filesystem layout, and the full threat model are in [`docker/README.md`](do
 | Path | Purpose |
 |---|---|
 | [scripts/](scripts/README.md) | setup, launch, benchmark, evaluation, quantization, and test entry points |
-| [patches/](patches/README.md) | ordered SGLang v0.5.23 patch series and the replay gate |
+| [patches/](patches/README.md) | ordered SGLang v1.0.0 patch series and the replay gate |
 | [PATCHES.md](PATCHES.md) | cross-environment patch inventory |
 | [benchmarks/](benchmarks/README.md) | current results, raw JSON, charts, and consolidated findings |
 | [evals/swebench/](evals/swebench/FP8_BAKEOFF_SETUP.md) | SWE-bench Lite bakeoff harness, audit, and Docker scoring |

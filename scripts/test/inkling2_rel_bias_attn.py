@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Ported from the 2x RTX 3090 rig (patches/inkling2-main/tests/test_rel_bias_attn.py) for kernels/ops/attention/inkling2_rel_bias.py
-# (patch 145). One GPU, no server: PYTHONPATH=/data/sgl-v0523/python python scripts/test/inkling2_rel_bias_attn.py  ->  WORST <err> PASS
+# (patch 145). One GPU, no server: PYTHONPATH=/data/sgl-v100/python python scripts/test/inkling2_rel_bias_attn.py  ->  WORST <err> PASS
 # Parity: Ampere rel-bias attention vs a torch fp32 reference of the transformers eager math (bias, causal, window).
 import torch, sys
 from sglang.kernels.ops.attention.inkling2_rel_bias import rel_bias_attention

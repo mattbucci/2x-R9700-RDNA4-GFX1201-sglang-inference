@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CPU contract of the Inkling 2 LoopCD guide and its device-side thinking flags (patch 149).
 
-    python scripts/test/test_inkling2_loopcd.py            # SGLANG_DIR selects the tree (default /data/sgl-v0523)
+    python scripts/test/test_inkling2_loopcd.py            # SGLANG_DIR selects the tree (default /data/sgl-v100)
 
 The module under test imports torch alone, so it is loaded by path: no server, no GPU. `--device cuda` repeats every
 case on a card (the in-place aliasing of the guide and the indexed writes of the flag table are device kernels there).
@@ -16,7 +16,7 @@ import unittest
 
 import torch
 
-TREE = pathlib.Path(os.environ.get("SGLANG_DIR", "/data/sgl-v0523"))
+TREE = pathlib.Path(os.environ.get("SGLANG_DIR", "/data/sgl-v100"))
 PATH = TREE / "python/sglang/srt/models/inkling_common/inkling2_loopcd.py"
 DEVICE = "cpu"
 
