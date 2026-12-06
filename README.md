@@ -64,6 +64,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Laguna-XS.2 | FP8 MoE + hybrid SWA | **74.0 (62)** | **55.1 (220K)** |
 | Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 45.9 (14) | 39.2 (219K) |
 | Inkling-2-Mini + DSpark | NVFP4 + MXFP8 looped MoE + hybrid SWA | 125.2 (27) | 70.5 (237K) |
+| Qwen4-35B-A3B | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 65.3 (35) | 59.8 (197K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 95.6 (28) | 60.9 (198K) |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 67.0 (22) | 22.0 (197K) |
 | Gemma 4 26B-A4B | AWQ MoE + SWA | 74.8 (25) | 58.3 (15K) |
@@ -127,6 +128,7 @@ One oh-my-pi `workflowz` session, one subagent per module over 24 single-bug mod
 | Model and settings | Resolved of 24 | Wall min | Follow-up TTFT p50 s |
 |---|:---:|:---:|:---:|
 | Inkling-2-Mini, 32 slots | 24, 24, 24, 24 | 9 to 18 | 0.3 to 0.4 |
+| Qwen4-35B-A3B, 32 slots | 24, 24 | 20 to 22 | 0.2 |
 | Qwen3.8-27B-FP8 DSpark, 1 slot | 19, 22 | 30 (wall) | 214 |
 | Flint-FP8, 8 slots, decode graphs to 8 | 11 | 30 (wall) | 110 |
 

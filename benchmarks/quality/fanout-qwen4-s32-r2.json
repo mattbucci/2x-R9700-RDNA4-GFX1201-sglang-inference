@@ -1,0 +1,341 @@
+{
+ "eval": "fanout-wide-agents",
+ "tag": "qwen4-s32-r2",
+ "label": "Qwen4-35B-A3B, 32 slots",
+ "served_model": "/data/models/Qwen4-35B-A3B-FP8",
+ "settings": "qwen4 preset, 32 slots, n-gram table in host RAM, no speculation",
+ "thinking_format": "default",
+ "scaffold": "oh-my-pi omp/18.12.2 workflowz",
+ "keyword": "workflowz",
+ "plan": null,
+ "width": 32,
+ "modules": 24,
+ "wall_budget_s": 1800,
+ "resolved": 24,
+ "resolve_rate_pct": 100.0,
+ "edited": 24,
+ "notes": 24,
+ "report": true,
+ "wall_s": 1173.5,
+ "hit_wall": false,
+ "session_rc": 0,
+ "time_to_half_resolved_s": 322.1,
+ "time_to_all_resolved_s": 886.2,
+ "resolved_per_hour": 73.6,
+ "checks_passed": null,
+ "checks_total": null,
+ "wire": {
+  "requests": 296,
+  "status": {
+   "200": 296
+  },
+  "finish": {
+   "tool_calls": 268,
+   "None": 24,
+   "stop": 4
+  },
+  "errors": [],
+  "conversations": 26,
+  "max_inflight": 49,
+  "prompt_tokens": 4699983,
+  "cached_tokens": 4429888,
+  "cache_hit_rate": 0.943,
+  "output_tokens": 185075,
+  "reasoning_tokens": 122365,
+  "output_tok_s": 157.7,
+  "max_prompt_tokens": 46872,
+  "turns_per_conversation_p50": 9,
+  "conversation_peak_prompt": {
+   "p50": 17081,
+   "max": 46872
+  },
+  "conversation_prompt_total": {
+   "p50": 125954,
+   "max": 760728
+  },
+  "first_turn_ttft_s": {
+   "p50": 7.43,
+   "p90": 8.62
+  },
+  "followup_ttft_s": {
+   "p50": 0.2,
+   "p90": 1.69,
+   "max": 8.46
+  }
+ },
+ "rows": [
+  {
+   "module": "base64_stream_codec",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 724.2,
+   "check_tail": null
+  },
+  {
+   "module": "binary_search_utils",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 466.1,
+   "check_tail": null
+  },
+  {
+   "module": "bloom_filter",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 238.1,
+   "check_tail": null
+  },
+  {
+   "module": "bounded_work_queue",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 508.1,
+   "check_tail": null
+  },
+  {
+   "module": "consistent_hash_ring",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 322.1,
+   "check_tail": null
+  },
+  {
+   "module": "cron_schedule",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 886.2,
+   "check_tail": null
+  },
+  {
+   "module": "csv_dialect_parser",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 500.1,
+   "check_tail": null
+  },
+  {
+   "module": "duration_parser",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 198.1,
+   "check_tail": null
+  },
+  {
+   "module": "interval_set",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 656.2,
+   "check_tail": null
+  },
+  {
+   "module": "json_pointer_patch",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 254.1,
+   "check_tail": null
+  },
+  {
+   "module": "lru_ttl_cache",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 466.1,
+   "check_tail": null
+  },
+  {
+   "module": "markdown_table_format",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 236.1,
+   "check_tail": null
+  },
+  {
+   "module": "matrix_ops",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 524.1,
+   "check_tail": null
+  },
+  {
+   "module": "min_heap_scheduler",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 762.2,
+   "check_tail": null
+  },
+  {
+   "module": "money_allocation",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 286.1,
+   "check_tail": null
+  },
+  {
+   "module": "retry_policy",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 228.1,
+   "check_tail": null
+  },
+  {
+   "module": "ring_buffer",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 240.1,
+   "check_tail": null
+  },
+  {
+   "module": "semver_range",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 236.1,
+   "check_tail": null
+  },
+  {
+   "module": "sliding_window_stats",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 470.1,
+   "check_tail": null
+  },
+  {
+   "module": "text_diff_lcs",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 552.1,
+   "check_tail": null
+  },
+  {
+   "module": "token_bucket",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 254.1,
+   "check_tail": null
+  },
+  {
+   "module": "topo_sort_graph",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 294.1,
+   "check_tail": null
+  },
+  {
+   "module": "trie_autocomplete",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 378.1,
+   "check_tail": null
+  },
+  {
+   "module": "union_find_groups",
+   "edited": true,
+   "resolved": true,
+   "changed_lines": 1,
+   "answer_line_changed": true,
+   "note": true,
+   "last_edit_s": 258.1,
+   "check_tail": null
+  }
+ ],
+ "agents": {
+  "subagents": 24,
+  "names": [
+   "bugfix-wave-1",
+   "bugfix-wave-10",
+   "bugfix-wave-11",
+   "bugfix-wave-12",
+   "bugfix-wave-13",
+   "bugfix-wave-14",
+   "bugfix-wave-15",
+   "bugfix-wave-16",
+   "bugfix-wave-17",
+   "bugfix-wave-18",
+   "bugfix-wave-19",
+   "bugfix-wave-2",
+   "bugfix-wave-20",
+   "bugfix-wave-21",
+   "bugfix-wave-22",
+   "bugfix-wave-23",
+   "bugfix-wave-24",
+   "bugfix-wave-3",
+   "bugfix-wave-4",
+   "bugfix-wave-5",
+   "bugfix-wave-6",
+   "bugfix-wave-7",
+   "bugfix-wave-8",
+   "bugfix-wave-9"
+  ]
+ },
+ "pool_peak": null,
+ "corpus_sha256": "b1f7cb508c7db638",
+ "harness": "bubblewrap sandbox: no network, empty home, /data and /tmp hidden; hidden behaviour check per module",
+ "timestamp": "2026-12-06T01:24:18"
+}

@@ -463,6 +463,20 @@ null means unmeasured, never a stand-in. `scripts/bench/migrate_results_schema.p
 - Benchmark and diagnostic harnesses live in `scripts/bench/`, `scripts/eval/`, `scripts/debug/`, and
   `scripts/test/`.
 
+## v1.0.0 rebase receipts
+
+[`rebase-v100/`](rebase-v100/) holds the promotion A/B against v0.5.23 (`promotion-ab.json`, every boot of every
+session: decode medians, greedy text hashes, verify counts, capability counts, concurrency), the fleet capability and
+deep-probe summaries, the deep-probe controls (6 samples at T=0.7 + greedy per tree), the needle receipts and the
+teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-2026-12-04.md).
+
+- [`qwen4-35b-a3b-fp8/`](qwen4-35b-a3b-fp8/): Qwen4-35B-A3B on the `qwen4` preset (patches 157-166). `results.json`
+  is the canonical sweep read by the fleet charts (an attempt counts only when no depth reads in the slow decode
+  state, issue #60); `prefill-cold-*.json` cold prefill at 1.9K / 29K / 117K / 208K input; `vision-repeat-*.json` the
+  capability vision probe 10 times at T=0.7 and once greedy; `capabilities-video-*.json` the validator with video.
+  `quality/qwen4-needle.json` (58K / 190K / 250K), `quality/tooluse256k-qwen4-sampled-seed*.json` (deterministic
+  server, seeds effective) and `quality/fanout-qwen4-s32-r*.json` are its quality receipts.
+
 ## v0.5.23 rebase receipts
 
 [`rebase-v0523/`](rebase-v0523/) holds the fleet capability and deep-probe summaries for v0.5.23 and the

@@ -514,6 +514,9 @@ class FollowupOneTest(unittest.TestCase):
             (f"The record's access_code is {probe.FOLLOWUP_SENTINEL}.", "labeled"),
             (f"The record's access_code is: {probe.FOLLOWUP_SENTINEL}", "labeled"),
             (f"The access code: `{probe.FOLLOWUP_SENTINEL}`!", "labeled"),
+            (f"The record's access_code is: **{probe.FOLLOWUP_SENTINEL}**", "labeled"),
+            (f"The record's access code is **{probe.FOLLOWUP_SENTINEL}**.", "labeled"),
+            (f"**{probe.FOLLOWUP_SENTINEL}**", "exact"),
             (json.dumps({"access_code": probe.FOLLOWUP_SENTINEL}), "json"),
         )
         for content, expected_mode in cases:
@@ -539,6 +542,9 @@ class FollowupOneTest(unittest.TestCase):
             f"{probe.FOLLOWUP_SENTINEL}X",
             f"The access_code is {probe.FOLLOWUP_SENTINEL}X.",
             f"{probe.FOLLOWUP_SENTINEL}.",
+            f"**{probe.FOLLOWUP_SENTINEL}X**",
+            f"The access_code is not **{probe.FOLLOWUP_SENTINEL}**.",
+            f"The access_code is **{probe.FOLLOWUP_SENTINEL}X**.",
         ):
             with self.subTest(content=content), mock.patch.object(
                 probe.requests,

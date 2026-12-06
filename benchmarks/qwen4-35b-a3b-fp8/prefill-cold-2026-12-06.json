@@ -1,0 +1,50 @@
+{
+ "label": "qwen4",
+ "model": "/data/models/Qwen4-35B-A3B-FP8",
+ "port": 23334,
+ "runs": 2,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-06 02:03",
+ "rows": [
+  {
+   "context": 2048,
+   "input_len": 1861,
+   "runs_s": [
+    0.264,
+    0.271
+   ],
+   "median_s": 0.268,
+   "prefill_tok_per_s": 6955.3
+  },
+  {
+   "context": 32768,
+   "input_len": 29264,
+   "runs_s": [
+    5.134,
+    4.555
+   ],
+   "median_s": 4.844,
+   "prefill_tok_per_s": 6040.8
+  },
+  {
+   "context": 131072,
+   "input_len": 116955,
+   "runs_s": [
+    19.532,
+    19.616
+   ],
+   "median_s": 19.574,
+   "prefill_tok_per_s": 5975.1
+  },
+  {
+   "context": 233472,
+   "input_len": 208299,
+   "runs_s": [
+    35.462,
+    34.397
+   ],
+   "median_s": 34.929,
+   "prefill_tok_per_s": 5963.4
+  }
+ ]
+}

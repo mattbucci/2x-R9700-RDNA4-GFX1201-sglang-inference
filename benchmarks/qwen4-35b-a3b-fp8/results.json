@@ -1,0 +1,81 @@
+{
+  "model": "Qwen4-35B-A3B FP8 (MoE + Gated DeltaNet + QSA, PLE in host RAM)",
+  "engine": "SGLang",
+  "hardware": "2x R9700 TP=2",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
+  "timestamp": "2026-12-06 canonical sweep, SGLang v1.0.0 + RDNA4 series (dev)",
+  "output_tokens": 80,
+  "context_sweep": [
+    {
+      "context": 128,
+      "input_len": 35,
+      "actual_input_tokens": 35,
+      "tpot_ms": 15.32,
+      "tok_per_sec": 65.29,
+      "ttft_ms": 77.5
+    },
+    {
+      "context": 8192,
+      "input_len": 7342,
+      "actual_input_tokens": 7342,
+      "tpot_ms": 15.53,
+      "tok_per_sec": 64.402,
+      "ttft_ms": 90.1
+    },
+    {
+      "context": 65536,
+      "input_len": 58494,
+      "actual_input_tokens": 58494,
+      "tpot_ms": 15.82,
+      "tok_per_sec": 63.203,
+      "ttft_ms": 84.2
+    },
+    {
+      "context": 221184,
+      "input_len": 197337,
+      "actual_input_tokens": 197337,
+      "tpot_ms": 16.73,
+      "tok_per_sec": 59.772,
+      "ttft_ms": 108.7
+    }
+  ],
+  "throughput_sweep": [
+    {
+      "concurrency": 1,
+      "throughput": 62.5,
+      "tpot_ms": 15.77,
+      "ttft_ms": 79.0
+    },
+    {
+      "concurrency": 2,
+      "throughput": 103.4,
+      "tpot_ms": 18.94,
+      "ttft_ms": 124.0
+    },
+    {
+      "concurrency": 4,
+      "throughput": 167.6,
+      "tpot_ms": 23.38,
+      "ttft_ms": 149.5
+    },
+    {
+      "concurrency": 8,
+      "throughput": 288.4,
+      "tpot_ms": 27.22,
+      "ttft_ms": 159.5
+    },
+    {
+      "concurrency": 16,
+      "throughput": 472.2,
+      "tpot_ms": 33.03,
+      "ttft_ms": 250.0
+    },
+    {
+      "concurrency": 32,
+      "throughput": 336.3,
+      "tpot_ms": 67.91,
+      "ttft_ms": 227.5
+    }
+  ],
+  "throughput_method": "conc_probe.py: n simultaneous streamed requests, 256 tokens each (ignore_eos, T=0), median of reps"
+}

@@ -1,0 +1,248 @@
+{
+  "label": "Qwen4-35B-A3B FP8 (MoE + Gated DeltaNet + QSA, PLE in host RAM)",
+  "tag": "2026-12-06 canonical sweep, SGLang v1.0.0 + RDNA4 series (dev)",
+  "note": "",
+  "port": 23334,
+  "maxtok": 80,
+  "runs": 5,
+  "sampling": null,
+  "ignore_eos": false,
+  "points": [
+    {
+      "context": 128,
+      "input_len": 35,
+      "runs_tps": [
+        65.49,
+        65.42,
+        65.26,
+        65.26,
+        65.29
+      ],
+      "median_tps": 65.29,
+      "min_tps": 65.255,
+      "max_tps": 65.494,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        1.2062,
+        1.2076,
+        1.2106,
+        1.2106,
+        1.21
+      ],
+      "runs_text_sha": [
+        "10e020058f36",
+        "10e020058f36",
+        "10e020058f36",
+        "10e020058f36",
+        "10e020058f36"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        15.3,
+        15.27,
+        15.34,
+        15.35,
+        15.35
+      ],
+      "median_tpot_ms": 15.32,
+      "sample": "# GPU Memory Hierarchy and Bandwidth: A Comprehensive Explor",
+      "median_ttft_ms": 77.5
+    },
+    {
+      "context": 8192,
+      "input_len": 7342,
+      "runs_tps": [
+        64.4,
+        64.61,
+        64.41,
+        63.99,
+        64.13
+      ],
+      "median_tps": 64.402,
+      "min_tps": 63.992,
+      "max_tps": 64.607,
+      "runs_completion_tokens": [
+        78,
+        55,
+        71,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        1.1956,
+        0.8358,
+        1.0868,
+        1.2345,
+        1.2318
+      ],
+      "runs_text_sha": [
+        "549e5c02c65c",
+        "2d49a71c88f1",
+        "9aeac679497a",
+        "0ec51ea8d5b7",
+        "f053597c785f"
+      ],
+      "runs_pieces": [
+        77,
+        54,
+        70,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        15.54,
+        15.52,
+        15.55,
+        15.58,
+        15.59
+      ],
+      "median_tpot_ms": 15.53,
+      "sample": "The user provided a large block of text consisting entirely ",
+      "median_ttft_ms": 90.1
+    },
+    {
+      "context": 65536,
+      "input_len": 58494,
+      "runs_tps": [
+        62.78,
+        63.27,
+        63.2,
+        62.94,
+        63.51
+      ],
+      "median_tps": 63.203,
+      "min_tps": 62.777,
+      "max_tps": 63.512,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        1.2584,
+        1.2487,
+        1.2499,
+        1.2552,
+        1.2439
+      ],
+      "runs_text_sha": [
+        "e68a9ebaacf3",
+        "8f7e90fa2154",
+        "c4120b803d39",
+        "96ef70215e37",
+        "9de35b1e7e71"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        15.88,
+        15.78,
+        15.77,
+        15.8,
+        15.7
+      ],
+      "median_tpot_ms": 15.82,
+      "sample": "The user's message consists entirely of the English pangram ",
+      "median_ttft_ms": 84.2
+    },
+    {
+      "context": 221184,
+      "input_len": 197337,
+      "runs_tps": [
+        58.23,
+        59.45,
+        60.02,
+        59.77,
+        60.5
+      ],
+      "median_tps": 59.772,
+      "min_tps": 58.225,
+      "max_tps": 60.505,
+      "runs_completion_tokens": [
+        60,
+        62,
+        62,
+        80,
+        63
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        1.0133,
+        1.0261,
+        1.0163,
+        1.3217,
+        1.0247
+      ],
+      "runs_text_sha": [
+        "1fae2d49376c",
+        "8891db1bbf1d",
+        "6ea6f5277fea",
+        "418226e70a12",
+        "8f2900043374"
+      ],
+      "runs_pieces": [
+        59,
+        61,
+        61,
+        80,
+        62
+      ],
+      "runs_median_gap_ms": [
+        16.56,
+        16.56,
+        16.43,
+        16.39,
+        16.33
+      ],
+      "median_tpot_ms": 16.73,
+      "sample": "The text you provided consists of the classic English pangra",
+      "median_ttft_ms": 108.7
+    }
+  ]
+}

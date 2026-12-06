@@ -31,6 +31,7 @@ Usage:
 import argparse
 import hashlib
 import json
+import os
 import re
 import time
 from collections import Counter
@@ -53,6 +54,20 @@ FILLER_PROFILES = ("repeated", "agentic")
 # same function per row, so no per-preset length table exists anywhere (R97-I).
 CANONICAL_REQUESTED_LENGTHS = [16384, 65536, 116000, 131072, 176000, 196608, 256000]
 
+
+
+def _dump_primary(approx_tokens, status, finish, msg):
+    """TOOLUSE_DUMP_DIR=<dir>: write each rung's primary assistant message (content, reasoning, tool calls) to a side
+    file for diagnosis. Off by default; the receipt schema is unchanged."""
+    d = os.environ.get("TOOLUSE_DUMP_DIR")
+    if not d:
+        return
+    os.makedirs(d, exist_ok=True)
+    tag = os.environ.get("TOOLUSE_DUMP_TAG", "probe")
+    with open(os.path.join(d, f"{tag}-{approx_tokens}.json"), "w") as f:
+        json.dump({"approx_tokens": approx_tokens, "status": status, "finish": finish,
+                   "content": msg.get("content"), "reasoning_content": msg.get("reasoning_content"),
+                   "tool_calls": msg.get("tool_calls")}, f, indent=1)
 
 def completion_reserve(max_tokens, followup_max_tokens, multi_turn=True, overhead=None):
     """Tokens held back for the two completions (+ the structured follow-up overhead)."""
@@ -449,14 +464,18 @@ def _normalized_exact_answer(content):
     if not isinstance(content, str):
         return ""
     answer = content.strip()
-    if len(answer) >= 2 and answer[0] == answer[-1] and answer[0] in "\"'`":
+    # markdown emphasis is wrapping too (Qwen4 bolds the value: **KIWI77**)
+    for mark in ("**", "__"):
+        if len(answer) > 2 * len(mark) and answer.startswith(mark) and answer.endswith(mark):
+            answer = answer[len(mark):-len(mark)].strip()
+    if len(answer) >= 2 and answer[0] == answer[-1] and answer[0] in "\"'`*_":
         answer = answer[1:-1].strip()
     return answer
 
 
 _LABELED_ACCESS_CODE = re.compile(
     r"^\s*(?:the\s+)?(?:record(?:'s)?\s+)?access(?:[_ -]+)code\s*"
-    r"(?:is\s*:?|:|=)\s*(?P<quote>[\"'`]?)(?P<value>[A-Za-z0-9_-]+)"
+    r"(?:is\s*:?|:|=)\s*(?P<quote>\*\*|__|[\"'`*_]?)(?P<value>[A-Za-z0-9_-]+?)"
     r"(?P=quote)\s*[.!]?\s*$",
     re.IGNORECASE,
 )
@@ -683,6 +702,7 @@ def probe_one(url, approx_tokens, max_tokens=2048, timeout=900, depth=0.5,
         primary_status = "invalid_toolcall"
     else:
         primary_status = "no_toolcall"
+    _dump_primary(approx_tokens, primary_status, finish, msg)
     res = {
         "approx_tokens": approx_tokens,
         "actual_prompt_tokens": prompt_tokens,
