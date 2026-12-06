@@ -1,0 +1,212 @@
+diff --git a/python/sglang/srt/layers/attention/qsa/sparse_attn.py b/python/sglang/srt/layers/attention/qsa/sparse_attn.py
+index 07ad1ae..f72eb0a 100644
+--- a/python/sglang/srt/layers/attention/qsa/sparse_attn.py
++++ b/python/sglang/srt/layers/attention/qsa/sparse_attn.py
+@@ -1,5 +1,6 @@
+ """Validated sparse GQA operators migrated from the QSA reference branch."""
+ 
++import os
+ from typing import Optional
+ 
+ import torch
+@@ -434,6 +435,148 @@ def sparse_gqa_fwd_interface_triton_ck(
+     return out
+ 
+ 
++@triton.jit
++def _sparse_gqa_decode_split(
++    q, k, v, indices, cu_q, cu_k, kv_lens, scale, topk,
++    part_acc, part_ml,
++    sq_m: tl.constexpr, sq_h: tl.constexpr, sq_d: tl.constexpr,
++    sk_n: tl.constexpr, sk_h: tl.constexpr, sk_d: tl.constexpr,
++    sv_n: tl.constexpr, sv_h: tl.constexpr, sv_d: tl.constexpr,
++    si_m: tl.constexpr, si_g: tl.constexpr, si_n: tl.constexpr,
++    NUM_KV_HEADS: tl.constexpr, GROUP_SIZE: tl.constexpr, NUM_SPLITS: tl.constexpr,
++    SPLIT_TOKENS: tl.constexpr, BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, HEAD_DIM: tl.constexpr,
++):
++    """One decode row x one KV head group x one slice of its selected tokens: the
++    flash-decoding split of _sparse_gqa_chunk_prefill at q_len 1. Writes the slice's unnormalized
++    accumulator and its (max, sum) for _sparse_gqa_decode_combine."""
++    split = tl.program_id(0)
++    batch_group = tl.program_id(1)
++    group = batch_group % NUM_KV_HEADS
++    batch = batch_group // NUM_KV_HEADS
++    query = tl.load(cu_q + batch).to(tl.int64)
++    k_start = tl.load(cu_k + batch).to(tl.int64)
++    kv_len = tl.load(kv_lens + batch).to(tl.int64)
++    row_topk = tl.minimum(topk, kv_len)
++    lo = split * SPLIT_TOKENS
++    hi = tl.minimum(lo + SPLIT_TOKENS, row_topk)
++    offs_h = tl.arange(0, BLOCK_M)
++    offs_d = tl.arange(0, HEAD_DIM)
++    q_values = tl.load(
++        q + query * sq_m + (group * GROUP_SIZE + offs_h[:, None]) * sq_h + offs_d[None, :] * sq_d,
++        mask=(offs_h < GROUP_SIZE)[:, None],
++        other=0.0,
++    )
++    q_values = (q_values * scale * 1.4426950408).to(q_values.dtype)
++    k_base = k + k_start * sk_n + group * sk_h
++    v_base = v + k_start * sv_n + group * sv_h
++    idx_row = indices + query * si_m + group * si_g
++    max_value = tl.full([BLOCK_M], -float("inf"), tl.float32)
++    normalizer = tl.zeros([BLOCK_M], tl.float32)
++    accumulator = tl.zeros([BLOCK_M, HEAD_DIM], tl.float32)
++    offs_n = tl.arange(0, BLOCK_N)
++    for start in range(0, SPLIT_TOKENS, BLOCK_N):
++        current = lo + start + offs_n
++        token = tl.load(idx_row + current * si_n, mask=current < hi, other=-1)
++        valid = token >= 0
++        keys = tl.load(k_base + token[None, :] * sk_n + offs_d[:, None] * sk_d, mask=valid[None, :], other=0.0)
++        values = tl.load(v_base + token[:, None] * sv_n + offs_d[None, :] * sv_d, mask=valid[:, None], other=0.0)
++        keys = keys.to(q_values.dtype)
++        values = values.to(q_values.dtype)
++        scores = tl.where(valid[None, :], tl.dot(q_values, keys), -float("inf"))
++        next_max = tl.maximum(max_value, tl.max(scores, 1))
++        # a slice with no valid token so far keeps max -inf: guard the -inf - -inf rescale
++        alpha = tl.where(next_max == -float("inf"), 1.0, tl.math.exp2(max_value - next_max))
++        probabilities = tl.where(
++            next_max[:, None] == -float("inf"), 0.0, tl.math.exp2(scores - next_max[:, None])
++        )
++        accumulator = tl.dot(probabilities.to(values.dtype), values, accumulator * alpha[:, None])
++        normalizer = normalizer * alpha + tl.sum(probabilities, 1)
++        max_value = next_max
++    part = batch_group * NUM_SPLITS + split
++    tl.store(part_acc + (part * BLOCK_M + offs_h[:, None]) * HEAD_DIM + offs_d[None, :], accumulator)
++    tl.store(part_ml + (part * BLOCK_M + offs_h) * 2, max_value)
++    tl.store(part_ml + (part * BLOCK_M + offs_h) * 2 + 1, normalizer)
++
++
++@triton.jit
++def _sparse_gqa_decode_combine(
++    part_acc, part_ml, out, cu_q,
++    so_m: tl.constexpr, so_h: tl.constexpr, so_d: tl.constexpr,
++    NUM_KV_HEADS: tl.constexpr, GROUP_SIZE: tl.constexpr, NUM_SPLITS: tl.constexpr,
++    BLOCK_M: tl.constexpr, HEAD_DIM: tl.constexpr,
++):
++    """Merge the slices of one row x KV head group (log-sum-exp in base 2)."""
++    batch_group = tl.program_id(0)
++    group = batch_group % NUM_KV_HEADS
++    batch = batch_group // NUM_KV_HEADS
++    query = tl.load(cu_q + batch).to(tl.int64)
++    offs_h = tl.arange(0, BLOCK_M)
++    offs_d = tl.arange(0, HEAD_DIM)
++    offs_s = tl.arange(0, NUM_SPLITS)
++    base = batch_group * NUM_SPLITS
++    m = tl.load(part_ml + ((base + offs_s[:, None]) * BLOCK_M + offs_h[None, :]) * 2)  # [S, M]
++    l = tl.load(part_ml + ((base + offs_s[:, None]) * BLOCK_M + offs_h[None, :]) * 2 + 1)
++    m_all = tl.max(m, 0)
++    w = tl.where(m == -float("inf"), 0.0, tl.math.exp2(m - m_all[None, :]))
++    denom = tl.sum(w * l, 0)
++    acc = tl.zeros([BLOCK_M, HEAD_DIM], tl.float32)
++    for s in range(NUM_SPLITS):
++        ws = tl.sum(tl.where(offs_s[:, None] == s, w, 0.0), 0)
++        a = tl.load(part_acc + ((base + s) * BLOCK_M + offs_h[:, None]) * HEAD_DIM + offs_d[None, :])
++        acc += a * ws[:, None]
++    output = acc / denom[:, None]
++    tl.store(
++        out + query * so_m + (group * GROUP_SIZE + offs_h[:, None]) * so_h + offs_d[None, :] * so_d,
++        output,
++        mask=(offs_h < GROUP_SIZE)[:, None],
++    )
++
++
++def sparse_gqa_packed_decode_splitk_triton(q, k, v, indices, cu_q, cu_k, kv_lens, scale, split_tokens=None):
++    """sparse_gqa_packed_decode_triton's contract, split over the selected tokens.
++
++    The chunk-prefill kernel at q_len 1 runs one CTA per (row, KV head): at TP=2 one CTA walks the whole
++    2048-token selection (133 us a layer on GA102 inside a graph; ported from the 3090 rig's qwen4 patch 004). Here each slice of SPLIT_TOKENS tokens is its
++    own CTA and a second kernel merges them. Graph-safe: no host sync, fixed grid per batch size."""
++    k, v = k.contiguous(), v.contiguous()
++    total_q, num_q_heads, head_dim = q.shape
++    num_kv_heads = k.shape[1]
++    group_size = num_q_heads // num_kv_heads
++    block_m = max(16, triton.next_power_of_2(group_size))
++    topk = indices.shape[-1]
++    # 64-token slices (one 64-token block each): 79.6 -> 17.4 us a layer in a HIP graph at top-k 2048 on gfx1201
++    # (TP=2, 8 query heads on 1 KV head); 32- and 128-token slices read 32.9 / 40.9 us. The 3090 rig's GA102 optimum
++    # is 128 (133 -> 20.5 us).
++    split_tokens = split_tokens or int(os.environ.get("SGLANG_QSA_SPLITK_TOKENS", "64"))
++    block_n = min(64, split_tokens)
++    num_splits = triton.next_power_of_2(triton.cdiv(topk, split_tokens))
++    rows = (cu_q.shape[0] - 1) * num_kv_heads
++    part_acc = torch.empty((rows * num_splits, block_m, head_dim), dtype=torch.float32, device=q.device)
++    part_ml = torch.empty((rows * num_splits, block_m, 2), dtype=torch.float32, device=q.device)
++    out = torch.empty_like(q)
++    _sparse_gqa_decode_split[(num_splits, rows)](
++        q, k, v, indices, cu_q, cu_k, kv_lens, scale, topk, part_acc, part_ml,
++        q.stride(0), q.stride(1), q.stride(2),
++        k.stride(0), k.stride(1), k.stride(2),
++        v.stride(0), v.stride(1), v.stride(2),
++        indices.stride(0),
++        indices.stride(1) if indices.ndim == 3 else 0,
++        indices.stride(2) if indices.ndim == 3 else indices.stride(1),
++        NUM_KV_HEADS=num_kv_heads, GROUP_SIZE=group_size, NUM_SPLITS=num_splits,
++        SPLIT_TOKENS=split_tokens, BLOCK_M=block_m, BLOCK_N=block_n, HEAD_DIM=head_dim,
++        num_warps=4, num_stages=2,
++    )
++    _sparse_gqa_decode_combine[(rows,)](
++        part_acc, part_ml, out, cu_q,
++        out.stride(0), out.stride(1), out.stride(2),
++        NUM_KV_HEADS=num_kv_heads, GROUP_SIZE=group_size, NUM_SPLITS=num_splits,
++        BLOCK_M=block_m, HEAD_DIM=head_dim,
++        num_warps=4,
++    )
++    return out
++
++
++
+ def sparse_gqa_packed_decode_triton(q, k, v, indices, cu_q, cu_k, kv_lens, scale):
+     """Run one packed sparse-attention row per request without a host sync.
+ 
+diff --git a/python/sglang/srt/layers/attention/qwen_sparse_attn_backend.py b/python/sglang/srt/layers/attention/qwen_sparse_attn_backend.py
+index a39dd4a..46af484 100644
+--- a/python/sglang/srt/layers/attention/qwen_sparse_attn_backend.py
++++ b/python/sglang/srt/layers/attention/qwen_sparse_attn_backend.py
+@@ -8,6 +8,7 @@ from __future__ import annotations
+ 
+ import logging
+ import math
++import os
+ from copy import copy
+ from functools import lru_cache
+ from typing import Dict, Optional, Tuple
+@@ -41,6 +42,7 @@ from sglang.srt.layers.attention.qsa.sparse_attn import (
+     qwen_sparse_valid_counts_triton,
+     sparse_gqa_fwd_interface_triton,
+     sparse_gqa_fwd_interface_triton_ck,
++    sparse_gqa_packed_decode_splitk_triton,
+     sparse_gqa_packed_decode_triton,
+     sparse_gqa_paged_prefill_triton,
+ )
+@@ -59,6 +61,7 @@ from sglang.srt.runtime_context import get_spec, get_stream
+ from sglang.srt.utils import is_hip, is_npu, is_sm100_supported, is_sm120
+ 
+ logger = logging.getLogger(__name__)
++_QSA_SPLITK_LOGGED = False
+ 
+ _is_npu = is_npu()
+ 
+@@ -2155,7 +2158,22 @@ class QwenSparseAttnBackend(AttentionBackend):
+             relative_indices = relative_indices.masked_fill(
+                 relative_indices >= valid_counts[:, None], -1
+             ).contiguous()
+-            output = sparse_gqa_packed_decode_triton(
++            # SGLANG_QSA_SPLITK_DECODE=1: split each (row, KV head) over slices of its selected tokens (at TP=2
++            # the chunk-prefill kernel runs one CTA per layer for a single request) and merge them in a second
++            # kernel; SGLANG_QSA_SPLITK_TOKENS sets the slice length.
++            decode_fn = (
++                sparse_gqa_packed_decode_splitk_triton
++                if os.environ.get("SGLANG_QSA_SPLITK_DECODE", "0") == "1"
++                else sparse_gqa_packed_decode_triton
++            )
++            global _QSA_SPLITK_LOGGED
++            if decode_fn is sparse_gqa_packed_decode_splitk_triton and not _QSA_SPLITK_LOGGED:
++                _QSA_SPLITK_LOGGED = True
++                logger.info(
++                    "QSA decode: split-K packed sparse decode active (%s-token slices)",
++                    os.environ.get("SGLANG_QSA_SPLITK_TOKENS", "64"),
++                )
++            output = decode_fn(
+                 q.contiguous(),
+                 packed_k,
+                 packed_v,

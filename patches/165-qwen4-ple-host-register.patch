@@ -1,0 +1,38 @@
+diff --git a/python/sglang/srt/models/qwen4_exp_ple_table.py b/python/sglang/srt/models/qwen4_exp_ple_table.py
+index e78d80c..ea9c3b4 100644
+--- a/python/sglang/srt/models/qwen4_exp_ple_table.py
++++ b/python/sglang/srt/models/qwen4_exp_ple_table.py
+@@ -225,6 +225,24 @@ class PleFileRssTrimmer:
+         self._stop.set()
+ 
+ 
++def _registered_host_table(shape: Sequence[int], dtype: torch.dtype) -> torch.Tensor:
++    """The pinned table at its exact size (SGLANG_QWEN4_PLE_HOST_REGISTER=1).
++
++    PyTorch's caching host allocator rounds every pinned block up to a power of two,
++    so a 9.5 GiB vocabulary shard pins 16 GiB per rank (two ranks ~33 GiB of a 61 GiB
++    host, past TTM's half-of-RAM page limit). Here the table is ordinary host memory
++    registered with the runtime (mapped on every device at the same address), which
++    pins only its own pages.
++    """
++    table = torch.empty(tuple(int(d) for d in shape), dtype=dtype, device="cpu")
++    nbytes = table.numel() * table.element_size()
++    err = torch.cuda.cudart().cudaHostRegister(table.data_ptr(), nbytes, 0)
++    if int(err) != 0:
++        raise RuntimeError(f"PLE table: host register of {nbytes} bytes failed ({err})")
++    logger.info("PLE table: registered host memory (%.2f GiB, %s)", nbytes / 2**30, dtype)
++    return table
++
++
+ def allocate_ple_host_table(
+     shape: Sequence[int],
+     dtype: torch.dtype,
+@@ -244,6 +262,8 @@ def allocate_ple_host_table(
+             f"unknown PLE offload backend {backend!r}; choose from {PLE_OFFLOAD_BACKENDS}"
+         )
+     if backend == "pinned":
++        if os.environ.get("SGLANG_QWEN4_PLE_HOST_REGISTER", "0") == "1":
++            return _registered_host_table(shape, dtype)
+         return torch.empty(tuple(shape), dtype=dtype, device="cpu", pin_memory=True)
+ 
+     numel = 1

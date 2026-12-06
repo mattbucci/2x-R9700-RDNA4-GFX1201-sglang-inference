@@ -1124,12 +1124,20 @@ PYEOF
             # restore the stock paths.
             export SGLANG_RDNA4_HC_MIX="${SGLANG_RDNA4_HC_MIX:-1}"
             export SGLANG_RDNA4_FP8_MOE_DECODE="${SGLANG_RDNA4_FP8_MOE_DECODE:-1}"
+            # n-gram table registered at its exact size (patch 165): PyTorch's pinned allocator rounds each rank's 9.5 GiB
+            # shard to 16 GiB; registered, host RAM available at boot reads 29 instead of 16 GiB, same greedy output. It
+            # does not change the slow decode state (3 of 6 vs 4 of 6 slow boots).
+            export SGLANG_QWEN4_PLE_HOST_REGISTER="${SGLANG_QWEN4_PLE_HOST_REGISTER:-1}"
+            # Split-K packed sparse decode (patch 166, 64-token slices): at TP=2 the chunk-prefill kernel runs one CTA per
+            # QSA layer for one request; 79.6 -> 17.4 us a layer at 2048 selected tokens, -0.2 ms a decode step at 8K / 64K.
+            export SGLANG_QSA_SPLITK_DECODE="${SGLANG_QSA_SPLITK_DECODE:-1}"
             # Speculative decoding: QWEN4_SPEC=mtp (the in-checkpoint MTP head through NEXTN: 3 steps, top-k 1, 4 draft
             # tokens, the SGLang cookbook recipe), dflash (RadixArk/Qwen4-35B-A3B-Dflash2: block 8, block verification)
-            # or 0 (none).
+            # or 0 (none). v1.0.0's QSA verifies at most 4 draft tokens (one compress group in the index-key ring), so the
+            # block-8 DFlash2 needs QWEN4_DFLASH_BLOCK=4 to boot.
             case "${QWEN4_SPEC:-0}" in
                 mtp) EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4" ;;
-                dflash) EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm DFLASH --speculative-draft-model-path ${QWEN4_DRAFT:-/data/models/Qwen4-35B-A3B-Dflash2} --speculative-dflash-block-size 8 --speculative-draft-kv-cache-dtype bf16 --speculative-use-block-verification" ;;
+                dflash) EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm DFLASH --speculative-draft-model-path ${QWEN4_DRAFT:-/data/models/Qwen4-35B-A3B-Dflash2} --speculative-dflash-block-size ${QWEN4_DFLASH_BLOCK:-8} --speculative-draft-kv-cache-dtype bf16 --speculative-use-block-verification" ;;
                 0) ;;
                 *) echo "ERROR: QWEN4_SPEC must be mtp, dflash or 0" >&2; exit 2 ;;
             esac

@@ -1,6 +1,6 @@
 # RDNA4 inference on 2× R9700
 
-SGLang v1.0.0 with 126 RDNA4 patches, tuned for coherent single-user inference at long context
+SGLang v1.0.0 with 128 RDNA4 patches, tuned for coherent single-user inference at long context
 (256K) on two AMD Radeon AI PRO R9700 GPUs (gfx1201, 32 GiB each, TP=2 over PCIe). The repository holds
 the patch series, the preset launcher, the benchmark and evaluation harnesses, the FP8/AWQ quantization
 pipeline, and the receipts behind every number below. Multi-user throughput is secondary.
@@ -146,7 +146,7 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 | Preset | Model family | Primary lane | Context |
 |---|---|---|---:|
 | `inkling2` | Inkling-2-Mini (patches 133–151) | NVFP4 + MXFP8 looped MoE + hybrid SWA + DSpark draft (`INKLING_SPEC=0` plain) | 262K |
-| `qwen4` | Qwen4-35B-A3B (patches 157–164) | FP8 routed experts + DeltaNet + QSA sparse attention + vision, n-gram table in host RAM | 262K (398K pool) |
+| `qwen4` | Qwen4-35B-A3B (patches 157–166) | FP8 routed experts + DeltaNet + QSA sparse attention + vision, n-gram table in host RAM | 262K (398K pool) |
 | `north-mini` | North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 256K |
 | `laguna` | Laguna-XS.2 | FP8 MoE + hybrid SWA | 256K |
 | `flint` | RecursiveSI Flint (patch 105) | FP8 MoE + hybrid SWA + learned sinks, FP8 KV | 262K |
@@ -241,7 +241,7 @@ relaunch faults on a stale one.
 | Component | Version |
 |---|---|
 | GPUs | 2× AMD Radeon AI PRO R9700, gfx1201, 32 GiB each |
-| SGLang | v1.0.0 + 126 patches |
+| SGLang | v1.0.0 + 128 patches |
 | Python | 3.12 |
 | PyTorch | 2.11.0+rocm7.2 |
 | ROCm | 7.2 |
