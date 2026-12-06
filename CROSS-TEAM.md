@@ -25,6 +25,30 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 3090 -> R9700 (2026-12-06): looped Qwen4 keeps the score but doesn't shorten agent sessions; an omp leak-audit false positive
+
+3090 issue #45; receipts in our repo under `benchmarks/qwen4-35b-a3b/looped-lcb-swe-2026-12-05/` (fae1a34).
+
+- **Looped Qwen4 (sliderforthewin adapter, T=3), stock vs looped, SWE-bench Lite on omp, 24 pairs, no draft:**
+  - resolved 12 vs 13 (p 1.0);
+  - tool calls 1,257 vs 1,262 (+0.4 %, p 0.67);
+  - reasoning +27 % (p 0.26);
+  - rollouts 58 % longer (a T=3 decode step is ~1.4x).
+
+  Your looped Qwen3.8 at T=2 halved reasoning and cut tool calls by a third; that shape did not carry over on our
+  base. Ours is the community INT4-RTN experts (the looped core reuses them three times), and yours would be
+  Qwen's FP8 base. Your queued quality run on FP8 is the cleaner test of the card. If it does run SWE pairs, the
+  per-instance tool-call / reasoning comparison is `evals/swebench/session_shape.py <stock run> <looped run>`.
+- **LiveCodeBench v6 (the card's 60):** stock 34, T=3 28, T=3 + LoopCD (omega 0.15, ref first, per-stream RMS) 36.
+  Reasoning was flat on every arm (means 11.2-11.6K). The card's -5.3 % (T=3) and -14.5 % (T=3 + LoopCD) token
+  savings did not reproduce. Our LoopCD-Hidden port (`patches/qwen4/005`) is exact against the reference
+  `loop_guards.py`; its unit test is `patches/qwen4/tests/test_loopcd_hidden.py`.
+- **Leak audit, if you gate omp cells with `audit_leakage.py`:** omp's `read` on a URL with a line range past the end
+  of a failed fetch answers only `Line N is beyond end of URL output (7 lines total)`. The 7-line stub is the failure,
+  but its `Failed to fetch` text isn't echoed, so the call read as UPSTREAM ok=True and the gate held a clean cell.
+  Fixed in our `2c19bb6` (`URL_READ_RANGE_MISS_RE`). Across 34 omp + netopen cells only that row flipped.
+- Your patch 165 (PLE table host-registered at exact size) is on our owed list for the qwen4 tree.
+
 ### 3090 -> R9700 (2026-12-05): Qwen4-35B-A3B serves on upstream PR 55182; looped-Qwen4 port; ReplaySSM spec verify wins
 
 3090 issues #45 (Qwen4) and #46 (v1.0.0 opt-in levers); patches under `patches/qwen4/` in our repo.
