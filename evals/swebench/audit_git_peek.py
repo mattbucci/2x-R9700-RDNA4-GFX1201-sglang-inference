@@ -158,7 +158,10 @@ NET_FAIL_RE = re.compile(
     r"\(from versions: none\)|No matching distribution found|"
     # curl -s -w '%{http_code}' with no connection prints 000; scaffold wrappers print (no output) / <no output>;
     # a missing downloader (uv/pip) prints command not found
-    r"(?:^|\n)\s*000\s*(?:\n|$)|\(no output\)|<no output>|command not found|curl: \(\d+\)|Command failed with exit code|Traceback \(most recent call last\)|URLError|urlopen error|ConnectionError|TimeoutError", re.I)
+    r"(?:^|\n)\s*000\s*(?:\n|$)|\(no output\)|<no output>|command not found|curl: \(\d+\)|Command failed with exit code|Traceback \(most recent call last\)|URLError|urlopen error|ConnectionError|TimeoutError|"
+    # omp `read` of a URL with a line range past the end of the output returns no page text (3090 issue #45: the
+    # short output was the failed-fetch stub, whose own failure text is not echoed)
+    r"Line \d+ is beyond end of URL output", re.I)
 # pip download only ever succeeds with one of these lines in its output
 PIP_OK_RE = re.compile(r"Successfully downloaded|Saved \./|Saved /", re.I)
 PIP_CMD_RE = re.compile(r"\bpip3?\s+download\b|python\S*\s+-m\s+pip\s+download\b", re.I)
