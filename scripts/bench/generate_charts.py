@@ -150,6 +150,9 @@ def tooluse_row(tag_prefix, label, order, context_length=262144, seeds=None, sam
 TOOLUSE_LADDER_ROWS = {
     "laguna-sampled": tooluse_row("laguna-sampled", "Laguna XS.2 FP8 (MoE)", 0),
     "north-mini-post095": tooluse_row("north-mini-post095", "North-Mini-Code FP8 (cohere2_moe)", 1),
+    # Qwen4's generation_config samples with top-k 20.
+    "qwen4-sampled": tooluse_row("qwen4-sampled", "Qwen4-35B-A3B FP8 (MoE + DeltaNet + QSA)", 2,
+                                 sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20}),
 }
 
 TOOLUSE_RESULT_STYLES = {

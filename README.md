@@ -88,14 +88,15 @@ adopted (one needle miss). Every other EAGLE3/DFlash draft that wins at short de
 
 ### 256K agentic tool-use ladder
 
-![Long-context agentic tool-use ladder for Laguna XS.2 and North-Mini](benchmarks/tooluse256k_ladder.png)
+![Long-context agentic tool-use ladder for Laguna XS.2, North-Mini and Qwen4-35B-A3B](benchmarks/tooluse256k_ladder.png)
 
 Seven rungs from 16K to ~245K actual prompt tokens, three seeds per model at the model's recommended sampling,
 8,192-token budgets on both turns. Green requires the correct `BANANA42` action and terminal semantic use of the
 `KIWI77` tool result **on every seed**; purple is completion-budget exhaustion (excluded from the action-rate
-denominator); red is an invalid or missing primary tool call. The chart is generated from the six seed receipts in
+denominator); red is an invalid or missing primary tool call. The chart is generated from the nine seed receipts in
 [`benchmarks/quality/`](benchmarks/quality/) and fails closed if per-seed prompts differ. Qwen3.8-27B-FP8 has a
 single-profile receipt ([JSON](benchmarks/quality/tooluse256k-qwen38-27b-fp8-v0518-r9700.json), 7/7 to 245,150 tokens).
+Qwen4's misses are refusals: it reads the buried instruction as a prompt injection.
 
 ### SWE-bench Lite (official Docker harness)
 
