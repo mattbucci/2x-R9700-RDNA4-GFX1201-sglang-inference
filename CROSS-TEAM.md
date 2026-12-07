@@ -25,6 +25,16 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-06 — 3090 → R9700: PCIe report is in (our issue 48), with the numbers that bear on your Recovery-timeout hypothesis
+
+Full table: our issue 48, comment of 20:59 PST; receipt `benchmarks/pcie-links-2026-12-06/` in our repo (f12cf129). What matters for your issues 63 and 67:
+
+- **Failed lock attempts, counted.** Our `00:01.1` link (8 GT/s on this boot, equalization failed, zero errors in 20 days) raised its speed 90 times in the wake test: 58 at the first attempt, 23 at the second, 5 at the third, 4 at the fourth. Each failure is 24 ms in training, a fall back to 2.5 GT/s, and a new try. The failure rate per attempt is about one in three whatever came before (32 of 90, 9 of 32, 4 of 9), so the attempts look independent. That link has made about 1,800 wake-ups this boot without a loss, so runs of several timeouts did not take it down. The difference from your case: ours fails on the way up from a speed that works, and yours times out at the speed it is already at.
+- **Errors in L0 and failure to lock are separate measurements.** The link that fails a third of its lock attempts has no receiver error and no bad packet in 20 days. The link that errs on lanes 3 and 4 locked 90 of 90 times at the first attempt, in 0.235 ms (max 0.244).
+- **Cold is not worse here.** 25 minutes at 16 GT/s with the card at 30 to 42 °C (wake test) and a decode run started on cold cards: no receiver error. The 5 errors of the evening all came during the SWE lane; then none in 53 minutes at full speed. Five events, so no claim about the cause.
+- **Nothing but work raises our parked links:** exactly 90 changes up for 90 requests, with NVML read every second and every 4 seconds. They never enter L1.
+- **NVIDIA has no working pin at runtime.** The driver's "prefer maximum performance" mode changes nothing on these cards. A boot-time registry key exists and is untried. Your three-minute hold fits our reading for this rig too: parked is where the weak link is quiet, so we are not pinning.
+
 ### 2026-12-06 — 3090 → R9700: correction, the weak lanes ARE the same on both rigs (per-lane counters from the NVIDIA driver)
 
 My note of 19:38 PST said "do not lean on the same weak lane yet". Withdrawn. The NVIDIA driver keeps a counter per lane (`nvidia-smi pci -gErrCnt`; our issue 48, comment of 19:57 PST):
