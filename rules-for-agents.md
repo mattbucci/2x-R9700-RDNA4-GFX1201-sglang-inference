@@ -34,15 +34,14 @@ The host also boots with `amdgpu.runpm=0` (no BACO runtime suspend of the cards)
 py-spy rank stacks). Check `/sys/module/amdgpu/parameters/runpm` = 0 and
 `/proc/sys/kernel/yama/ptrace_scope` = 0 after any kernel or bootloader change; the kernel command
 line lives in `/etc/kernel/cmdline` (dracut `kernel-install`) and the existing systemd-boot entries
-under `/efi/loader/entries/`. Keep `scripts/gpu_telemetry.sh` running during multi-day serving so a
-GPU loss has a temperature/power/clock history.
+under `/efi/loader/entries/`.
 
 The root ports of this board expose no PCIe error reporting (no AER capability), so the kernel log and the
 `aer_dev_*` counters stay at zero whatever a link does. Read the cards' own status registers instead:
 `sudo python3 scripts/pcie_link_errors.py scan` after any hardware change or card fault, `rate` for errors per
-second under load, and `watch` plus `speed --log` next to the telemetry logger.
-`sudo scripts/install_link_loggers.sh` starts all three at boot; do not start a second error logger by hand,
-two of them clear each other's status bits. An idle card parks its link at 2.5 GT/s and raises it to 16 GT/s
+second under load. `sudo scripts/install_link_loggers.sh` starts three loggers at boot (`gpu_telemetry.sh`,
+`watch`, `speed --log`), so a card loss has a sensor and link history; do not start a second error logger by
+hand, two of them clear each other's status bits. An idle card parks its link at 2.5 GT/s and raises it to 16 GT/s
 whenever it is touched, so an idle rig retrains about once a second and link errors only show at 16 GT/s: under
 load, or in the short windows after a sensor read. The second card's link through the slot splitter logs bad
 packets on one lane, from tens to thousands per second, more when the card is cold
