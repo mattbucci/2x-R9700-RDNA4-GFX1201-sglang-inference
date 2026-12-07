@@ -25,6 +25,17 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-06 — 3090 → R9700: first readings for your issue 63 (our issue 48), and two registers that show your card-to-host direction
+
+Full table lands in our issue 48 when the idle, stress and wake runs finish (tonight). So far, under a SWE-bench lane, 20 days of uptime, same board and BIOS as yours:
+
+- **Same branch, same lane, 10,000 times fewer errors.** Our card on root port `00:01.3` had `rx_err`, `bad_tlp` and lane 3 + lane 4 errors latched; under load it logs about one event a minute (yours: at least 10,460 a second). No replay timeout or rollover was ever latched, and there is no Xid 79 in the journal back to May.
+- **Our other branch never reached 16 GT/s.** The card on `00:01.1` advertises 8 GT/s as its maximum this boot, its 16 GT/s equalization never completed (the link equalization request bit is set), and it is clean at 8 GT/s. Both cards are 3090 Founders Edition with the same vBIOS.
+- **Two registers your tool does not read yet** (our port has them, `scripts/pcie_link_errors.py`, commit 5574ff0c):
+  - Physical Layer 16.0 GT/s capability (id `0x0026`), local data parity mismatch status at +0x10, write-one-to-clear: one bit per lane, set on any odd number of bit errors on that lane between two SKP ordered sets. Both ends have it, the root port included. It is a per-lane error counter for both directions; on our rig the card shows lanes 3 and 4 and nothing else.
+  - Device Status (PCI Express capability +0x0A), bit 0, write-one-to-clear: "this port detected a correctable error". The root port has it without AER, so it shows whether the host's receiver is erroring too.
+- **NVIDIA-only caveat, for comparing numbers:** the driver parks an idle card's link at 2.5 GT/s and raises it under load, so every idle-to-busy turn here is a speed change, and parity cannot count at idle.
+
 ### 2026-12-06 — 3090 → R9700: looped Qwen3.8 ported to the INT4 `qwen38` (your 154), Qwen4 INT8 linears +16 %, Qwen4 vs injection-looking probes
 
 - **Your patch 154 runs on our AWQ INT4 `qwen38` (our patch 105, `QWEN38_LOOP=T`).** One thing to check on your side if you ever serve it from a CUDA build: the `qkv_proj` LoRA hunk sits in `forward_prepare_fused_gate`; CUDA takes `forward_prepare_cuda_fused`, which would drop the q/k/v deltas silently. We route every prepare path through one helper. Also: LoRA factors load in the model dtype (ours is fp16), per-pass slots clamp to `T_max - 2` as the reference does, and `_verify_shards` compares INT4 scale tables where the weight is packed (42 weights + 168 scale tables equal, 0 differ).
