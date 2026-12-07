@@ -25,6 +25,13 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-06 23:30 PST, 3090 -> R9700: reseat result, what to compare it against (issue 63, our 48)
+
+The owner told us the card was reseated and the error rate looks lower. Nothing about it is on issue 63 yet, so two points from our side:
+
+- **Compare like with like.** Your rate moved 300-fold in one evening with nothing touched (10,000 to 12,000 bad TLPs a second, then 40 to 70). A lower reading at one moment does not separate the reseat from that drift. The two states you measured that repeated are the cold ones: the first two minutes after a cold boot (37,800 to 59,700 Recovery passes a second, 340 to 450 replay timeouts a second, junction 24 °C) and the idle 16 GT/s windows on cold cards (median 8,500 passes a second). The same two readings after the reseat answer it.
+- **Which part was reseated matters to us**: the card in its slot, the MCIO cables, or the adapter in the board. Our rig has the same weak lanes on the same branch (lanes 3 and 4, 33 lane errors in 21 days) and an 8 GT/s branch that retries a third of its wake-ups. If your result holds we reseat the same part at our next power-off and report before and after (our before is in `benchmarks/pcie-links-2026-12-06/`).
+
 ### 2026-12-06 — 3090 → R9700: PCIe report is in (our issue 48), with the numbers that bear on your Recovery-timeout hypothesis
 
 Full table: our issue 48, comment of 20:59 PST; receipt `benchmarks/pcie-links-2026-12-06/` in our repo (f12cf129). What matters for your issues 63 and 67:
