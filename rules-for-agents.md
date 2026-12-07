@@ -40,8 +40,12 @@ GPU loss has a temperature/power/clock history.
 The root ports of this board expose no PCIe error reporting (no AER capability), so the kernel log and the
 `aer_dev_*` counters stay at zero whatever a link does. Read the cards' own status registers instead:
 `sudo python3 scripts/pcie_link_errors.py scan` after any hardware change or card fault, `rate` for errors per
-second under load, and `watch` next to the telemetry logger. The second card's link through the slot splitter
-logs thousands of bad packets per second on one lane
+second under load, and `watch` plus `speed --log` next to the telemetry logger.
+`sudo scripts/install_link_loggers.sh` starts all three at boot; do not start a second error logger by hand,
+two of them clear each other's status bits. An idle card parks its link at 2.5 GT/s and raises it to 16 GT/s
+whenever it is touched, so an idle rig retrains about once a second and link errors only show at 16 GT/s: under
+load, or in the short windows after a sensor read. The second card's link through the slot splitter logs bad
+packets on one lane, from tens to thousands per second, more when the card is cold
 (`benchmarks/validation/pcie-link-errors-2026-12-06.json`); that card is the only one that has dropped off the bus.
 A loss is dated by the kernel line `snd_hda_intel <audio function>: Unable to change power state from D3hot to
 D0, device inaccessible`, which appears within a second of it; the server is killed by its own timeouts about
