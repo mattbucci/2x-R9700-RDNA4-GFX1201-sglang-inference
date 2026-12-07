@@ -1,0 +1,123 @@
+{
+ "what": "PCIe link error measurement on both GPU chains and a corrected timeline of the bus losses of 0000:07:00.0",
+ "date": "2026-12-06",
+ "tool": "scripts/pcie_link_errors.py (scan, rate, watch); status bits are read from the cards' own AER and Secondary PCI Express capabilities",
+ "host": {
+  "board": "MSI MPG B650I EDGE WIFI (MS-7D73), BIOS 1.33 2023-05-12",
+  "cpu": "Ryzen 9 7900",
+  "kernel": "7.0.9-zen1",
+  "slot_split": "one x16 slot split x8/x8 by a JMT ADT-F36B-F37B-D8S adapter (PCIe 4.0, MCIO SFF-TA-1016 cables, 50 cm)",
+  "kernel_cmdline_relevant": "iommu=pt amdgpu.runpm=0",
+  "aspm_policy": "default (L1 enabled on every port of both chains)"
+ },
+ "chains": {
+  "card1": {
+   "root_port": "00:01.1",
+   "switch_upstream": "01:00.0",
+   "switch_downstream": "02:00.0",
+   "gpu": "03:00.0",
+   "slot_link": "16 GT/s x8",
+   "retimers": "none detected"
+  },
+  "card2": {
+   "root_port": "00:01.3",
+   "switch_upstream": "05:00.0",
+   "switch_downstream": "06:00.0",
+   "gpu": "07:00.0",
+   "slot_link": "16 GT/s x8",
+   "retimers": "none detected"
+  }
+ },
+ "root_ports": "00:01.1 and 00:01.3 expose no AER capability (RootCtl: ErrCorrectable- ErrNon-Fatal- ErrFatal-); no hotplug, no surprise-down reporting. The kernel therefore logs nothing for these links and aer_dev_* reads zero.",
+ "sticky_status_before_first_clear": {
+  "05:00.0": "CESta BadTLP+ BadDLLP+ Rollover+ Timeout+; LaneErrStat: lane 3",
+  "01:00.0": "CESta clean; LaneErrStat 0",
+  "all other devices on both chains": "clean"
+ },
+ "rate_single_device_6s": {
+  "load": "Qwen4 SWE-bench lane, 6 concurrent requests",
+  "method": "read-and-clear loop, about 310,000 polls/s; an event is a status bit found set, so counts are lower bounds",
+  "05:00.0": {
+   "polls": 1877563,
+   "bad_tlp_per_s": 10462.8,
+   "lane3_per_s": 3833.7,
+   "replay_timeout_per_s": 119.5,
+   "bad_dllp_per_s": 37.8,
+   "replay_rollover": 1
+  },
+  "01:00.0": {
+   "polls": 1946005,
+   "events": 0
+  }
+ },
+ "rate_all_devices_5s": {
+  "seconds": 5.0,
+  "polls": 120035,
+  "events": {
+   "0000:00:01.1": {},
+   "0000:01:00.0": {},
+   "0000:02:00.0": {},
+   "0000:03:00.0": {},
+   "0000:00:01.3": {},
+   "0000:05:00.0": {
+    "bad_tlp": 41527,
+    "bad_dllp": 231,
+    "replay_timeout": 1769,
+    "lane3": 22373
+   },
+   "0000:06:00.0": {},
+   "0000:07:00.0": {}
+  },
+  "chains": [
+   [
+    "0000:00:01.1",
+    "0000:01:00.0",
+    "0000:02:00.0",
+    "0000:03:00.0"
+   ],
+   [
+    "0000:00:01.3",
+    "0000:05:00.0",
+    "0000:06:00.0",
+    "0000:07:00.0"
+   ]
+  ]
+ },
+ "direction": "The errors are logged by the card's receiver (switch upstream port), so the failing direction is host to card, lane 3. The root port has no error registers the kernel exposes for the other direction except lane error status, which reads 0.",
+ "loss_timeline": [
+  {
+   "when": "2026-07-19 02:26:17",
+   "state": "unknown (no telemetry yet)",
+   "first_kernel_sign": "SMU bus error, device lost from bus"
+  },
+  {
+   "when": "2026-09-22 14:56 (decode stall)",
+   "state": "steady one-request decode",
+   "first_kernel_sign": "none for 11 min; MES timeout when the watchdog killed the server at 15:08"
+  },
+  {
+   "when": "2026-10-07 15:18:59",
+   "state": "SWE lane; 83 C junction, 230 W, 100 % busy 18 s earlier",
+   "first_kernel_sign": "snd_hda_intel 07:00.1 D3hot to D0, device inaccessible"
+  },
+  {
+   "when": "2026-10-09 13:38:08",
+   "state": "SWE lane; 79 C, 253 W 27 s earlier",
+   "first_kernel_sign": "same; this loss was first recorded as an idle loss on 2026-10-12, which is the same dead card being touched again (no reboot in between)"
+  },
+  {
+   "when": "2026-11-29 14:22:01",
+   "state": "2.5 min into the first load after a server start; the card's firmware scheduler stopped answering",
+   "first_kernel_sign": "MES INVALIDATE_TLBS and REMOVE_QUEUE timeouts, reset, device lost from bus at 14:25:58"
+  },
+  {
+   "when": "2026-12-05 03:15:04",
+   "state": "idle server at 24 C and 12 W; alive in the 03:15:02 sample; the 40-second health-check generation started at 03:15:03",
+   "first_kernel_sign": "snd_hda_intel 07:00.1 D3hot to D0, device inaccessible"
+  }
+ ],
+ "death_timestamp_method": "The PCI core polls suspended PME-capable functions every 1000 ms (pci_pme_list_scan). A dead device reads all-ones, which has the PME status bit set, so the kernel tries to wake the audio function and logs 'Unable to change power state from D3hot to D0, device inaccessible'. That line dates the loss to about a second.",
+ "signature": "After a loss the switch upstream port still answers config reads at 16 GT/s x8; the downstream port, the GPU and the audio function read ffff.",
+ "open_question": "Whether the GPU dies internally or the slot link drops for a moment (a link-down hot-resets the on-die switch and wipes its bus numbers, which gives the same signature). The watch log records the bridge bus numbers so the next loss answers it.",
+ "raw": "lspci -vvv -xxxx snapshots of all eight devices and the watch log are kept on the host under /data/logs/gpu-telemetry/pcie/"
+}

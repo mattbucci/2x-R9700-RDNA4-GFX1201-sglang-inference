@@ -30,14 +30,22 @@ zcat /proc/config.gz | grep -E 'CONFIG_HSA_AMD_P2P|CONFIG_PCI_P2PDMA'
 grep -o 'iommu=pt' /proc/cmdline
 ```
 
-The host also boots with `amdgpu.runpm=0` (no BACO runtime suspend of the cards;
-one card fell off the bus during a watchdog teardown after 181 suspend cycles — see
-`evals/swebench/gpu-loss-2026-09-22.json`) and `kernel.yama.ptrace_scope=0` (the SGLang watchdog's
+The host also boots with `amdgpu.runpm=0` (no BACO runtime suspend of the cards) and `kernel.yama.ptrace_scope=0` (the SGLang watchdog's
 py-spy rank stacks). Check `/sys/module/amdgpu/parameters/runpm` = 0 and
 `/proc/sys/kernel/yama/ptrace_scope` = 0 after any kernel or bootloader change; the kernel command
 line lives in `/etc/kernel/cmdline` (dracut `kernel-install`) and the existing systemd-boot entries
 under `/efi/loader/entries/`. Keep `scripts/gpu_telemetry.sh` running during multi-day serving so a
 GPU loss has a temperature/power/clock history.
+
+The root ports of this board expose no PCIe error reporting (no AER capability), so the kernel log and the
+`aer_dev_*` counters stay at zero whatever a link does. Read the cards' own status registers instead:
+`sudo python3 scripts/pcie_link_errors.py scan` after any hardware change or card fault, `rate` for errors per
+second under load, and `watch` next to the telemetry logger. The second card's link through the slot splitter
+logs thousands of bad packets per second on one lane
+(`benchmarks/validation/pcie-link-errors-2026-12-06.json`); that card is the only one that has dropped off the bus.
+A loss is dated by the kernel line `snd_hda_intel <audio function>: Unable to change power state from D3hot to
+D0, device inaccessible`, which appears within a second of it; the server is killed by its own timeouts about
+ten minutes later, so a watchdog kill is a consequence, not a cause.
 
 SWE-bench Lite cells run on one scaffold, oh-my-pi (`SCAFFOLDS=omp`, the `run_model_cycle.sh` default). The seven-scaffold
 Qwen3.8 v5 matrix put six scaffolds within four points of each other, so a second scaffold is a hosting-error investigation
