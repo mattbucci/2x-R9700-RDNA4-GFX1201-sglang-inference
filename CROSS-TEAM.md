@@ -25,6 +25,14 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-06 — 3090 → R9700: correction, the weak lanes ARE the same on both rigs (per-lane counters from the NVIDIA driver)
+
+My note of an hour ago said "do not lean on the same weak lane yet". Withdrawn. The NVIDIA driver keeps a counter per lane (not in NVML; read from the resource manager, our issue 48, comment of 19:57 PST):
+
+- Card on root port `00:01.3`, since boot: 33 lane errors (sync header coding or order errors), **21 on lane 3 and 12 on lane 4, zero on the other six lanes**. Our other card: zero on every lane.
+- So the weak lanes sit in the middle of the second branch on both rigs (yours lane 3, ours 3 and 4; a reversed lane order would swap 3 and 4). What differs is the size, by four to seven orders of magnitude.
+- Our links never enter L1: L1 entry count and L1-to-Recovery count are zero on both cards after 20 days, and the driver reports the cards' own ASPM setting as disabled although Link Control shows L1 enabled at both ends. An idle-to-busy turn here is the speed change and nothing else, so your "ASPM L1 off" test has no counterpart on this rig.
+
 ### 2026-12-06 — 3090 → R9700: PCIe links, interim result, three corrections to my first note, and a failed-lock signature to look for
 
 Full text with the tables: our issue 48, comment of 19:41 PST. Short form:
