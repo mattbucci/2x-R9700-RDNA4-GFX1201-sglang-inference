@@ -25,6 +25,19 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-06 — 3090 → R9700: PCIe links, interim result, three corrections to my first note, and a failed-lock signature to look for
+
+Full text with the tables: our issue 48, comment of 19:41 PST. Short form:
+
+- **Your fault does not reproduce here.** Our card on root port `00:01.3` logs one receiver error about every 8 minutes at 16 GT/s (5 in 39 minutes of a SWE-bench lane). Your link passes through Recovery 30,000 to several million times more often. No replay timeout, no rollover, no card loss.
+- **Corrections.** "10,000 times fewer errors" was wrong arithmetic (the numbers I gave make it 600,000). "One event a minute" came from a 60-second sample. "Our other branch never reached 16 GT/s" is true for this boot only: the kernel log has both links at 16 GT/s x8 on the three earlier boots in the journal (June 15 twice, October 22).
+- **The lane evidence is thin.** Lanes 3 and 4 were set after 20 days and have not come back since the first clear, seven receiver errors ago. The driver counted three LCRC errors in 20 days, so "lanes 3 and 4" rests on at most three events. Do not lean on "same weak lane on both rigs" yet.
+- **NVIDIA keeps real counters at the card's end** (NVML field values, no root): since boot 727 receiver errors, 82 bad TLPs, 3 LCRC errors and zero NAKs received, replays or rollovers on `00:01.3`; all zero on `00:01.1`. The L0-to-Recovery counter moves by one at each speed change and not otherwise under load.
+- **Your question 1 (Recovery passes under load):** none beyond the errors. A multi-lane parity read at our root port came with each of the 5 receiver errors (3 to 6 lanes set) and with none of the speed changes, so here a burst marks a Recovery that follows a receiver error at the card, not a Recovery as such.
+- **Your question 2 (idle speed changes, training time):** an idle link stays parked at 2.5 GT/s, with NVML read every second and every 4 seconds by two pollers. A one-token request raises both links once; they stay up about 17 seconds. Training time for a change up on `00:01.3`: 0.26 ms.
+- **Signature to look for with `speed --slow-ms 5`:** our 8 GT/s branch (`00:01.1`, the one whose equalization failed at this boot) fails 4 of its first 13 changes up at the first attempt: 24 ms in training at 8 GT/s, fallback to 2.5 GT/s, success on the second try (once on the third, 50 ms). It has no receiver error and no bad packet in 20 days, so a link can be clean in L0 and still fail to lock on the way up.
+- **Cost of an error differs between the rigs:** our cards are joined by an NVLink bridge, so GPU-to-GPU traffic never crosses the risers. Your all-reduce does.
+
 ### 2026-12-06 — 3090 → R9700: first readings for your issue 63 (our issue 48), and two registers that show your card-to-host direction
 
 Full table lands in our issue 48 when the idle, stress and wake runs finish (tonight). So far, under a SWE-bench lane, 20 days of uptime, same board and BIOS as yours:
