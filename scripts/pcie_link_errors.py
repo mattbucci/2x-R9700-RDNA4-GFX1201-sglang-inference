@@ -16,18 +16,36 @@ reads the registers directly.
         second per device. An event is "the status bit was found set", so the number is a lower bound.
         Run it under load and again when idle.
 
-    sudo python3 scripts/pcie_link_errors.py watch --out /data/logs/gpu-telemetry/pcie/rates.jsonl
+    sudo python3 scripts/pcie_link_errors.py watch --out /data/logs/gpu-telemetry/pcie/link-errors.jsonl
         Logger: every --interval seconds, a --burst second read-and-clear loop per chain; one JSON line
-        with the counts, the GPU's config-space liveness and, for bridges, the bus numbers (a bridge
-        that was reset reads secondary bus 0: that separates a link-down reset from a dead GPU).
+        with the counts ("n" polls in "s" seconds), the slot link's speed and width when they change, the
+        GPU's config-space liveness and a flag for bridges that lost their bus numbers (a bridge that was
+        reset reads secondary bus 0: that separates a link-down reset from a dead GPU). The first time a
+        device stops answering, the config space of the whole chain is saved next to the log.
+
+A count is the number of polls that found the bit set, so it saturates at the poll rate. For a rate
+estimate use -ln(1 - count/n) * n / s (errors arriving at random between polls).
 
 The status bits are write-one-to-clear. `rate` and `watch` clear them; `scan` does not. When the root
 port has AER and the kernel's AER service handles the errors, prefer `dmesg` and the sysfs counters
 (`scan` prints them) because the kernel clears the same bits.
 
-Registers: PCI Express capability (0x10) link capability +0x0C, link control +0x10, link status +0x12;
-AER extended capability (0x0001) uncorrectable status +0x04, correctable status +0x10; Secondary PCI
-Express extended capability (0x0019) lane error status +0x08.
+At 16 GT/s every lane also carries a data parity check, reported per lane as `parity<N>` (the port's own
+receiver found a parity mismatch on lane N). It covers the whole data stream, idle symbols included, so it
+measures a lane with or without traffic, and it exists on ports that have no AER. Read at the card it
+describes the host-to-card direction, read at the root port the card-to-host direction.
+
+A port without AER still has two flags, and both directions of a link can be told apart with them:
+`dev_correctable` (Device Status: this port's own receiver saw a correctable error) and, on a port with
+a slot, `link_state_changed` (Slot Status: the data link went down or came up). Both are set from boot
+until something clears them, so `scan` usually shows them once; `rate` and `watch` clear them first and
+then count only new events. A `link_state_changed` that comes back means the link dropped.
+
+Registers: PCI Express capability (0x10) device status +0x0A, link capability +0x0C, link control +0x10,
+link status +0x12, slot capabilities +0x14, slot status +0x1A; AER extended capability (0x0001)
+uncorrectable status +0x04, correctable status +0x10; Secondary PCI Express extended capability (0x0019)
+lane error status +0x08; Physical Layer 16.0 GT/s extended capability (0x0026) local data parity mismatch
+status +0x10.
 """
 import argparse
 import json
@@ -73,6 +91,7 @@ class Dev:
         self.pcie = self.std.get(0x10)
         self.aer = self.ext.get(0x0001)
         self.sec = self.ext.get(0x0019)
+        self.phy16 = self.ext.get(0x0026)
 
     def rd(self, off, n=4):
         raw = os.pread(self.fd, n, off)
@@ -88,7 +107,11 @@ class Dev:
         return (self.rd(self.pcie + 2, 2) >> 4) & 0xF if self.pcie else None
 
     def has_slot(self):
-        return bool(self.pcie and self.rd(self.pcie + 2, 2) & 0x100)
+        return bool(self.pcie and self.port_type() in (4, 6) and self.rd(self.pcie + 2, 2) & 0x100)
+
+    def hotplug(self):
+        """Hot-plug capable slot: the kernel's hotplug driver owns the slot status bits, leave them alone."""
+        return bool(self.has_slot() and self.rd(self.pcie + 0x14) & 0x40)
 
     def link(self):
         if not self.pcie:
@@ -117,6 +140,25 @@ class Dev:
                 out += [f"lane{i}" for i in range(32) if lanes >> i & 1]
                 if lanes and clear:
                     self.wr(self.sec + 0x08, lanes)
+        if self.phy16:
+            par = self.rd(self.phy16 + 0x10)
+            if par != 0xFFFFFFFF:
+                out += [f"parity{i}" for i in range(32) if par >> i & 1]
+                if par and clear:
+                    self.wr(self.phy16 + 0x10, par)
+        if self.pcie and not self.aer:
+            sta = self.rd(self.pcie + 0x0A, 2)
+            if sta != 0xFFFF:
+                bits = sta & 0x7
+                out += [name for bit, name in ((0, "dev_correctable"), (1, "dev_nonfatal"), (2, "dev_fatal")) if bits >> bit & 1]
+                if bits and clear:
+                    self.wr(self.pcie + 0x0A, bits, 2)
+        if self.has_slot() and not self.hotplug():
+            slot = self.rd(self.pcie + 0x1A, 2)
+            if slot != 0xFFFF and slot & 0x100:
+                out.append("link_state_changed")
+                if clear:
+                    self.wr(self.pcie + 0x1A, 0x100, 2)
         return out
 
 
@@ -178,6 +220,7 @@ def cmd_scan(args):
                   + (f"  kernel correctable total: {total}" if total is not None else ""))
         if not Dev(chain[0]).aer:
             print("  note: the root port has no AER capability, so the kernel cannot log errors on this link")
+    print("dev_correctable, link_state_changed and parity<N> are set from boot until cleared; `rate` shows whether they come back")
 
 
 def burst(devs, seconds):
@@ -201,14 +244,22 @@ def open_chain_devs(chains):
                 d = Dev(bdf, write=True)
             except OSError:
                 continue
-            if d.aer or d.sec:
+            if d.aer or d.sec or d.pcie:
                 devs.append(d)
     return devs
+
+
+def clear_sticky(devs):
+    """One clearing pass; returns what was set, so history from before the measurement is not counted as a rate."""
+    return {d.bdf: found for d in devs for found in [d.errors(clear=True)] if found}
 
 
 def cmd_rate(args):
     chains = gpu_chains(args.bdf, args.all)
     devs = open_chain_devs(chains)
+    before = clear_sticky(devs)
+    if before:
+        print("set before the measurement (cleared, not counted): " + "; ".join(f"{b} {', '.join(v)}" for b, v in before.items()))
     counts, polls, dt = burst(devs, args.seconds)
     print(f"{polls} polls of {len(devs)} devices in {dt:.1f} s")
     for chain in chains:
@@ -221,26 +272,50 @@ def cmd_rate(args):
         json.dump({"seconds": round(dt, 2), "polls": polls, "events": counts, "chains": chains}, open(args.json, "w"), indent=1)
 
 
+def dump_chain(chain, path):
+    """Config space of every device on the chain as hex, for a loss that a reboot would erase."""
+    snap = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "chain": chain, "config": {}}
+    for bdf in chain:
+        try:
+            fd = os.open(f"{SYS}/{bdf}/config", os.O_RDONLY)
+            snap["config"][bdf] = os.pread(fd, 4096, 0).hex()
+            os.close(fd)
+        except OSError as exc:
+            snap["config"][bdf] = f"unreadable: {exc}"
+    with open(path, "w") as fh:
+        json.dump(snap, fh, indent=1)
+
+
 def cmd_watch(args):
     chains = gpu_chains(args.bdf, args.all)
-    groups = [(chain, open_chain_devs([chain]), Dev(chain[-1])) for chain in chains]
+    groups = [(chain, open_chain_devs([chain]), Dev(chain[-1]), Dev(chain[0])) for chain in chains]
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     out = open(args.out, "a", buffering=1)
     out.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "start", "chains": chains,
-                          "interval": args.interval, "burst": args.burst}) + "\n")
+                          "interval": args.interval, "burst": args.burst,
+                          "set_before": clear_sticky([d for _, devs, _, _ in groups for d in devs])}) + "\n")
+    last_link, dumped = {}, set()
     while True:
         row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
-        for chain, devs, gpu in groups:
+        for chain, devs, gpu, root in groups:
             rec = {}
             try:
-                counts, _, dt = burst(devs, args.burst)
+                counts, polls, dt = burst(devs, args.burst)
                 rec = {bdf: c for bdf, c in counts.items() if c}
-                rec["s"] = round(dt, 3)
+                rec["s"], rec["n"] = round(dt, 3), polls
+                ln = root.link()
+                state = f"{ln.get('speed')}x{ln.get('width')}" + ("+training" if root.pcie and root.rd(root.pcie + 0x12, 2) & 0x800 else "")
+                if last_link.get(chain[-1]) != state:
+                    rec["slot_link"] = last_link[chain[-1]] = state
                 if not gpu.alive():
                     rec["gpu_config"] = "ffff"
                 for d in devs:
                     if d.port_type() in (4, 5, 6) and d.alive() and d.rd(0x19, 1) == 0:
                         rec.setdefault("bridge_reset", []).append(d.bdf)
+                if ("gpu_config" in rec or "bridge_reset" in rec) and chain[-1] not in dumped:
+                    dumped.add(chain[-1])
+                    rec["dump"] = f"{args.out}.loss-{time.strftime('%Y%m%dT%H%M%S')}-{chain[-1].replace(':', '')}.json"
+                    dump_chain(chain, rec["dump"])
             except OSError as exc:
                 rec["error"] = str(exc)
             row[chain[-1]] = rec
