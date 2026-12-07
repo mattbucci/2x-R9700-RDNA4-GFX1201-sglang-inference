@@ -18,10 +18,12 @@ reads the registers directly.
 
     sudo python3 scripts/pcie_link_errors.py watch --out /data/logs/gpu-telemetry/pcie/link-errors.jsonl
         Logger: every --interval seconds, a --burst second read-and-clear loop per chain; one JSON line
-        with the counts ("n" polls in "s" seconds), the slot link's speed and width when they change, the
-        GPU's config-space liveness and a flag for bridges that lost their bus numbers (a bridge that was
-        reset reads secondary bus 0: that separates a link-down reset from a dead GPU). The first time a
-        device stops answering, the config space of the whole chain is saved next to the log.
+        with the counts ("n" polls in "s" seconds), what was already set when the burst began ("gap":
+        set at some point in the "gap_s" seconds since the previous burst, which is the measure for rare
+        events), the slot link's speed and width when they change, the GPU's config-space liveness and a
+        flag for bridges that lost their bus numbers (a bridge that was reset reads secondary bus 0: that
+        separates a link-down reset from a dead GPU). The first time a device stops answering, the config
+        space of the whole chain is saved next to the log.
 
 A count is the number of polls that found the bit set, so it saturates at the poll rate. For a rate
 estimate use -ln(1 - count/n) * n / s (errors arriving at random between polls).
@@ -31,9 +33,14 @@ port has AER and the kernel's AER service handles the errors, prefer `dmesg` and
 (`scan` prints them) because the kernel clears the same bits.
 
 At 16 GT/s every lane also carries a data parity check, reported per lane as `parity<N>` (the port's own
-receiver found a parity mismatch on lane N). It covers the whole data stream, idle symbols included, so it
-measures a lane with or without traffic, and it exists on ports that have no AER. Read at the card it
-describes the host-to-card direction, read at the root port the card-to-host direction.
+receiver found a parity mismatch on lane N), and it exists on ports that have no AER. One read with two
+or more lanes set is counted as one `parity_burst` instead. On the AMD root ports measured here a burst
+is the trace of one pass through Recovery: 99.6 % of observed Recovery episodes had a burst within 10 us,
+and the number of lanes per burst follows a fair coin per lane, so a burst says nothing about a lane or
+a direction. `parity_burst` at the root port is therefore the Recovery counter (a link with bit errors
+in idle symbols recovers hundreds of times a second without one bad TLP), and only single-lane flags at
+the card describe a lane. `training` at a root port counts polls that found the Link Training bit set;
+`training / n` is the fraction of time the link spent in Recovery.
 
 A port without AER still has two flags, and both directions of a link can be told apart with them:
 `dev_correctable` (Device Status: this port's own receiver saw a correctable error) and, on a port with
@@ -45,7 +52,7 @@ Registers: PCI Express capability (0x10) device status +0x0A, link capability +0
 link status +0x12, slot capabilities +0x14, slot status +0x1A; AER extended capability (0x0001)
 uncorrectable status +0x04, correctable status +0x10; Secondary PCI Express extended capability (0x0019)
 lane error status +0x08; Physical Layer 16.0 GT/s extended capability (0x0026) local data parity mismatch
-status +0x10.
+status +0x10. Link status bit 11 is Link Training.
 """
 import argparse
 import json
@@ -120,8 +127,9 @@ class Dev:
         return {"speed": SPEED.get(sta & 0xF, "?"), "width": (sta >> 4) & 0x3F, "max_speed": SPEED.get(cap & 0xF, "?"),
                 "max_width": (cap >> 4) & 0x3F, "aspm": ["off", "L0s", "L1", "L0s+L1"][ctl & 3]}
 
-    def errors(self, clear=False):
-        """Names of the error bits that are set; with clear=True they are written back (write-one-to-clear)."""
+    def errors(self, clear=False, bursts=False):
+        """Names of the error bits that are set; with clear=True they are written back (write-one-to-clear).
+        With bursts=True a parity read with several lanes set is one `parity_burst`."""
         out = []
         if self.aer:
             ce = self.rd(self.aer + 0x10)
@@ -143,7 +151,10 @@ class Dev:
         if self.phy16:
             par = self.rd(self.phy16 + 0x10)
             if par != 0xFFFFFFFF:
-                out += [f"parity{i}" for i in range(32) if par >> i & 1]
+                if bursts and par & (par - 1):
+                    out.append("parity_burst")
+                else:
+                    out += [f"parity{i}" for i in range(32) if par >> i & 1]
                 if par and clear:
                     self.wr(self.phy16 + 0x10, par)
         if self.pcie and not self.aer:
@@ -224,16 +235,23 @@ def cmd_scan(args):
 
 
 def burst(devs, seconds):
+    """Read-and-clear loop. Returns (counts, polls, seconds, pre): `pre` is what one clearing pass found
+    before the loop, which is history and not part of the rate."""
+    pre = clear_sticky(devs)
     counts = {d.bdf: {} for d in devs}
+    roots = [(d, d.pcie + 0x12) for d in devs if d.pcie and d.port_type() == 4]
     polls, t0 = 0, time.perf_counter()
     while True:
         polls += 1
         for d in devs:
-            for name in d.errors(clear=True):
+            for name in d.errors(clear=True, bursts=True):
                 counts[d.bdf][name] = counts[d.bdf].get(name, 0) + 1
+        for d, off in roots:
+            if d.rd(off, 2) & 0x800:
+                counts[d.bdf]["training"] = counts[d.bdf].get("training", 0) + 1
         dt = time.perf_counter() - t0
         if dt >= seconds:
-            return counts, polls, dt
+            return counts, polls, dt, pre
 
 
 def open_chain_devs(chains):
@@ -257,10 +275,9 @@ def clear_sticky(devs):
 def cmd_rate(args):
     chains = gpu_chains(args.bdf, args.all)
     devs = open_chain_devs(chains)
-    before = clear_sticky(devs)
+    counts, polls, dt, before = burst(devs, args.seconds)
     if before:
         print("set before the measurement (cleared, not counted): " + "; ".join(f"{b} {', '.join(v)}" for b, v in before.items()))
-    counts, polls, dt = burst(devs, args.seconds)
     print(f"{polls} polls of {len(devs)} devices in {dt:.1f} s")
     for chain in chains:
         print(f"chain {' > '.join(chain)}")
@@ -294,15 +311,19 @@ def cmd_watch(args):
     out.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "start", "chains": chains,
                           "interval": args.interval, "burst": args.burst,
                           "set_before": clear_sticky([d for _, devs, _, _ in groups for d in devs])}) + "\n")
-    last_link, dumped = {}, set()
+    last_link, dumped, last_end = {}, set(), {}
     while True:
         row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
         for chain, devs, gpu, root in groups:
             rec = {}
             try:
-                counts, polls, dt = burst(devs, args.burst)
+                began = time.perf_counter()
+                counts, polls, dt, pre = burst(devs, args.burst)
                 rec = {bdf: c for bdf, c in counts.items() if c}
                 rec["s"], rec["n"] = round(dt, 3), polls
+                if pre and chain[-1] in last_end:
+                    rec["gap"], rec["gap_s"] = pre, round(began - last_end[chain[-1]], 2)
+                last_end[chain[-1]] = time.perf_counter()
                 ln = root.link()
                 state = f"{ln.get('speed')}x{ln.get('width')}" + ("+training" if root.pcie and root.rd(root.pcie + 0x12, 2) & 0x800 else "")
                 if last_link.get(chain[-1]) != state:
