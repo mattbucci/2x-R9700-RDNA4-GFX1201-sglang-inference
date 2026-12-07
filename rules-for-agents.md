@@ -37,7 +37,7 @@ line lives in `/etc/kernel/cmdline` (dracut `kernel-install`) and the existing s
 under `/efi/loader/entries/`.
 
 The root ports of this board expose no PCIe error reporting (no AER capability), so the kernel log and the
-`aer_dev_*` counters stay at zero whatever a link does. Read the cards' own status registers instead:
+`aer_dev_*` counters stay at zero. Read the cards' own status registers instead:
 `sudo python3 scripts/pcie_link_errors.py scan` after any hardware change or card fault, `rate` for errors per
 second under load. `sudo scripts/install_link_loggers.sh` starts three loggers at boot (`gpu_telemetry.sh`,
 `watch`, `speed --log`), so a card loss has a sensor and link history; do not start a second error logger by
@@ -47,7 +47,7 @@ load, or in the short windows after a sensor read. The second card's link throug
 packets on one lane, from tens to thousands per second, more when the card is cold
 (`benchmarks/validation/pcie-link-errors-2026-12-06.json`); that card is the only one that has dropped off the bus.
 A loss is dated by the kernel line `snd_hda_intel <audio function>: Unable to change power state from D3hot to
-D0, device inaccessible`, which appears within a second of it; the server is killed by its own timeouts about
+D0, device inaccessible`, which appears within a second of it; the server is killed by its own timeouts
 ten minutes later, so a watchdog kill is a consequence, not a cause.
 
 SWE-bench Lite cells run on one scaffold, oh-my-pi (`SCAFFOLDS=omp`, the `run_model_cycle.sh` default). The seven-scaffold
