@@ -1,0 +1,297 @@
+{
+ "what": "Qwen4 preset, 32 slots: HSA_USERPTR_FOR_PAGED_MEM (u1 default userptr, u0 = 0) x GPU_MAX_HW_QUEUES (q4, q3). Eviction protocol: 3 passes over 11 concurrency levels, then 8 forced compactions each followed by a 6-level pass; 11 decode graphs captured. Fan-out boots: wide-agent eval (24 units) on the preset graph list (1 to 24).",
+ "arms": {
+  "u1": "runtime host memory as userptr (default)",
+  "u0": "HSA_USERPTR_FOR_PAGED_MEM=0",
+  "q4": "GPU_MAX_HW_QUEUES=4",
+  "q3": "GPU_MAX_HW_QUEUES=3"
+ },
+ "eviction_boots": {
+  "u0q3-1": {
+   "queues_env": "3",
+   "userptr_env": "0",
+   "compute_queues": 4,
+   "shared_anon_mib": 0,
+   "gtt_mib": [
+    2134,
+    16
+   ],
+   "vram_mib": [
+    28450,
+    28450
+   ],
+   "pass_cells": 33,
+   "pass_slow": 0,
+   "pass_slow_cells": [],
+   "speed_vs_ref": {
+    "1": 0.995,
+    "8": 0.997,
+    "24": 1.001
+   },
+   "rounds": 8,
+   "rounds_with_eviction": 0,
+   "evicted_ms_in_rounds": 0,
+   "round_cells": 48,
+   "round_slow": 0,
+   "round_slow_cells": [],
+   "invalidations": 0,
+   "queue_evictions": 0,
+   "evicted_ms_total_end": 0,
+   "alive_at_end": true
+  },
+  "u0q3-2": {
+   "queues_env": "3",
+   "userptr_env": "0",
+   "compute_queues": 4,
+   "shared_anon_mib": 0,
+   "gtt_mib": [
+    2134,
+    16
+   ],
+   "vram_mib": [
+    28450,
+    28450
+   ],
+   "pass_cells": 33,
+   "pass_slow": 0,
+   "pass_slow_cells": [],
+   "speed_vs_ref": {
+    "1": 0.997,
+    "8": 0.994,
+    "24": 1.003
+   },
+   "rounds": 8,
+   "rounds_with_eviction": 0,
+   "evicted_ms_in_rounds": 0,
+   "round_cells": 48,
+   "round_slow": 0,
+   "round_slow_cells": [],
+   "invalidations": 0,
+   "queue_evictions": 0,
+   "evicted_ms_total_end": 0,
+   "alive_at_end": true
+  },
+  "u0q4-1": {
+   "queues_env": "4",
+   "userptr_env": "0",
+   "compute_queues": 5,
+   "shared_anon_mib": 0,
+   "gtt_mib": [
+    2136,
+    16
+   ],
+   "vram_mib": [
+    28524,
+    28524
+   ],
+   "pass_cells": 33,
+   "pass_slow": 0,
+   "pass_slow_cells": [],
+   "speed_vs_ref": {
+    "1": 0.997,
+    "8": 1.002,
+    "24": 1.003
+   },
+   "rounds": 8,
+   "rounds_with_eviction": 0,
+   "evicted_ms_in_rounds": 0,
+   "round_cells": 48,
+   "round_slow": 0,
+   "round_slow_cells": [],
+   "invalidations": 0,
+   "queue_evictions": 0,
+   "evicted_ms_total_end": 0,
+   "alive_at_end": true
+  },
+  "u0q4-2": {
+   "queues_env": "4",
+   "userptr_env": "0",
+   "compute_queues": 5,
+   "shared_anon_mib": 0,
+   "gtt_mib": [
+    2136,
+    16
+   ],
+   "vram_mib": [
+    28524,
+    28524
+   ],
+   "pass_cells": 33,
+   "pass_slow": 0,
+   "pass_slow_cells": [],
+   "speed_vs_ref": {
+    "1": 0.997,
+    "8": 1.002,
+    "24": 1.0
+   },
+   "rounds": 8,
+   "rounds_with_eviction": 0,
+   "evicted_ms_in_rounds": 0,
+   "round_cells": 48,
+   "round_slow": 0,
+   "round_slow_cells": [],
+   "invalidations": 0,
+   "queue_evictions": 0,
+   "evicted_ms_total_end": 0,
+   "alive_at_end": true
+  },
+  "u1q3-1": {
+   "queues_env": "3",
+   "userptr_env": null,
+   "compute_queues": 4,
+   "shared_anon_mib": 1032,
+   "gtt_mib": [
+    69,
+    16
+   ],
+   "vram_mib": [
+    28450,
+    28450
+   ],
+   "pass_cells": 33,
+   "pass_slow": 0,
+   "pass_slow_cells": [],
+   "speed_vs_ref": {
+    "1": 1.0,
+    "8": 0.995,
+    "24": 1.003
+   },
+   "rounds": 8,
+   "rounds_with_eviction": 2,
+   "evicted_ms_in_rounds": 105,
+   "round_cells": 48,
+   "round_slow": 0,
+   "round_slow_cells": [],
+   "invalidations": 234,
+   "queue_evictions": 19,
+   "evicted_ms_total_end": 792,
+   "alive_at_end": true
+  },
+  "u1q3-2": {
+   "queues_env": "3",
+   "userptr_env": null,
+   "compute_queues": 4,
+   "shared_anon_mib": 1032,
+   "gtt_mib": [
+    69,
+    16
+   ],
+   "vram_mib": [
+    28450,
+    28450
+   ],
+   "pass_cells": 33,
+   "pass_slow": 0,
+   "pass_slow_cells": [],
+   "speed_vs_ref": {
+    "1": 0.997,
+    "8": 0.996,
+    "24": 1.003
+   },
+   "rounds": 8,
+   "rounds_with_eviction": 5,
+   "evicted_ms_in_rounds": 363,
+   "round_cells": 48,
+   "round_slow": 0,
+   "round_slow_cells": [],
+   "invalidations": 12023,
+   "queue_evictions": 42,
+   "evicted_ms_total_end": 3858,
+   "alive_at_end": true
+  },
+  "u1q4-1": {
+   "queues_env": "4",
+   "userptr_env": null,
+   "compute_queues": 5,
+   "shared_anon_mib": 1033,
+   "gtt_mib": [
+    69,
+    16
+   ],
+   "vram_mib": [
+    28524,
+    28524
+   ],
+   "pass_cells": 33,
+   "pass_slow": 0,
+   "pass_slow_cells": [],
+   "speed_vs_ref": {
+    "1": 1.002,
+    "8": 1.006,
+    "24": 1.002
+   },
+   "rounds": 8,
+   "rounds_with_eviction": 3,
+   "evicted_ms_in_rounds": 578,
+   "round_cells": 48,
+   "round_slow": 0,
+   "round_slow_cells": [],
+   "invalidations": 3548,
+   "queue_evictions": 56,
+   "evicted_ms_total_end": 4640,
+   "alive_at_end": true
+  },
+  "u1q4-2": {
+   "queues_env": "4",
+   "userptr_env": null,
+   "compute_queues": 5,
+   "shared_anon_mib": 1033,
+   "gtt_mib": [
+    69,
+    16
+   ],
+   "vram_mib": [
+    28524,
+    28524
+   ],
+   "pass_cells": 33,
+   "pass_slow": 0,
+   "pass_slow_cells": [],
+   "speed_vs_ref": {
+    "1": 0.997,
+    "8": 1.002,
+    "24": 1.002
+   },
+   "rounds": 8,
+   "rounds_with_eviction": 6,
+   "evicted_ms_in_rounds": 1045,
+   "round_cells": 48,
+   "round_slow": 0,
+   "round_slow_cells": [],
+   "invalidations": 4127,
+   "queue_evictions": 32,
+   "evicted_ms_total_end": 5798,
+   "alive_at_end": true
+  }
+ },
+ "fanout_boots": {
+  "u1q4": {
+   "receipt": "benchmarks/quality/fanout-qwen4-s32-u1q4-a.json",
+   "before_tok_s": "n=1:62.9 n=8:290.7 n=24:573.4",
+   "after_tok_s": "n=1:65.0 n=8:294.0 n=24:578.0",
+   "invalidations": 7802,
+   "queue_evictions": 148
+  },
+  "u0q4": {
+   "receipt": "benchmarks/quality/fanout-qwen4-s32-u0q4-a.json",
+   "before_tok_s": "n=1:64.9 n=8:293.7 n=24:578.1",
+   "after_tok_s": "n=1:64.8 n=8:296.0 n=24:578.1",
+   "invalidations": 0,
+   "queue_evictions": 0
+  },
+  "u1q3": {
+   "receipt": "benchmarks/quality/fanout-qwen4-s32-u1q3-a.json",
+   "before_tok_s": "n=1:27.7 n=8:164.9 n=24:378.5",
+   "after_tok_s": "n=1:26.1 n=8:158.3 n=24:368.5",
+   "invalidations": 3195,
+   "queue_evictions": 176
+  },
+  "u0q3": {
+   "receipt": "benchmarks/quality/fanout-qwen4-s32-u0q3-a.json",
+   "before_tok_s": "n=1:28.2 n=8:167.3 n=24:381.7",
+   "after_tok_s": "n=1:27.6 n=8:165.1 n=24:376.2",
+   "invalidations": 0,
+   "queue_evictions": 0
+  }
+ }
+}

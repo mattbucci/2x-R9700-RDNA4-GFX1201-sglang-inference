@@ -1142,6 +1142,11 @@ PYEOF
             # at random in a state ~20 ms a step slower and flips between them (21 of 99 batch-size cells slow over three
             # boots, the one-request graph included; 0 of 99 with 4 and 0 of 66 with 1, same fast-state speed).
             export GPU_MAX_HW_QUEUES="${GPU_MAX_HW_QUEUES:-4}"
+            # ROCm runtime host memory from GTT instead of userptr: the kernel migrates the runtime's ~1 GiB of shared
+            # anonymous memory (compaction), and every move evicts the compute queues; a failed eviction is a GPU reset
+            # (issue #64). 0 = no registered host memory: 0 queue evictions in 6 boots against 19 to 176 in 6 boots
+            # with the default, same decode speed, +2 GiB GTT on the first card.
+            export HSA_USERPTR_FOR_PAGED_MEM="${HSA_USERPTR_FOR_PAGED_MEM:-0}"
             # Split-K packed sparse decode (patch 166, 64-token slices): at TP=2 the chunk-prefill kernel runs one CTA per
             # QSA layer for one request; 79.6 -> 17.4 us a layer at 2048 selected tokens, -0.2 ms a decode step at 8K / 64K.
             export SGLANG_QSA_SPLITK_DECODE="${SGLANG_QSA_SPLITK_DECODE:-1}"
