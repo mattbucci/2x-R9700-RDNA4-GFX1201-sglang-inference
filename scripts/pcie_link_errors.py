@@ -27,14 +27,16 @@ reads the registers directly.
 
     sudo python3 scripts/pcie_link_errors.py speed --seconds 30
     sudo python3 scripts/pcie_link_errors.py speed --log /data/logs/gpu-telemetry/pcie/link-speed.jsonl
-        Link speed changes, read from the root ports only (no traffic on the links). GPU drivers park an
-        idle card's link at 2.5 GT/s and raise it when the card is touched, so an idle rig changes speed
-        about once a second and every idle-to-busy turn is a retrain at full speed. `--seconds` polls
-        as fast as it can and prints the changes with the time the Link Training bit was set for each.
-        `--log` polls every --poll-us microseconds and writes one line per minute and port (changes up
-        and down, longest training time, share of time at full speed) plus a line at once for anything
-        unusual: training longer than --slow-ms, a speed or width that is neither the parked nor the
-        full one, or the data link going inactive. Reads only.
+        Link speed changes, read from the root ports only (no traffic on the links). A card that no
+        process holds parks its link at 2.5 GT/s and raises it when the card is touched, so a rig
+        without a server changes speed about once a second. While a compute process holds the card (a
+        loaded server, idle or busy) the link stays at full speed. `--seconds` polls as fast as it can
+        and prints the changes with the time the Link Training bit was set for each. `--log` polls
+        every --poll-us microseconds and writes one line per minute and port (changes up and down,
+        longest training time, `slow_training` = episodes longer than --slow-ms, share of time at full
+        speed) plus a line at once for anything unusual: a speed or width that is neither the parked
+        nor the full one, the data link going inactive, and the first ten slow episodes of a minute.
+        Reads only.
 
 A count is the number of polls that found the bit set, so it saturates at the poll rate. For a rate
 estimate use -ln(1 - count/n) * n / s (errors arriving at random between polls).
@@ -365,6 +367,9 @@ def word_text(v):
     return (f"{SPEED.get(v & 0xF, '?')}x{v >> 4 & 0x3F}" + ("+training" if v & 0x800 else "") + ("" if v & 0x2000 else "+inactive")) if v != 0x2BFF else "ffff"
 
 
+SLOW_LINES_PER_PERIOD = 10  # 'training took' lines written per port and minute; the minute line counts them all
+
+
 class SpeedTrack:
     """Turns the stream of link words of one root port into speed changes and training episodes."""
 
@@ -376,7 +381,7 @@ class SpeedTrack:
 
     def reset(self):
         self.up, self.down, self.up_ms, self.down_ms, self.other, self.other_ms = [], [], [], [], 0, []
-        self.polls = self.polls_full = 0
+        self.polls = self.polls_full = self.slow_n = self.slow_written = 0
 
     def feed(self, t, v, full_speed):
         self.polls += 1
@@ -404,7 +409,10 @@ class SpeedTrack:
             self.other += 1
             self.other_ms.append(1e3 * dur)
         if dur >= self.slow:
-            self.flag(t, f"training took {1e3 * dur:.1f} ms, link then {word_text(v)}")
+            self.slow_n += 1
+            if self.slow_written < SLOW_LINES_PER_PERIOD:  # a struggling link has thousands a minute: count, do not flood
+                self.slow_written += 1
+                self.flag(t, f"training took {1e3 * dur:.1f} ms, link then {word_text(v)}")
         self.stable = key
 
     def flag(self, t, what):
@@ -415,7 +423,7 @@ class SpeedTrack:
         med = lambda v: round(sorted(v)[len(v) // 2], 3) if v else None
         return {"up": len(self.up), "down": len(self.down), "up_ms_median": med(self.up_ms), "up_ms_max": mx(self.up_ms),
                 "down_ms_median": med(self.down_ms), "down_ms_max": mx(self.down_ms), "other_training": self.other,
-                "other_training_ms_max": mx(self.other_ms), "share_full_speed": round(self.polls_full / self.polls, 4) if self.polls else None,
+                "other_training_ms_max": mx(self.other_ms), "slow_training": self.slow_n, "share_full_speed": round(self.polls_full / self.polls, 4) if self.polls else None,
                 "polls": self.polls, "now": word_text(self.last) if self.last is not None else None}
 
 
