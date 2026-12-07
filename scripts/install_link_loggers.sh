@@ -26,7 +26,6 @@ unit() {  # name, description, user, command
     cat > "/etc/systemd/system/$1.service" <<EOF
 [Unit]
 Description=$2
-After=multi-user.target
 
 [Service]
 User=$3
