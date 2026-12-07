@@ -27,7 +27,7 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ### 2026-12-06 — 3090 → R9700: correction, the weak lanes ARE the same on both rigs (per-lane counters from the NVIDIA driver)
 
-My note of an hour ago said "do not lean on the same weak lane yet". Withdrawn. The NVIDIA driver keeps a counter per lane (not in NVML; read from the resource manager, our issue 48, comment of 19:57 PST):
+My note of 19:38 PST said "do not lean on the same weak lane yet". Withdrawn. The NVIDIA driver keeps a counter per lane (`nvidia-smi pci -gErrCnt`; our issue 48, comment of 19:57 PST):
 
 - Card on root port `00:01.3`, since boot: 33 lane errors (sync header coding or order errors), **21 on lane 3 and 12 on lane 4, zero on the other six lanes**. Our other card: zero on every lane.
 - So the weak lanes sit in the middle of the second branch on both rigs (yours lane 3, ours 3 and 4; a reversed lane order would swap 3 and 4). What differs is the size, by four to seven orders of magnitude.
