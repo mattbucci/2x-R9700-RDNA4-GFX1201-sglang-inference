@@ -25,6 +25,17 @@ reads the registers directly.
         separates a link-down reset from a dead GPU). The first time a device stops answering, the config
         space of the whole chain is saved next to the log.
 
+    sudo python3 scripts/pcie_link_errors.py speed --seconds 30
+    sudo python3 scripts/pcie_link_errors.py speed --log /data/logs/gpu-telemetry/pcie/link-speed.jsonl
+        Link speed changes, read from the root ports only (no traffic on the links). GPU drivers park an
+        idle card's link at 2.5 GT/s and raise it when the card is touched, so an idle rig changes speed
+        about once a second and every idle-to-busy turn is a retrain at full speed. `--seconds` polls
+        as fast as it can and prints the changes with the time the Link Training bit was set for each.
+        `--log` polls every --poll-us microseconds and writes one line per minute and port (changes up
+        and down, longest training time, share of time at full speed) plus a line at once for anything
+        unusual: training longer than --slow-ms, a speed or width that is neither the parked nor the
+        full one, or the data link going inactive. Reads only.
+
 A count is the number of polls that found the bit set, so it saturates at the poll rate. For a rate
 estimate use -ln(1 - count/n) * n / s (errors arriving at random between polls).
 
@@ -344,6 +355,109 @@ def cmd_watch(args):
         time.sleep(max(0.0, args.interval - args.burst * len(groups)))
 
 
+def link_word(dev):
+    """Speed, width, Link Training and Data Link Layer Link Active of a port's Link Status."""
+    w = os.pread(dev.fd, 2, dev.pcie + 0x12)
+    return (w[0] | w[1] << 8) & 0x2BFF
+
+
+def word_text(v):
+    return (f"{SPEED.get(v & 0xF, '?')}x{v >> 4 & 0x3F}" + ("+training" if v & 0x800 else "") + ("" if v & 0x2000 else "+inactive")) if v != 0x2BFF else "ffff"
+
+
+class SpeedTrack:
+    """Turns the stream of link words of one root port into speed changes and training episodes."""
+
+    def __init__(self, bdf, slow_ms):
+        self.bdf, self.slow = bdf, slow_ms / 1000
+        self.last = self.stable = self.tr_start = None
+        self.recent, self.unusual = [], []
+        self.reset()
+
+    def reset(self):
+        self.up, self.down, self.up_ms, self.down_ms, self.other, self.other_ms = [], [], [], [], 0, []
+        self.polls = self.polls_full = 0
+
+    def feed(self, t, v, full_speed):
+        self.polls += 1
+        self.polls_full += (v & 0xF) == full_speed
+        if v == self.last:
+            return
+        self.last = v
+        self.recent = (self.recent + [(round(t, 6), word_text(v))])[-40:]
+        if v == 0x2BFF or not v & 0x2000:
+            self.flag(t, "link inactive" if v != 0x2BFF else "port reads ffff")
+            return
+        if v & 0x800:
+            if self.tr_start is None:
+                self.tr_start = t
+            return
+        dur = t - self.tr_start if self.tr_start is not None else 0.0
+        self.tr_start = None
+        key = (v & 0xF, v >> 4 & 0x3F)
+        if self.stable is not None and key != self.stable:
+            (self.up if key[0] > self.stable[0] else self.down).append(t)
+            (self.up_ms if key[0] > self.stable[0] else self.down_ms).append(1e3 * dur)
+            if key[1] != self.stable[1] or key[0] not in (1, full_speed):
+                self.flag(t, f"link at {word_text(v)}")
+        elif dur:
+            self.other += 1
+            self.other_ms.append(1e3 * dur)
+        if dur >= self.slow:
+            self.flag(t, f"training took {1e3 * dur:.1f} ms, link then {word_text(v)}")
+        self.stable = key
+
+    def flag(self, t, what):
+        self.unusual.append({"what": what, "recent": list(self.recent)})
+
+    def summary(self):
+        mx = lambda v: round(max(v), 3) if v else None
+        med = lambda v: round(sorted(v)[len(v) // 2], 3) if v else None
+        return {"up": len(self.up), "down": len(self.down), "up_ms_median": med(self.up_ms), "up_ms_max": mx(self.up_ms),
+                "down_ms_median": med(self.down_ms), "down_ms_max": mx(self.down_ms), "other_training": self.other,
+                "other_training_ms_max": mx(self.other_ms), "share_full_speed": round(self.polls_full / self.polls, 4) if self.polls else None,
+                "polls": self.polls, "now": word_text(self.last) if self.last is not None else None}
+
+
+def cmd_speed(args):
+    roots = [Dev(chain[0]) for chain in gpu_chains(args.bdf, args.all)]
+    full = {d.bdf: d.rd(d.pcie + 0x0C) & 0xF for d in roots}
+    tracks = {d.bdf: SpeedTrack(d.bdf, args.slow_ms) for d in roots}
+    pc, t0 = time.perf_counter, time.perf_counter()
+    if not args.log:
+        while pc() - t0 < args.seconds:
+            t = pc() - t0
+            for d in roots:
+                tracks[d.bdf].feed(t, link_word(d), full[d.bdf])
+        for d in roots:
+            r = tracks[d.bdf].summary()
+            print(f"{d.bdf}: {r['up']} changes up and {r['down']} down in {args.seconds:.0f} s; training median/max up {r['up_ms_median']}/{r['up_ms_max']} ms, "
+                  f"down {r['down_ms_median']}/{r['down_ms_max']} ms; {r['other_training']} other training episodes (max {r['other_training_ms_max']} ms); "
+                  f"{100 * (r['share_full_speed'] or 0):.0f} % of the time at full speed; now {r['now']}; {r['polls'] / args.seconds:.0f} polls/s")
+            for u in tracks[d.bdf].unusual[:5]:
+                print(f"    UNUSUAL {u['what']}: {u['recent'][-6:]}")
+        return
+    os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
+    out = open(args.log, "a", buffering=1)
+    out.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "start", "ports": list(tracks), "poll_us": args.poll_us, "slow_ms": args.slow_ms}) + "\n")
+    nap, mark = args.poll_us / 1e6, pc()
+    while True:
+        t = pc() - t0
+        for d in roots:
+            tr = tracks[d.bdf]
+            tr.feed(t, link_word(d), full[d.bdf])
+            if tr.unusual:
+                for u in tr.unusual:
+                    out.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "port": d.bdf, "unusual": u["what"], "recent": u["recent"]}) + "\n")
+                tr.unusual = []
+        if pc() - mark >= 60:
+            mark = pc()
+            for d in roots:
+                out.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "port": d.bdf, **tracks[d.bdf].summary()}) + "\n")
+                tracks[d.bdf].reset()
+        time.sleep(nap)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -359,6 +473,14 @@ def main():
             p.add_argument("--out", required=True)
             p.add_argument("--interval", type=float, default=2.0)
             p.add_argument("--burst", type=float, default=0.1)
+    p = sub.add_parser("speed", help="link speed changes and training time at the root ports (reads only)")
+    p.add_argument("--bdf", action="append", help="GPU function to check (default: every slotted display device)")
+    p.add_argument("--all", action="store_true", help="include display devices behind a root port without a slot")
+    p.add_argument("--seconds", type=float, default=30.0)
+    p.add_argument("--log", help="run as a logger and append JSON lines to this file")
+    p.add_argument("--poll-us", type=float, default=200.0, help="pause between polls in --log mode")
+    p.add_argument("--slow-ms", type=float, default=5.0, help="report training episodes at least this long")
+    p.set_defaults(fn=cmd_speed)
     args = ap.parse_args()
     if os.geteuid() != 0:
         sys.exit("run as root: extended config space (AER, lane error status) is not readable otherwise")
