@@ -1123,6 +1123,22 @@ def _ensure_omp_profile(served: str, server_url: str) -> None:
 """)
 
 
+OMP_THINKING_LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
+
+
+def _omp_thinking() -> str | None:
+    """SWE_OMP_THINKING=<level> passes `--thinking=<level>` to omp, for an experiment cell. Unset, as in
+    every published lane, the flag is not passed. omp 18.12.2 names no reasoning effort at any level
+    (wire capture): only `off` changes the request, to `enable_thinking: false`. Rows of such a cell
+    carry `omp_thinking`."""
+    level = os.environ.get("SWE_OMP_THINKING", "").strip()
+    if not level:
+        return None
+    if level not in OMP_THINKING_LEVELS:
+        raise SystemExit(f"SWE_OMP_THINKING={level!r}: expected one of {', '.join(OMP_THINKING_LEVELS)}")
+    return level
+
+
 def run_omp(served: str, repo_dir: Path, prompt: str, timeout: int, log_path: Path,
             extra_env: dict[str, str] | None = None,
             server_url: str = "http://127.0.0.1:23334") -> tuple[int, str, str]:
@@ -1133,7 +1149,9 @@ def run_omp(served: str, repo_dir: Path, prompt: str, timeout: int, log_path: Pa
     # before 2026-10-22 ran without it). Model routing via the harness-owned profile
     # written by _ensure_omp_profile; the binary is the pinned OMP_BIN (preflight _check_omp).
     _ensure_omp_profile(served, server_url)
-    cmd = [str(OMP_BIN), "--model", f"sglang/{served}", "--yolo", "--no-title", "-p"]
+    level = _omp_thinking()
+    cmd = [str(OMP_BIN), "--model", f"sglang/{served}", "--yolo", "--no-title",
+           *([f"--thinking={level}"] if level else []), "-p"]
     return _launch(cmd, str(repo_dir), "omp", {"PI_CONFIG_DIR": OMP_PROFILE_DIR}, extra_env,
                    timeout, log_path, prompt=prompt)
 
@@ -1616,6 +1634,8 @@ def main():
                     entry["neutral_cues"] = DOCKER["neutral"]
                 if SCAFFOLD_PIN:
                     entry["scaffold_pin"] = SCAFFOLD_PIN  # e.g. omp@18.12.2 (3090 row field of the same name)
+                if args.scaffold == "omp" and _omp_thinking():
+                    entry["omp_thinking"] = _omp_thinking()
                 fp.write(json.dumps(entry) + "\n")
                 fp.flush()
 
