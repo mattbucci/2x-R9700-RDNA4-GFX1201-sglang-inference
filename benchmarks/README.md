@@ -476,6 +476,8 @@ teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-202
   capability vision probe 10 times at T=0.7 and once greedy; `capabilities-video-*.json` the validator with video.
   `quality/qwen4-needle.json` (58K / 190K / 250K), `quality/tooluse256k-qwen4-sampled-seed*.json` (deterministic
   server, seeds effective) and `quality/fanout-qwen4-s32-r*.json` are its quality receipts.
+  `swe-wall-2026-12-08/` holds the SWE-bench wall analysis: the 2-shard rerun of 27 wall sessions paired to the lane,
+  the lane per-turn token distribution and the oh-my-pi request fields per thinking level.
 
 ## v0.5.23 rebase receipts
 

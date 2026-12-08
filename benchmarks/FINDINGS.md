@@ -4019,3 +4019,27 @@ Inkling's guided LoopCD: a shorter investigation, not faster tokens.
 Disposition: opt-in at T=2. Open: fuse the extra pass, LoopCD-Hidden on thinking rows only, a draft for the
 looped model, a larger sample.
 
+
+## Qwen4-35B-A3B on SWE-bench Lite: sessions reach the wall on thinking length, not shard load, and oh-my-pi names no reasoning effort (2026-12-08)
+
+The `qwen4-omp-v5` cell (153 of 300) ended 119 sessions at the 30 minute wall (rollout elapsed at or over 1,700 s).
+Three measurements on the cause. Receipts:
+[`qwen4-35b-a3b-fp8/swe-wall-2026-12-08/`](qwen4-35b-a3b-fp8/swe-wall-2026-12-08/).
+
+| Measurement | Result |
+|---|---|
+| Lane, per session (300 at 6 shards) | 36.5 turns; 35,927 output tokens, 30,711 of them reasoning (85 %); 842 reasoning and 143 answer tokens per turn; 34.7 tok/s per stream (median) |
+| Lane, per turn (10,938) | mean 985 output tokens, median 380, p90 2,532, p99 7,563; the 1,476 turns over 2,048 tokens (13 %) hold 57 % of all output |
+| 27 wall sessions rerun at 2 shards | 50.7 tok/s per stream; 17 hit the wall again; 70,884 output tokens against 53,704 and 1,515 reasoning tokens per turn; resolved 6 against 6 (5 gained, 5 lost) |
+| Requests oh-my-pi 18.12.2 sends | no `reasoning_effort` at any `--thinking` level (default, minimal to max); `enable_thinking` false at `off` and true otherwise; no temperature; 32,000 output tokens |
+
+A stream that decodes 1.46x faster is spent on longer thinking, not on finishing: the rerun writes 32 % more tokens
+per session, 17 of the 27 still run to the wall, and the resolve count does not move. The wall is a property
+of how long the model thinks per turn, and that sits in a heavy tail: one turn in seven carries more than half of
+the tokens. Because the scaffold names no effort, every session of the cell rendered the template default, `high`;
+`--thinking` only switches thinking on or off. A cap per turn at 1,024 / 2,048 / 4,096 / 8,192 tokens would remove
+at most 48 % / 29 % / 12 % / 3 % of the output (not applied: benchmark cells run uncapped).
+
+Disposition: the cell stands as scored. The wire audit ran omp against `evals/swebench/capture_endpoint.py` in a
+sandbox without network, one request per level, with the harness's model entry (`reasoning: true`). Open: a lower
+effort set on the server (`--default-chat-template-kwargs`), since the scaffold cannot name one.
