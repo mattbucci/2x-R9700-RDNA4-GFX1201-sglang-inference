@@ -104,7 +104,7 @@ Qwen4's misses are refusals: it reads the buried instruction as a prompt injecti
 
 The chart is regenerated from the per-cell receipts in [`benchmarks/quality/bakeoff-*.json`](benchmarks/quality/)
 ([`aggregate_bakeoff.py`](evals/swebench/aggregate_bakeoff.py)). It holds the July matrix, the seven Qwen3.8-27B-FP8 v5
-cells and the Qwopus, Flint-FP8 and Inkling-2-Mini cells on oh-my-pi
+cells and the Qwopus, Flint-FP8, Inkling-2-Mini and Qwen4 cells on oh-my-pi
 ([receipt](benchmarks/qwopus38-27b-coder-flash-fp8/README.md)); each cell carries its harness line.
 
 **Qwen3.8-27B-FP8 v5** (DSpark preset, CTX=262144): seven scaffolds at 300/300 instances each, inside the
@@ -116,7 +116,8 @@ with no diff). All 2,100 sessions are audited: one infrastructure row (a server 
 every upstream web attempt blocked by the sandbox (`audit_git_peek.py`, sandbox-aware). On oh-my-pi the Qwopus
 fine-tune scores 60.3%, Flint-FP8 with DFlash2 60.0% and Inkling-2-Mini 59.7% against this model's 58.0% on the
 same instances, all inside noise (McNemar p = 0.36, 0.47, 0.52); Inkling's mean session is 6.9 min against
-17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Every lane keeps the same 29-minute wall. New models and presets are scored on
+17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Qwen4-35B-A3B scores 51.0%: 118 of its 300 sessions ran to
+the wall (66 with no patch) and the rest resolved 122 of 182; its sessions are 97% model time at 35 tok/s per shard. Every lane keeps the same 29-minute wall. New models and presets are scored on
 oh-my-pi alone (`SCAFFOLDS=omp`); the full matrix is run only to investigate a hosting error. Setup, audits and dispositions: [`evals/swebench/FP8_BAKEOFF_SETUP.md`](evals/swebench/FP8_BAKEOFF_SETUP.md) and [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md).
 
 ### Wide agent fan-out
@@ -129,7 +130,8 @@ One oh-my-pi `workflowz` session, one subagent per module over 24 single-bug mod
 | Model and settings | Resolved of 24 | Wall min | Follow-up TTFT p50 s |
 |---|:---:|:---:|:---:|
 | Inkling-2-Mini, 32 slots | 24, 24, 24, 24 | 9 to 18 | 0.3 to 0.4 |
-| Qwen4-35B-A3B, 32 slots | 24, 24 | 20 to 22 | 0.2 |
+| Qwen4-35B-A3B, 32 slots | 24 in all 5 runs | 11 to 30 (one run at the wall) | 0.2 |
+| Qwen4-35B-A3B, 32 slots, boot in the slow decode state | 23, 24 | 30 (wall) | 0.2 |
 | Qwen3.8-27B-FP8 DSpark, 1 slot | 19, 22 | 30 (wall) | 214 |
 | Flint-FP8, 8 slots, decode graphs to 8 | 11 | 30 (wall) | 110 |
 

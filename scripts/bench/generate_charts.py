@@ -1480,76 +1480,76 @@ BAKEOFF_SCAFFOLDS = [
 ]
 
 
+# Display names for the bake-off chart rows (preset label -> model as served).
+BAKEOFF_MODELS = {
+    "qwen38-v5-qwopus": "Qwopus3.8-27B-Coder-Flash FP8, DSpark",
+    "flint-v5-dflash-editorder": "Flint-FP8, DFlash2",
+    "inkling2-v5": "Inkling-2-Mini",
+    "qwen38-v5": "Qwen3.8-27B-FP8, DSpark",
+    "qwen4-v5": "Qwen4-35B-A3B FP8",
+    "qwen36-35b-a3b": "Qwen3.6-35B-A3B",
+    "qwen35-27b": "Qwen3.5-27B",
+    "coder-30b-a3b": "Qwen3-Coder-30B-A3B",
+}
+
+
 def make_bakeoff_chart():
-    """SWE-bench Lite resolve rate per preset × scaffold, from the per-cell
-    JSONs `benchmarks/quality/bakeoff-<preset>-<scaffold>.json` that
-    `evals/swebench/aggregate_bakeoff.py` writes (tagged cycles land as
-    `bakeoff-<preset>-<tag>-<scaffold>.json`, e.g. `qwen38-v5`). Cells under
-    300 predictions are hatched — partial cells are not comparable. Cells
-    with `"superseded"` set are kept as receipts and skipped. The footnote
-    is built from the cells' `harness` strings when present, so a matrix run
-    under a different harness is labelled rather than silently merged."""
-    from matplotlib.patches import Patch
+    """SWE-bench Lite resolve rate from the per-cell JSONs `benchmarks/quality/bakeoff-<preset>-<scaffold>.json`
+    (`evals/swebench/aggregate_bakeoff.py`). Three panels, one horizontal bar per cell, so no label can collide:
+    the models on oh-my-pi under the v5 harness, the Qwen3.8 scaffold matrix under the same harness, and the
+    July matrix (older harness, comparable within itself only). Cells with `"superseded"` set are skipped;
+    cells under 300 predictions are hatched and labelled with their count. A cell may carry `"wall_sessions"`
+    (sessions that ran to the wall), shown in its value label."""
     cells = {}
     for path in glob.glob(os.path.join(BENCH_DIR, "quality", "bakeoff-*.json")):
         try:
             d = json.load(open(path))
         except Exception:
             continue
-        if not d.get("preset") or not d.get("scaffold") or d.get("resolved") is None:
-            continue
-        if d.get("superseded"):
+        if not d.get("preset") or not d.get("scaffold") or d.get("resolved") is None or d.get("superseded"):
             continue
         cells[(d["preset"], d["scaffold"])] = d
     if not cells:
         print("  SKIP bake-off chart (no cell JSONs)")
         return
-    scaffolds = [s for s in BAKEOFF_SCAFFOLDS if any(k[1] == s[0] for k in cells)]
-    presets = sorted({k[0] for k in cells},
-                     key=lambda p: -max(c["resolve_rate_pct"] for (pp, _), c in cells.items() if pp == p))
-    x = np.arange(len(presets)); n = len(scaffolds); w = min(0.8 / n, 0.26)
-    fig, ax = plt.subplots(figsize=(max(11, 1.6 * len(presets)), 6))
-    partial = False
-    handles = []
-    for j, (sc, color, label) in enumerate(scaffolds):
-        off = (j - (n - 1) / 2) * w
-        handles.append((Patch(facecolor=color, alpha=0.95), label))
-        for i, p in enumerate(presets):
-            c = cells.get((p, sc))
-            if not c:
-                continue
+    scaf = {k: lab for k, _, lab in BAKEOFF_SCAFFOLDS}
+    name = lambda p: BAKEOFF_MODELS.get(p, p)
+    is_v5 = lambda c: str(c.get("harness", "")).startswith("v5 harness")
+    by_rate = lambda rows: sorted(rows, key=lambda r: -r[1]["resolve_rate_pct"])
+    models = by_rate([(name(p), c) for (p, sc), c in cells.items() if is_v5(c) and sc == "omp"])
+    matrix = by_rate([(scaf.get(sc, sc), c) for (p, sc), c in cells.items() if is_v5(c) and p == "qwen38-v5"])
+    july = by_rate([(f"{name(p)}, {scaf.get(sc, sc).replace(' (retired)', '')}", c)
+                    for (p, sc), c in cells.items() if not is_v5(c)])
+    panels = [(t, r) for t, r in (
+        ("Models on oh-my-pi (v5 harness: official image, no network, 29 to 30 minute wall)", models),
+        ("Qwen3.8-27B-FP8 across scaffolds (v5 harness)", matrix),
+        ("July matrix (earlier harness, host-side rollouts with network; compare within this panel only)", july)) if r]
+    bar, ink, muted = "#58a6ff", "#e6edf3", "#8b949e"
+    heights = [len(r) for _, r in panels]
+    fig, axes = plt.subplots(len(panels), 1, figsize=(11, 0.42 * sum(heights) + 1.15 * len(panels) + 0.6),
+                             gridspec_kw={"height_ratios": heights}, squeeze=False)
+    xmax = max(c["resolve_rate_pct"] for c in cells.values())
+    for ax, (title, rows) in zip(axes[:, 0], panels):
+        y = np.arange(len(rows))[::-1]
+        for yi, (label, c) in zip(y, rows):
             full = c.get("total_predictions", 0) >= 300
-            partial |= not full
             rate = c["resolve_rate_pct"]
-            ax.bar(x[i] + off, rate, w, color=color, alpha=0.95 if full else 0.55,
-                   hatch=None if full else "////", edgecolor="#0d1117", linewidth=0.6, zorder=5)
-            ax.text(x[i] + off, rate + 0.8,
-                    f"{rate:.1f}" if full else f"{rate:.1f}\n({c.get('total_predictions', 0)})",
-                    ha="center", fontsize=7.5, color=color, fontweight="bold")
-    if partial:
-        handles.append((Patch(facecolor="#8b949e", alpha=0.55, hatch="////", edgecolor="#0d1117"),
-                        "partial cell (< 300) — not comparable"))
-    ax.legend([h for h, _ in handles], [l for _, l in handles], loc="upper right", framealpha=0.5,
-              edgecolor="#30363d", facecolor="#161b22", fontsize=8.5)
-    ax.set_xticks(x); ax.set_xticklabels(presets, fontsize=9, rotation=20, ha="right")
-    ax.set_ylabel("SWE-bench Lite resolved (%)")
-    ax.set_ylim(0, max(c["resolve_rate_pct"] for c in cells.values()) * 1.25)
-    ax.set_title("SWE-bench Lite (300 instances) — resolve rate per preset × scaffold, single-user",
-                 fontsize=12.5, fontweight="bold", pad=10)
-    ax.grid(True, axis="y", linestyle="--")
-    dates = sorted(str(c.get("timestamp", ""))[:10] for c in cells.values() if c.get("timestamp"))
-    harness = sorted({c["harness"] for c in cells.values() if c.get("harness")})
-    foot_lines = harness or ["official SWE-bench Docker scorer, one attempt per instance (resolved / 300)"]
-    if dates:
-        foot_lines = foot_lines + [f"cell receipts {dates[0]} .. {dates[-1]}"]
-    # One paragraph per harness line, wrapped to the axes width (7.5 pt ≈ 17 chars per inch) so a
-    # long harness description never widens the saved figure.
-    width_chars = max(60, int(fig.get_figwidth() * 17))
-    foot = "\n".join("\n".join(textwrap.wrap("• " + line, width_chars, subsequent_indent="   "))
-                     for line in foot_lines)
-    ax.text(0.0, -0.2, foot, transform=ax.transAxes, fontsize=7.5, color="#8b949e",
-            va="top", linespacing=1.4)
-    fig.tight_layout()
+            ax.barh(yi, rate, 0.62, color=bar, alpha=0.95 if full else 0.55, hatch=None if full else "////",
+                    edgecolor="#0d1117", linewidth=0.6, zorder=5)
+            note = f"{rate:.1f} %   {c['resolved']} of {c.get('total_predictions', 0)}"
+            if c.get("wall_sessions"):
+                note += f"   ({c['wall_sessions']} sessions ran to the wall)"
+            ax.text(rate + 0.8, yi, note, va="center", ha="left", fontsize=9, color=ink)
+        ax.set_yticks(y); ax.set_yticklabels([r[0] for r in rows], fontsize=9.5, color=ink)
+        ax.set_xlim(0, xmax * 1.55); ax.set_ylim(-0.6, len(rows) - 0.4)
+        ax.set_title(title, fontsize=10.5, fontweight="bold", loc="left", pad=6)
+        ax.grid(True, axis="x", linestyle="--", alpha=0.35); ax.grid(False, axis="y")
+        ax.tick_params(axis="x", labelsize=8.5, colors=muted)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+    axes[-1, 0].set_xlabel("SWE-bench Lite resolved (%), 300 instances, one attempt each", fontsize=9.5)
+    fig.suptitle("SWE-bench Lite resolve rate, single-user serving on 2x R9700", fontsize=13, fontweight="bold")
+    fig.tight_layout(rect=(0, 0, 1, 0.98))
     out = os.path.join(BENCH_DIR, "bakeoff_swebench_lite.png")
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
