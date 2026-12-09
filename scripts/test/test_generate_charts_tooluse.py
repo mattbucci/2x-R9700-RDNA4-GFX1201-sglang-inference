@@ -107,9 +107,10 @@ def _write_row(root, row_key, *, per_seed=None, **receipt_kwargs):
 
 
 def _write_both_rows(root, **north_kwargs):
+    """Write every registered ladder row; the keyword arguments perturb the North row only."""
     return {
-        LAGUNA: _write_row(root, LAGUNA),
-        NORTH: _write_row(root, NORTH, **north_kwargs),
+        key: _write_row(root, key, **(north_kwargs if key == NORTH else {}))
+        for key in charts.TOOLUSE_LADDER_ROWS
     }
 
 
@@ -172,15 +173,18 @@ class TooluseChartTest(unittest.TestCase):
                     charts.classify_tooluse_result(result), "agentic_success"
                 )
 
-    def test_loader_requires_both_registered_rows_at_every_seed(self):
+    def test_loader_requires_every_registered_row_at_every_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             paths = _write_both_rows(root)
 
             ladders = charts.load_tooluse_ladders(str(root / "*.json"))
-            self.assertEqual([ladder["key"] for ladder in ladders], [LAGUNA, NORTH])
             self.assertEqual(
-                [ladder["label"] for ladder in ladders],
+                [ladder["key"] for ladder in ladders], list(charts.TOOLUSE_LADDER_ROWS)
+            )
+            self.assertEqual([ladder["key"] for ladder in ladders][:2], [LAGUNA, NORTH])
+            self.assertEqual(
+                [ladder["label"] for ladder in ladders][:2],
                 ["Laguna XS.2 FP8 (MoE)", "North-Mini-Code FP8 (cohere2_moe)"],
             )
             for ladder in ladders:
