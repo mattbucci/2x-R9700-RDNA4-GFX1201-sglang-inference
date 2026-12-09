@@ -4071,3 +4071,197 @@ shaped like its off level do not, and the default prompt tokenizes to the same i
 Disposition: adopted. A cell that turns thinking off is gated on a probe that comes back without a thought, and its
 sessions are checked for zero reasoning tokens in the first hour. One probe that named `reasoning_effort: "xhigh"`
 in its template kwargs got HTTP 400 from a server whose default turns thinking off; the cause is not traced.
+
+
+## Qwen4-35B-A3B: the two-pass loop and LoopCD decode slower and resolve no more SWE-bench instances (2026-12-09)
+
+The looped checkpoint (patch 164, 2 passes over layers 12..27) was run plain, with LoopCD-Hidden at 0.15 (in patch
+164) and with LoopCD-Logits at 0.5, written on a dev tree: the 12 coda layers run again from the first pass's state
+(68 layer visits a step against 56) and the next token comes from `z_2 + w (z_2 - z_1)`. Receipts:
+[`qwen4-35b-a3b-fp8/loopcd-2026-12-09/`](qwen4-35b-a3b-fp8/loopcd-2026-12-09/).
+
+| Arm (dev tree, one stream) | Step or verify cycle | tok/s | Token pool | HumanEval / ARC of 164 |
+|---|---|---|---|---|
+| Stock | 15.9 ms | 63 | 399K | 161, 161 / 162, 162 |
+| 2 passes | 23.6 ms | 42 | 281K | 159 / 162 |
+| 2 passes + LoopCD-Hidden | 24.4 ms | 41 | 281K | 158 / 162 |
+| 2 passes + LoopCD-Logits | 28.8 ms | 35 | 233K | 159 / 162 |
+| Stock + MTP draft | 29.0 ms, 2.15 tokens | 57 to 80 | 328K | |
+| 2 passes + MTP | 40.0 ms, 2.25 tokens | 46 to 58 | 224K | |
+| 2 passes + LoopCD-Logits + MTP | 48.1 ms, 2.23 tokens | 37 to 49 | 179K | |
+
+Gates held: serving the reference logits reproduces stock, strength 0 reproduces the 2-pass loop, and the dev tree
+reproduces the live tree's greedy texts for stock, the loop and LoopCD-Hidden. 48 recorded agent turns replayed per
+arm gave token ratios to stock of 0.73 (2 passes), 0.89 and 1.01 (LoopCD-Logits 0.5 and 1.0) and 1.02
+(LoopCD-Hidden), against 1.11 for a second stock replay (95 % interval 0.83 to 1.49): no arm leaves the same-arm
+spread.
+
+SWE-bench Lite, the same 36 instances per cell, oh-my-pi, 4 shards, 30 minute wall:
+
+| Cell | Resolved | Gained / lost against stock | At the wall | Mean session | Output tokens | Decode per stream |
+|---|---|---|---|---|---|---|
+| Stock | 15 | | 16 | 1,261 s | 45,559 | 39.6 tok/s |
+| Stock repeat | 16 | 3 / 2 | 14 | 1,094 s | 41,006 | 41.1 tok/s |
+| 2 passes | 15 | 4 / 4 | 21 | 1,410 s | 35,725 | 27.9 tok/s |
+| Stock + MTP | 24 | 9 / 0 | 8 | 942 s | 51,217 | 57.9 tok/s |
+| 2 passes + LoopCD-Logits + MTP | 16 | 3 / 2 | 23 | 1,358 s | 37,070 | 35.7 tok/s |
+
+The loop writes about a fifth fewer tokens a session than stock and an eighth fewer than the stock repeat (25 and
+24 of 36 sessions lower than stock, p 0.03 and 0.07), but each token takes 1.4 times as long, so more sessions end
+at the wall and the resolve count stays at stock's. Against the same draft without the loop, LoopCD-Logits gains no
+instance and loses 8 (McNemar p 0.008). These sessions are bound by decode time, and the loop spends more of it than
+its shorter thinking returns.
+
+The LoopCD cell with the draft is not a clean read of LoopCD, though: its 179K-token pool did not hold four
+sessions, 147 of its 1,208 turns re-read the whole prompt and a third of its generation time (14,459 of 44,435 s)
+went to those re-reads, against 11 turns and 3 % for the draft alone (session-cache section below). The cell
+tables and those counts are in [`swe-pairs-2026-12-09/`](qwen4-35b-a3b-fp8/swe-pairs-2026-12-09/).
+
+Disposition: not adopted. LoopCD-Logits for Qwen4 is no patch; its diff against the live tree and its CPU test are
+kept with the receipts. Patch 164 stays an opt-in candidate. LoopCD-Logits without the draft was not run on
+SWE-bench: it decodes slower than the 2-pass loop that ties stock.
+
+## Qwen4-35B-A3B: the MTP draft resolves 24 of 36 SWE-bench instances against 15 and is fastest at 2 draft steps (2026-12-09)
+
+`QWEN4_SPEC=mtp` serves the checkpoint's own MTP head as a NEXTN draft: top-k 1, rejection sampling (the output
+keeps the target's distribution), `QWEN4_MTP_STEPS` draft steps, steps + 1 tokens verified a cycle. Receipts:
+[`mtp-depth-ab-2026-12-08/`](qwen4-35b-a3b-fp8/mtp-depth-ab-2026-12-08/),
+[`mtp-exactness-2026-12-08/`](qwen4-35b-a3b-fp8/mtp-exactness-2026-12-08/),
+[`mtp-steps-2026-12-09/`](qwen4-35b-a3b-fp8/mtp-steps-2026-12-09/),
+[`mtp-hot-head-2026-12-09/`](qwen4-35b-a3b-fp8/mtp-hot-head-2026-12-09/),
+[`swe-pairs-2026-12-09/`](qwen4-35b-a3b-fp8/swe-pairs-2026-12-09/).
+
+**Against plain decode (3 steps, boots in the order plain, MTP, MTP, plain).** One stream at 35 / 7.3K / 58K / 197K
+input tokens: 66.6 / 65.8 / 65.3 / 64.0 tok/s plain, 76.7 / 78.1 / 77.3 / 76.3 with the draft, and 20 runs at 197K
+per arm without a slow one. This is the same-depth A/B the rule against speculative decoding at 256K depth asks
+for: the draft is faster at every depth. Greedy output scored token by token on a plain server leaves the
+reference's top token on 1.36 and 1.41 % of tokens with the draft against 1.36 and 1.34 % without; HumanEval is 155
+to 159 of 164 over six draft runs against 157 to 161 over seven plain runs, ARC 161 or 162 on both.
+
+**SWE-bench Lite, the same 36 instances, oh-my-pi, 4 shards (3 steps).** 24 resolved against 15: 9 gained, none
+lost (McNemar p 0.004); 8 sessions at the 30 minute wall against 16, 942 s a session against 1,261 s, 57.9 tok/s a
+stream against 39.6. The sessions are bound by decode time, so the draft's speed is what resolves more.
+
+**Step count (one boot per arm, both orders, live tree).**
+
+| Measure (tok/s) | 1 step | 2 steps | 3 steps |
+|---|---|---|---|
+| One stream at 35 / 7.3K input tokens | 86.7 / 85.7 | 86.9 / 82.6 | 75.8 / 79.2 |
+| One stream at 197K input tokens (one boot) | 85.0 | 86.8 | 80.6 |
+| Per request at 1 / 2 / 4 streams | 86.2 / 69.6 / 60.5 | 91.0 / 75.1 / 64.7 | 81.7 / 71.3 / 60.6 |
+| Per request at 6 / 8 streams | 53.3 / 49.6 | 51.9 / 46.9 | 46.1 / 43.9 |
+| 48 recorded agent turns on 6 streams, per stream | 41.5 | 39.8 | 36.5 |
+| Verify cycle, accepted tokens on agent turns | 20.3 ms, 1.85 | 24.7 ms, 2.35 | 28.7 ms, 2.46 |
+
+A draft step costs about 4.2 ms: one more verified row (2.7 ms: the MoE and GEMV kernels grow nearly in step with
+the rows) and one draft pass (1.5 ms, of which 1.0 ms is the full-vocabulary head). The second step returns 0.5 of a
+token on agent turns, the third 0.1. The replay rate moves 6 % between two boots of the same count (it rises with
+the tokens an arm happens to write), so 1 and 2 steps are not separable on it; 2 steps leads at 1 to 4 streams and
+1 step by 3 to 6 % at 6 and 8.
+
+**Hot-token draft head (dev tree, 1 step, both orders).** SGLang's `--speculative-token-map` cuts the draft's head
+to a token list (FR-Spec). Its row indexing is wrong on a vocabulary-sharded head (two ranks hold half the
+vocabulary each): the map has to be laid out as one equal block per shard, and with a map the automatic
+rejection-sampling switch stays off unless passed. With both handled and a 32,768-id map covering 99.57 % of the
+tokens of the agent sessions, the cycle drops 0.83 ms (4 %), the answer distribution of four T=1 prompts stays
+inside the full-head repeat's own spread (chi-square 2.3 to 12.6 on 8 degrees of freedom against 3.2 to 11.8) and
+accepted tokens on agent turns do not move (1.86 against 1.85). On prose the draft can no longer propose every
+token: 1.67 tokens a cycle against 1.78, so one stream reads 84.6 against 86.5 tok/s at 35 tokens and 81.5
+against 84.4 at 7.3K, and 2 to 8 streams read 2 to 4 % lower. Chinese, Greek and Cyrillic copies stay exact at
+nearly one cycle a token.
+
+Disposition: the draft at 2 steps is the `qwen4` preset default (`QWEN4_SPEC=0` serves plain decode,
+`QWEN4_MTP_STEPS` sets the steps). Canonical sweep on the preset as shipped: 84.8 / 83.8 / 83.3 / 86.1 tok/s for
+one stream at 35 / 7.3K / 58K / 197K input tokens (65.3 / 64.4 / 63.2 / 59.8 without the draft on 2026-12-06) and
+79 / 140 / 234 / 335 / 376 / 406 tok/s in total at 1 / 2 / 4 / 8 / 16 / 32 requests against 63 / 103 / 168 / 288 /
+472 / 336. With the draft a 32-slot boot runs 12 requests at once (the draft adds state memory per running
+request), so plain decode is ahead at 16. The hot-token head is no patch: a 4 % gain on agent turns against a 2
+to 4 % loss elsewhere, tied to one workload's token list; its diff, test and map builder are kept with the
+receipts.
+
+## Qwen4-35B-A3B on SWE-bench Lite: thinking off ends sessions in a third of the time, ahead of thinking without the draft and behind thinking with it (2026-12-09)
+
+Thinking was turned off for every request with the server default `--default-chat-template-kwargs
+'{"enable_thinking": false}'` (oh-my-pi names no effort); each boot ran only after three probe answers came back
+without a thought. The same 36 instances, oh-my-pi, 4 shards, 30 minute wall; draft cells at 3 steps. Receipts:
+[`swe-pairs-2026-12-09/`](qwen4-35b-a3b-fp8/swe-pairs-2026-12-09/).
+
+| Cell | Resolved | Gained / lost against stock | Patches | At the wall | Mean session | Turns | Output tokens |
+|---|---|---|---|---|---|---|---|
+| Thinking (stock) | 15 | | 22 | 16 | 1,261 s | 34 | 45,559 |
+| Thinking off | 19 | 4 / 0 (p 0.13) | 36 | 3 | 443 s | 93 | 14,441 |
+| Thinking off + MTP | 20 | 5 / 0 (p 0.06) | 34 | 4 | 461 s | 107 | 16,997 |
+| Thinking + MTP | 24 | 9 / 0 (p 0.004) | 35 | 8 | 942 s | 46 | 51,217 |
+
+Without thinking the agent takes three times the turns at 156 tokens a turn against 1,329, nearly every session
+ends by itself and every instance hands in a patch. The draft changes nothing there (1 instance lost, 2 gained,
+the same session time): those sessions are not bound by decode time. Thinking with the draft resolves every
+instance the thinking-off draft cell resolves and 4 more (p 0.13).
+
+Disposition: thinking stays on for the lane and the preset. Thinking off is the setting for the shortest sessions,
+as a server default or per request (`enable_thinking: false`, patch 168).
+
+## Qwen4-35B-A3B: agent sessions re-read whole prompts because half the cache memory sits in state slots; a re-split halves six-session time (2026-12-09)
+
+Qwen4's 30 DeltaNet layers keep a recurrent state per request, and a cached prefix is reusable only up to a saved
+state. Two SGLang defaults work against several long sessions on this rig. `mamba_full_memory_ratio` falls back to
+0.9, so about half of the cache memory goes to state slots: with the draft at 2 steps, 60 slots (2.58 GB a rank)
+against a 334K-token pool (3.50 GB); without the draft, 120 slots against 399K. A slot costs as much as 3,300 pool
+tokens, and six sessions use a handful. At checkpoint level 2 a session keeps one saved state: when the pool
+overflows, an idle session's tail is evicted, its state goes with it, and its next turn reads the whole prompt
+again. oh-my-pi records no cache reads for this server, so a cold turn is counted as a first token after 4 s or
+more. Receipts: [`qwen4-35b-a3b-fp8/session-cache-2026-12-09/`](qwen4-35b-a3b-fp8/session-cache-2026-12-09/) and
+[`swe-pairs-2026-12-09/`](qwen4-35b-a3b-fp8/swe-pairs-2026-12-09/).
+
+The 36-instance SWE-bench cells (4 shards):
+
+| Cell | Token pool | Turns | Cold turns | Generation time in cold turns |
+|---|---|---|---|---|
+| Stock | 399K | 1,234 | 3 | 0.1 % |
+| 2 passes | 281K | 976 | 6 | 0.3 % |
+| MTP draft, 3 steps | 328K | 1,637 | 11 | 3 % |
+| Thinking off | 399K | 3,330 | 30 | 10 % |
+| Thinking off + MTP | 328K | 3,843 | 58 | 20 % |
+| 2 passes + LoopCD-Logits + MTP | 179K | 1,208 | 147 | 33 % |
+
+A/B on a driver (`sessions_pressure.py`): six sessions each read a 44K-token document and take 14 turns of about
+1,500 new tokens, with tool waits of 1 to 3 s and two of 40 s, 394K tokens in all at the end; each turn asks for a
+code from an earlier tool output (90 of 90 right in every arm). MTP at 2 steps, one boot per arm, the default and
+the winner in both orders:
+
+| Arm | State slots | Token pool | Summed session time | First-token wait p90 / max | Cold turns of 84 | Prompt tokens from cache |
+|---|---|---|---|---|---|---|
+| SGLang's split | 60 | 333,760 | 1,964 s, 1,879 s | 22.2 / 47.5 s, 19.9 / 37.9 s | 21, 22 | 72 %, 74 % |
+| 32 slots | 32 | 425,216 | 1,009 s | 1.1 / 7.7 s | 2 | 95 % |
+| 32 slots, cost-based eviction | 32 | 425,216 | 1,005 s | 1.1 / 7.7 s | 2 | 95 % |
+| 32 slots, cost-based eviction, level 3 | 32 | 425,216 | 984 s, 993 s | 1.1 / 2.2 s, 1.2 / 2.6 s | 0, 0 | 97 %, 96 % |
+| 24 slots, cost-based eviction | 24 | 462,912 | 985 s | 1.5 / 12.9 s | 7 | 95 % |
+
+The server reserves 5 slots per running request, so 32 slots serve 6 requests at once and 24 serve 4: the 7 cold
+turns at 24 slots are queue waits. The 2 at 32 slots are one session's second turn reading its 45K document again
+with nothing cached (the turn before ended between two checkpoints) and another session queued behind it; level 3
+saves a state at every prefill chunk and at the request end, and removes both. One stream decodes at 87 to 91 tok/s
+in every arm.
+
+Past the pool (58K-token documents, 478K tokens at the end, 32 slots in every arm, one boot per arm in each order):
+
+| Arm | Summed session time | Cold turns of 84 | Whole-prompt re-reads | Prompt tokens from cache |
+|---|---|---|---|---|
+| Default policy | 1,942 s, 1,877 s | 17, 16 | 14, 13 | 80 %, 81 % |
+| Level 3 | 1,852 s, 1,706 s | 16, 19 | 13, 11 | 82 %, 84 % |
+| Level 3, cost-based eviction | 1,429 s, 1,468 s | 11, 13 | 5, 5 | 90 %, 90 % |
+
+Cost-based eviction ranks a saved state by its last use plus the prefill it would cost to rebuild from the nearest
+earlier state (SGLang's default cost fit, not tuned for Qwen4), so states that are cheap to rebuild go first and,
+with level 3, a session that loses its tail usually keeps an earlier state: it re-reads part of the prompt, not
+all of it.
+
+The preset as shipped (8 request slots, 42 state slots, 382K-token pool) runs the first workload in 986 s with no
+cold turn (first-token wait p90 1.3 s, max 2.3 s), although the six contexts end 12K tokens past its pool. With
+the draft off the same split leaves a 630K pool (991 s, no cold turn). A 32-slot boot keeps SGLang's split (60
+state slots, 12 running requests, 302K pool). Capabilities pass 4 of 4 on the preset boot.
+
+Disposition: the `qwen4` preset sets `--max-mamba-cache-size` to five slots per request slot plus two (up to 8
+request slots; above that SGLang's split stays), `--hybrid-cache-checkpoints-level 3` and
+`--radix-eviction-policy state_cost`. `QWEN4_CACHE_SPLIT=0` restores SGLang's split and policy;
+`QWEN4_STATE_SLOTS` sets the slot count. Fewer request slots give a larger pool (`MAX_RUNNING=6`: 425K).

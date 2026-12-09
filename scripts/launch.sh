@@ -1150,16 +1150,34 @@ PYEOF
             # Split-K packed sparse decode (patch 166, 64-token slices): at TP=2 the chunk-prefill kernel runs one CTA per
             # QSA layer for one request; 79.6 -> 17.4 us a layer at 2048 selected tokens, -0.2 ms a decode step at 8K / 64K.
             export SGLANG_QSA_SPLITK_DECODE="${SGLANG_QSA_SPLITK_DECODE:-1}"
-            # Speculative decoding: QWEN4_SPEC=mtp (the in-checkpoint MTP head through NEXTN: 3 steps, top-k 1, 4 draft
-            # tokens, the SGLang cookbook recipe), dflash (RadixArk/Qwen4-35B-A3B-Dflash2: block 8, block verification)
-            # or 0 (none). v1.0.0's QSA verifies at most 4 draft tokens (one compress group in the index-key ring), so the
-            # block-8 DFlash2 needs QWEN4_DFLASH_BLOCK=4 to boot.
-            case "${QWEN4_SPEC:-0}" in
-                mtp) EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4" ;;
+            # Speculative decoding: QWEN4_SPEC=mtp (default: the in-checkpoint MTP head through NEXTN, top-k 1, rejection
+            # sampling; QWEN4_MTP_STEPS draft steps, 1 to 3, verify steps + 1 tokens), dflash
+            # (RadixArk/Qwen4-35B-A3B-Dflash2: block 8, block verification) or 0 (none). 2 steps: one stream reads 91 tok/s
+            # against 86 at 1 step and 82 at the cookbook's 3 (24.7 ms a cycle for 2.35 accepted tokens on agent turns); 1
+            # step leads from 6 streams up. v1.0.0's QSA verifies at most 4 draft tokens (one compress group in the
+            # index-key ring), so the block-8 DFlash2 needs QWEN4_DFLASH_BLOCK=4 to boot.
+            case "${QWEN4_SPEC:-mtp}" in
+                mtp) case "${QWEN4_MTP_STEPS:=2}" in 1|2|3) ;; *) echo "ERROR: QWEN4_MTP_STEPS must be 1, 2 or 3" >&2; exit 2 ;; esac
+                     EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps $QWEN4_MTP_STEPS --speculative-eagle-topk 1 --speculative-num-draft-tokens $((QWEN4_MTP_STEPS + 1))" ;;
                 dflash) EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm DFLASH --speculative-draft-model-path ${QWEN4_DRAFT:-/data/models/Qwen4-35B-A3B-Dflash2} --speculative-dflash-block-size ${QWEN4_DFLASH_BLOCK:-8} --speculative-draft-kv-cache-dtype bf16 --speculative-use-block-verification" ;;
                 0) ;;
                 *) echo "ERROR: QWEN4_SPEC must be mtp, dflash or 0" >&2; exit 2 ;;
             esac
+            # Session cache. SGLang's split gives half of the cache memory to recurrent-state slots (60 with the draft, 120
+            # without), which sit mostly unused, and a session keeps one saved state: once six agent sessions outgrow the
+            # 334K-token pool an idle session loses it and re-reads its whole prompt (21 and 22 of 84 turns waited 4 to 47 s
+            # for the first token). Five state slots per request slot plus two (QWEN4_STATE_SLOTS; the server needs five per
+            # running request) leave a 425K pool at six request slots, and a checkpoint at every prefill chunk and request
+            # end (level 3) with cost-based state eviction keeps a state for every idle session: no such turn, summed
+            # session time 1,964 -> 984 s; past that pool the two flags still cut it by a quarter (1,942 -> 1,429 s).
+            # QWEN4_CACHE_SPLIT=0 restores SGLang's split and policy; above 8 request slots SGLang's split stays.
+            if [[ "${QWEN4_CACHE_SPLIT:-1}" == "1" ]]; then
+                if (( MAX_RUNNING <= 8 )) && [[ "${EXTRA_ARGS:-}" != *--max-mamba-cache-size* ]]; then
+                    MAMBA_CACHE="--max-mamba-cache-size ${QWEN4_STATE_SLOTS:-$((5 * MAX_RUNNING + 2))}"
+                fi
+                [[ "${EXTRA_ARGS:-}" == *--radix-eviction-policy* ]] || EXTRA_ARGS="${EXTRA_ARGS:-} --radix-eviction-policy state_cost"
+                [[ "${EXTRA_ARGS:-}" == *--hybrid-cache-checkpoints-level* ]] || EXTRA_ARGS="${EXTRA_ARGS:-} --hybrid-cache-checkpoints-level 3"
+            fi
             # qwen4 reasoning parser (Qwen3 detector, reasoning forced unless the effort is off, special tokens kept:
             # </think> and <tool_call> are special) and the qwen3_coder XML tool format Qwen4's template renders.
             REASONING="--reasoning-parser qwen4"

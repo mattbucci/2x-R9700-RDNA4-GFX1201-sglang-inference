@@ -246,7 +246,7 @@ MODELS = {
     "inkling2-mini":            _model("Inkling-2-Mini NVFP4 + DSpark (looped MoE + SWA)", "moe", "4bit", "magenta", "h"),
     "qwen38-27b-fp8":           _model("Qwen3.8-27B FP8 + DSpark (Dense DeltaNet VL)", "dense", "fp8", "blue", "o"),
     # Experts FP8, everything else BF16; 20B n-gram embedding in pinned host RAM. No speculative decoding.
-    "qwen4-35b-a3b-fp8":        _model("Qwen4-35B-A3B FP8 (MoE + DeltaNet + QSA)", "moe", "fp8", "lime", "p"),
+    "qwen4-35b-a3b-fp8":        _model("Qwen4-35B-A3B FP8 + MTP (MoE + DeltaNet + QSA)", "moe", "fp8", "lime", "p"),
     # The no-spec qwen38 server (QWEN38_SPEC=0; 530K-token pool, true 256K) kept as the
     # reference curve since DSpark became the preset default on 2026-09-27.
     "qwen38-27b-fp8-nospec":    _model("Qwen3.8-27B FP8 no-spec (reference)", "dense", "fp8", "green", "v"),

@@ -1,0 +1,802 @@
+{
+ "what": "Qwen4-35B-A3B FP8, looped checkpoint Looped-Qwen4-35B-A3B at 2 passes, LoopCD arms: one boot per arm and round; step p50 from three single-request 256-token streams; identity = greedy texts of 4 think-off and 2 think-on prompts; quality = HumanEval and ARC-Challenge (164 each), greedy, default thinking, 8 workers",
+ "arms_key": {
+  "stock": "no loop",
+  "t2": "2 passes",
+  "t2hid": "2 passes + LoopCD-Hidden 0.15",
+  "t2lg": "2 passes + LoopCD-Logits 0.5 (12 reference visits)",
+  "t2ref": "LoopCD-Logits serving the reference (first pass) logits",
+  "stockmtp / t2mtp / t2lgmtp": "the same with the MTP draft (QWEN4_SPEC=mtp)",
+  "live-*": "live tree"
+ },
+ "gates": {
+  "reference_coda_equals_stock": true,
+  "logits_strength_0_equals_two_passes": true,
+  "dev_tree_stock_equals_live": true,
+  "dev_tree_two_passes_equals_live": true,
+  "dev_tree_hidden_equals_live": true
+ },
+ "arms": {
+  "live-stock": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     15.17,
+     15.17,
+     15.17
+    ],
+    "steps_tok_s": [
+     66.0,
+     66.0,
+     66.0
+    ],
+    "speed_256_tok_s": [
+     64.7,
+     64.7
+    ],
+    "capabilities": "4/4",
+    "loop_line": null,
+    "max_total_num_tokens": 399424,
+    "spec_accept_len": null,
+    "identity": [
+     {
+      "sha": "0cfb8aa974221837",
+      "tokens": 160
+     },
+     {
+      "sha": "0376dbc5bb51e923",
+      "tokens": 160
+     },
+     {
+      "sha": "61ef5f9b94e16fb6",
+      "tokens": 160
+     },
+     {
+      "sha": "8479232f038c9672",
+      "tokens": 160
+     },
+     {
+      "sha": "8b7c8302ca545846",
+      "tokens": 320
+     },
+     {
+      "sha": "547cc7960ff8b036",
+      "tokens": 320
+     }
+    ]
+   }
+  ],
+  "live-t2": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     22.92,
+     22.9,
+     22.91
+    ],
+    "steps_tok_s": [
+     43.6,
+     43.7,
+     43.7
+    ],
+    "speed_256_tok_s": [
+     42.8,
+     42.9
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (56 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD off",
+    "max_total_num_tokens": 281216,
+    "spec_accept_len": null,
+    "identity": [
+     {
+      "sha": "a39e6c33765ee98c",
+      "tokens": 160
+     },
+     {
+      "sha": "2746c5bfec78abd3",
+      "tokens": 160
+     },
+     {
+      "sha": "3e0f2d61f8aa5e07",
+      "tokens": 160
+     },
+     {
+      "sha": "022e56baa3394134",
+      "tokens": 160
+     },
+     {
+      "sha": "42fa4b8f2ce9c074",
+      "tokens": 305
+     },
+     {
+      "sha": "eaa4c7c8be81949c",
+      "tokens": 320
+     }
+    ]
+   }
+  ],
+  "live-t2hid": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     23.17,
+     23.15,
+     23.1
+    ],
+    "steps_tok_s": [
+     43.1,
+     43.1,
+     43.2
+    ],
+    "speed_256_tok_s": [
+     42.0,
+     42.0
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (56 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD strength 0.15 ref first rms 1 per_stream",
+    "max_total_num_tokens": 281216,
+    "spec_accept_len": null,
+    "identity": [
+     {
+      "sha": "a39e6c33765ee98c",
+      "tokens": 160
+     },
+     {
+      "sha": "0e912b6ca18302e4",
+      "tokens": 160
+     },
+     {
+      "sha": "c6a36eaaf75df6f8",
+      "tokens": 160
+     },
+     {
+      "sha": "91623a296d49b16d",
+      "tokens": 160
+     },
+     {
+      "sha": "0ece5278ec32acb6",
+      "tokens": 261
+     },
+     {
+      "sha": "eaa4c7c8be81949c",
+      "tokens": 320
+     }
+    ]
+   }
+  ],
+  "stock": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     15.91,
+     15.9,
+     15.85
+    ],
+    "steps_tok_s": [
+     62.8,
+     63.0,
+     63.0
+    ],
+    "speed_256_tok_s": [
+     61.1,
+     61.3
+    ],
+    "capabilities": "4/4",
+    "loop_line": null,
+    "max_total_num_tokens": 399424,
+    "spec_accept_len": null,
+    "identity": [
+     {
+      "sha": "0cfb8aa974221837",
+      "tokens": 160
+     },
+     {
+      "sha": "0376dbc5bb51e923",
+      "tokens": 160
+     },
+     {
+      "sha": "61ef5f9b94e16fb6",
+      "tokens": 160
+     },
+     {
+      "sha": "8479232f038c9672",
+      "tokens": 160
+     },
+     {
+      "sha": "8b7c8302ca545846",
+      "tokens": 320
+     },
+     {
+      "sha": "547cc7960ff8b036",
+      "tokens": 320
+     }
+    ],
+    "quality": {
+     "arc/default": {
+      "tokens": 9023,
+      "seconds": 44.6,
+      "rows": 164,
+      "length_finishes": 0,
+      "reasoning_chars": 34328,
+      "correct": 162
+     },
+     "humaneval/default": {
+      "tokens": 72945,
+      "seconds": 395.3,
+      "rows": 164,
+      "length_finishes": 1,
+      "reasoning_chars": 110622,
+      "passed": [
+       161,
+       164
+      ]
+     }
+    }
+   },
+   {
+    "round": 2,
+    "step_p50_ms": [
+     15.78,
+     15.75,
+     15.72
+    ],
+    "steps_tok_s": [
+     63.3,
+     63.5,
+     63.6
+    ],
+    "speed_256_tok_s": [
+     62.3,
+     62.3
+    ],
+    "capabilities": "4/4",
+    "loop_line": null,
+    "max_total_num_tokens": 399424,
+    "spec_accept_len": null
+   },
+   {
+    "round": 3,
+    "step_p50_ms": [
+     15.94,
+     15.87,
+     15.8
+    ],
+    "steps_tok_s": [
+     62.6,
+     63.0,
+     63.3
+    ],
+    "speed_256_tok_s": [
+     60.6,
+     61.3
+    ],
+    "capabilities": "4/4",
+    "loop_line": null,
+    "max_total_num_tokens": 399424,
+    "spec_accept_len": null,
+    "identity": [
+     {
+      "sha": "0cfb8aa974221837",
+      "tokens": 160
+     },
+     {
+      "sha": "0376dbc5bb51e923",
+      "tokens": 160
+     },
+     {
+      "sha": "61ef5f9b94e16fb6",
+      "tokens": 160
+     },
+     {
+      "sha": "8479232f038c9672",
+      "tokens": 160
+     },
+     {
+      "sha": "8b7c8302ca545846",
+      "tokens": 320
+     },
+     {
+      "sha": "547cc7960ff8b036",
+      "tokens": 320
+     }
+    ],
+    "quality": {
+     "arc/default": {
+      "tokens": 9810,
+      "seconds": 47.4,
+      "rows": 164,
+      "length_finishes": 0,
+      "reasoning_chars": 36978,
+      "correct": 162
+     },
+     "humaneval/default": {
+      "tokens": 89028,
+      "seconds": 447.3,
+      "rows": 164,
+      "length_finishes": 2,
+      "reasoning_chars": 151850,
+      "passed": [
+       161,
+       164
+      ]
+     }
+    }
+   }
+  ],
+  "stockmtp": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     28.98,
+     29.05,
+     28.96
+    ],
+    "steps_tok_s": [
+     34.5,
+     34.4,
+     34.5
+    ],
+    "speed_256_tok_s": [
+     57.0,
+     80.0
+    ],
+    "capabilities": "4/4",
+    "loop_line": null,
+    "max_total_num_tokens": 328384,
+    "spec_accept_len": [
+     2.15,
+     18
+    ]
+   }
+  ],
+  "t2": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     23.64,
+     23.58,
+     23.47
+    ],
+    "steps_tok_s": [
+     42.3,
+     42.5,
+     42.6
+    ],
+    "speed_256_tok_s": [
+     41.4,
+     41.5
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (56 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD off",
+    "max_total_num_tokens": 281216,
+    "spec_accept_len": null,
+    "identity": [
+     {
+      "sha": "a39e6c33765ee98c",
+      "tokens": 160
+     },
+     {
+      "sha": "2746c5bfec78abd3",
+      "tokens": 160
+     },
+     {
+      "sha": "3e0f2d61f8aa5e07",
+      "tokens": 160
+     },
+     {
+      "sha": "022e56baa3394134",
+      "tokens": 160
+     },
+     {
+      "sha": "42fa4b8f2ce9c074",
+      "tokens": 305
+     },
+     {
+      "sha": "eaa4c7c8be81949c",
+      "tokens": 320
+     }
+    ],
+    "quality": {
+     "arc/default": {
+      "tokens": 10163,
+      "seconds": 67.7,
+      "rows": 164,
+      "length_finishes": 0,
+      "reasoning_chars": 36812,
+      "correct": 162
+     },
+     "humaneval/default": {
+      "tokens": 87141,
+      "seconds": 670.2,
+      "rows": 164,
+      "length_finishes": 1,
+      "reasoning_chars": 155794,
+      "passed": [
+       159,
+       164
+      ]
+     }
+    }
+   },
+   {
+    "round": 2,
+    "step_p50_ms": [
+     23.69,
+     23.67,
+     23.64
+    ],
+    "steps_tok_s": [
+     42.2,
+     42.2,
+     42.3
+    ],
+    "speed_256_tok_s": [
+     41.2,
+     41.5
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (56 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD off",
+    "max_total_num_tokens": 281216,
+    "spec_accept_len": null
+   }
+  ],
+  "t2hid": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     24.46,
+     24.37,
+     24.3
+    ],
+    "steps_tok_s": [
+     40.9,
+     40.9,
+     41.1
+    ],
+    "speed_256_tok_s": [
+     40.0,
+     40.1
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (56 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD hidden: strength 0.15 ref first rms 1 per_stream, every row guided",
+    "max_total_num_tokens": 281216,
+    "spec_accept_len": null,
+    "identity": [
+     {
+      "sha": "a39e6c33765ee98c",
+      "tokens": 160
+     },
+     {
+      "sha": "0e912b6ca18302e4",
+      "tokens": 160
+     },
+     {
+      "sha": "c6a36eaaf75df6f8",
+      "tokens": 160
+     },
+     {
+      "sha": "91623a296d49b16d",
+      "tokens": 160
+     },
+     {
+      "sha": "0ece5278ec32acb6",
+      "tokens": 261
+     },
+     {
+      "sha": "eaa4c7c8be81949c",
+      "tokens": 320
+     }
+    ],
+    "quality": {
+     "arc/default": {
+      "tokens": 10071,
+      "seconds": 73.3,
+      "rows": 164,
+      "length_finishes": 0,
+      "reasoning_chars": 36203,
+      "correct": 162
+     },
+     "humaneval/default": {
+      "tokens": 84537,
+      "seconds": 663.2,
+      "rows": 164,
+      "length_finishes": 0,
+      "reasoning_chars": 149318,
+      "passed": [
+       158,
+       164
+      ]
+     }
+    }
+   },
+   {
+    "round": 2,
+    "step_p50_ms": [
+     24.45,
+     24.26,
+     24.26
+    ],
+    "steps_tok_s": [
+     40.9,
+     41.2,
+     41.2
+    ],
+    "speed_256_tok_s": [
+     40.0,
+     40.2
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (56 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD hidden: strength 0.15 ref first rms 1 per_stream, every row guided",
+    "max_total_num_tokens": 281216,
+    "spec_accept_len": null
+   }
+  ],
+  "t2lg": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     28.81,
+     28.88,
+     28.76
+    ],
+    "steps_tok_s": [
+     34.7,
+     34.6,
+     34.7
+    ],
+    "speed_256_tok_s": [
+     33.8,
+     33.9
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (68 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD logits: strength 0.5, every row guided, 12 reference visits (layers 56..67)",
+    "max_total_num_tokens": 232640,
+    "spec_accept_len": null,
+    "identity": [
+     {
+      "sha": "a39e6c33765ee98c",
+      "tokens": 160
+     },
+     {
+      "sha": "6480c5d7de56f3c8",
+      "tokens": 160
+     },
+     {
+      "sha": "4c70e32f788dfa6e",
+      "tokens": 160
+     },
+     {
+      "sha": "87779ed5898369c6",
+      "tokens": 160
+     },
+     {
+      "sha": "b1182a21df78f60a",
+      "tokens": 306
+     },
+     {
+      "sha": "f04c73cc4dd4da95",
+      "tokens": 320
+     }
+    ],
+    "identity_at_strength": {
+     "0": [
+      {
+       "sha": "a39e6c33765ee98c",
+       "tokens": 160
+      },
+      {
+       "sha": "2746c5bfec78abd3",
+       "tokens": 160
+      },
+      {
+       "sha": "3e0f2d61f8aa5e07",
+       "tokens": 160
+      },
+      {
+       "sha": "022e56baa3394134",
+       "tokens": 160
+      },
+      {
+       "sha": "42fa4b8f2ce9c074",
+       "tokens": 305
+      },
+      {
+       "sha": "eaa4c7c8be81949c",
+       "tokens": 320
+      }
+     ],
+     "1.0": [
+      {
+       "sha": "eadbad2ee6e41a87",
+       "tokens": 160
+      },
+      {
+       "sha": "26aec8c8d3fb40ac",
+       "tokens": 160
+      },
+      {
+       "sha": "4c70e32f788dfa6e",
+       "tokens": 160
+      },
+      {
+       "sha": "87779ed5898369c6",
+       "tokens": 160
+      },
+      {
+       "sha": "272a02abac14b940",
+       "tokens": 298
+      },
+      {
+       "sha": "912c3ff498f85292",
+       "tokens": 320
+      }
+     ]
+    },
+    "quality": {
+     "arc/default": {
+      "tokens": 11404,
+      "seconds": 90.9,
+      "rows": 164,
+      "length_finishes": 0,
+      "reasoning_chars": 39636,
+      "correct": 162
+     },
+     "humaneval/default": {
+      "tokens": 82918,
+      "seconds": 789.8,
+      "rows": 164,
+      "length_finishes": 1,
+      "reasoning_chars": 141085,
+      "passed": [
+       159,
+       164
+      ]
+     }
+    }
+   },
+   {
+    "round": 2,
+    "step_p50_ms": [
+     28.79,
+     28.75,
+     28.65
+    ],
+    "steps_tok_s": [
+     34.7,
+     34.8,
+     34.9
+    ],
+    "speed_256_tok_s": [
+     33.9,
+     34.1
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (68 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD logits: strength 0.5, every row guided, 12 reference visits (layers 56..67)",
+    "max_total_num_tokens": 232640,
+    "spec_accept_len": null
+   }
+  ],
+  "t2lgmtp": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     48.11,
+     48.09,
+     47.94
+    ],
+    "steps_tok_s": [
+     20.8,
+     20.8,
+     20.9
+    ],
+    "speed_256_tok_s": [
+     36.8,
+     48.9
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (68 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD logits: strength 0.5, every row guided, 12 reference visits (layers 56..67)",
+    "max_total_num_tokens": 178752,
+    "spec_accept_len": [
+     2.23,
+     18
+    ]
+   }
+  ],
+  "t2mtp": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     40.0,
+     40.09,
+     39.96
+    ],
+    "steps_tok_s": [
+     25.0,
+     25.0,
+     25.0
+    ],
+    "speed_256_tok_s": [
+     46.2,
+     58.1
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (56 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD off",
+    "max_total_num_tokens": 223808,
+    "spec_accept_len": [
+     2.25,
+     18
+    ]
+   }
+  ],
+  "t2ref": [
+   {
+    "round": 1,
+    "step_p50_ms": [
+     28.68,
+     28.64,
+     28.61
+    ],
+    "steps_tok_s": [
+     34.8,
+     34.9,
+     34.9
+    ],
+    "speed_256_tok_s": [
+     34.2,
+     34.3
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (68 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD logits: strength 0.5, every row guided, 12 reference visits (layers 56..67), DEBUG: serving the first pass logits",
+    "max_total_num_tokens": 232640,
+    "spec_accept_len": null,
+    "identity": [
+     {
+      "sha": "0cfb8aa974221837",
+      "tokens": 160
+     },
+     {
+      "sha": "0376dbc5bb51e923",
+      "tokens": 160
+     },
+     {
+      "sha": "61ef5f9b94e16fb6",
+      "tokens": 160
+     },
+     {
+      "sha": "8479232f038c9672",
+      "tokens": 160
+     },
+     {
+      "sha": "8b7c8302ca545846",
+      "tokens": 320
+     },
+     {
+      "sha": "547cc7960ff8b036",
+      "tokens": 320
+     }
+    ]
+   },
+   {
+    "round": 2,
+    "step_p50_ms": [
+     28.33,
+     28.28,
+     28.29
+    ],
+    "steps_tok_s": [
+     35.2,
+     35.4,
+     35.3
+    ],
+    "speed_256_tok_s": [
+     34.6,
+     34.8
+    ],
+    "capabilities": "4/4",
+    "loop_line": "2 passes over layers 12..27 (68 layers), slots [(0, 0)], s_hat rms_match, delta_rms_match 1, 202 zero LoRA pairs skipped, LoopCD logits: strength 0.5, every row guided, 12 reference visits (layers 56..67), DEBUG: serving the first pass logits",
+    "max_total_num_tokens": 232640,
+    "spec_accept_len": null
+   }
+  ]
+ }
+}

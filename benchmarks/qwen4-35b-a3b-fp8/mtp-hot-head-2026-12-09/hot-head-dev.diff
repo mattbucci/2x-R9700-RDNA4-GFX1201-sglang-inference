@@ -1,0 +1,81 @@
+--- a/python/sglang/srt/speculative/eagle_worker_v2.py
++++ b/python/sglang/srt/speculative/eagle_worker_v2.py
+@@ -104,6 +104,7 @@
+     run_eagle_verify,
+ )
+ from sglang.srt.speculative.pp_draft_embedding import resolve_draft_embed_and_head
++from sglang.srt.speculative.rdna4_token_map_shard import token_map_shard_rows
+ from sglang.srt.speculative.spec_info import SpeculativeAlgorithm
+ from sglang.srt.speculative.spec_utils import (
+     draft_pp_context,
+@@ -409,9 +410,24 @@
+ 
+         else:
+             if self.hot_token_id is not None and head is not None:
+-                head = head.clone()
+                 self.hot_token_id = self.hot_token_id.to(head.device)
+-                head.data = head.data[self.hot_token_id]
++                # RDNA4: under TP the head is one vocabulary shard; keep this rank's
++                # block of the map (see rdna4_token_map_shard).
++                shard = getattr(target_lm_head, "shard_indices", None)
++                rows = token_map_shard_rows(
++                    self.hot_token_id,
++                    head_rows=head.shape[0],
++                    vocab_size=self.target_worker.model_config.vocab_size,
++                    shard_start=shard.org_vocab_start_index if shard else 0,
++                    shard_end=shard.org_vocab_end_index if shard else head.shape[0],
++                    tp_rank=get_parallel().tp_rank,
++                    tp_size=get_parallel().tp_size,
++                )
++                head = head.data[rows].contiguous()
++                logger.info(
++                    f"Draft lm_head cut to {head.shape[0]} rows of the token map "
++                    f"({self.hot_token_id.numel()} ids over all ranks)."
++                )
+ 
+             # Share the embedding and lm_head
+             self.draft_runner.model.set_embed_and_head(embed, head)
+--- /dev/null
++++ b/python/sglang/srt/speculative/rdna4_token_map_shard.py
+@@ -0,0 +1,41 @@
++"""RDNA4: a draft token map (--speculative-token-map) over a vocabulary-sharded lm_head.
++
++Upstream cuts the target head down with ``head[hot_token_id]``: global token ids into a head that holds the whole
++vocabulary. Under tensor parallelism a rank holds one contiguous shard of the head and the ranks' logits are
++concatenated in rank order, so the map has to be laid out the same way: its ids come in ``tp_size`` blocks of equal
++length, and block ``r`` lists only ids of rank ``r``'s shard. Column ``j`` of the gathered draft logits is then
++``hot_token_id[j]`` on every rank, which is what the draft worker assumes when it maps a draft index back to a token.
++"""
++
++import torch
++
++
++def token_map_shard_rows(
++    hot_token_id: torch.Tensor,
++    *,
++    head_rows: int,
++    vocab_size: int,
++    shard_start: int,
++    shard_end: int,
++    tp_rank: int,
++    tp_size: int,
++) -> torch.Tensor:
++    """Rows of this rank's head that form its block of the draft token map."""
++    if tp_size <= 1 or head_rows >= vocab_size:
++        return hot_token_id  # one rank holds the whole head: upstream's indexing
++    count = hot_token_id.numel()
++    if count % tp_size:
++        raise ValueError(
++            f"--speculative-token-map holds {count} ids, not a multiple of the {tp_size} "
++            "vocabulary shards of the lm_head (one block of equal length per shard)."
++        )
++    per_rank = count // tp_size
++    block = hot_token_id[tp_rank * per_rank : (tp_rank + 1) * per_rank]
++    outside = int(((block < shard_start) | (block >= shard_end)).sum())
++    if outside:
++        raise ValueError(
++            f"--speculative-token-map: block {tp_rank} holds {outside} ids outside the "
++            f"vocabulary shard [{shard_start}, {shard_end}) of TP rank {tp_rank}. Build "
++            "the map with one block of ids per shard, in shard order."
++        )
++    return block - shard_start

@@ -1,0 +1,99 @@
+{
+ "what": "Qwen4 session cache: six sessions whose contexts outgrow the 425K pool, 32 state slots in every arm; round a in the order o32, o32c3, o32l3 (the choice was made on it), round b in the order o32l3, o32c3, o32",
+ "arms": {
+  "o32": {
+   "flags": "--max-mamba-cache-size 32",
+   "session_wall_s_sum": 1942.3,
+   "ttft_s_sum": 513.4,
+   "ttft_s_p90": 26.39,
+   "ttft_s_max": 48.806,
+   "cold_turns": 17,
+   "cached_share": 0.8013,
+   "final_prompt_tokens": 477659,
+   "correct": 90,
+   "asked": 90,
+   "errors": 0,
+   "turns_done": 84,
+   "complete": true,
+   "pool_tokens": 425216,
+   "prefill_new_tokens": 1508664
+  },
+  "o32l3": {
+   "flags": "--max-mamba-cache-size 32 --hybrid-cache-checkpoints-level 3",
+   "session_wall_s_sum": 1851.5,
+   "ttft_s_sum": 387.9,
+   "ttft_s_p90": 13.647,
+   "ttft_s_max": 46.871,
+   "cold_turns": 16,
+   "cached_share": 0.8175,
+   "final_prompt_tokens": 477659,
+   "correct": 90,
+   "asked": 90,
+   "errors": 0,
+   "turns_done": 84,
+   "complete": true,
+   "pool_tokens": 425216,
+   "prefill_new_tokens": 1413816
+  },
+  "o32c3": {
+   "flags": "--max-mamba-cache-size 32 --radix-eviction-policy state_cost --hybrid-cache-checkpoints-level 3",
+   "session_wall_s_sum": 1428.9,
+   "ttft_s_sum": 249.3,
+   "ttft_s_p90": 12.687,
+   "ttft_s_max": 34.336,
+   "cold_turns": 11,
+   "cached_share": 0.9039,
+   "final_prompt_tokens": 477659,
+   "correct": 90,
+   "asked": 90,
+   "errors": 0,
+   "turns_done": 84,
+   "complete": true,
+   "pool_tokens": 425216,
+   "prefill_new_tokens": 909304
+  }
+ },
+ "chosen": "o32c3",
+ "why": "o32c3 took 0.736 of o32's session time",
+ "arms_round_b": {
+  "o32": {
+   "session_wall_s_sum": 1876.8,
+   "ttft_s_sum": 447.3,
+   "ttft_s_p90": 22.368,
+   "ttft_s_max": 48.043,
+   "cold_turns": 16,
+   "cached_share": 0.8136,
+   "final_prompt_tokens": 477659,
+   "correct": 90,
+   "asked": 90,
+   "errors": 0,
+   "turns_done": 84
+  },
+  "o32l3": {
+   "session_wall_s_sum": 1705.7,
+   "ttft_s_sum": 348.8,
+   "ttft_s_p90": 12.837,
+   "ttft_s_max": 36.628,
+   "cold_turns": 19,
+   "cached_share": 0.8429,
+   "final_prompt_tokens": 477659,
+   "correct": 90,
+   "asked": 90,
+   "errors": 0,
+   "turns_done": 84
+  },
+  "o32c3": {
+   "session_wall_s_sum": 1467.6,
+   "ttft_s_sum": 262.7,
+   "ttft_s_p90": 13.217,
+   "ttft_s_max": 28.971,
+   "cold_turns": 13,
+   "cached_share": 0.8963,
+   "final_prompt_tokens": 477659,
+   "correct": 90,
+   "asked": 90,
+   "errors": 0,
+   "turns_done": 84
+  }
+ }
+}

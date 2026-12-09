@@ -1,0 +1,248 @@
+{
+  "label": "Qwen4-35B-A3B FP8 + MTP draft (MoE + Gated DeltaNet + QSA, PLE in host RAM)",
+  "tag": "2026-12-09 canonical sweep, SGLang v1.0.0 + RDNA4 series",
+  "note": "",
+  "port": 23334,
+  "maxtok": 80,
+  "runs": 5,
+  "sampling": null,
+  "ignore_eos": false,
+  "points": [
+    {
+      "context": 128,
+      "input_len": 35,
+      "runs_tps": [
+        84.67,
+        84.83,
+        87.1,
+        84.78,
+        82.66
+      ],
+      "median_tps": 84.778,
+      "min_tps": 82.663,
+      "max_tps": 87.101,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        37,
+        37,
+        36,
+        37,
+        38
+      ],
+      "runs_decode_s": [
+        0.933,
+        0.9313,
+        0.907,
+        0.9318,
+        0.9557
+      ],
+      "runs_text_sha": [
+        "66904c0b2d53",
+        "48405ab285a0",
+        "084a89d8ed20",
+        "084a89d8ed20",
+        "aaaec1098a41"
+      ],
+      "runs_pieces": [
+        38,
+        38,
+        37,
+        38,
+        39
+      ],
+      "runs_median_gap_ms": [
+        25.3,
+        25.22,
+        25.25,
+        25.25,
+        25.26
+      ],
+      "median_tpot_ms": 11.8,
+      "sample": "# GPU Memory Hierarchy and Bandwidth: A Comprehensive Explor",
+      "median_ttft_ms": 83.0
+    },
+    {
+      "context": 8192,
+      "input_len": 7342,
+      "runs_tps": [
+        90.9,
+        83.77,
+        82.47,
+        86.25,
+        81.6
+      ],
+      "median_tps": 83.765,
+      "min_tps": 81.602,
+      "max_tps": 90.899,
+      "runs_completion_tokens": [
+        80,
+        80,
+        64,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        34,
+        37,
+        30,
+        36,
+        38
+      ],
+      "runs_decode_s": [
+        0.8691,
+        0.9431,
+        0.7639,
+        0.9159,
+        0.9681
+      ],
+      "runs_text_sha": [
+        "a3cc1bfe1db9",
+        "a221b3e5d7c0",
+        "4663bf4e5575",
+        "df3271f231e7",
+        "269918a46c48"
+      ],
+      "runs_pieces": [
+        35,
+        38,
+        31,
+        37,
+        39
+      ],
+      "runs_median_gap_ms": [
+        25.58,
+        25.56,
+        25.57,
+        25.56,
+        25.57
+      ],
+      "median_tpot_ms": 11.94,
+      "sample": "The user's message consists entirely of the classic English ",
+      "median_ttft_ms": 107.7
+    },
+    {
+      "context": 65536,
+      "input_len": 58494,
+      "runs_tps": [
+        89.86,
+        88.13,
+        83.33,
+        81.15,
+        81.06
+      ],
+      "median_tps": 83.334,
+      "min_tps": 81.063,
+      "max_tps": 89.857,
+      "runs_completion_tokens": [
+        61,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        26,
+        35,
+        37,
+        38,
+        38
+      ],
+      "runs_decode_s": [
+        0.6677,
+        0.8964,
+        0.948,
+        0.9735,
+        0.9745
+      ],
+      "runs_text_sha": [
+        "c10315727352",
+        "4020821131ec",
+        "746b381e9a37",
+        "cc70606573c7",
+        "10e4911b1dd1"
+      ],
+      "runs_pieces": [
+        27,
+        36,
+        38,
+        39,
+        39
+      ],
+      "runs_median_gap_ms": [
+        25.7,
+        25.71,
+        25.7,
+        25.7,
+        25.73
+      ],
+      "median_tpot_ms": 12.0,
+      "sample": "The text consists entirely of the same English pangram \u2014 \"Th",
+      "median_ttft_ms": 108.5
+    },
+    {
+      "context": 221184,
+      "input_len": 197337,
+      "runs_tps": [
+        86.07,
+        86.67,
+        82.54,
+        85.55,
+        89.29
+      ],
+      "median_tps": 86.072,
+      "min_tps": 82.541,
+      "max_tps": 89.295,
+      "runs_completion_tokens": [
+        80,
+        80,
+        61,
+        52,
+        80
+      ],
+      "runs_verify_ct": [
+        35,
+        35,
+        28,
+        23,
+        34
+      ],
+      "runs_decode_s": [
+        0.9178,
+        0.9115,
+        0.7269,
+        0.5961,
+        0.8847
+      ],
+      "runs_text_sha": [
+        "76113907edc1",
+        "2728d712b3e2",
+        "69716bace9b7",
+        "9d590f23047a",
+        "51c70b9cf693"
+      ],
+      "runs_pieces": [
+        36,
+        36,
+        29,
+        23,
+        35
+      ],
+      "runs_median_gap_ms": [
+        26.24,
+        26.11,
+        26.11,
+        26.1,
+        26.09
+      ],
+      "median_tpot_ms": 11.62,
+      "sample": "The text you provided is a massive repetition of the classic",
+      "median_ttft_ms": 116.6
+    }
+  ]
+}

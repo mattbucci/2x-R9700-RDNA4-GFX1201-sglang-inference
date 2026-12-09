@@ -1,0 +1,253 @@
+{
+ "what": "Qwen4-35B-A3B FP8 + MTP draft: full draft head (live tree) against a draft head cut to a token map (dev tree); one boot per arm, rounds a and b in opposite orders",
+ "arms": {
+  "hot-a": {
+   "head": "hot",
+   "round": "a",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 84.6,
+     "cycle_ms": 19.51,
+     "tokens_per_cycle": 1.67
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 81.5,
+     "cycle_ms": 19.85,
+     "tokens_per_cycle": 1.63
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 106740,
+    "tok_s_per_stream": 46.21,
+    "wall_seconds": 575.1,
+    "length_finishes": 3,
+    "tool_turns": 46
+   },
+   "per_request_by_requests": {
+    "1": [
+     86.6,
+     86.6
+    ],
+    "2": [
+     67.0,
+     68.6
+    ],
+    "4": [
+     58.0,
+     58.5
+    ],
+    "6": [
+     51.1,
+     52.0
+    ],
+    "8": [
+     47.8,
+     47.5
+    ]
+   },
+   "rare_copy": {
+    "greedy_exact": 5,
+    "cases": 6,
+    "sampled_exact": 17,
+    "tokens_per_verify": [
+     1.15,
+     1.28,
+     1.29,
+     1.18,
+     1.78,
+     1.64
+    ]
+   }
+  },
+  "full-a": {
+   "head": "full",
+   "round": "a",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 86.5,
+     "cycle_ms": 20.36,
+     "tokens_per_cycle": 1.78
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 84.8,
+     "cycle_ms": 20.69,
+     "tokens_per_cycle": 1.77
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 62883,
+    "tok_s_per_stream": 39.44,
+    "wall_seconds": 397.7,
+    "length_finishes": 0,
+    "tool_turns": 48
+   },
+   "per_request_by_requests": {
+    "1": [
+     86.1,
+     86.0
+    ],
+    "2": [
+     69.8,
+     69.8
+    ],
+    "4": [
+     60.8,
+     59.9
+    ],
+    "6": [
+     53.5,
+     53.7
+    ],
+    "8": [
+     49.2,
+     49.1
+    ]
+   },
+   "rare_copy": {
+    "greedy_exact": 5,
+    "cases": 6,
+    "sampled_exact": 16,
+    "tokens_per_verify": [
+     2.14,
+     2.0,
+     2.0,
+     2.0,
+     2.05,
+     1.79
+    ]
+   }
+  },
+  "full-b": {
+   "head": "full",
+   "round": "b",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 86.5,
+     "cycle_ms": 20.34,
+     "tokens_per_cycle": 1.78
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 84.0,
+     "cycle_ms": 20.68,
+     "tokens_per_cycle": 1.78
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 72363,
+    "tok_s_per_stream": 38.49,
+    "wall_seconds": 398.7,
+    "length_finishes": 1,
+    "tool_turns": 47
+   },
+   "per_request_by_requests": {
+    "1": [
+     86.0,
+     86.1
+    ],
+    "2": [
+     70.6,
+     70.0
+    ],
+    "4": [
+     60.7,
+     61.2
+    ],
+    "6": [
+     54.1,
+     54.2
+    ],
+    "8": [
+     50.5,
+     48.6
+    ]
+   },
+   "rare_copy": {
+    "greedy_exact": 5,
+    "cases": 6,
+    "sampled_exact": 17,
+    "tokens_per_verify": [
+     2.14,
+     2.0,
+     2.0,
+     2.0,
+     2.05,
+     1.79
+    ]
+   }
+  },
+  "hot-b": {
+   "head": "hot",
+   "round": "b",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 84.6,
+     "cycle_ms": 19.54,
+     "tokens_per_cycle": 1.67
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 81.4,
+     "cycle_ms": 19.87,
+     "tokens_per_cycle": 1.65
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 81458,
+    "tok_s_per_stream": 44.25,
+    "wall_seconds": 496.7,
+    "length_finishes": 1,
+    "tool_turns": 47
+   },
+   "per_request_by_requests": {
+    "1": [
+     86.6,
+     86.6
+    ],
+    "2": [
+     67.8,
+     67.9
+    ],
+    "4": [
+     56.2,
+     59.5
+    ],
+    "6": [
+     51.7,
+     50.7
+    ],
+    "8": [
+     46.5,
+     47.9
+    ]
+   },
+   "rare_copy": {
+    "greedy_exact": 5,
+    "cases": 6,
+    "sampled_exact": 16,
+    "tokens_per_verify": [
+     1.15,
+     1.28,
+     1.29,
+     1.18,
+     1.78,
+     1.64
+    ]
+   }
+  }
+ }
+}

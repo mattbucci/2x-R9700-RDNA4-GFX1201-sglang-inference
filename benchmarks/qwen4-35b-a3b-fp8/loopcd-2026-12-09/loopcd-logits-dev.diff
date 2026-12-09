@@ -1,0 +1,702 @@
+--- a/python/sglang/srt/models/qwen4_exp_loop.py
++++ b/python/sglang/srt/models/qwen4_exp_loop.py
+@@ -19,7 +19,13 @@
+ Knobs (all read in the server process):
+   SGLANG_RDNA4_QWEN4_LOOP_PASSES=T      2..8 turns the loop on (trained depth T=3; T=2 also published)
+   SGLANG_RDNA4_QWEN4_LOOP_CKPT=<file>   adapter .safetensors; its sibling .json is required
+-  SGLANG_RDNA4_QWEN4_LOOP_CD=w          LoopCD-Hidden strength (default 0 = off, as in ckpt_best.json)
++  SGLANG_RDNA4_QWEN4_LOOP_CD=w          LoopCD strength (hidden mode: default 0 = off, as in ckpt_best.json;
++                                        logits mode: w's upper bound, default 0.5, 0 serves the loop's own logits)
++  SGLANG_RDNA4_QWEN4_LOOP_CD_MODE       hidden | logits        (default hidden; see "LoopCD-Logits" below)
++  SGLANG_RDNA4_QWEN4_LOOP_CD_GUIDE_THINKING=0  leave rows inside <think> blocks unguided (default 1: every row)
++  SGLANG_RDNA4_QWEN4_LOOP_CD_ADAPTIVE=0 logits mode: fixed strength in place of w (1 - (p1 - p2))
++  SGLANG_RDNA4_QWEN4_LOOP_CD_ALPHA=a    logits mode: plausibility cutoff (0 = off)
++  SGLANG_RDNA4_QWEN4_LOOP_CD_DEBUG=reference   logits mode: serve the first pass's logits (must equal stock T=1)
+   SGLANG_RDNA4_QWEN4_LOOP_CD_REF        first | prev           (default: the checkpoint's, "first")
+   SGLANG_RDNA4_QWEN4_LOOP_CD_RMS        1 | 0                  (default: the checkpoint's, 1)
+   SGLANG_RDNA4_QWEN4_LOOP_CD_RMS_MODE   per_stream | global    (default: the checkpoint's, per_stream)
+@@ -32,6 +38,14 @@
+ src/looped_qwen_next/loop_math.py and vllm_looped_qwen4_exp/{layers,modeling_looped_qwen4_exp}.py;
+ SPEC.md next to this draft has the full derivation and the hook diffs for models/qwen4_exp.py.
+ 
++LoopCD-Logits (Liu et al., arXiv:2610.02185, as patch 149 serves it for Inkling 2): decode from
++z' = z_T + w (z_T - z_1), w = strength * (1 - (p1 - p2)), with z_1 the coda, terminal mix and LM head on the
++stream after the first core pass. The coda runs a second time for it, as CODA more layers past the extra
++passes (ids ref_id(T, j), repeating layer 28 + j) with KV, QSA index and DeltaNet state of their own; their
++weights are the stock coda layers' (shared the way the extra passes share the core's). The adapter has no
++LoRA, so z_1 is the stock model's distribution. A request sets its own strength with
++"custom_params": {"loopcd_strength": x}.
++
+ This module imports only the standard library and torch at import time: configs/qwen4_exp.py imports
+ it while the config is built.
+ """
+@@ -52,6 +66,7 @@
+ CORE_START = 12
+ CORE_END = 28
+ CORE = CORE_END - CORE_START
++CODA = BASE_LAYERS - CORE_END
+ HC = 4
+ HIDDEN = 2048
+ STREAM = HC * HIDDEN
+@@ -59,6 +74,12 @@
+ # loop_math.py:23, layers.py:19. Also the base model's rms_norm_eps.
+ RMS_EPS = 1e-6
+ _ENV = "SGLANG_RDNA4_QWEN4_LOOP_"
++# Qwen4's added tokens start at <|endoftext|>; <think> opens a thinking block and any other added token
++# (</think>, <|im_start|>, <tool_call>, ...) ends it.
++FIRST_CONTROL_TOKEN = 248_044
++THINK_TOKEN = 248_068
++REQUEST_STRENGTH_KEY = "loopcd_strength"
++_STRENGTH_SLOTS = 1024
+ 
+ # Modules an extra-pass layer takes from its stock layer when it is built: they hold weights only, no
+ # per-layer cache identity (the KV, QSA index and DeltaNet state are reached through layer_id inside
+@@ -85,6 +106,18 @@
+     return t if 2 <= t <= 8 else 1
+ 
+ 
++def cd_mode() -> str:
++    mode = _env("CD_MODE", "hidden") or "hidden"
++    if mode not in ("hidden", "logits"):
++        raise ValueError(f"{_ENV}CD_MODE={mode!r}: expected hidden or logits")
++    return mode
++
++
++def ref_requested() -> bool:
++    """LoopCD-Logits is requested: the config grows a reference coda."""
++    return passes() > 1 and cd_mode() == "logits"
++
++
+ def applies(config) -> bool:
+     """The loop is requested and this is the stock 40-layer Qwen4-35B-A3B text config (not one that a
+     previous instantiation already extended)."""
+@@ -113,8 +146,11 @@
+     core_types = list(config.layer_types[CORE_START:CORE_END])
+     config.qwen4_loop_base_layers = BASE_LAYERS
+     config.qwen4_loop_passes = t
+-    config.layer_types = list(config.layer_types) + core_types * (t - 1)
+-    config.num_hidden_layers = BASE_LAYERS + CORE * (t - 1)
++    ref = ref_requested()
++    coda_types = list(config.layer_types[CORE_END:BASE_LAYERS]) if ref else []
++    config.qwen4_loop_ref_coda = ref
++    config.layer_types = list(config.layer_types) + core_types * (t - 1) + coda_types
++    config.num_hidden_layers = total_layers(t, ref)
+ 
+ 
+ def enabled(config) -> bool:
+@@ -125,8 +161,25 @@
+     return int(getattr(config, "qwen4_loop_passes", 1)) if enabled(config) else 1
+ 
+ 
+-def total_layers(t: int) -> int:
+-    return BASE_LAYERS + CORE * (t - 1)
++def config_ref(config) -> bool:
++    return bool(getattr(config, "qwen4_loop_ref_coda", False)) if enabled(config) else False
++
++
++def total_layers(t: int, ref: bool = False) -> int:
++    return BASE_LAYERS + CORE * (t - 1) + (CODA if ref else 0)
++
++
++def ref_id(t: int, j: int) -> int:
++    """Layer id of the reference visit of coda layer 28 + j (j in 0..11) at T passes."""
++    return BASE_LAYERS + CORE * (t - 1) + j
++
++
++def virtual_pairs(extra_passes: int, ref: bool) -> List[Tuple[int, int]]:
++    """(virtual layer id, stock layer it repeats) for every layer past the stock stack."""
++    pairs = [(virtual_id(p, i), CORE_START + i) for p in range(1, extra_passes + 1) for i in range(CORE)]
++    if ref:
++        pairs += [(ref_id(extra_passes + 1, j), CORE_END + j) for j in range(CODA)]
++    return pairs
+ 
+ 
+ def virtual_id(p: int, i: int) -> int:
+@@ -134,10 +187,13 @@
+     return BASE_LAYERS + CORE * (p - 1) + i
+ 
+ 
+-def source_layer(layer_id: int) -> int:
+-    """The stock layer whose weights layer_id runs."""
++def source_layer(layer_id: int, t: Optional[int] = None) -> int:
++    """The stock layer whose weights layer_id runs (t: the pass count, default the requested one)."""
+     if layer_id < BASE_LAYERS:
+         return layer_id
++    t = passes() if t is None else t
++    if layer_id >= ref_id(t, 0):
++        return CORE_END + (layer_id - ref_id(t, 0))
+     return CORE_START + (layer_id - BASE_LAYERS) % CORE
+ 
+ 
+@@ -146,7 +202,16 @@
+ # ----------------------------------------------------------------------------------------------------
+ 
+ 
+-def extend_quant_ignores(quant_config, extra_passes: int) -> int:
++def _virtual_ids_of(lid: int, extra_passes: int, ref: bool) -> List[int]:
++    """The virtual layer ids that repeat stock layer lid."""
++    if CORE_START <= lid < CORE_END:
++        return [virtual_id(p, lid - CORE_START) for p in range(1, extra_passes + 1)]
++    if ref and CORE_END <= lid < BASE_LAYERS:
++        return [ref_id(extra_passes + 1, lid - CORE_END)]
++    return []
++
++
++def extend_quant_ignores(quant_config, extra_passes: int, ref: bool = False) -> int:
+     """HOOK (models/qwen4_exp.py, Qwen4ExpForConditionalGeneration.__init__, before super().__init__):
+     copy every per-layer `modules_to_not_convert` entry of a core layer to its virtual ids.
+ 
+@@ -170,10 +235,8 @@
+             if m is None:
+                 continue
+             lid = int(m.group(1))
+-            if not CORE_START <= lid < CORE_END:
+-                continue
+-            for p in range(1, extra_passes + 1):
+-                cand = entry[: m.start(1)] + str(virtual_id(p, lid - CORE_START)) + entry[m.end(1):]
++            for vid in _virtual_ids_of(lid, extra_passes, ref):
++                cand = entry[: m.start(1)] + str(vid) + entry[m.end(1):]
+                 if cand not in existing:
+                     existing.add(cand)
+                     extra.append(cand)
+@@ -210,22 +273,23 @@
+     if not enabled(config) or "mtp" in prefix:
+         return
+     key = (id(config), layer_id)
+-    if CORE_START <= layer_id < CORE_END:
++    t, with_ref = config_passes(config), config_ref(config)
++    if CORE_START <= layer_id < (BASE_LAYERS if with_ref else CORE_END):
+         _SOURCES[key] = weakref.ref(layer)
+         return
+     if layer_id < BASE_LAYERS:
+         return
+-    ref = _SOURCES.get((id(config), source_layer(layer_id)))
++    ref = _SOURCES.get((id(config), source_layer(layer_id, t)))
+     src = ref() if ref is not None else None
+     if src is None:
+-        raise RuntimeError(f"Qwen4 loop: layer {layer_id} was built before its source layer {source_layer(layer_id)}")
++        raise RuntimeError(f"Qwen4 loop: layer {layer_id} was built before its source layer {source_layer(layer_id, t)}")
+     if type(src) is not type(layer):
+         raise RuntimeError(f"Qwen4 loop: layer {layer_id} ({type(layer).__name__}) repeats a {type(src).__name__}")
+     for name in _SHARED_AT_BUILD:
+         setattr(layer, name, getattr(src, name))
+     # Built from the discarded MoE block; None on ROCm (models/qwen4_exp.py:1746-1753).
+     layer._decode_moe_comm = getattr(src, "_decode_moe_comm", None)
+-    if layer_id == total_layers(config_passes(config)) - 1:
++    if layer_id == total_layers(t, with_ref) - 1:
+         _SOURCES.clear()
+         if torch.cuda.is_available():
+             torch.cuda.empty_cache()
+@@ -241,7 +305,7 @@
+     )
+ 
+ 
+-def expand_weights(weights, extra_passes: int):
++def expand_weights(weights, extra_passes: int, ref: bool = False):
+     """HOOK (models/qwen4_exp.py, start of Qwen4ExpForConditionalGeneration.load_weights).
+ 
+     Yield every checkpoint tensor, and each core-layer attention-side tensor (linear_attn.*,
+@@ -255,29 +319,26 @@
+         if m is None:
+             continue
+         lid = int(m.group(2))
+-        if not CORE_START <= lid < CORE_END or _shared_at_build(name[m.end(3):]):
++        if _shared_at_build(name[m.end(3):]):
+             continue
+-        for p in range(1, extra_passes + 1):
+-            vid = virtual_id(p, lid - CORE_START)
++        for vid in _virtual_ids_of(lid, extra_passes, ref):
+             yield name[: m.start(2)] + str(vid) + name[m.end(2):], tensor
+ 
+ 
+-def check_layer_ids(model, extra_passes: int) -> None:
++def check_layer_ids(model, extra_passes: int, ref: bool = False) -> None:
+     """Every extra-pass layer reaches its caches under its own id: the layer, its RadixAttention, its
+     GDN (DeltaNet + conv state) and its QSA indexer. A shared or stale id would make two passes write the
+     same KV / state rows, which the anchor_only gate cannot see (all passes write equal values there)."""
+     bad = []
+-    for p in range(1, extra_passes + 1):
+-        for i in range(CORE):
+-            vid = virtual_id(p, i)
+-            layer = model.layers[vid]
+-            for owner in (layer, getattr(layer, "attn", None), getattr(layer, "linear_attn", None),
+-                          getattr(layer, "indexer", None)):
+-                if owner is not None and hasattr(owner, "layer_id") and owner.layer_id != vid:
+-                    bad.append((vid, type(owner).__name__, owner.layer_id))
+-            for name in _SHARED_AT_BUILD:
+-                if getattr(layer, name) is not getattr(model.layers[CORE_START + i], name):
+-                    bad.append((vid, name, "not shared"))
++    for vid, sid in virtual_pairs(extra_passes, ref):
++        layer = model.layers[vid]
++        for owner in (layer, getattr(layer, "attn", None), getattr(layer, "linear_attn", None),
++                      getattr(layer, "indexer", None)):
++            if owner is not None and hasattr(owner, "layer_id") and owner.layer_id != vid:
++                bad.append((vid, type(owner).__name__, owner.layer_id))
++        for name in _SHARED_AT_BUILD:
++            if getattr(layer, name) is not getattr(model.layers[sid], name):
++                bad.append((vid, name, "not shared"))
+     if bad:
+         raise RuntimeError(f"Qwen4 loop: extra-pass layer identity is wrong: {bad[:6]}")
+ 
+@@ -287,37 +348,40 @@
+ 
+ 
+ @torch.no_grad()
+-def share_core_weights(model, extra_passes: int, min_numel: int = 1 << 20) -> None:
++def share_core_weights(model, extra_passes: int, min_numel: int = 1 << 20, ref: bool = False) -> None:
+     """HOOK (Qwen4ExpForConditionalGeneration.after_quant_postprocess; model_loader/loader.py:1141).
+ 
+     Point the large attention-side parameters of every extra-pass layer at the stock layer they were
+     loaded from, after the quantization methods have finished with them and before the KV pool is
+     sized. Same rule as qwen3_5_loop.share_core_weights: byte-equal or refuse."""
+     freed = shared = 0
+-    for p in range(1, extra_passes + 1):
+-        for i in range(CORE):
+-            vlayer = model.layers[virtual_id(p, i)]
+-            src = model.layers[CORE_START + i]
+-            for name in _SHARED_AT_BUILD:
+-                if getattr(vlayer, name) is not getattr(src, name):
+-                    raise RuntimeError(f"Qwen4 loop: layer {virtual_id(p, i)} {name} is not shared with layer {CORE_START + i}")
+-            for name, mod in vlayer.named_modules():
+-                src_mod = src.get_submodule(name) if name else src
+-                for pname, par in list(mod._parameters.items()):
+-                    if par is None or par.numel() < min_numel:
+-                        continue
+-                    ref = src_mod._parameters.get(pname)
+-                    if ref is None or ref is par:
+-                        continue
+-                    if ref.shape != par.shape or ref.dtype != par.dtype or not torch.equal(_bytes(ref), _bytes(par)):
+-                        raise RuntimeError(f"Qwen4 loop: layer {virtual_id(p, i)} {name}.{pname} differs from its source")
+-                    freed += par.numel() * par.element_size()
+-                    shared += 1
+-                    mod._parameters[pname] = ref
+-                # A GDN fused input projection is a derived cache over the shared rows (CUDA/aiter only,
+-                # models/qwen3_5.py:874-913); follow the source so the copy is released.
+-                if getattr(mod, "_fused_in_proj_weight", None) is not None:
+-                    mod._fused_in_proj_weight = getattr(src_mod, "_fused_in_proj_weight", None)
++    for vid, sid in virtual_pairs(extra_passes, ref):
++        vlayer = model.layers[vid]
++        src = model.layers[sid]
++        for name in _SHARED_AT_BUILD:
++            if getattr(vlayer, name) is not getattr(src, name):
++                raise RuntimeError(f"Qwen4 loop: layer {vid} {name} is not shared with layer {sid}")
++        for name, mod in vlayer.named_modules():
++            src_mod = src.get_submodule(name) if name else src
++            for pname, par in list(mod._parameters.items()):
++                if par is None or par.numel() < min_numel:
++                    continue
++                ref_par = src_mod._parameters.get(pname)
++                if ref_par is None or ref_par is par:
++                    continue
++                if (
++                    ref_par.shape != par.shape
++                    or ref_par.dtype != par.dtype
++                    or not torch.equal(_bytes(ref_par), _bytes(par))
++                ):
++                    raise RuntimeError(f"Qwen4 loop: layer {vid} {name}.{pname} differs from its source")
++                freed += par.numel() * par.element_size()
++                shared += 1
++                mod._parameters[pname] = ref_par
++            # A GDN fused input projection is a derived cache over the shared rows (CUDA/aiter only,
++            # models/qwen3_5.py:874-913); follow the source so the copy is released.
++            if getattr(mod, "_fused_in_proj_weight", None) is not None:
++                mod._fused_in_proj_weight = getattr(src_mod, "_fused_in_proj_weight", None)
+     import gc
+ 
+     gc.collect()
+@@ -411,6 +475,24 @@
+     return out
+ 
+ 
++def row_layout(forward_batch, rows: int):
++    """Row layout of one forward: each row's request slot, the row index of its request's first row,
++    and the sampled rows (None: every row). Decode and verify forwards hold the same number of rows per
++    request (test verify first: it is an extend too); a prefill holds extend_seq_lens rows per request
++    and samples the last of each. None for a forward that samples nothing."""
++    mode = forward_batch.forward_mode
++    slots = forward_batch.req_pool_indices
++    if mode.is_target_verify() or mode.is_decode():
++        width = rows // max(1, slots.numel())
++        row = torch.arange(rows, device=slots.device)
++        return slots.repeat_interleave(width), row - row % width, None
++    if not mode.is_extend():
++        return None
++    lens = torch.as_tensor(forward_batch.extend_seq_lens, device=slots.device).long()
++    sampled = lens.cumsum(0) - 1
++    return slots.repeat_interleave(lens), (sampled - lens + 1).repeat_interleave(lens), sampled
++
++
+ _LORA_KEY = re.compile(r"^layers\.(\d+)\..+\.(lora_a|lora_b|pass_delta|rem_delta)$")
+ 
+ 
+@@ -420,9 +502,11 @@
+     Holds no nn.Parameters (the loader must not look for them); its tensors are allocated once at load,
+     before CUDA-graph capture, so captured graphs read fixed addresses."""
+ 
+-    def __init__(self, extra: int):
++    def __init__(self, extra: int, ref_coda: bool = False):
+         super().__init__()
+         self.extra = extra
++        # LoopCD-Logits: the config carries a reference coda (ids ref_id(T, 0..11)).
++        self.ref_coda = ref_coda
+         self.loaded = False
+         self.debug = _env("DEBUG", "")
+         if self.debug not in ("", "skip_passes", "anchor_only"):
+@@ -435,6 +519,19 @@
+         self.cd_ref = "first"
+         self.cd_rms = True
+         self.cd_rms_mode = "per_stream"
++        self.guide_thinking = True
++        self.cd_adaptive = True
++        self.cd_alpha = 0.0
++        self.cd_debug = ""
++        # LoopCD-Logits, per forward: the first pass's terminal hidden state, [rows, hidden].
++        self.reference: Optional[torch.Tensor] = None
++        # LoopCD-Hidden with thinking rows excluded, per forward: the contrast weight of each row.
++        self.row_weight: Optional[torch.Tensor] = None
++        # LoopCD-Logits: strength by request slot (a device table the decode graphs read) and its host copy.
++        self.strength: Optional[torch.Tensor] = None
++        self.strength_host: Dict[int, float] = {}
++        self.thinking = None
++        self._unguided_logged = False
+         self.s_hat_mode = "rms_match"
+         self.delta_rms_match = True
+         self.entry: Dict[str, torch.Tensor] = {}
+@@ -452,7 +549,7 @@
+     def load(self, model, device: torch.device) -> None:
+         from safetensors.torch import load_file
+ 
+-        check_layer_ids(model, self.extra)
++        check_layer_ids(model, self.extra, self.ref_coda)
+         path = _env("CKPT", "")
+         if not path or not os.path.isfile(path):
+             raise ValueError(f"{_ENV}PASSES needs {_ENV}CKPT=<adapter.safetensors>")
+@@ -476,7 +573,17 @@
+         self.delta_rms_match = bool(cfg["delta_rms_match"])
+         per_pass = bool(cfg["per_pass_conditioning"])
+         max_trained = int(cfg["max_trained_passes"])
+-        self.cd_omega = float(_env("CD", "0") or 0)
++        self.cd_omega = float(_env("CD", "0.5" if self.ref_coda else "0") or 0)
++        self.guide_thinking = _env("CD_GUIDE_THINKING", "1") != "0"
++        self.cd_adaptive = _env("CD_ADAPTIVE", "1") != "0"
++        self.cd_alpha = float(_env("CD_ALPHA", "0") or 0)
++        self.cd_debug = _env("CD_DEBUG", "")
++        if self.cd_debug not in ("", "reference") or (self.cd_debug and not self.ref_coda):
++            raise ValueError(f"{_ENV}CD_DEBUG={self.cd_debug!r}: only 'reference', with {_ENV}CD_MODE=logits")
++        if not 0.0 <= self.cd_alpha < 1.0 or self.cd_omega < 0.0:
++            raise ValueError(f"Qwen4 loop: LoopCD strength {self.cd_omega} / cutoff {self.cd_alpha}")
++        if self.ref_coda:
++            self.strength = torch.full((_STRENGTH_SLOTS,), self.cd_omega, dtype=torch.float32, device=device)
+         self.cd_ref = _env("CD_REF", str(cfg.get("loop_cd_ref", "first")))
+         self.cd_rms = _env("CD_RMS", "1" if cfg.get("loop_cd_rms_match", True) else "0") != "0"
+         self.cd_rms_mode = _env("CD_RMS_MODE", str(cfg.get("loop_cd_rms_mode", "per_stream")))
+@@ -541,12 +648,23 @@
+                 )
+             self.mixer_gates.append(per_mixer)
+         self.loaded = True
++        thinking = "every row guided" if self.guide_thinking else "thinking rows excluded"
++        if self.ref_coda:
++            cd = (
++                f"logits: strength {self.cd_omega}{'' if self.cd_adaptive else ' fixed'}"
++                f"{f', plausibility cutoff {self.cd_alpha}' if self.cd_alpha > 0 else ''}, {thinking}, "
++                f"{CODA} reference visits (layers {ref_id(T, 0)}..{ref_id(T, CODA - 1)})"
++                f"{', DEBUG: serving the first pass logits' if self.cd_debug else ''}"
++            )
++        elif self.cd_omega:
++            cd = f"hidden: strength {self.cd_omega} ref {self.cd_ref} rms {int(self.cd_rms)} {self.cd_rms_mode}, {thinking}"
++        else:
++            cd = "off"
+         logger.info(
+             "[RDNA4] Qwen4 loop active: %d passes over layers %d..%d (%d layers), slots %s, s_hat %s, "
+             "delta_rms_match %d, %d zero LoRA pairs skipped, LoopCD %s%s",
+-            T, CORE_START, CORE_END - 1, total_layers(T), self.slots, self.s_hat_mode, int(self.delta_rms_match),
+-            n_lora,
+-            f"strength {self.cd_omega} ref {self.cd_ref} rms {int(self.cd_rms)} {self.cd_rms_mode}" if self.cd_omega else "off",
++            T, CORE_START, CORE_END - 1, total_layers(T, self.ref_coda), self.slots, self.s_hat_mode,
++            int(self.delta_rms_match), n_lora, cd,
+             f", DEBUG {self.debug}" if self.debug else "",
+         )
+ 
+@@ -703,33 +821,158 @@
+     def end_pass(self) -> None:
+         self._mixer_h = None
+ 
+-    def _contrast_rows(self, m_last: torch.Tensor, m_ref: torch.Tensor) -> torch.Tensor:
++    @property
++    def cd_hidden(self) -> bool:
++        """LoopCD-Hidden is on (the strength belongs to the logit guide when a reference coda exists)."""
++        return bool(self.cd_omega) and not self.ref_coda
++
++    def _contrast_rows(
++        self, m_last: torch.Tensor, m_ref: torch.Tensor, weight: Optional[torch.Tensor] = None
++    ) -> torch.Tensor:
+         n = m_last.shape[0]
+         if self.cd_rms_mode == "per_stream":
+             mf = m_last.view(n, HC, HIDDEN).float()
+             rf = m_ref.view(n, HC, HIDDEN).float()
++            w = self.cd_omega if weight is None else weight.float().view(n, 1, 1)
+         else:
+             mf, rf = m_last.float(), m_ref.float()
+-        h = mf + self.cd_omega * (mf - rf)
++            w = self.cd_omega if weight is None else weight.float().view(n, 1)
++        h = mf + w * (mf - rf)
+         if self.cd_rms:
++            # A row of weight 0 leaves here as mf * (rms / rms) = mf, bit for bit.
+             h = _rms_match(h, mf)
+         return h.reshape(n, STREAM).to(m_last.dtype)
+ 
+     def contrast(self, m_last: torch.Tensor, m_ref: torch.Tensor) -> torch.Tensor:
+-        """LoopCD-Hidden ahead of the coda (loop_math.py:508-534; modeling:1074-1092)."""
+-        if not self.cd_omega or self.debug:
++        """LoopCD-Hidden ahead of the coda (loop_math.py:508-534; modeling:1074-1092). With
++        row_weight set (thinking rows excluded) each row takes its own strength."""
++        if not self.cd_hidden or self.debug:
+             return m_last
++        if self.row_weight is not None and self.row_weight.shape[0] == m_last.shape[0]:
++            return self._rows(self._contrast_rows, m_last, m_ref, self.row_weight)
+         return self._rows(self._contrast_rows, m_last, m_ref)
+ 
++    # -------------------------------------------------------------------------------- LoopCD rows
++
++    def thinking_rows(self, input_ids, positions, forward_batch) -> Optional[torch.Tensor]:
++        """Per row of this forward, whether the token it predicts lies inside a <think> block (and the
++        flags are recorded for the forwards that follow). None for a forward that samples nothing."""
++        from sglang.srt.model_executor.forward_context import get_req_to_token_pool, get_token_to_kv_pool
++        from sglang.srt.models.inkling_common.inkling2_loopcd import ThinkingState
++
++        layout = row_layout(forward_batch, input_ids.numel())
++        if layout is None or positions is None or positions.dim() != 1 or positions.numel() != input_ids.numel():
++            return None
++        slots, first, _ = layout
++        if self.thinking is None:
++            # Before the first graph capture: every capture is preceded by an eager forward.
++            assert not (input_ids.is_cuda and torch.cuda.is_current_stream_capturing())
++            self.thinking = ThinkingState(
++                get_token_to_kv_pool().size + 1, input_ids.device,
++                first_control=FIRST_CONTROL_TOKEN, thinking_token=THINK_TOKEN,
++            )
++        return self.thinking.rows(input_ids, positions, slots, first, get_req_to_token_pool().req_to_token)
++
++    def prepare_rows(self, input_ids, positions, forward_batch) -> None:
++        """HOOK (Qwen4ExpForConditionalGeneration.forward, ahead of the layer stack): LoopCD-Hidden's
++        per-row weight when thinking rows are excluded."""
++        self.row_weight = None
++        if not self.cd_hidden or self.guide_thinking or self.debug or input_ids is None:
++            return
++        thinking = self.thinking_rows(input_ids, positions, forward_batch)
++        if thinking is not None:
++            self.row_weight = torch.where(thinking, 0.0, self.cd_omega).to(torch.float32)
++
++    def request_strengths(self, forward_batch) -> None:
++        """Record the strength each prefilling request asked for (custom_params), by request slot. A
++        slot's value holds until the next request prefills on it. Host side: prefill forwards are eager."""
++        mode = forward_batch.forward_mode
++        if self.strength is None or not mode.is_extend() or mode.is_target_verify():
++            return
++        info = getattr(forward_batch, "sampling_info", None)
++        params = getattr(info, "request_custom_params", None) or ()
++        wanted = {}
++        for i, slot in enumerate(forward_batch.req_pool_indices.tolist()):
++            value = (params[i] or {}).get(REQUEST_STRENGTH_KEY) if i < len(params) else None
++            try:
++                value = self.cd_omega if value is None else min(max(float(value), 0.0), 4.0)
++            except (TypeError, ValueError):
++                value = self.cd_omega
++            if 0 <= slot < _STRENGTH_SLOTS and self.strength_host.get(slot, self.cd_omega) != value:
++                wanted[slot] = value
++        if not wanted:
++            return
++        if not self.strength_host:
++            logger.info("[RDNA4] Qwen4 LoopCD: per-request strength in use (custom_params.%s)", REQUEST_STRENGTH_KEY)
++        self.strength_host.update(wanted)
++        index = torch.tensor(list(wanted), device=self.strength.device)
++        self.strength[index] = torch.tensor(list(wanted.values()), dtype=torch.float32, device=self.strength.device)
++
++    @torch.no_grad()
++    def guide(self, owner, out, input_ids, positions, forward_batch) -> None:
++        """HOOK (Qwen4ExpForConditionalGeneration.forward, after the logits processor): LoopCD-Logits on
++        the sampled rows' logits, in place. ``owner`` holds logits_processor and lm_head."""
++        from sglang.srt.layers import lm_head_int8_tail
++        from sglang.srt.layers.logits_processor import LogitsMetadata
++        from sglang.srt.models.inkling_common.inkling2_loopcd import guide_
++
++        reference, self.reference = self.reference, None
++        logits = getattr(out, "next_token_logits", None)
++        if reference is None or logits is None:
++            return
++        if lm_head_int8_tail.ACTIVE is not None:
++            raise RuntimeError("Qwen4 LoopCD needs the LM head inside the forward; unset INT8_LM_HEAD")
++        self.request_strengths(forward_batch)
++        layout = row_layout(forward_batch, reference.shape[0])
++        thinking = strength = None
++        if layout is not None:
++            slots, _, sampled = layout
++            rows = slots if sampled is None else slots[sampled]
++            strength = self.strength[rows.long().clamp(0, _STRENGTH_SLOTS - 1)][:, None]
++            if not self.guide_thinking:
++                thinking = self.thinking_rows(input_ids, positions, forward_batch)
++            if sampled is not None:
++                reference = reference[sampled]
++                thinking = thinking if thinking is None else thinking[sampled]
++            reference = owner.logits_processor._get_logits(
++                reference, owner.lm_head, LogitsMetadata.from_forward_batch(forward_batch), use_logits_buffer=False
++            )
++        if (
++            layout is None
++            or reference.shape != logits.shape
++            or (not self.guide_thinking and thinking is None)
++        ):
++            if not self._unguided_logged:
++                self._unguided_logged = True
++                logger.warning(
++                    "[RDNA4] Qwen4 LoopCD: %s forward served unguided (logits %s %s)",
++                    forward_batch.forward_mode.name, tuple(logits.shape), logits.dtype,
++                )
++            return
++        work = logits if logits.dtype == torch.float32 else logits.float()
++        reference = reference.float() if reference.dtype != torch.float32 else reference
++        if self.cd_debug == "reference":
++            work.copy_(reference)
++        else:
++            guide_(
++                work, reference, thinking, strength=strength, adaptive=self.cd_adaptive, alpha=self.cd_alpha,
++                first_control=FIRST_CONTROL_TOKEN,
++            )
++        if work is not logits:
++            logits.copy_(work)
++
+ 
+ # ----------------------------------------------------------------------------------------------------
+ # The looped layer stack
+ # ----------------------------------------------------------------------------------------------------
+ 
+ 
+-def run(model, hidden_states, forward_batch, step):
++def run(model, hidden_states, forward_batch, step, finish=None):
+     """HOOK target (models/qwen4_exp.py, Qwen4ExpModel.forward): layers 0..39 with the core repeated.
+ 
++    finish(streams, prepared norm) is the stack's terminal mix; LoopCD-Logits calls it on the reference
++    coda's output (it ends the residual stream, which the next section binds again).
++
+     step(layer_idx, hidden_states, normalized_input, consumer) runs one layer and returns its output
+     and the norm it prepared for `consumer`: the layer id that reads the output unchanged, "mix" for the
+     terminal mix, or None when the loop changes the streams first (a stale prepared norm must never
+@@ -761,6 +1004,22 @@
+     s0 = residual_batch.fold(hidden_states, forward_batch)
+     s_prev = s_pen = s0
+ 
++    ad.reference = None
++    if ad.ref_coda:
++        # LoopCD-Logits reference visits: the coda and the terminal mix once more, on the first pass's
++        # exit stream and on caches of their own (layer ids ref_id(T, j)). Run ahead of the extra passes:
++        # nothing here reads their state, and the last pass can then hand its prepared norm to layer 28.
++        if finish is None:
++            raise RuntimeError("Qwen4 loop: LoopCD-Logits needs the terminal mix")
++        x = residual_batch.set_written(s0, forward_batch)
++        norm = None
++        for j in range(CODA):
++            consumer = ref_id(T, j + 1) if j + 1 < CODA else "mix"
++            x, norm = step(ref_id(T, j), x, norm, consumer)
++        ad.reference = finish(x, norm)
++        residual_batch.set_written(s0, forward_batch)
++        norm = None
++
+     if ad.debug != "skip_passes":
+         for p in range(1, T):
+             s_pen = s_prev
+@@ -775,7 +1034,7 @@
+                 if i + 1 < CORE:
+                     consumer = virtual_id(p, i + 1) if (lid + 1) not in MIXER_LAYERS else None
+                 else:
+-                    consumer = CORE_END if (last and not ad.cd_omega) else None
++                    consumer = CORE_END if (last and not ad.cd_hidden) else None
+                 x, norm = step(virtual_id(p, i), x, norm, consumer)
+                 x = residual_batch.fold(x, forward_batch)
+             ad.end_pass()
+--- a/python/sglang/srt/models/qwen4_exp.py
++++ b/python/sglang/srt/models/qwen4_exp.py
+@@ -2322,7 +2322,8 @@
+             if self.pp_group.world_size != 1:
+                 raise RuntimeError("the Qwen4 loop needs PP=1")
+             self.qwen4_loop = qwen4_exp_loop.LoopAdapters(
+-                qwen4_exp_loop.config_passes(config) - 1
++                qwen4_exp_loop.config_passes(config) - 1,
++                ref_coda=qwen4_exp_loop.config_ref(config),
+             )
+ 
+     def _loop_step(
+@@ -2424,6 +2425,8 @@
+         aux_hidden_states = AuxHiddenStateList()
+         normalized_input = None
+         if self.qwen4_loop is not None:
++            if shards_rows and self.qwen4_loop.ref_coda:
++                raise NotImplementedError("Qwen4 LoopCD-Logits is not ported to context parallelism")
+             hidden_states, normalized_input = qwen4_exp_loop.run(
+                 self,
+                 hidden_states,
+@@ -2435,6 +2438,12 @@
+                     ple_batch=ple_batch,
+                     breakable_ple=breakable_ple,
+                 ),
++                # LoopCD-Logits: the reference coda ends on the same terminal mix.
++                finish=lambda streams, norm: residual_batch.final_norm(
++                    streams,
++                    forward_batch,
++                    _MixStreams(self.hyper_connection_mixer, norm),
++                ),
+             )
+         for i in range(
+             self.start_layer,
+@@ -2597,7 +2606,9 @@
+         text_config = getattr(config, "text_config", config)
+         if qwen4_exp_loop.enabled(text_config):
+             qwen4_exp_loop.extend_quant_ignores(
+-                quant_config, qwen4_exp_loop.config_passes(text_config) - 1
++                quant_config,
++                qwen4_exp_loop.config_passes(text_config) - 1,
++                qwen4_exp_loop.config_ref(text_config),
+             )
+         super().__init__(config, quant_config, prefix, language_model_cls)
+         rope_config = getattr(self.config, "rope_parameters", None) or getattr(
+@@ -2624,6 +2635,10 @@
+         get_embedding: bool = False,
+         pp_proxy_tensors: Optional[PPProxyTensors] = None,
+     ):
++        loop = getattr(self.model, "qwen4_loop", None)
++        if loop is not None:
++            # LoopCD-Hidden with thinking rows excluded: each row's contrast weight.
++            loop.prepare_rows(input_ids, positions, forward_batch)
+         output = super().forward(
+             input_ids=input_ids,
+             positions=positions,
+@@ -2631,6 +2646,12 @@
+             get_embedding=get_embedding,
+             pp_proxy_tensors=pp_proxy_tensors,
+         )
++        if loop is not None and loop.ref_coda:
++            # LoopCD-Logits: the sampled rows decode from z_T + w (z_T - z_1) (models/qwen4_exp_loop.py).
++            if isinstance(output, LogitsProcessorOutput):
++                loop.guide(self, output, input_ids, positions, forward_batch)
++            else:
++                loop.reference = None
+         hc_hidden_states = self.model.last_hc_hidden_states
+         if hc_hidden_states is not None and isinstance(output, LogitsProcessorOutput):
+             output.hidden_states = hc_hidden_states
+@@ -2672,13 +2693,15 @@
+     def after_quant_postprocess(self) -> None:
+         loop = getattr(self.model, "qwen4_loop", None)
+         if loop is not None and loop.extra > 0:
+-            qwen4_exp_loop.share_core_weights(self.model, loop.extra)
++            qwen4_exp_loop.share_core_weights(self.model, loop.extra, ref=loop.ref_coda)
+ 
+     def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
+         loop_cfg = getattr(self.config, "text_config", self.config)
+         if qwen4_exp_loop.enabled(loop_cfg):
+             weights = qwen4_exp_loop.expand_weights(
+-                weights, qwen4_exp_loop.config_passes(loop_cfg) - 1
++                weights,
++                qwen4_exp_loop.config_passes(loop_cfg) - 1,
++                qwen4_exp_loop.config_ref(loop_cfg),
+             )
+         stacked_params_mapping = [
+             ("qkv_proj", "q_proj", "q"),

@@ -64,7 +64,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Laguna-XS.2 | FP8 MoE + hybrid SWA | **74.0 (62)** | **55.1 (220K)** |
 | Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 45.9 (14) | 39.2 (219K) |
 | Inkling-2-Mini + DSpark | NVFP4 + MXFP8 looped MoE + hybrid SWA | 125.2 (27) | 70.5 (237K) |
-| Qwen4-35B-A3B | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 65.3 (35) | 59.8 (197K) |
+| Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 84.8 (35) | 86.1 (197K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 95.6 (28) | 60.9 (198K) |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 67.0 (22) | 22.0 (197K) |
 | Gemma 4 26B-A4B | AWQ MoE + SWA | 74.8 (25) | 58.3 (15K) |
@@ -81,9 +81,9 @@ Qwen3-Coder, Qwen3.5 and Devstral presets; their rows are in [benchmarks/](bench
 
 ![Spec-decode coverage: short-depth tok/s per draft lane, with the measured at-depth value (red = collapse at true 256K, white = holds)](benchmarks/specdecode_fleet.png)
 
-Only Qwen3.8-27B drafts hold a gain at depth: the preset's DSpark lane (RedHatAI speculator through the split-KV
-verify kernel), 60.5 tok/s at 197K actual input against 29.9 no-spec; a DFlash2 drafter also holds and is not
-adopted (one needle miss). Every other EAGLE3/DFlash draft that wins at short depth collapses at true 256K
+Two preset drafts hold a gain at depth: Qwen3.8-27B's DSpark lane (RedHatAI speculator through the split-KV
+verify kernel), 60.5 tok/s at 197K actual input against 29.9 no-spec, and Qwen4's own MTP head, 86.1 against
+64.0; a Qwen3.8 DFlash2 drafter also holds and is not adopted (one needle miss). Every other EAGLE3/DFlash draft that wins at short depth collapses at true 256K
 (0.8–1.2 tok/s at 240–244K): green bars are short-depth capability. Data: [`benchmarks/specdecode.json`](benchmarks/specdecode.json).
 
 ### 256K agentic tool-use ladder
@@ -130,8 +130,8 @@ One oh-my-pi `workflowz` session, one subagent per module over 24 single-bug mod
 | Model and settings | Resolved of 24 | Wall min | Follow-up TTFT p50 s |
 |---|:---:|:---:|:---:|
 | Inkling-2-Mini, 32 slots | 24, 24, 24, 24 | 9 to 18 | 0.3 to 0.4 |
-| Qwen4-35B-A3B, 32 slots | 24 in all 5 runs | 11 to 30 (one run at the wall) | 0.2 |
-| Qwen4-35B-A3B, 32 slots, boot in the slow decode state | 23, 24 | 30 (wall) | 0.2 |
+| Qwen4-35B-A3B, 32 slots, no draft | 24 in all 5 runs | 11 to 30 (one run at the wall) | 0.2 |
+| Qwen4-35B-A3B, 32 slots, no draft, boot in the slow decode state | 23, 24 | 30 (wall) | 0.2 |
 | Qwen3.8-27B-FP8 DSpark, 1 slot | 19, 22 | 30 (wall) | 214 |
 | Flint-FP8, 8 slots, decode graphs to 8 | 11 | 30 (wall) | 110 |
 
@@ -151,7 +151,7 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 | Preset | Model family | Primary lane | Context |
 |---|---|---|---:|
 | `inkling2` | Inkling-2-Mini (patches 133–151) | NVFP4 + MXFP8 looped MoE + hybrid SWA + DSpark draft (`INKLING_SPEC=0` plain) | 262K |
-| `qwen4` | Qwen4-35B-A3B (patches 157–166) | FP8 routed experts + DeltaNet + QSA sparse attention + vision, n-gram table in host RAM | 262K (398K pool) |
+| `qwen4` | Qwen4-35B-A3B (patches 157–168) | FP8 routed experts + DeltaNet + QSA sparse attention + vision + MTP draft (`QWEN4_SPEC=0` plain), n-gram table in host RAM | 262K (382K pool) |
 | `north-mini` | North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 256K |
 | `laguna` | Laguna-XS.2 | FP8 MoE + hybrid SWA | 256K |
 | `flint` | RecursiveSI Flint (patch 105) | FP8 MoE + hybrid SWA + learned sinks, FP8 KV | 262K |
@@ -180,10 +180,10 @@ Superseded and no longer tuned: `coder-30b`, `coder-reap-25b`, `coder-next`, `co
   `EXTEND_FP8_QK=0` restores the upcast) is on for `qwen38`, `flint`, `nemotron-omni`, `qwen36-27b`, `qwen36-moe`, `qwen35`
   and `devstral2`: cold prefill of a 197K prompt 332 → 211 s, 146 → 65 s, 72–86 → 33 s, 357 → 240 s, 117 → 74 s, 361 → 241 s
   and 394 → 188 s respectively, needle grids and the 256K reasoning probe equal on both arms.
-- Use no speculative decoding at true 256K depth unless a same-depth A/B proves it. The one lane that
-  does is `qwen38` + DSpark through the split-KV verify kernel (1.5–2.2× at 24 to 197K input), so it is
-  that preset's default; beyond 208K it is not A/B'd (`QWEN38_SPEC=0` is the no-spec server). Every other
-  trained-draft lane collapses at 244K (FINDINGS → Speculative decoding).
+- Use no speculative decoding at true 256K depth unless a same-depth A/B proves it. The lanes that do are
+  `qwen38` + DSpark through the split-KV verify kernel (1.5–2.2× at 24 to 197K input) and `qwen4` + MTP
+  (1.3×), each its preset's default; beyond 208K neither is A/B'd (`QWEN38_SPEC=0` and `QWEN4_SPEC=0` are
+  the no-spec servers). Every other trained-draft lane collapses at 244K (FINDINGS → Speculative decoding).
 - Hybrid (DeltaNet/Mamba) presets whose template emits a think block run
   `--mamba-radix-cache-strategy extra_buffer` so agentic turns hit the cached state at the exact prompt end
   (`qwen38`, `qwen36-27b`, `qwen36-moe`, `qwen35`, `qwen35-moe`; `MAMBA_CACHE_STRATEGY=no_buffer` reverts;

@@ -340,7 +340,7 @@ for the Qwen3-Coder-30B family (prose-stop at ≥131K) and a budget-banded ~76K 
 it across the remaining fleet presets is the open work.
 
 Regenerate the chart with
-`/home/letsrtfm/miniforge3/bin/python scripts/bench/generate_charts.py --tooluse-only`. The pre-090
+`python scripts/bench/generate_charts.py --tooluse-only` (an environment with matplotlib). The pre-090
 North curve and its [depth-0.1 stall receipt](quality/tooluse256k-north-mini-v0515-r9700-depth01-stall.json)
 are superseded incident records, excluded from this chart and not admissible as ceilings.
 
@@ -470,7 +470,7 @@ session: decode medians, greedy text hashes, verify counts, capability counts, c
 deep-probe summaries, the deep-probe controls (6 samples at T=0.7 + greedy per tree), the needle receipts and the
 teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-2026-12-04.md).
 
-- [`qwen4-35b-a3b-fp8/`](qwen4-35b-a3b-fp8/): Qwen4-35B-A3B on the `qwen4` preset (patches 157-166). `results.json`
+- [`qwen4-35b-a3b-fp8/`](qwen4-35b-a3b-fp8/): Qwen4-35B-A3B on the `qwen4` preset (patches 157-168). `results.json`
   is the canonical sweep read by the fleet charts (an attempt counts only when no depth reads in the slow decode
   state, issue #60); `prefill-cold-*.json` cold prefill at 1.9K / 29K / 117K / 208K input; `vision-repeat-*.json` the
   capability vision probe 10 times at T=0.7 and once greedy; `capabilities-video-*.json` the validator with video.
@@ -478,6 +478,10 @@ teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-202
   server, seeds effective) and `quality/fanout-qwen4-s32-r*.json` are its quality receipts.
   `swe-wall-2026-12-08/` holds the SWE-bench wall analysis: the 2-shard rerun of 27 wall sessions paired to the lane,
   the lane per-turn token distribution and the oh-my-pi request fields per thinking level.
+  `mtp-depth-ab-2026-12-08/`, `mtp-exactness-2026-12-08/`, `mtp-steps-2026-12-09/` and `mtp-hot-head-2026-12-09/` are
+  the MTP draft receipts (depth A/B in both orders, exactness against plain decode, the draft-step A/B, the
+  hot-token draft head); `swe-pairs-2026-12-09/` the 36-instance SWE-bench cells with their cold-turn counts,
+  `loopcd-2026-12-09/` the loop and LoopCD arms, `session-cache-2026-12-09/` the session-cache A/B.
   `thinking-switch-2026-12-08/` holds the patch 168 server check (requests shaped like oh-my-pi's default and off
   levels, the prompts each switch tokenizes to) and the session totals of the cell that kept thinking.
 

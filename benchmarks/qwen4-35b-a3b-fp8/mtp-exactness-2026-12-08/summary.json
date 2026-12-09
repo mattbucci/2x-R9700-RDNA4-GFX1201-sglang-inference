@@ -1,0 +1,1020 @@
+{
+ "forced_scoring": {
+  "method": "each emitted sequence is sent once to a plain server as prompt + output; per emitted token the reference logprob, the reference top token and its logprob. gap = top logprob - emitted logprob on the tokens where they differ. s = plain decode, m = MTP; 1 and 2 = two collections at 8 concurrent requests over 164 HumanEval prompts (640 tokens at most), 0 = 60 prompts one at a time.",
+  "sources": {
+   "s1": {
+    "sequences": 164,
+    "tokens": 55368,
+    "not_reference_top": 755,
+    "share": 0.01364,
+    "reference_nll_mean": 0.09013,
+    "gap_median": 0.25,
+    "gap_p90": 0.875,
+    "gap_p99": 2.75,
+    "gap_max": 3.625,
+    "gaps_over_0.5": 147,
+    "gaps_over_1": 50,
+    "gaps_over_2": 13,
+    "gaps_over_4": 0,
+    "gaps_over_8": 0
+   },
+   "m1": {
+    "sequences": 164,
+    "tokens": 54859,
+    "not_reference_top": 745,
+    "share": 0.01358,
+    "reference_nll_mean": 0.08822,
+    "gap_median": 0.25,
+    "gap_p90": 0.75,
+    "gap_p99": 3.125,
+    "gap_max": 5.875,
+    "gaps_over_0.5": 132,
+    "gaps_over_1": 38,
+    "gaps_over_2": 20,
+    "gaps_over_4": 2,
+    "gaps_over_8": 0
+   },
+   "s2": {
+    "sequences": 164,
+    "tokens": 55844,
+    "not_reference_top": 750,
+    "share": 0.01343,
+    "reference_nll_mean": 0.08715,
+    "gap_median": 0.25,
+    "gap_p90": 0.75,
+    "gap_p99": 1.875,
+    "gap_max": 6.5,
+    "gaps_over_0.5": 130,
+    "gaps_over_1": 29,
+    "gaps_over_2": 5,
+    "gaps_over_4": 1,
+    "gaps_over_8": 0
+   },
+   "m2": {
+    "sequences": 164,
+    "tokens": 54881,
+    "not_reference_top": 774,
+    "share": 0.0141,
+    "reference_nll_mean": 0.08963,
+    "gap_median": 0.25,
+    "gap_p90": 0.75,
+    "gap_p99": 3.375,
+    "gap_max": 8.75,
+    "gaps_over_0.5": 148,
+    "gaps_over_1": 52,
+    "gaps_over_2": 20,
+    "gaps_over_4": 3,
+    "gaps_over_8": 1
+   },
+   "s0": {
+    "sequences": 60,
+    "tokens": 14275,
+    "not_reference_top": 159,
+    "share": 0.01114,
+    "reference_nll_mean": 0.07777,
+    "gap_median": 0.25,
+    "gap_p90": 0.75,
+    "gap_p99": 2.875,
+    "gap_max": 6.0,
+    "gaps_over_0.5": 32,
+    "gaps_over_1": 7,
+    "gaps_over_2": 4,
+    "gaps_over_4": 1,
+    "gaps_over_8": 0
+   },
+   "m0": {
+    "sequences": 60,
+    "tokens": 14163,
+    "not_reference_top": 175,
+    "share": 0.01236,
+    "reference_nll_mean": 0.08609,
+    "gap_median": 0.25,
+    "gap_p90": 0.75,
+    "gap_p99": 5.9375,
+    "gap_max": 6.375,
+    "gaps_over_0.5": 32,
+    "gaps_over_1": 10,
+    "gaps_over_2": 4,
+    "gaps_over_4": 2,
+    "gaps_over_8": 0
+   }
+  },
+  "sources_on_common_prompts": {
+   "s1": {
+    "sequences": 60,
+    "tokens": 13858,
+    "not_reference_top": 156,
+    "share": 0.01126,
+    "reference_nll_mean": 0.0702,
+    "gap_median": 0.25,
+    "gap_p90": 0.875,
+    "gap_p99": 2.75,
+    "gap_max": 3.0,
+    "gaps_over_0.5": 30,
+    "gaps_over_1": 10,
+    "gaps_over_2": 2,
+    "gaps_over_4": 0,
+    "gaps_over_8": 0
+   },
+   "m1": {
+    "sequences": 60,
+    "tokens": 14122,
+    "not_reference_top": 190,
+    "share": 0.01345,
+    "reference_nll_mean": 0.08299,
+    "gap_median": 0.25,
+    "gap_p90": 0.75,
+    "gap_p99": 3.5,
+    "gap_max": 5.625,
+    "gaps_over_0.5": 37,
+    "gaps_over_1": 7,
+    "gaps_over_2": 2,
+    "gaps_over_4": 1,
+    "gaps_over_8": 0
+   },
+   "s2": {
+    "sequences": 60,
+    "tokens": 14837,
+    "not_reference_top": 184,
+    "share": 0.0124,
+    "reference_nll_mean": 0.08427,
+    "gap_median": 0.25,
+    "gap_p90": 0.625,
+    "gap_p99": 2.6875,
+    "gap_max": 6.5,
+    "gaps_over_0.5": 30,
+    "gaps_over_1": 9,
+    "gaps_over_2": 3,
+    "gaps_over_4": 1,
+    "gaps_over_8": 0
+   },
+   "m2": {
+    "sequences": 60,
+    "tokens": 13865,
+    "not_reference_top": 173,
+    "share": 0.01248,
+    "reference_nll_mean": 0.07704,
+    "gap_median": 0.25,
+    "gap_p90": 0.75,
+    "gap_p99": 3.75,
+    "gap_max": 5.625,
+    "gaps_over_0.5": 40,
+    "gaps_over_1": 12,
+    "gaps_over_2": 4,
+    "gaps_over_4": 1,
+    "gaps_over_8": 0
+   },
+   "s0": {
+    "sequences": 60,
+    "tokens": 14275,
+    "not_reference_top": 159,
+    "share": 0.01114,
+    "reference_nll_mean": 0.07777,
+    "gap_median": 0.25,
+    "gap_p90": 0.75,
+    "gap_p99": 2.875,
+    "gap_max": 6.0,
+    "gaps_over_0.5": 32,
+    "gaps_over_1": 7,
+    "gaps_over_2": 4,
+    "gaps_over_4": 1,
+    "gaps_over_8": 0
+   },
+   "m0": {
+    "sequences": 60,
+    "tokens": 14163,
+    "not_reference_top": 175,
+    "share": 0.01236,
+    "reference_nll_mean": 0.08609,
+    "gap_median": 0.25,
+    "gap_p90": 0.75,
+    "gap_p99": 5.9375,
+    "gap_max": 6.375,
+    "gaps_over_0.5": 32,
+    "gaps_over_1": 10,
+    "gaps_over_2": 4,
+    "gaps_over_4": 2,
+    "gaps_over_8": 0
+   }
+  },
+  "first_split": {
+   "s1 vs m1": {
+    "same_to_the_shorter_end": 35,
+    "split": 129,
+    "reference_prefers_first": 63,
+    "reference_prefers_second": 53,
+    "tie": 13,
+    "margin_median": 0.0,
+    "margin_mean": -0.0143,
+    "first_off_by_over_1": 4,
+    "second_off_by_over_1": 3,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 2.72703
+   },
+   "s1 vs s2": {
+    "same_to_the_shorter_end": 49,
+    "split": 115,
+    "reference_prefers_first": 40,
+    "reference_prefers_second": 59,
+    "tie": 16,
+    "margin_median": -0.0244,
+    "margin_mean": -0.0911,
+    "first_off_by_over_1": 4,
+    "second_off_by_over_1": 1,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 1.15461
+   },
+   "s1 vs m2": {
+    "same_to_the_shorter_end": 38,
+    "split": 126,
+    "reference_prefers_first": 62,
+    "reference_prefers_second": 52,
+    "tie": 12,
+    "margin_median": 0.0,
+    "margin_mean": 0.0376,
+    "first_off_by_over_1": 4,
+    "second_off_by_over_1": 8,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 1,
+    "scorer_drift_max": 2.72703
+   },
+   "s1 vs s0": {
+    "same_to_the_shorter_end": 23,
+    "split": 37,
+    "reference_prefers_first": 17,
+    "reference_prefers_second": 17,
+    "tie": 3,
+    "margin_median": 0.0,
+    "margin_mean": 0.0416,
+    "first_off_by_over_1": 1,
+    "second_off_by_over_1": 1,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 1,
+    "scorer_drift_max": 1.12821
+   },
+   "s1 vs m0": {
+    "same_to_the_shorter_end": 25,
+    "split": 35,
+    "reference_prefers_first": 18,
+    "reference_prefers_second": 16,
+    "tie": 1,
+    "margin_median": 0.0645,
+    "margin_mean": 0.0868,
+    "first_off_by_over_1": 0,
+    "second_off_by_over_1": 2,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 1.12821
+   },
+   "m1 vs s2": {
+    "same_to_the_shorter_end": 35,
+    "split": 129,
+    "reference_prefers_first": 50,
+    "reference_prefers_second": 67,
+    "tie": 12,
+    "margin_median": -0.0782,
+    "margin_mean": -0.0491,
+    "first_off_by_over_1": 3,
+    "second_off_by_over_1": 3,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 0.5921
+   },
+   "m1 vs m2": {
+    "same_to_the_shorter_end": 95,
+    "split": 69,
+    "reference_prefers_first": 32,
+    "reference_prefers_second": 27,
+    "tie": 10,
+    "margin_median": 0.0,
+    "margin_mean": 0.0277,
+    "first_off_by_over_1": 3,
+    "second_off_by_over_1": 5,
+    "first_off_by_over_2": 2,
+    "second_off_by_over_2": 1,
+    "scorer_drift_max": 0.36656
+   },
+   "m1 vs s0": {
+    "same_to_the_shorter_end": 24,
+    "split": 36,
+    "reference_prefers_first": 15,
+    "reference_prefers_second": 17,
+    "tie": 4,
+    "margin_median": 0.0,
+    "margin_mean": -0.0121,
+    "first_off_by_over_1": 0,
+    "second_off_by_over_1": 0,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 0.31761
+   },
+   "m1 vs m0": {
+    "same_to_the_shorter_end": 22,
+    "split": 38,
+    "reference_prefers_first": 17,
+    "reference_prefers_second": 17,
+    "tie": 4,
+    "margin_median": 0.0,
+    "margin_mean": 0.0647,
+    "first_off_by_over_1": 0,
+    "second_off_by_over_1": 2,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 0.49849
+   },
+   "s2 vs m2": {
+    "same_to_the_shorter_end": 34,
+    "split": 130,
+    "reference_prefers_first": 71,
+    "reference_prefers_second": 48,
+    "tie": 11,
+    "margin_median": 0.125,
+    "margin_mean": 0.1081,
+    "first_off_by_over_1": 3,
+    "second_off_by_over_1": 7,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 1,
+    "scorer_drift_max": 0.5921
+   },
+   "s2 vs s0": {
+    "same_to_the_shorter_end": 21,
+    "split": 39,
+    "reference_prefers_first": 18,
+    "reference_prefers_second": 18,
+    "tie": 3,
+    "margin_median": 0.0,
+    "margin_mean": -0.0186,
+    "first_off_by_over_1": 1,
+    "second_off_by_over_1": 0,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 0.5921
+   },
+   "s2 vs m0": {
+    "same_to_the_shorter_end": 26,
+    "split": 34,
+    "reference_prefers_first": 17,
+    "reference_prefers_second": 16,
+    "tie": 1,
+    "margin_median": 0.125,
+    "margin_mean": 0.046,
+    "first_off_by_over_1": 0,
+    "second_off_by_over_1": 1,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 0.5921
+   },
+   "m2 vs s0": {
+    "same_to_the_shorter_end": 21,
+    "split": 39,
+    "reference_prefers_first": 16,
+    "reference_prefers_second": 19,
+    "tie": 4,
+    "margin_median": 0.0,
+    "margin_mean": -0.0317,
+    "first_off_by_over_1": 1,
+    "second_off_by_over_1": 0,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 0.31761
+   },
+   "m2 vs m0": {
+    "same_to_the_shorter_end": 19,
+    "split": 41,
+    "reference_prefers_first": 19,
+    "reference_prefers_second": 17,
+    "tie": 5,
+    "margin_median": 0.0,
+    "margin_mean": 0.089,
+    "first_off_by_over_1": 1,
+    "second_off_by_over_1": 3,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 0.48032
+   },
+   "s0 vs m0": {
+    "same_to_the_shorter_end": 29,
+    "split": 31,
+    "reference_prefers_first": 16,
+    "reference_prefers_second": 14,
+    "tie": 1,
+    "margin_median": 0.125,
+    "margin_mean": 0.0866,
+    "first_off_by_over_1": 0,
+    "second_off_by_over_1": 2,
+    "first_off_by_over_2": 0,
+    "second_off_by_over_2": 0,
+    "scorer_drift_max": 0.48032
+   }
+  },
+  "first_split_on_watched_problems": {
+   "s1 vs m1": [
+    {
+     "position": 159,
+     "x_gap": 0.0,
+     "y_gap": 0.75,
+     "margin": 0.75,
+     "scorer_drift": 0.0,
+     "x_text": "(':",
+     "y_text": " ':",
+     "id": "HumanEval/1"
+    },
+    {
+     "position": 19,
+     "x_gap": 0.0,
+     "y_gap": 0.0,
+     "margin": 0.0,
+     "scorer_drift": 0.0,
+     "x_text": " in",
+     "y_text": ".",
+     "id": "HumanEval/93"
+    },
+    {
+     "position": 12,
+     "x_gap": 0.125,
+     "y_gap": 0.0,
+     "margin": -0.125,
+     "scorer_drift": 0.0,
+     "x_text": ";",
+     "y_text": ",",
+     "id": "HumanEval/116"
+    },
+    {
+     "position": 25,
+     "x_gap": 0.0,
+     "y_gap": 0.5,
+     "margin": 0.5,
+     "scorer_drift": 0.0,
+     "x_text": " check",
+     "y_text": " count",
+     "id": "HumanEval/132"
+    },
+    {
+     "position": 3,
+     "x_gap": 0.625,
+     "y_gap": 0.0,
+     "margin": -0.625,
+     "scorer_drift": 0.0,
+     "x_text": " check",
+     "y_text": " return",
+     "id": "HumanEval/134"
+    },
+    {
+     "position": 65,
+     "x_gap": 0.375,
+     "y_gap": 0.0,
+     "margin": -0.375,
+     "scorer_drift": 0.0,
+     "x_text": " \u2014",
+     "y_text": " works",
+     "id": "HumanEval/160"
+    }
+   ],
+   "s1 vs s2": [
+    {
+     "position": 19,
+     "x_gap": 0.0,
+     "y_gap": 0.0,
+     "margin": 0.0,
+     "scorer_drift": 0.0,
+     "x_text": " in",
+     "y_text": ".",
+     "id": "HumanEval/93"
+    },
+    {
+     "position": 54,
+     "x_gap": 0.0,
+     "y_gap": 0.125,
+     "margin": 0.125,
+     "scorer_drift": 0.0,
+     "x_text": " that",
+     "y_text": " negative",
+     "id": "HumanEval/116"
+    },
+    {
+     "position": 53,
+     "x_gap": 0.125,
+     "y_gap": 0.0,
+     "margin": -0.125,
+     "scorer_drift": 0.0,
+     "x_text": " with",
+     "y_text": " where",
+     "id": "HumanEval/132"
+    },
+    {
+     "position": 3,
+     "x_gap": 0.625,
+     "y_gap": 0.0,
+     "margin": -0.625,
+     "scorer_drift": 0.0,
+     "x_text": " check",
+     "y_text": " return",
+     "id": "HumanEval/134"
+    },
+    {
+     "position": 65,
+     "x_gap": 0.375,
+     "y_gap": 0.0,
+     "margin": -0.375,
+     "scorer_drift": 0.0,
+     "x_text": " \u2014",
+     "y_text": " works",
+     "id": "HumanEval/160"
+    }
+   ],
+   "s1 vs m2": [
+    {
+     "position": 230,
+     "x_gap": 0.0,
+     "y_gap": 3.75,
+     "margin": 3.75,
+     "scorer_drift": 0.0,
+     "x_text": "\n",
+     "y_text": "<|im_end|>",
+     "id": "HumanEval/1"
+    },
+    {
+     "position": 19,
+     "x_gap": 0.0,
+     "y_gap": 0.0,
+     "margin": 0.0,
+     "scorer_drift": 0.0,
+     "x_text": " in",
+     "y_text": ".",
+     "id": "HumanEval/93"
+    },
+    {
+     "position": 12,
+     "x_gap": 0.125,
+     "y_gap": 0.0,
+     "margin": -0.125,
+     "scorer_drift": 0.0,
+     "x_text": ";",
+     "y_text": ",",
+     "id": "HumanEval/116"
+    },
+    {
+     "position": 25,
+     "x_gap": 0.0,
+     "y_gap": 0.5,
+     "margin": 0.5,
+     "scorer_drift": 0.0,
+     "x_text": " check",
+     "y_text": " count",
+     "id": "HumanEval/132"
+    },
+    {
+     "position": 3,
+     "x_gap": 0.625,
+     "y_gap": 0.0,
+     "margin": -0.625,
+     "scorer_drift": 0.0,
+     "x_text": " check",
+     "y_text": " return",
+     "id": "HumanEval/134"
+    },
+    {
+     "position": 65,
+     "x_gap": 0.375,
+     "y_gap": 0.0,
+     "margin": -0.375,
+     "scorer_drift": 0.0,
+     "x_text": " \u2014",
+     "y_text": " works",
+     "id": "HumanEval/160"
+    }
+   ],
+   "m1 vs s2": [
+    {
+     "position": 159,
+     "x_gap": 0.75,
+     "y_gap": 0.0,
+     "margin": -0.75,
+     "scorer_drift": 0.0,
+     "x_text": " ':",
+     "y_text": "(':",
+     "id": "HumanEval/1"
+    },
+    {
+     "position": 21,
+     "x_gap": 0.125,
+     "y_gap": 0.25,
+     "margin": 0.125,
+     "scorer_drift": 0.0,
+     "x_text": "Check",
+     "y_text": "Let",
+     "id": "HumanEval/93"
+    },
+    {
+     "position": 12,
+     "x_gap": 0.0,
+     "y_gap": 0.125,
+     "margin": 0.125,
+     "scorer_drift": 0.0,
+     "x_text": ",",
+     "y_text": ";",
+     "id": "HumanEval/116"
+    },
+    {
+     "position": 25,
+     "x_gap": 0.5,
+     "y_gap": 0.0,
+     "margin": -0.5,
+     "scorer_drift": 0.0,
+     "x_text": " count",
+     "y_text": " check",
+     "id": "HumanEval/132"
+    },
+    {
+     "position": 55,
+     "x_gap": 0.375,
+     "y_gap": 0.0,
+     "margin": -0.375,
+     "scorer_drift": 0.0,
+     "x_text": " but",
+     "y_text": ",",
+     "id": "HumanEval/134"
+    },
+    {
+     "position": 69,
+     "x_gap": 0.0,
+     "y_gap": 0.0,
+     "margin": 0.0,
+     "scorer_drift": 0.0,
+     "x_text": " //.",
+     "y_text": " //",
+     "id": "HumanEval/160"
+    }
+   ],
+   "m1 vs m2": [
+    {
+     "position": 159,
+     "x_gap": 0.75,
+     "y_gap": 0.0,
+     "margin": -0.75,
+     "scorer_drift": 0.0,
+     "x_text": " ':",
+     "y_text": "(':",
+     "id": "HumanEval/1"
+    },
+    {
+     "position": 86,
+     "x_gap": 3.0,
+     "y_gap": 0.0,
+     "margin": -3.0,
+     "scorer_drift": 0.0,
+     "x_text": " E",
+     "y_text": " A",
+     "id": "HumanEval/93"
+    },
+    {
+     "position": 226,
+     "x_gap": 0.75,
+     "y_gap": 0.0,
+     "margin": -0.75,
+     "scorer_drift": 0.0,
+     "x_text": "Hmm",
+     "y_text": "Maybe",
+     "id": "HumanEval/116"
+    },
+    {
+     "position": 160,
+     "x_gap": 0.5,
+     "y_gap": 0.0,
+     "margin": -0.5,
+     "scorer_drift": 0.0,
+     "x_text": " Hmm",
+     "y_text": " Actually",
+     "id": "HumanEval/132"
+    },
+    {
+     "position": 238,
+     "x_gap": 0.0,
+     "y_gap": 0.75,
+     "margin": 0.75,
+     "scorer_drift": 0.0,
+     "x_text": " \"",
+     "y_text": "\"",
+     "id": "HumanEval/134"
+    }
+   ],
+   "s2 vs m2": [
+    {
+     "position": 230,
+     "x_gap": 0.0,
+     "y_gap": 3.75,
+     "margin": 3.75,
+     "scorer_drift": 0.0,
+     "x_text": "\n",
+     "y_text": "<|im_end|>",
+     "id": "HumanEval/1"
+    },
+    {
+     "position": 21,
+     "x_gap": 0.25,
+     "y_gap": 0.125,
+     "margin": -0.125,
+     "scorer_drift": 0.0,
+     "x_text": "Let",
+     "y_text": "Check",
+     "id": "HumanEval/93"
+    },
+    {
+     "position": 12,
+     "x_gap": 0.125,
+     "y_gap": 0.0,
+     "margin": -0.125,
+     "scorer_drift": 0.0,
+     "x_text": ";",
+     "y_text": ",",
+     "id": "HumanEval/116"
+    },
+    {
+     "position": 25,
+     "x_gap": 0.0,
+     "y_gap": 0.5,
+     "margin": 0.5,
+     "scorer_drift": 0.0,
+     "x_text": " check",
+     "y_text": " count",
+     "id": "HumanEval/132"
+    },
+    {
+     "position": 55,
+     "x_gap": 0.0,
+     "y_gap": 0.375,
+     "margin": 0.375,
+     "scorer_drift": 0.0,
+     "x_text": ",",
+     "y_text": " but",
+     "id": "HumanEval/134"
+    },
+    {
+     "position": 69,
+     "x_gap": 0.0,
+     "y_gap": 0.0,
+     "margin": 0.0,
+     "scorer_drift": 0.0,
+     "x_text": " //",
+     "y_text": " //.",
+     "id": "HumanEval/160"
+    }
+   ]
+  }
+ },
+ "humaneval": {
+  "prompting": "greedy, default thinking, 12,000 tokens at most",
+  "runs": [
+   {
+    "label": "stock-r1",
+    "arm": "plain",
+    "workers": 8,
+    "humaneval_passed": 161,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 72945,
+    "humaneval_length_finishes": 1,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "stock-r3",
+    "arm": "plain",
+    "workers": 8,
+    "humaneval_passed": 161,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 89028,
+    "humaneval_length_finishes": 2,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "trace-stock-a",
+    "arm": "plain",
+    "workers": 8,
+    "humaneval_passed": 159,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 92809,
+    "humaneval_length_finishes": 2,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "trace-stock-b",
+    "arm": "plain",
+    "workers": 8,
+    "humaneval_passed": 160,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 92277,
+    "humaneval_length_finishes": 2,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "spread-stock-w1",
+    "arm": "plain",
+    "workers": 1,
+    "humaneval_passed": 158,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 78630,
+    "humaneval_length_finishes": 0,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "spread-stock-w4",
+    "arm": "plain",
+    "workers": 4,
+    "humaneval_passed": 157,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 88683,
+    "humaneval_length_finishes": 2,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "spread-stock-w16",
+    "arm": "plain",
+    "workers": 16,
+    "humaneval_passed": 160,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 79747,
+    "humaneval_length_finishes": 1,
+    "arc_correct": 161,
+    "arc_rows": 164
+   },
+   {
+    "label": "live-stockmtp-r2",
+    "arm": "mtp",
+    "workers": 8,
+    "humaneval_passed": 156,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 76828,
+    "humaneval_length_finishes": 0,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "trace-mtp-a",
+    "arm": "mtp",
+    "workers": 8,
+    "humaneval_passed": 155,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 69167,
+    "humaneval_length_finishes": 0,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "trace-mtp-b",
+    "arm": "mtp",
+    "workers": 8,
+    "humaneval_passed": 156,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 85941,
+    "humaneval_length_finishes": 1,
+    "arc_correct": 161,
+    "arc_rows": 164
+   },
+   {
+    "label": "spread-mtp-w1",
+    "arm": "mtp",
+    "workers": 1,
+    "humaneval_passed": 159,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 75256,
+    "humaneval_length_finishes": 1,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "spread-mtp-w4",
+    "arm": "mtp",
+    "workers": 4,
+    "humaneval_passed": 158,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 84491,
+    "humaneval_length_finishes": 0,
+    "arc_correct": 162,
+    "arc_rows": 164
+   },
+   {
+    "label": "spread-mtp-w16",
+    "arm": "mtp",
+    "workers": 16,
+    "humaneval_passed": 158,
+    "humaneval_rows": 164,
+    "humaneval_tokens": 82834,
+    "humaneval_length_finishes": 1,
+    "arc_correct": 161,
+    "arc_rows": 164
+   }
+  ],
+  "mean_passed": {
+   "mtp": 157.0,
+   "plain": 159.43
+  },
+  "run_order": {
+   "mtp": [
+    "live-stockmtp-r2",
+    "trace-mtp-a",
+    "trace-mtp-b",
+    "spread-mtp-w1",
+    "spread-mtp-w4",
+    "spread-mtp-w16"
+   ],
+   "plain": [
+    "stock-r1",
+    "stock-r3",
+    "trace-stock-a",
+    "trace-stock-b",
+    "spread-stock-w1",
+    "spread-stock-w4",
+    "spread-stock-w16"
+   ]
+  },
+  "problems_some_run_fails": {
+   "HumanEval/1": {
+    "mtp": "PFFPPP",
+    "plain": "PPPPPPP"
+   },
+   "HumanEval/32": {
+    "mtp": "PFPFPP",
+    "plain": "PPFFPPF"
+   },
+   "HumanEval/36": {
+    "mtp": "PPPPPP",
+    "plain": "PFPPPPP"
+   },
+   "HumanEval/55": {
+    "mtp": "PPPPPP",
+    "plain": "PPFPPPP"
+   },
+   "HumanEval/62": {
+    "mtp": "FPPPPP",
+    "plain": "PPPPPPP"
+   },
+   "HumanEval/81": {
+    "mtp": "PFPPPF",
+    "plain": "PPPPFPP"
+   },
+   "HumanEval/85": {
+    "mtp": "PPPPPP",
+    "plain": "PPPPPFP"
+   },
+   "HumanEval/91": {
+    "mtp": "FFFFFF",
+    "plain": "FFFPFFF"
+   },
+   "HumanEval/92": {
+    "mtp": "PPPPPP",
+    "plain": "PPPFPPP"
+   },
+   "HumanEval/93": {
+    "mtp": "FPFPFP",
+    "plain": "PPPPPPP"
+   },
+   "HumanEval/108": {
+    "mtp": "PPPFPP",
+    "plain": "PPPPPPP"
+   },
+   "HumanEval/116": {
+    "mtp": "FPFPFP",
+    "plain": "PPPPFFP"
+   },
+   "HumanEval/120": {
+    "mtp": "PPPPFP",
+    "plain": "PPPPPFP"
+   },
+   "HumanEval/130": {
+    "mtp": "PPPPPP",
+    "plain": "FPPPPFP"
+   },
+   "HumanEval/132": {
+    "mtp": "FFFPPF",
+    "plain": "PPPPPPP"
+   },
+   "HumanEval/134": {
+    "mtp": "FFFPPF",
+    "plain": "PPFPPPP"
+   },
+   "HumanEval/135": {
+    "mtp": "PPPFFP",
+    "plain": "PPPPPFP"
+   },
+   "HumanEval/145": {
+    "mtp": "FFFFFF",
+    "plain": "FFFFFFF"
+   },
+   "HumanEval/160": {
+    "mtp": "FFFPPF",
+    "plain": "PPPPFPP"
+   },
+   "HumanEval/163": {
+    "mtp": "PFPPPP",
+    "plain": "PPPFFPF"
+   }
+  }
+ }
+}
