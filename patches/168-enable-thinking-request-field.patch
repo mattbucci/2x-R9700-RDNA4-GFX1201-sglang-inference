@@ -1,0 +1,18 @@
+diff --git a/python/sglang/srt/entrypoints/openai/protocol.py b/python/sglang/srt/entrypoints/openai/protocol.py
+index 36a77fa..80b5e81 100644
+--- a/python/sglang/srt/entrypoints/openai/protocol.py
++++ b/python/sglang/srt/entrypoints/openai/protocol.py
+@@ -1230,6 +1230,13 @@ class ChatCompletionRequest(PDRoutingFields):
+         elif isinstance(thinking_config, dict) and thinking is None:
+             thinking = True
+ 
++        # RDNA4: a top-level `enable_thinking: false` (DashScope's OpenAI-compatible field; oh-my-pi sends
++        # it for --thinking=off) turns thinking off when nothing above settled it. Only false acts: true is
++        # what every template does unasked, and writing it into the template kwargs would outrank a server
++        # default that turns thinking off.
++        if thinking is None and values.get("enable_thinking") is False:
++            thinking = False
++
+         if thinking is not None:
+             ctk = values.get("chat_template_kwargs")
+             if not isinstance(ctk, dict):

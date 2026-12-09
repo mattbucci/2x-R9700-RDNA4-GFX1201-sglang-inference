@@ -1,0 +1,50 @@
+{
+ "what": "36 SWE-bench Lite instances at 4 shards, oh-my-pi; per-session means. stock = no flag; omp_thinking_off_unpatched = SWE_OMP_THINKING=off (omp --thinking=off) on a server without patch 168: the request kept thinking, so the cell repeats stock; server_default_off = --default-chat-template-kwargs enable_thinking false.",
+ "cells": {
+  "stock": {
+   "n": 36,
+   "resolved": 15,
+   "hit_wall": 16,
+   "patches": 22,
+   "wall": 1260.9,
+   "turns": 34.3,
+   "out": 45559.0,
+   "reasoning": 40580.7,
+   "reasoning_per_turn": 1183.9,
+   "answer_per_turn": 145.2,
+   "gained": 0,
+   "lost": 0,
+   "mcnemar_p": 1.0
+  },
+  "omp_thinking_off_unpatched": {
+   "n": 36,
+   "resolved": 16,
+   "hit_wall": 14,
+   "patches": 27,
+   "wall": 1094.2,
+   "turns": 34.1,
+   "out": 41005.7,
+   "reasoning": 35895.9,
+   "reasoning_per_turn": 1051.5,
+   "answer_per_turn": 149.7,
+   "gained": 3,
+   "lost": 2,
+   "mcnemar_p": 1.0
+  },
+  "server_default_off": {
+   "n": 36,
+   "resolved": 19,
+   "hit_wall": 3,
+   "patches": 36,
+   "wall": 442.9,
+   "turns": 92.5,
+   "out": 14441.1,
+   "reasoning": 0.0,
+   "reasoning_per_turn": 0.0,
+   "answer_per_turn": 156.1,
+   "gained": 4,
+   "lost": 0,
+   "mcnemar_p": 0.125
+  }
+ }
+}

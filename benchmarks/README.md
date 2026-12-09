@@ -478,6 +478,8 @@ teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-202
   server, seeds effective) and `quality/fanout-qwen4-s32-r*.json` are its quality receipts.
   `swe-wall-2026-12-08/` holds the SWE-bench wall analysis: the 2-shard rerun of 27 wall sessions paired to the lane,
   the lane per-turn token distribution and the oh-my-pi request fields per thinking level.
+  `thinking-switch-2026-12-08/` holds the patch 168 server check (requests shaped like oh-my-pi's default and off
+  levels, the prompts each switch tokenizes to) and the session totals of the cell that kept thinking.
 
 ## v0.5.23 rebase receipts
 

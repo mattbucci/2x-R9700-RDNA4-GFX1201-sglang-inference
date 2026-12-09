@@ -4031,15 +4031,43 @@ Three measurements on the cause. Receipts:
 | Lane, per session (300 at 6 shards) | 36.5 turns; 35,927 output tokens, 30,711 of them reasoning (85 %); 842 reasoning and 143 answer tokens per turn; 34.7 tok/s per stream (median) |
 | Lane, per turn (10,938) | mean 985 output tokens, median 380, p90 2,532, p99 7,563; the 1,476 turns over 2,048 tokens (13 %) hold 57 % of all output |
 | 27 wall sessions rerun at 2 shards | 50.7 tok/s per stream; 17 hit the wall again; 70,884 output tokens against 53,704 and 1,515 reasoning tokens per turn; resolved 6 against 6 (5 gained, 5 lost) |
-| Requests oh-my-pi 18.12.2 sends | no `reasoning_effort` at any `--thinking` level (default, minimal to max); `enable_thinking` false at `off` and true otherwise; no temperature; 32,000 output tokens |
+| Requests oh-my-pi 18.12.2 sends | no `reasoning_effort` at any `--thinking` level (default, minimal to max); a top-level `enable_thinking` false at `off` and true otherwise; no temperature; 32,000 output tokens |
 
 A stream that decodes 1.46x faster is spent on longer thinking, not on finishing: the rerun writes 32 % more tokens
 per session, 17 of the 27 still run to the wall, and the resolve count does not move. The wall is a property
 of how long the model thinks per turn, and that sits in a heavy tail: one turn in seven carries more than half of
 the tokens. Because the scaffold names no effort, every session of the cell rendered the template default, `high`;
-`--thinking` only switches thinking on or off. A cap per turn at 1,024 / 2,048 / 4,096 / 8,192 tokens would remove
+`--thinking` only switches thinking on or off, and on this server not even that until patch 168 (the section below). A cap per turn at 1,024 / 2,048 / 4,096 / 8,192 tokens would remove
 at most 48 % / 29 % / 12 % / 3 % of the output (not applied: benchmark cells run uncapped).
 
 Disposition: the cell stands as scored. The wire audit ran omp against `evals/swebench/capture_endpoint.py` in a
 sandbox without network, one request per level, with the harness's model entry (`reasoning: true`). Open: a lower
 effort set on the server (`--default-chat-template-kwargs`), since the scaffold cannot name one.
+
+
+## oh-my-pi's `--thinking=off` left thinking on: the server read the switch from the template kwargs only (patch 168, 2026-12-08)
+
+At `--thinking=off` oh-my-pi 18.12.2 sends `enable_thinking: false` at the top level of the request, next to
+`chat_template_kwargs: {"preserve_thinking": true}`. SGLang v1.0.0 reads `enable_thinking` from the template kwargs
+only, so that request rendered the default prompt. Receipts:
+[`qwen4-35b-a3b-fp8/thinking-switch-2026-12-08/`](qwen4-35b-a3b-fp8/thinking-switch-2026-12-08/).
+
+| Request (Qwen4, one user message, through `/v1/tokenize`) | Prompt | Thinks |
+|---|---|---|
+| no switch, or `chat_template_kwargs.enable_thinking: true` | 27 tokens, ends `<think>` | yes |
+| top-level `enable_thinking: false`, before patch 168 | the same 27 tokens | yes |
+| `chat_template_kwargs.enable_thinking: false`, or `reasoning_effort: "none"` | 28 tokens, ends `<think></think>` | no |
+| top-level `enable_thinking: false`, patch 168 | the same 28 tokens | no |
+
+A 36-instance Qwen4 cell run with `SWE_OMP_THINKING=off` before the patch carried 35,896 reasoning tokens a session
+(stock on the same instances: 40,581) and resolved 16 against 15: a repeat of the stock cell, kept as its same-arm
+control. Patch 168 lets the top-level false act when no effort, `thinking.type` or `reasoning.enabled` settled the
+switch. Explicit template kwargs still win, and a top-level true is never written, so a server default
+(`--default-chat-template-kwargs '{"enable_thinking": false}'`) keeps its meaning for a client that sends true
+unasked, as oh-my-pi does. On a patched server 3 of 3 requests shaped like omp's default level still think, 3 of 3
+shaped like its off level do not, and the default prompt tokenizes to the same ids as before
+(`scripts/test/test_enable_thinking_request_field.py` holds the request contract).
+
+Disposition: adopted. A cell that turns thinking off is gated on a probe that comes back without a thought, and its
+sessions are checked for zero reasoning tokens in the first hour. One probe that named `reasoning_effort: "xhigh"`
+in its template kwargs got HTTP 400 from a server whose default turns thinking off; the cause is not traced.

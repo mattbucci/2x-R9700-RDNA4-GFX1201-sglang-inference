@@ -1129,8 +1129,9 @@ OMP_THINKING_LEVELS = ("off", "minimal", "low", "medium", "high", "xhigh", "max"
 def _omp_thinking() -> str | None:
     """SWE_OMP_THINKING=<level> passes `--thinking=<level>` to omp, for an experiment cell. Unset, as in
     every published lane, the flag is not passed. omp 18.12.2 names no reasoning effort at any level
-    (wire capture): only `off` changes the request, to `enable_thinking: false`. Rows of such a cell
-    carry `omp_thinking`."""
+    (wire capture): only `off` changes the request, to a top-level `enable_thinking: false`. SGLang reads
+    that field from patch 168 on; before it the request kept thinking (check a boot with a probe request
+    and count reasoning tokens before a cell). Rows of such a cell carry `omp_thinking`."""
     level = os.environ.get("SWE_OMP_THINKING", "").strip()
     if not level:
         return None
