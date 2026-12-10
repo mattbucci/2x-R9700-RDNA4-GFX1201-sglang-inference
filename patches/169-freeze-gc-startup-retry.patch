@@ -1,0 +1,45 @@
+diff --git a/python/sglang/srt/entrypoints/http_server.py b/python/sglang/srt/entrypoints/http_server.py
+index a60657fbd7..d6e990f26d 100644
+--- a/python/sglang/srt/entrypoints/http_server.py
++++ b/python/sglang/srt/entrypoints/http_server.py
+@@ -2578,16 +2578,30 @@ def _freeze_gc_after_server_warmup(server_args: ServerArgs):
+     freeze_headers = {}
+     if freeze_key:
+         freeze_headers["Authorization"] = f"Bearer {freeze_key}"
+-    try:
+-        res = requests.post(
+-            server_args.url() + "/freeze_gc",
+-            headers=freeze_headers,
+-            timeout=10,
+-            verify=ssl_verify_of(server_args),
+-        )
+-        res.raise_for_status()
+-    except requests.exceptions.RequestException:
+-        logger.warning("post-warmup freeze_gc failed", exc_info=True)
++    # RDNA4: with --skip-server-warmup nothing has waited for the HTTP listener, so the post can be refused and
++    # the freeze was then skipped for the whole run. Retry a failed connection until the listener accepts.
++    no_retry = (requests.exceptions.SSLError, requests.exceptions.ProxyError)
++    deadline = time.monotonic() + 30
++    while True:
++        try:
++            res = requests.post(
++                server_args.url() + "/freeze_gc",
++                headers=freeze_headers,
++                timeout=10,
++                verify=ssl_verify_of(server_args),
++            )
++            res.raise_for_status()
++            return
++        except requests.exceptions.RequestException as e:
++            if (
++                isinstance(e, requests.exceptions.ConnectionError)
++                and not isinstance(e, no_retry)
++                and time.monotonic() < deadline
++            ):
++                time.sleep(0.25)
++                continue
++            logger.warning("post-warmup freeze_gc failed", exc_info=True)
++            return
+ 
+ 
+ def _wait_and_warmup(

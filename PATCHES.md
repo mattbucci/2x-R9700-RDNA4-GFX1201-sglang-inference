@@ -1,10 +1,10 @@
 # Patch collections
 
-The repository carries **130 active patches across three environments**:
+The repository carries **131 active patches across three environments**:
 
 | Collection | Target | Count | Purpose |
 |---|---|---:|---|
-| [`patches/`](patches/README.md) | SGLang v1.0.0 (`/data/sgl-v100`, `sglang-triton36-v100`) | **130** | RDNA4 serving, model compatibility, correctness, and performance |
+| [`patches/`](patches/README.md) | SGLang v1.0.0 (`/data/sgl-v100`, `sglang-triton36-v100`) | **131** | RDNA4 serving, model compatibility, correctness, and performance |
 | [`llmcompressor-patches/`](llmcompressor-patches/README.md) | llmcompressor calibration environment | **1** | Unfused Qwen3 MoE experts for GPTQ calibration |
 | [`ream-patches/`](ream-patches/README.md) | Samsung SAIL REAM clone | **1** | Memory-safe, resumable expert merging |
 
@@ -13,7 +13,7 @@ Tooling files that support REAM/REAP are not counted as patches. Upstream contri
 
 ## SGLang series
 
-Apply the 130 numeric patches in filename order to pristine SGLang v1.0.0. Patch 072 was removed because
+Apply the 131 numeric patches in filename order to pristine SGLang v1.0.0. Patch 072 was removed because
 transformers 5.12.1 provides the Gemma 4 unified configuration and processor natively. Patch 083 replaces
 that count with the Mistral tokenizer-backend correction required by Devstral and Devstral 2. On the
 v0.5.16 rebase, patch 059 was dropped because its FuseEP dispatcher target was removed upstream, and patch
@@ -26,7 +26,7 @@ The v0.5.23 rebase (2026-11-15) went to 99: 063 was dropped as upstreamed (squar
 
 | Lane | Patches | Count |
 |---|---|---:|
-| Core RDNA4 enablement | 001 002 003 008 060 094 119 129 | 8 |
+| Core RDNA4 enablement | 001 002 003 008 060 094 119 129 169 | 9 |
 | MoE serving and routing | 004 028 031 033 037 066 075 076 078 079 097 116 118 155 156 | 15 |
 | Attention and numerics | 011 027 065 077 080 081 084 085 086 087 088 107 108 109 110 111 112 123 125 126 127 130 131 151 152 | 25 |
 | AWQ int4 | 006 030 032 041 | 4 |
