@@ -482,6 +482,8 @@ teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-202
   the MTP draft receipts (depth A/B in both orders, exactness against plain decode, the draft-step A/B, the
   hot-token draft head); `swe-pairs-2026-12-09/` the 36-instance SWE-bench cells with their cold-turn counts and the re-run LoopCD pair,
   `loopcd-2026-12-09/` the loop and LoopCD arms, `session-cache-2026-12-09/` the session-cache A/B.
+  `swe-mtp-lane-2026-12-10/` holds the 300-instance lane of the MTP preset (pairs against the no-draft lane, audits,
+  prompt re-reads by idle gap and from the server logs).
   `thinking-switch-2026-12-08/` holds the patch 168 server check (requests shaped like oh-my-pi's default and off
   levels, the prompts each switch tokenizes to) and the session totals of the cell that kept thinking.
 

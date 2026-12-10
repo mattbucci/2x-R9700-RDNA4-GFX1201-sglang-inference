@@ -4290,3 +4290,35 @@ Disposition: the `qwen4` preset sets `--max-mamba-cache-size` to five slots per 
 request slots; above that SGLang's split stays), `--hybrid-cache-checkpoints-level 3` and
 `--radix-eviction-policy state_cost`. `QWEN4_CACHE_SPLIT=0` restores SGLang's split and policy;
 `QWEN4_STATE_SLOTS` sets the slot count. Fewer request slots give a larger pool (`MAX_RUNNING=6`: 425K).
+
+## Qwen4-35B-A3B on SWE-bench Lite: the MTP preset resolves 162 of 300 against 153 and takes 77 sessions to the wall against 118 (2026-12-10)
+
+The preset as shipped (MTP draft at 2 steps; 32 state slots, level-3 checkpoints, cost-based state eviction, a
+425K-token pool) ran the 300 instances on oh-my-pi at 6 shards with the v5 harness settings, against the published
+cell without the draft (SGLang's cache split, a 399K pool). Receipts:
+[`swe-mtp-lane-2026-12-10/`](qwen4-35b-a3b-fp8/swe-mtp-lane-2026-12-10/).
+
+| Cell | Resolved | At the wall (no patch) | Patches | Mean session | Output tokens | Decode per stream | Summed session time |
+|---|---|---|---|---|---|---|---|
+| No draft | 153 | 118 (66) | 234 | 1,178 s | 35,927 | 34.7 tok/s | 98.3 h |
+| MTP preset | 162 | 77 (43) | 257 | 1,009 s | 44,093 | 49.3 tok/s | 84.2 h |
+
+29 instances gained and 20 lost (McNemar p 0.25): 51.0 to 54.0 % is inside noise at 300 instances. What the draft
+changes for certain is time: the session is shorter on 179 of 282 instances (p 1e-5), 41 fewer sessions reach the
+wall and 23 more hand in a patch. A stream decodes 1.42 times as fast and writes 23 % more tokens a session, so
+part of the speed goes into longer thinking instead of shorter sessions. Audit: 0 infrastructure rows, 0
+git-history reads (one `git log -p --all` printed the import commit only) and no web fetch that returned anything.
+On the 36 instances of the pair cells the two lanes resolve 20 and 18; with the pair cells that is 24, 19 and 20
+with the draft against 15, 16 and 18 without.
+
+**Prompt re-reads in the lane.** 255 of 10,513 turns on prompts of 12K tokens or more waited 4 s or longer for
+their first token (5,430 s, 1.8 % of session time), against 48 of 9,798 without the draft (1,234 s). 225 of the 255
+came within 2 s of the session's previous request, so these are not idle sessions losing their cache: thinking
+stays in the history, six contexts sum past the pool, and the session that is between two requests is the one
+evicted. The server log holds 182 whole-prompt re-reads (median 47,674 tokens) against 42. Every session start
+also read its prompt from zero under the shipped flags (324 cold starts of about 8.7K tokens, a median first-token
+wait of 1.39 s against 0.24 s; 31 cold starts without the draft): the shared system prompt does not stay cached
+between sessions.
+
+Disposition: the MTP cell replaces the no-draft cell in the bake-off chart and the README, since the preset serves
+the draft; the no-draft cell file stays, marked superseded.

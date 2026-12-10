@@ -1487,6 +1487,7 @@ BAKEOFF_MODELS = {
     "inkling2-v5": "Inkling-2-Mini",
     "qwen38-v5": "Qwen3.8-27B-FP8, DSpark",
     "qwen4-v5": "Qwen4-35B-A3B FP8",
+    "qwen4-v5-mtp": "Qwen4-35B-A3B FP8, MTP",
     "qwen36-35b-a3b": "Qwen3.6-35B-A3B",
     "qwen35-27b": "Qwen3.5-27B",
     "coder-30b-a3b": "Qwen3-Coder-30B-A3B",

@@ -116,8 +116,8 @@ with no diff). All 2,100 sessions are audited: one infrastructure row (a server 
 every upstream web attempt blocked by the sandbox (`audit_git_peek.py`, sandbox-aware). On oh-my-pi the Qwopus
 fine-tune scores 60.3%, Flint-FP8 with DFlash2 60.0% and Inkling-2-Mini 59.7% against this model's 58.0% on the
 same instances, all inside noise (McNemar p = 0.36, 0.47, 0.52); Inkling's mean session is 6.9 min against
-17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Qwen4-35B-A3B scores 51.0%: 118 of its 300 sessions ran to
-the wall (66 with no patch) and the rest resolved 122 of 182; its sessions are 97% model time at 35 tok/s per shard. Every lane keeps the same 29-minute wall. New models and presets are scored on
+17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Qwen4-35B-A3B with its MTP draft scores 54.0%: 77 of its 300 sessions ran to
+the wall (43 with no patch) and the rest resolved 145 of 223; without the draft it scored 51.0% with 118 at the wall (p = 0.25). Every lane keeps the same 29-minute wall. New models and presets are scored on
 oh-my-pi alone (`SCAFFOLDS=omp`); the full matrix is run only to investigate a hosting error. Setup, audits and dispositions: [`evals/swebench/FP8_BAKEOFF_SETUP.md`](evals/swebench/FP8_BAKEOFF_SETUP.md) and [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md).
 
 ### Wide agent fan-out
