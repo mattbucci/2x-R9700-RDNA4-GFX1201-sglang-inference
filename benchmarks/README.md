@@ -480,7 +480,7 @@ teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-202
   the lane per-turn token distribution and the oh-my-pi request fields per thinking level.
   `mtp-depth-ab-2026-12-08/`, `mtp-exactness-2026-12-08/`, `mtp-steps-2026-12-09/` and `mtp-hot-head-2026-12-09/` are
   the MTP draft receipts (depth A/B in both orders, exactness against plain decode, the draft-step A/B, the
-  hot-token draft head); `swe-pairs-2026-12-09/` the 36-instance SWE-bench cells with their cold-turn counts,
+  hot-token draft head); `swe-pairs-2026-12-09/` the 36-instance SWE-bench cells with their cold-turn counts and the re-run LoopCD pair,
   `loopcd-2026-12-09/` the loop and LoopCD arms, `session-cache-2026-12-09/` the session-cache A/B.
   `thinking-switch-2026-12-08/` holds the patch 168 server check (requests shaped like oh-my-pi's default and off
   levels, the prompts each switch tokenizes to) and the session totals of the cell that kept thinking.

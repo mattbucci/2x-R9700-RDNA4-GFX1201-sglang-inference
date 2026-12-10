@@ -4112,16 +4112,30 @@ at the wall and the resolve count stays at stock's. Against the same draft witho
 instance and loses 8 (McNemar p 0.008). These sessions are bound by decode time, and the loop spends more of it than
 its shorter thinking returns.
 
-The LoopCD cell with the draft is not a clean read of LoopCD, though: its 179K-token pool did not hold four
-sessions, 147 of its 1,208 turns re-read the whole prompt and a third of its generation time (14,459 of 44,435 s)
-went to those re-reads, against 11 turns and 3 % for the draft alone (session-cache section below). The cell
-tables and those counts are in [`swe-pairs-2026-12-09/`](qwen4-35b-a3b-fp8/swe-pairs-2026-12-09/).
+That LoopCD cell with the draft is not a clean read of LoopCD: its 179K-token pool did not hold four sessions, 147
+of its 1,208 turns re-read the whole prompt and a third of its generation time (14,459 of 44,435 s) went to those
+re-reads, against 11 turns and 3 % for the draft alone (session-cache section below). The pair was run again with
+that removed: 3 shards, 2 draft steps and 16 state slots with level-3 checkpoints and cost-based eviction on both
+cells, and no session of either cell re-read a prompt after its first turn.
 
-Disposition: not adopted. LoopCD-Logits for Qwen4 is no patch; its diff against the live tree and its CPU test are
-kept with the receipts. Patch 164 stays an opt-in candidate. LoopCD-Logits without the draft was not run on
-SWE-bench: it decodes slower than the 2-pass loop that ties stock.
+| Cell (re-run, the same 36 instances) | Token pool | Resolved | At the wall | Patches | Mean session | Output tokens | Decode per stream |
+|---|---|---|---|---|---|---|---|
+| Stock + MTP | 492K | 19 | 9 | 31 | 960 s | 59,613 | 68.8 tok/s |
+| 2 passes + LoopCD-Logits + MTP | 243K | 16 | 13 | 27 | 1,171 s | 42,680 | 41.7 tok/s |
 
-## Qwen4-35B-A3B: the MTP draft resolves 24 of 36 SWE-bench instances against 15 and is fastest at 2 draft steps (2026-12-09)
+LoopCD-Logits gains 2 instances and loses 5 (McNemar p 0.45). On the 19 instances neither cell takes to the wall
+both resolve the same 14: where time does not bind, its answers resolve nothing more. It decodes 0.61 times as
+fast, takes 4 more sessions to the wall and resolves 1 of those 13. Freed of the re-reads the LoopCD cell takes 13
+sessions to the wall where it took 23, and resolves 16 both times (4 instances change each way). Cell tables,
+cold-turn counts and the re-run are in [`swe-pairs-2026-12-09/`](qwen4-35b-a3b-fp8/swe-pairs-2026-12-09/).
+
+Disposition: not adopted, and the re-run does not change it: with the draft, LoopCD-Logits costs 39 % of the
+decode rate and half the token pool and resolves no instance the draft alone misses once the wall is taken out.
+LoopCD-Logits for Qwen4 is no patch; its diff against the live tree and its CPU test are kept with the receipts.
+Patch 164 stays an opt-in candidate. LoopCD-Logits without the draft was not run on SWE-bench: it decodes slower
+than the 2-pass loop that ties stock.
+
+## Qwen4-35B-A3B: the MTP draft resolves 24 and 19 of 36 SWE-bench instances against 15 and 16 and is fastest at 2 draft steps (2026-12-09)
 
 `QWEN4_SPEC=mtp` serves the checkpoint's own MTP head as a NEXTN draft: top-k 1, rejection sampling (the output
 keeps the target's distribution), `QWEN4_MTP_STEPS` draft steps, steps + 1 tokens verified a cycle. Receipts:
@@ -4141,6 +4155,15 @@ to 159 of 164 over six draft runs against 157 to 161 over seven plain runs, ARC 
 **SWE-bench Lite, the same 36 instances, oh-my-pi, 4 shards (3 steps).** 24 resolved against 15: 9 gained, none
 lost (McNemar p 0.004); 8 sessions at the 30 minute wall against 16, 942 s a session against 1,261 s, 57.9 tok/s a
 stream against 39.6. The sessions are bound by decode time, so the draft's speed is what resolves more.
+
+A second draft cell on the same instances (2 steps, 3 shards, the re-split session cache) resolved 19: 5 gained
+and 1 lost against stock (p 0.22), 1 gained and 6 lost against the first draft cell (p 0.13). It decodes faster
+(68.8 tok/s a stream) and takes as many sessions to the wall (9 against 8), but other ones: 34 % of its output
+tokens sit in turns of 8,000 tokens or more against 17 % (51 such turns in 17 sessions against 28 in 13; none is a
+repetition loop), while on the 22 instances both cells finish the sessions write the same 36K tokens. The two
+cells differ in draft steps, shards and cache flags, and 36 instances do not separate those from the spread of one
+arm: stock and its repeat already differ on 5 instances. Read together, the draft resolves 24 and 19 where plain
+decode resolves 15 and 16.
 
 **Step count (one boot per arm, both orders, live tree).**
 
@@ -4179,7 +4202,7 @@ request), so plain decode is ahead at 16. The hot-token head is no patch: a 4 % 
 to 4 % loss elsewhere, tied to one workload's token list; its diff, test and map builder are kept with the
 receipts.
 
-## Qwen4-35B-A3B on SWE-bench Lite: thinking off ends sessions in a third of the time, ahead of thinking without the draft and behind thinking with it (2026-12-09)
+## Qwen4-35B-A3B on SWE-bench Lite: thinking off ends sessions in a third of the time, ahead of thinking without the draft and level with thinking with it (2026-12-09)
 
 Thinking was turned off for every request with the server default `--default-chat-template-kwargs
 '{"enable_thinking": false}'` (oh-my-pi names no effort); each boot ran only after three probe answers came back
@@ -4192,11 +4215,13 @@ without a thought. The same 36 instances, oh-my-pi, 4 shards, 30 minute wall; dr
 | Thinking off | 19 | 4 / 0 (p 0.13) | 36 | 3 | 443 s | 93 | 14,441 |
 | Thinking off + MTP | 20 | 5 / 0 (p 0.06) | 34 | 4 | 461 s | 107 | 16,997 |
 | Thinking + MTP | 24 | 9 / 0 (p 0.004) | 35 | 8 | 942 s | 46 | 51,217 |
+| Thinking + MTP, second cell (2 steps, 3 shards, re-split cache) | 19 | 5 / 1 (p 0.22) | 31 | 9 | 960 s | 39 | 59,613 |
 
 Without thinking the agent takes three times the turns at 156 tokens a turn against 1,329, nearly every session
 ends by itself and every instance hands in a patch. The draft changes nothing there (1 instance lost, 2 gained,
-the same session time): those sessions are not bound by decode time. Thinking with the draft resolves every
-instance the thinking-off draft cell resolves and 4 more (p 0.13).
+the same session time): those sessions are not bound by decode time. The first thinking cell with the draft
+resolves every instance the thinking-off draft cell resolves and 4 more (p 0.13); the second resolves 2 it misses
+and misses 3 it resolves. On 36 instances thinking with the draft is not separable from thinking off with it.
 
 Disposition: thinking stays on for the lane and the preset. Thinking off is the setting for the shortest sessions,
 as a server default or per request (`enable_thinking: false`, patch 168).
