@@ -1168,8 +1168,9 @@ PYEOF
             # 334K-token pool a session between two requests loses it and re-reads its whole prompt (36 SWE-bench sessions
             # at 6 shards: 98 whole-prompt re-reads, 3,918 s of first-token waits). Five state slots per request slot plus
             # two (QWEN4_STATE_SLOTS; the server needs five per running request) leave a 425K pool at six request slots:
-            # 1 re-read, 5 s. Level-3 checkpoints with cost-based eviction won on a synthetic driver and lost on those
-            # sessions (they bring the re-reads back), so SGLang's checkpoint level and eviction policy stay.
+            # 1 re-read, 5 s. Level-3 checkpoints with cost-based eviction soften an overflow on a synthetic driver; real
+            # sessions have not ranked them, and cost-based eviction drops the shared system prompt (about a second at
+            # every session start), so SGLang's checkpoint level and eviction policy stay.
             # QWEN4_CACHE_SPLIT=0 restores SGLang's split; above 8 request slots SGLang's split stays.
             if [[ "${QWEN4_CACHE_SPLIT:-1}" == "1" ]] && (( MAX_RUNNING <= 8 )) && [[ "${EXTRA_ARGS:-}" != *--max-mamba-cache-size* ]]; then
                 MAMBA_CACHE="--max-mamba-cache-size ${QWEN4_STATE_SLOTS:-$((5 * MAX_RUNNING + 2))}"

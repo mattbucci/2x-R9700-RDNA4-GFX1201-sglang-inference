@@ -1,0 +1,88 @@
+{
+ "what": "turns on prompts of 12,000 tokens or more by the idle gap before them; cold = first token after 4 s or more",
+ "cells": {
+  "v5-mtp-thinkoff": {
+   "turns": 3011,
+   "deep_turns": 2887,
+   "cold_deep_turns": 117,
+   "cold_after_compaction": 0,
+   "compactions": 0,
+   "first_turns": 29,
+   "first_turn_ttft_median_s": 0.54,
+   "first_turn_ttft_sum_s": 98.2,
+   "cold_prompt_median": 78514,
+   "by_gap": [
+    {
+     "gap_s": [
+      0,
+      2
+     ],
+     "turns": 2819,
+     "cold": 107,
+     "cold_share": 0.038,
+     "cold_ttft_s": 2765.2
+    },
+    {
+     "gap_s": [
+      2,
+      10
+     ],
+     "turns": 48,
+     "cold": 7,
+     "cold_share": 0.1458,
+     "cold_ttft_s": 218.9
+    },
+    {
+     "gap_s": [
+      10,
+      30
+     ],
+     "turns": 8,
+     "cold": 0,
+     "cold_share": 0.0,
+     "cold_ttft_s": 0
+    },
+    {
+     "gap_s": [
+      30,
+      60
+     ],
+     "turns": 7,
+     "cold": 1,
+     "cold_share": 0.1429,
+     "cold_ttft_s": 18.3
+    },
+    {
+     "gap_s": [
+      60,
+      120
+     ],
+     "turns": 3,
+     "cold": 0,
+     "cold_share": 0.0,
+     "cold_ttft_s": 0
+    },
+    {
+     "gap_s": [
+      120,
+      300
+     ],
+     "turns": 2,
+     "cold": 2,
+     "cold_share": 1.0,
+     "cold_ttft_s": 22.8
+    },
+    {
+     "gap_s": [
+      300,
+      null
+     ],
+     "turns": 0,
+     "cold": 0,
+     "cold_share": null,
+     "cold_ttft_s": 0
+    }
+   ]
+  }
+ }
+}

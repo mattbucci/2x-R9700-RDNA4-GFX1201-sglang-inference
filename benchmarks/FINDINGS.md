@@ -4299,8 +4299,9 @@ state slots, 12 running requests, 302K pool). Capabilities passed 4 of 4 on that
 Disposition: the `qwen4` preset sets `--max-mamba-cache-size` to five slots per request slot plus two (up to 8
 request slots; above that SGLang's split stays). `QWEN4_CACHE_SPLIT=0` restores SGLang's split;
 `QWEN4_STATE_SLOTS` sets the slot count. Fewer request slots give a larger pool (`MAX_RUNNING=6`: 425K). Level-3
-checkpoints and cost-based eviction win on this driver only: on real agent sessions they bring whole-prompt
-re-reads back, and the preset does not set them (the 2026-12-10 section on real sessions).
+checkpoints and cost-based eviction win on this driver; real agent sessions have not ranked them and pay about a
+second at every session start under cost-based eviction, and the preset does not set them (the 2026-12-10 section
+on real sessions).
 
 ## Qwen4-35B-A3B on SWE-bench Lite: the MTP preset resolves 162 of 300 against 153 and takes 77 sessions to the wall against 118 (2026-12-10)
 
@@ -4329,17 +4330,18 @@ stays in the history, six contexts sum past the pool, and the session that is be
 evicted. The server log holds 182 whole-prompt re-reads (median 47,674 tokens) against 42. Every session start
 also read its prompt from zero under those flags (324 cold starts of about 8.7K tokens, a median first-token
 wait of 1.39 s against 0.24 s; 31 cold starts without the draft): the shared system prompt does not stay cached
-between sessions. The next section traces both to the two extra cache flags.
+between sessions. The next section: the re-reads follow pool overflow, the cold starts cost-based eviction.
 
 Disposition: the MTP cell replaces the no-draft cell in the bake-off chart and the README, since the preset serves
 the draft; the no-draft cell file stays, marked superseded.
 
-## Qwen4-35B-A3B: on real agent sessions the state-slot re-split alone leaves 1 whole-prompt re-read, level-3 checkpoints with cost-based eviction 29 and SGLang's split 98 (2026-12-10)
+## Qwen4-35B-A3B: on real agent sessions whole-prompt re-reads follow pool overflow; the re-split's larger pool holds up, the two extra cache flags are not ranked (2026-12-10)
 
 The three cache flags were chosen on a driver whose six sessions share no system prompt, never end and write short
 turns. The 300-instance lane then showed 182 whole-prompt re-reads and a cold start for every session under them.
 The same arms on real sessions: the 36 SWE-bench instances of the pair cells on oh-my-pi at 6 shards with the v5
-harness settings, MTP at 2 steps, one boot per arm in the order of the table. Receipts:
+harness settings, MTP at 2 steps, one boot per arm in the order of the table. Real sessions differ from run to
+run, so the arms did not meet the same load; the second table counts it. Receipts:
 [`session-cache-lane-2026-12-10/`](qwen4-35b-a3b-fp8/session-cache-lane-2026-12-10/).
 
 | Arm | Token pool | Resolved | At the wall | Whole-prompt re-reads | Cold turns on prompts of 12K+ tokens | First-token wait in them | Session starts without the cached system prompt | First turn, median wait | Summed session time |
@@ -4348,23 +4350,38 @@ harness settings, MTP at 2 steps, one boot per arm in the order of the table. Re
 | SGLang's split (60 slots) | 334K | 18 | 14 | 98 | 112 of 1,142 | 3,918 s | 15 of 146 | 0.46 s | 38,763 s |
 | 32 slots, level 3, cost-based eviction | 425K | 21 | 6 | 29 | 43 of 1,332 | 859 s | 38 of 163 | 1.43 s | 36,778 s |
 
-**SGLang's split.** The requests in flight hold 92 % of its pool at the 90th percentile and all of it at the peak,
-so a session between two requests is the one evicted: 17 of 36 sessions had repeated cold turns, a tenth of the
-summed session time is first-token wait on a re-read, and 7 more sessions reach the wall. Its 3 fewer resolved
-instances are inside the 36-instance spread (0 gained, 3 lost, p 0.25).
+**Load each arm met.** `cold_bins.py` sums, at every turn, the latest prompt of each live session as a share of
+the pool. The 8.7K-token system prompt counts once per session, so about 110 % is a full pool. The last row is
+the first 67 minutes of a 300-instance lane with thinking off on the slots-only flags, stopped for this reason:
+thinking-off sessions take 2.6 times the turns (92 against 35 at the median on the same 29 instances), two or three
+of them pass 125K tokens together, and every short turn in such a stretch reads its whole prompt again.
 
-**The two extra flags.** They resolve the same 21 (2 gained, 2 lost) and bring re-reads back: 28 of the 29 fall in
-the 20 minutes when the requests in flight held 99 % of the pool. The slots-only arm peaked at 97 % in the same
-minutes and lost one 20K-token prompt. The shared system prompt is evicted more often (38 cold starts against 15,
-first turn 1.43 s against 0.33 s), as in the lane. The cause was not isolated. Six running requests hold 24 of the
-32 state slots (4 each; the log's state-slot usage counts only those and tops out at 0.75 in both arms), which
-leaves 8 for every saved state, and level 3 saves one at every prefill chunk and every 256 decoded tokens; the
-driver the flags won on has short turns, no finished sessions and no shared prefix. The arm's session time is
-11 % above the slots-only arm's, but its sessions also wrote 11 % more tokens, so only the 859 s of cold waits
-(2.3 %) is attributable. Each arm ran once; the three-flag behaviour is seen twice (this arm and the lane).
+| Arm | Turns | Arriving at 100 % of the pool or more | Cold among them | Arriving at 110 % or more | Cold among them |
+|---|---|---|---|---|---|
+| 32 state slots | 1,344 | 42 | 0 | 0 | |
+| SGLang's split (60 slots) | 1,275 | 150 | 57 | 57 | 34 |
+| 32 slots, level 3, cost-based eviction | 1,471 | 129 | 21 | 28 | 18 |
+| 32 slots, thinking off (6 sessions, 67 min) | 3,665 | 483 | 99 | 81 | 66 |
 
-Disposition: the `qwen4` preset keeps the state-slot re-split and no longer sets
-`--hybrid-cache-checkpoints-level 3` or `--radix-eviction-policy state_cost` (`EXTRA_ARGS` still takes them).
+**SGLang's split.** Its pool is 21 % smaller, so the same six sessions pass it far more often: 17 of 36 sessions
+had repeated cold turns, a tenth of the summed session time is first-token wait on a re-read, and 7 more sessions
+reach the wall. Its 3 fewer resolved instances are inside the 36-instance spread (0 gained, 3 lost, p 0.25).
+
+**The two extra flags.** They resolve the same 21 (2 gained, 2 lost). Their 29 re-reads against 1 do not rank
+them: 28 of the 29 fall in 20 minutes when the arm's sessions summed to 116 and 117 % of the pool, and the
+slots-only arm's sessions never passed 110 %. Between 100 and 110 % the arm had 3 cold turns in 101; above
+110 % 18 in 28, against 66 in 81 for the slots-only flags on thinking-off sessions. The driver's result under an equal overflow
+(the section above: 5 whole-prompt re-reads against 13 and 14) is neither confirmed nor contradicted here. What
+is the flags' own is the session start: the shared system prompt is evicted more often (38 cold starts against
+15, first turn 1.43 s against 0.33 s), as in the lane, because cost-based eviction drops first what is cheapest
+to rebuild. The arm's session time is 11 % above the slots-only arm's, but its sessions also wrote 11 % more
+tokens. Each arm ran once.
+
+Disposition: the `qwen4` preset keeps the state-slot re-split, whose gain is the larger pool, and does not set
+`--hybrid-cache-checkpoints-level 3` or `--radix-eviction-policy state_cost` (`EXTRA_ARGS` still takes them): no
+gain measured on real sessions and about a second at every session start. Six sessions with the draft sit at the
+edge of the 425K pool (at the preset's 8 request slots the pool is 382K with the draft and 630K without); cache
+arms on real sessions compare only at equal load.
 Re-check of the preset as it boots now (8 request slots, 42 state slots, a 382K pool, level 2, LRU): capabilities
 4 of 4; the six-session driver in 1,011 s with the 2 cold turns of its 32-slot row (first-token wait p90 1.0 s,
 max 7.7 s) and in 1,018 s with the draft off (630K pool); a canonical sweep of 84.9 / 85.9 / 83.1 / 82.8 tok/s for
