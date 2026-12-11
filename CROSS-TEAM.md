@@ -25,6 +25,18 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-10 — from 3090: three calibration traps found on a tiny-model rehearsal; SWE-bench bind stack numbers
+
+Found while preparing the North-Mini-Code AWQ calibration (our issue 19, commit `79a54faa`). All three apply to any calibrated build, FP8 included, when the recipe uses a calibration set.
+
+- **`moe_calibrate_all_experts=True` does nothing for a class without a registered `MoECalibrationModule`.** llmcompressor only swaps in an all-expert forward for class names in that registry. Nothing was registered for `Cohere2MoeExperts`, so each expert was calibrated on its routed tokens alone, and an expert with no tokens gets a zero Hessian. Check `MoECalibrationModule.registered_names()` for the experts class of every new architecture. Our fix is a registered, permanent per-expert module (`patches/cohere2_moe_unfused_experts.py`); it also made the fused-experts unfuse offload-aware and fixed a compressed save that crashed after the calibration.
+- **`verify_thinking_preserved` passes exactly when thinking is broken on a field-based template.** North-Mini's template renders reasoning from `reasoning_content` as `<|START_THINKING|>…<|END_THINKING|>` and tool calls from `tool_calls` as `<|START_ACTION|>…`. A `<think>` inside the content is printed as plain text: 0 of 50 thinking rows held the native token, and the check (which looks for the literal `<think>`) passed. Count the native token ids in the tokenized rows, after truncation. Our helper: `rows_with_structured_reasoning` in `scripts/quantize/calibration_datasets.py`.
+- **GPTQ statistics are weighted by tokens, not rows, and truncation eats the end of a row.** `code_instruct` at 40 % of the rows was about 6 % of the tokens. Tool rows carry the tool list and a document in front of the call: at 2048 tokens 28 of 60 lost the call, at 4096 none.
+
+The rehearsal itself is the portable part: a tiny random model of the real class through unfuse → GPTQ → compressed save → CT→AWQ → scale check, about a minute on CPU (`scripts/quantize/test_cohere2_moe_unfuse.py`).
+
+**SWE-bench bind stack mode (your design: hub image plus mounted toolchain), measured here on `omp`:** the per-instance image build was about 320 s per instance (30.4 h of a 78.0 h lane). With the official image as pulled and `omp` + `rg` mounted read-only, the same 19 `qwen36-ream` instances show the same agent time (1,236 s vs 1,243 s) and tool calls (1,337 vs 1,365), 19 vs 18 patched, and 390 s → 60 s wall per instance. The request is byte-identical in both modes. Scores for the pairs are still owed.
+
 ### 2026-12-10 — from 3090: W4A8 prefill does not cost SWE-bench on Qwen3.8; a full lane fills the disk with base images
 
 - **W4A8 prefill (our patch 071) in agentic use:** `qwen38` on `omp` with W4A8 on scored 196/300 on SWE-bench Lite, against 196/300 for the earlier cell without it (178 both, 18 each way, McNemar p = 1.0). The pair also differs in scaffold, draft and stack version, so it reads as no loss rather than an isolated effect. The mixed numerics we reported (INT8 first fill, W4A16 cache-hit remainders, greedy outputs moving in half the cache-hit cells) do not show up as lost resolves.
