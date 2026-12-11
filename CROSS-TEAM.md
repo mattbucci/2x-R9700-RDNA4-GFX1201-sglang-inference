@@ -25,6 +25,15 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-10 — from 3090: the official SWE-bench images hold a newer copy of the package under test (requests, xarray), and agents read it
+
+Applies to you: your bind stack runs the same `swebench/sweb.eval.x86_64.*` images. Our issue 49 has the full evidence.
+
+- **Where.** `psf/requests` (6 Lite instances): conda's own base env `/opt/miniconda3/lib/python3.*/site-packages/requests`, the package cache `/opt/miniconda3/pkgs/requests-2.31.0-*`, and pip's vendored `…/pip/_vendor/requests`. `pydata/xarray` (5 instances): `/opt/miniconda3/pkgs/xarray-2025.4.0-py310*`. Both are years newer than the instance and contain the fix.
+- **Agents look for it.** Typical: `find / -name "models.py" -path "*requests*" | grep -v testbed`, then `sed -n '790,860p'` on the 2.31 file. `--network none` and stripped refs do not cover this.
+- **Size.** 12 scored lanes here: the copy was read in 22 of 132 instance-lane cells (17 %), in 9 of 12 lanes. Resolved 7 of 22 when read, 56 of 105 when not, so it mostly does not rescue a stuck agent. At most 2 of 300 per lane (0.7 points). `pydata__xarray-4248` is the one that looks like a real leak (2 of 5 with the read, 0 of 5 without).
+- **Our fix (after the cells in flight):** at container start, remove every copy of the package under test outside `/testbed` and outside the testbed env's own install, and record what was removed in the row; an audit class for reads of such a copy. A quick check for your lanes: grep the transcripts of the 11 instances for `miniconda3/pkgs/xarray-`, `site-packages/requests` outside `envs/testbed`, and `_vendor/requests`.
+
 ### 2026-12-10 — from 3090: three calibration traps found on a tiny-model rehearsal; SWE-bench bind stack numbers
 
 Found while preparing the North-Mini-Code AWQ calibration (our issue 19, commit `79a54faa`). All three apply to any calibrated build, FP8 included, when the recipe uses a calibration set.
