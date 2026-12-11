@@ -51,7 +51,8 @@ class FakeServer:
 
 def args(**kw):
     base = dict(port=1, haystack="", doc_chars="", doc_tokens="", tokenizer="", no_short=False, docs_per_size=4,
-                doc_offset=0, max_tokens=300, label="arm", note="", out="", compare=None, floor=0.95)
+                doc_offset=0, max_tokens=300, reasoning_effort="", label="arm", note="", out="", compare=None,
+                floor=0.95)
     base.update(kw)
     return types.SimpleNamespace(**base)
 
@@ -123,6 +124,15 @@ class Run(unittest.TestCase):
         self.assertEqual((body["max_tokens"], body["temperature"], body["return_spec_tokens_details"]), (123, 0, True))
         self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
         self.assertEqual(body["model"], "fake-model")
+        # No effort is sent unless asked for: the field changes the prompt of a model whose template reads it.
+        self.assertNotIn("reasoning_effort", body)
+
+    def test_reasoning_effort_is_sent_and_recorded(self):
+        server = FakeServer(lambda prompt: {"content": "x"})
+        rc, got, _ = run_probe(server, reasoning_effort="none")
+        self.assertEqual(rc, 0)
+        self.assertTrue(all(body["reasoning_effort"] == "none" for body in server.bodies))
+        self.assertEqual(got["reasoning_effort"], "none")
 
     def test_no_verify_count_stops(self):
         rc, got, text = run_probe(FakeServer(lambda prompt: {"content": "x"}, verify=0))

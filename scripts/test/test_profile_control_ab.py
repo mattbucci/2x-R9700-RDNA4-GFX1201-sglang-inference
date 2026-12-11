@@ -372,11 +372,27 @@ class PatchChainTest(unittest.TestCase):
         old_numbers = [e["number"] for e in old_receipt["patch_chain"]]
         self.assertNotIn(95, old_numbers)
         self.assertEqual([e["number"] for e in chain][:5], old_numbers)
-        # The shared 090-094 files must still hash identically, or this receipt is
-        # not comparable with the one it supersedes.
+        # Every rebase regenerates the patch files, so today's bytes cannot match a
+        # receipt of an earlier base. The names must: a renumbered or replaced patch
+        # would make the live chain a different one.
         for new, old in zip(chain, old_receipt["patch_chain"]):
             self.assertEqual(new["file"], old["file"])
-            self.assertEqual(new["sha256"], old["sha256"])
+
+    def test_the_post_095_receipt_shares_090_to_094_with_the_one_it_supersedes(self):
+        # The comparability claim is between the two receipts: both were measured on
+        # the same 090-094 bytes, and the newer one adds 095.
+        quality = REPO_ROOT / "benchmarks" / "quality"
+        old_receipt = json.loads(
+            (quality / "north-mini-tooluse-profile-ab-post094-2026-07-19.json").read_text()
+        )
+        new_receipt = json.loads(
+            (quality / "north-mini-tooluse-profile-ab-post095-2026-07-19.json").read_text()
+        )
+        self.assertEqual([e["number"] for e in new_receipt["patch_chain"]],
+                         [90, 91, 92, 93, 94, 95])
+        self.assertEqual(len(old_receipt["patch_chain"]), 5)
+        for new, old in zip(new_receipt["patch_chain"], old_receipt["patch_chain"]):
+            self.assertEqual((new["file"], new["sha256"]), (old["file"], old["sha256"]))
 
     def test_missing_patch_number_fails_loudly(self):
         with tempfile.TemporaryDirectory() as temp_dir:

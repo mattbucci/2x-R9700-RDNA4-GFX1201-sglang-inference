@@ -8,8 +8,6 @@ contracts can be checked deterministically.
 from __future__ import annotations
 
 import importlib.util
-import io
-import contextlib
 import json
 import pathlib
 import sys
@@ -130,7 +128,7 @@ class TtftTest(_RestoresModuleGlobals):
         ])
         self._patch_post(lines)
 
-        ttft, prompt_tokens, cached, completion = mec.stream_ttft(
+        ttft, prompt_tokens, cached, completion, text = mec.stream_ttft(
             "http://x", "m", "prompt"
         )
 
@@ -138,6 +136,7 @@ class TtftTest(_RestoresModuleGlobals):
         self.assertEqual(prompt_tokens, 197194)
         self.assertEqual(cached, 197193)
         self.assertEqual(completion, 1)
+        self.assertEqual(text, "X")
 
     def test_reasoning_content_counts_as_the_first_token(self):
         # Both flagships stream through reasoning_content; counting only
@@ -148,10 +147,44 @@ class TtftTest(_RestoresModuleGlobals):
         ])
         self._patch_post(lines)
 
-        ttft, _, cached, _ = mec.stream_ttft("http://x", "m", "prompt")
+        ttft, _, cached, _, text = mec.stream_ttft("http://x", "m", "prompt")
 
         self.assertIsNotNone(ttft)
         self.assertIsNone(cached)
+        # The returned text is replayed as history, so reasoning stays out of it.
+        self.assertEqual(text, "")
+
+    def test_finishing_chunk_without_text_counts_as_the_first_token(self):
+        # A reasoning-parser model whose first token is the thought opener
+        # emits no text delta at max_tokens=1; the finishing chunk is then the
+        # first-token time, or every such model would read a null TTFT.
+        lines = _sse([
+            {"choices": [{"delta": {"role": "assistant"}}]},
+            {"choices": [{"delta": {}, "finish_reason": "length"}]},
+            {"usage": {"prompt_tokens": 10, "completion_tokens": 1}},
+        ])
+        self._patch_post(lines)
+
+        ttft, _, _, completion, text = mec.stream_ttft("http://x", "m", "prompt")
+
+        self.assertIsNotNone(ttft)
+        self.assertEqual(completion, 1)
+        self.assertEqual(text, "")
+
+    def test_a_message_list_is_sent_as_given_with_the_requested_budget(self):
+        lines = _sse([{"choices": [{"delta": {"content": "X"}}]}])
+        calls = self._patch_post(lines)
+        history = [
+            {"role": "user", "content": "prefix"},
+            {"role": "assistant", "content": "reply"},
+            {"role": "user", "content": "next"},
+        ]
+
+        mec.stream_ttft("http://x", "m", history, max_tokens=7)
+
+        body = calls[0]["json"]
+        self.assertEqual(body["messages"], history)
+        self.assertEqual(body["max_tokens"], 7)
 
     def test_request_pins_one_token_and_ignores_eos(self):
         lines = _sse([{"choices": [{"delta": {"content": "X"}}]}])
@@ -171,7 +204,7 @@ class TtftTest(_RestoresModuleGlobals):
         lines = _sse([{"usage": {"prompt_tokens": 5, "completion_tokens": 0}}])
         self._patch_post(lines)
 
-        ttft, _, _, _ = mec.stream_ttft("http://x", "m", "prompt")
+        ttft, _, _, _, _ = mec.stream_ttft("http://x", "m", "prompt")
 
         self.assertIsNone(ttft)
 
@@ -180,7 +213,7 @@ class MeasureDepthTest(_RestoresModuleGlobals):
     def test_refuses_to_run_on_a_suffix_collision(self):
         # Fail closed. A collision makes runs 2+ whole-sequence cache hits,
         # which time a lookup rather than an extend and bias the result fast.
-        mec.stream_ttft = lambda *a, **k: (0.1, 100, 99, 1)
+        mec.stream_ttft = lambda *a, **k: (0.1, 100, 99, 1, "")
         mec.build_suffix = lambda k, salt, index=0: "identical"
 
         with self.assertRaises(RuntimeError) as caught:
@@ -190,9 +223,9 @@ class MeasureDepthTest(_RestoresModuleGlobals):
 
     def test_missing_cached_tokens_is_reported_as_unverified_not_assumed(self):
         seq = iter([
-            (None, 100, None, 1),          # prime
-            (0.400, 100, None, 1),         # k=1 run1
-            (0.410, 100, None, 1),         # k=1 run2
+            (None, 100, None, 1, ""),      # prime
+            (0.400, 100, None, 1, ""),     # k=1 run1
+            (0.410, 100, None, 1, ""),     # k=1 run2
         ])
         mec.stream_ttft = lambda *a, **k: next(seq)
 
@@ -207,10 +240,10 @@ class MeasureDepthTest(_RestoresModuleGlobals):
 
     def test_median_ttft_is_reported_with_min_and_max(self):
         seq = iter([
-            (None, 100, 99, 1),
-            (0.100, 100, 99, 1),
-            (0.300, 100, 99, 1),
-            (0.200, 100, 99, 1),
+            (None, 100, 99, 1, ""),
+            (0.100, 100, 99, 1, ""),
+            (0.300, 100, 99, 1, ""),
+            (0.200, 100, 99, 1, ""),
         ])
         mec.stream_ttft = lambda *a, **k: next(seq)
 
@@ -227,9 +260,9 @@ class MeasureDepthTest(_RestoresModuleGlobals):
 
     def test_runs_that_produced_no_token_are_dropped_not_counted_as_zero(self):
         seq = iter([
-            (None, 100, None, 1),          # prime
-            (0.100, 100, None, 1),
-            (None, 100, None, 0),          # failed run
+            (None, 100, None, 1, ""),      # prime
+            (0.100, 100, None, 1, ""),
+            (None, 100, None, 0, ""),      # failed run
         ])
         mec.stream_ttft = lambda *a, **k: next(seq)
 
@@ -243,9 +276,9 @@ class MeasureDepthTest(_RestoresModuleGlobals):
     def test_each_run_sends_a_unique_prompt(self):
         seen = []
 
-        def capture(base, model, prompt, timeout=3600):
+        def capture(base, model, prompt, timeout=3600, max_tokens=1):
             seen.append(prompt)
-            return (0.1, 100, 99, 1)
+            return (0.1, 100, 99, 1, "")
 
         mec.stream_ttft = capture
         mec.measure_depth("http://x", "m", 100, [8], runs=3, log=lambda *_: None)
@@ -257,6 +290,37 @@ class MeasureDepthTest(_RestoresModuleGlobals):
         prefix = seen[0]
         for prompt in measured:
             self.assertTrue(prompt.startswith(prefix))
+
+    def test_multi_turn_replays_the_primed_reply_as_history(self):
+        # The agentic shape: the follow-up extends the primed prompt past its
+        # template tail, so the primed turn goes back as history with the
+        # reply the server gave, and only the prime call takes the reply budget.
+        seen = []
+
+        def capture(base, model, prompt, timeout=3600, max_tokens=1):
+            seen.append((prompt, max_tokens))
+            return (0.1, 100, 99, 5, "primed reply")
+
+        mec.stream_ttft = capture
+        rows, prime = mec.measure_depth(
+            "http://x", "m", 100, [8], runs=2, log=lambda *_: None,
+            multi_turn=True, prime_maxtok=5,
+        )
+
+        prefix, prime_budget = seen[0]
+        self.assertIsInstance(prefix, str)
+        self.assertEqual(prime_budget, 5)
+        self.assertTrue(prime["multi_turn"])
+        self.assertEqual(prime["prime_completion_tokens"], 5)
+        self.assertEqual(len(rows), 1)
+        suffixes = set()
+        for prompt, budget in seen[1:]:
+            self.assertEqual(budget, 1)
+            self.assertEqual([m["role"] for m in prompt], ["user", "assistant", "user"])
+            self.assertEqual(prompt[0]["content"], prefix)
+            self.assertEqual(prompt[1]["content"], "primed reply")
+            suffixes.add(prompt[2]["content"])
+        self.assertEqual(len(suffixes), 2, "runs must not share a suffix")
 
 
 if __name__ == "__main__":
