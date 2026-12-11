@@ -484,6 +484,8 @@ teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-202
   `loopcd-2026-12-09/` the loop and LoopCD arms, `session-cache-2026-12-09/` the session-cache A/B.
   `swe-mtp-lane-2026-12-10/` holds the 300-instance lane of the MTP preset (pairs against the no-draft lane, audits,
   prompt re-reads by idle gap and from the server logs).
+  `session-cache-lane-2026-12-10/` holds the session-cache arms on real sessions (36 SWE-bench instances per arm:
+  SGLang's split, 32 state slots, and 32 slots with level-3 checkpoints and cost-based eviction).
   `thinking-switch-2026-12-08/` holds the patch 168 server check (requests shaped like oh-my-pi's default and off
   levels, the prompts each switch tokenizes to) and the session totals of the cell that kept thinking.
 

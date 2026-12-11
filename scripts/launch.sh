@@ -1165,18 +1165,14 @@ PYEOF
             esac
             # Session cache. SGLang's split gives half of the cache memory to recurrent-state slots (60 with the draft, 120
             # without), which sit mostly unused, and a session keeps one saved state: once six agent sessions outgrow the
-            # 334K-token pool an idle session loses it and re-reads its whole prompt (21 and 22 of 84 turns waited 4 to 47 s
-            # for the first token). Five state slots per request slot plus two (QWEN4_STATE_SLOTS; the server needs five per
-            # running request) leave a 425K pool at six request slots, and a checkpoint at every prefill chunk and request
-            # end (level 3) with cost-based state eviction keeps a state for every idle session: no such turn, summed
-            # session time 1,964 -> 984 s; past that pool the two flags still cut it by a quarter (1,942 -> 1,429 s).
-            # QWEN4_CACHE_SPLIT=0 restores SGLang's split and policy; above 8 request slots SGLang's split stays.
-            if [[ "${QWEN4_CACHE_SPLIT:-1}" == "1" ]]; then
-                if (( MAX_RUNNING <= 8 )) && [[ "${EXTRA_ARGS:-}" != *--max-mamba-cache-size* ]]; then
-                    MAMBA_CACHE="--max-mamba-cache-size ${QWEN4_STATE_SLOTS:-$((5 * MAX_RUNNING + 2))}"
-                fi
-                [[ "${EXTRA_ARGS:-}" == *--radix-eviction-policy* ]] || EXTRA_ARGS="${EXTRA_ARGS:-} --radix-eviction-policy state_cost"
-                [[ "${EXTRA_ARGS:-}" == *--hybrid-cache-checkpoints-level* ]] || EXTRA_ARGS="${EXTRA_ARGS:-} --hybrid-cache-checkpoints-level 3"
+            # 334K-token pool a session between two requests loses it and re-reads its whole prompt (36 SWE-bench sessions
+            # at 6 shards: 98 whole-prompt re-reads, 3,918 s of first-token waits). Five state slots per request slot plus
+            # two (QWEN4_STATE_SLOTS; the server needs five per running request) leave a 425K pool at six request slots:
+            # 1 re-read, 5 s. Level-3 checkpoints with cost-based eviction won on a synthetic driver and lost on those
+            # sessions (they bring the re-reads back), so SGLang's checkpoint level and eviction policy stay.
+            # QWEN4_CACHE_SPLIT=0 restores SGLang's split; above 8 request slots SGLang's split stays.
+            if [[ "${QWEN4_CACHE_SPLIT:-1}" == "1" ]] && (( MAX_RUNNING <= 8 )) && [[ "${EXTRA_ARGS:-}" != *--max-mamba-cache-size* ]]; then
+                MAMBA_CACHE="--max-mamba-cache-size ${QWEN4_STATE_SLOTS:-$((5 * MAX_RUNNING + 2))}"
             fi
             # qwen4 reasoning parser (Qwen3 detector, reasoning forced unless the effort is off, special tokens kept:
             # </think> and <tool_call> are special) and the qwen3_coder XML tool format Qwen4's template renders.

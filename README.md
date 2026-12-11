@@ -64,7 +64,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Laguna-XS.2 | FP8 MoE + hybrid SWA | **74.0 (62)** | **55.1 (220K)** |
 | Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 45.9 (14) | 39.2 (219K) |
 | Inkling-2-Mini + DSpark | NVFP4 + MXFP8 looped MoE + hybrid SWA | 125.2 (27) | 70.5 (237K) |
-| Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 84.8 (35) | 86.1 (197K) |
+| Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 84.9 (35) | 82.8 (197K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 95.6 (28) | 60.9 (198K) |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 67.0 (22) | 22.0 (197K) |
 | Gemma 4 26B-A4B | AWQ MoE + SWA | 74.8 (25) | 58.3 (15K) |
@@ -82,7 +82,7 @@ Qwen3-Coder, Qwen3.5 and Devstral presets; their rows are in [benchmarks/](bench
 ![Spec-decode coverage: short-depth tok/s per draft lane, with the measured at-depth value (red = collapse at true 256K, white = holds)](benchmarks/specdecode_fleet.png)
 
 Two preset drafts hold a gain at depth: Qwen3.8-27B's DSpark lane (RedHatAI speculator through the split-KV
-verify kernel), 60.5 tok/s at 197K actual input against 29.9 no-spec, and Qwen4's own MTP head, 86.1 against
+verify kernel), 60.5 tok/s at 197K actual input against 29.9 no-spec, and Qwen4's own MTP head, 82.8 against
 64.0; a Qwen3.8 DFlash2 drafter also holds and is not adopted (one needle miss). Every other EAGLE3/DFlash draft that wins at short depth collapses at true 256K
 (0.8–1.2 tok/s at 240–244K): green bars are short-depth capability. Data: [`benchmarks/specdecode.json`](benchmarks/specdecode.json).
 

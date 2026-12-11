@@ -1,6 +1,6 @@
 {
  "title": "Spec-decode coverage  (qwen38 DSpark and Qwen4 MTP hold to 197K; the older drafts collapse at true 256K)",
- "subtitle": "Green = short-depth tok/s. @depth = measured at true depth: qwen38 DSpark keeps 60.5 tok/s at 197K and Qwen4's MTP head 86.1; the EAGLE3/DFlash lanes collapse at 244K. 2x R9700 TP=2.",
+ "subtitle": "Green = short-depth tok/s. @depth = measured at true depth: qwen38 DSpark keeps 60.5 tok/s at 197K and Qwen4's MTP head 82.8; the EAGLE3/DFlash lanes collapse at 244K. 2x R9700 TP=2.",
  "note": "2026-09-27 UPDATE: Qwen3.8-27B FP8 + DSpark (RedHatAI speculator, gamma 8, sliding-window draft) through the split-KV verify kernel is the first spec lane that HOLDS at depth on this hardware: 35.5 / 44.5 / 31.6 / 31.9 tok/s at 24 / 7.3K / 58K / 197K vs 22.5 / 22.2 / 21.4 / 20.0 no-spec (canonical decode_ab, 3-run). It is the qwen38 preset default (QWEN38_SPEC=0 for the no-spec 256K server; the draft pool caps the server at 239K tokens). ⚠ DEPTH CAVEAT (2026-06-15): every spec_toks below is SHORT-DEPTH on a 256K-CAPABLE server, NOT decode at 256K depth. At TRUE 256K depth on real content, spec COLLAPSES: Coder-30B EAGLE3 AWQ 107 (short) -> 0.8 @244K (accept 6.12->1.75) = ~15x slower than no-spec @244K (12.3); Qwen3.6-35B DFlash AWQ ~1.2 @240K (accept ~1.4) vs the '80' here. Universal across arch+draft (draft accept craters at depth + draft attends the full KV every micro-step). These bars measure server CAPABILITY, not 256K-depth throughput; for the 256K mandate no-spec is the path, spec is <=~32-64K only. See benchmarks/spec-at-depth-collapse-2026-06-15.md. --- Single-bar = best production spec-decode decode tok/s (target + draft + --speculative-attention-mode decode @ TP2). speedup x is over the family's ~22 tok/s no-spec baseline. 'untested' = a viable draft path exists but unbenched; 'blocked' = no working draft yet, with the blocker. As blocked/untested models get fixed, flip status->working + fill spec_toks and regenerate — no model should sit at a bare N/A. Data sourced from the README spec-decode summary + coverage map. FP8-TARGET note (2026-05-31, post-iommu=pt): these bars are AWQ-target production numbers (short-ctx spec works without iommu=pt, so they stand). FP8 targets differ: Coder-30B-FP8+EAGLE3 = ~86 tok/s coherent (256K served, tiny 361MB draft); Qwen3.6-35B-FP8+DFlash = ~45 tok/s coherent AT 256K (accept ~3.9) via --chunked-prefill 2048 — the prior 'OOMs@256K' was a prefill-transient, not a draft wall (KV pool 782K was never the limit). So BOTH A3B-MoE FP8 models do FP8+draft@256K (Coder-30B EAGLE3 ~86, Qwen3.6-35B DFlash ~45). The 80 here is the AWQ ship (faster — Marlin-class int4 verify); FP8 trails AWQ on absolute tok/s but both reach 256K.",
  "models": [
   {
@@ -21,13 +21,13 @@
    "name": "Qwen4-35B-A3B FP8",
    "kind": "MoE+DeltaNet+QSA",
    "status": "working",
-   "spec_toks": 84.8,
+   "spec_toks": 84.9,
    "speedup": 1.3,
    "no_spec": 66.6,
-   "at_depth": 86.1,
+   "at_depth": 82.8,
    "draft": "in-checkpoint MTP head (NEXTN, 2 steps)",
    "ctx": "197K measured (382K pool; QWEN4_SPEC=0 → 630K-pool no-spec server)",
-   "note": "canonical decode_ab 2026-12-09 on the preset defaults: 84.8 / 83.8 / 83.3 / 86.1 tok/s at 35 / 7.3K / 58K / 197K. No-spec, same-day A/B in both orders 2026-12-08: 66.6 / 65.8 / 65.3 / 64.0 (the draft at 3 steps read 76.7 / 78.1 / 77.3 / 76.3 there).",
+   "note": "canonical decode_ab 2026-12-10 on the preset defaults: 84.9 / 85.9 / 83.1 / 82.8 tok/s at 35 / 7.3K / 58K / 197K. No-spec, same-day A/B in both orders 2026-12-08: 66.6 / 65.8 / 65.3 / 64.0 (the draft at 3 steps read 76.7 / 78.1 / 77.3 / 76.3 there).",
    "depth_label": "@197K (holds)",
    "holds": true
   },

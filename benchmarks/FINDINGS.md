@@ -4194,7 +4194,7 @@ against 84.4 at 7.3K, and 2 to 8 streams read 2 to 4 % lower. Chinese, Greek and
 nearly one cycle a token.
 
 Disposition: the draft at 2 steps is the `qwen4` preset default (`QWEN4_SPEC=0` serves plain decode,
-`QWEN4_MTP_STEPS` sets the steps). Canonical sweep on the preset as shipped: 84.8 / 83.8 / 83.3 / 86.1 tok/s for
+`QWEN4_MTP_STEPS` sets the steps). Canonical sweep on the preset of that day: 84.8 / 83.8 / 83.3 / 86.1 tok/s for
 one stream at 35 / 7.3K / 58K / 197K input tokens (65.3 / 64.4 / 63.2 / 59.8 without the draft on 2026-12-06) and
 79 / 140 / 234 / 335 / 376 / 406 tok/s in total at 1 / 2 / 4 / 8 / 16 / 32 requests against 63 / 103 / 168 / 288 /
 472 / 336. With the draft a 32-slot boot runs 12 requests at once (the draft adds state memory per running
@@ -4281,19 +4281,30 @@ earlier state (SGLang's default cost fit, not tuned for Qwen4), so states that a
 with level 3, a session that loses its tail usually keeps an earlier state: it re-reads part of the prompt, not
 all of it.
 
-The preset as shipped (8 request slots, 42 state slots, 382K-token pool) runs the first workload in 986 s with no
-cold turn (first-token wait p90 1.3 s, max 2.3 s), although the six contexts end 12K tokens past its pool. With
-the draft off the same split leaves a 630K pool (991 s, no cold turn). A 32-slot boot keeps SGLang's split (60
-state slots, 12 running requests, 302K pool). Capabilities pass 4 of 4 on the preset boot.
+**What a cache hit returns.** `cache_hit_consistency.py` (greedy, thinking off, three prompts near 40K tokens and
+three near 165K, an identical repeat and a shared-prefix hit of each, MTP at 2 steps) compares each hit with a fresh
+read and judges the difference against a second fresh read on the same boot. Boots in the order SGLang's split,
+the three flags, the three flags, SGLang's split: 3 and 5 of 12 hits differed more than the two fresh reads did
+under SGLang's split, 4 and 2 under the three flags. The largest first-token log-probability difference on a hit
+was 1.7 to 3.6 nats, against 1.9 to 5.2 nats between two fresh reads. The flags do not change what a hit returns;
+the stack's repeat noise is larger than either. The six identical repeats took 18.3 and 11.1 s summed under
+SGLang's split, where 2 and 1 of them found no saved state and read the prompt again, and 4.3 and 5.0 s under the
+three flags, against 109 s fresh.
+
+With all three flags the preset (8 request slots, 42 state slots, 382K-token pool) ran the first workload in 986 s
+with no cold turn (first-token wait p90 1.3 s, max 2.3 s), although the six contexts end 12K tokens past its pool.
+With the draft off the same split leaves a 630K pool (991 s, no cold turn). A 32-slot boot keeps SGLang's split (60
+state slots, 12 running requests, 302K pool). Capabilities passed 4 of 4 on that boot.
 
 Disposition: the `qwen4` preset sets `--max-mamba-cache-size` to five slots per request slot plus two (up to 8
-request slots; above that SGLang's split stays), `--hybrid-cache-checkpoints-level 3` and
-`--radix-eviction-policy state_cost`. `QWEN4_CACHE_SPLIT=0` restores SGLang's split and policy;
-`QWEN4_STATE_SLOTS` sets the slot count. Fewer request slots give a larger pool (`MAX_RUNNING=6`: 425K).
+request slots; above that SGLang's split stays). `QWEN4_CACHE_SPLIT=0` restores SGLang's split;
+`QWEN4_STATE_SLOTS` sets the slot count. Fewer request slots give a larger pool (`MAX_RUNNING=6`: 425K). Level-3
+checkpoints and cost-based eviction win on this driver only: on real agent sessions they bring whole-prompt
+re-reads back, and the preset does not set them (the 2026-12-10 section on real sessions).
 
 ## Qwen4-35B-A3B on SWE-bench Lite: the MTP preset resolves 162 of 300 against 153 and takes 77 sessions to the wall against 118 (2026-12-10)
 
-The preset as shipped (MTP draft at 2 steps; 32 state slots, level-3 checkpoints, cost-based state eviction, a
+The preset of that day (MTP draft at 2 steps; 32 state slots, level-3 checkpoints, cost-based state eviction, a
 425K-token pool) ran the 300 instances on oh-my-pi at 6 shards with the v5 harness settings, against the published
 cell without the draft (SGLang's cache split, a 399K pool). Receipts:
 [`swe-mtp-lane-2026-12-10/`](qwen4-35b-a3b-fp8/swe-mtp-lane-2026-12-10/).
@@ -4316,9 +4327,48 @@ their first token (5,430 s, 1.8 % of session time), against 48 of 9,798 without 
 came within 2 s of the session's previous request, so these are not idle sessions losing their cache: thinking
 stays in the history, six contexts sum past the pool, and the session that is between two requests is the one
 evicted. The server log holds 182 whole-prompt re-reads (median 47,674 tokens) against 42. Every session start
-also read its prompt from zero under the shipped flags (324 cold starts of about 8.7K tokens, a median first-token
+also read its prompt from zero under those flags (324 cold starts of about 8.7K tokens, a median first-token
 wait of 1.39 s against 0.24 s; 31 cold starts without the draft): the shared system prompt does not stay cached
-between sessions.
+between sessions. The next section traces both to the two extra cache flags.
 
 Disposition: the MTP cell replaces the no-draft cell in the bake-off chart and the README, since the preset serves
 the draft; the no-draft cell file stays, marked superseded.
+
+## Qwen4-35B-A3B: on real agent sessions the state-slot re-split alone leaves 1 whole-prompt re-read, level-3 checkpoints with cost-based eviction 29 and SGLang's split 98 (2026-12-10)
+
+The three cache flags were chosen on a driver whose six sessions share no system prompt, never end and write short
+turns. The 300-instance lane then showed 182 whole-prompt re-reads and a cold start for every session under them.
+The same arms on real sessions: the 36 SWE-bench instances of the pair cells on oh-my-pi at 6 shards with the v5
+harness settings, MTP at 2 steps, one boot per arm in the order of the table. Receipts:
+[`session-cache-lane-2026-12-10/`](qwen4-35b-a3b-fp8/session-cache-lane-2026-12-10/).
+
+| Arm | Token pool | Resolved | At the wall | Whole-prompt re-reads | Cold turns on prompts of 12K+ tokens | First-token wait in them | Session starts without the cached system prompt | First turn, median wait | Summed session time |
+|---|---|---|---|---|---|---|---|---|---|
+| 32 state slots | 425K | 21 | 7 | 1 | 1 of 1,192 | 5 s | 15 of 171 | 0.33 s | 33,185 s |
+| SGLang's split (60 slots) | 334K | 18 | 14 | 98 | 112 of 1,142 | 3,918 s | 15 of 146 | 0.46 s | 38,763 s |
+| 32 slots, level 3, cost-based eviction | 425K | 21 | 6 | 29 | 43 of 1,332 | 859 s | 38 of 163 | 1.43 s | 36,778 s |
+
+**SGLang's split.** The requests in flight hold 92 % of its pool at the 90th percentile and all of it at the peak,
+so a session between two requests is the one evicted: 17 of 36 sessions had repeated cold turns, a tenth of the
+summed session time is first-token wait on a re-read, and 7 more sessions reach the wall. Its 3 fewer resolved
+instances are inside the 36-instance spread (0 gained, 3 lost, p 0.25).
+
+**The two extra flags.** They resolve the same 21 (2 gained, 2 lost) and bring re-reads back: 28 of the 29 fall in
+the 20 minutes when the requests in flight held 99 % of the pool. The slots-only arm peaked at 97 % in the same
+minutes and lost one 20K-token prompt. The shared system prompt is evicted more often (38 cold starts against 15,
+first turn 1.43 s against 0.33 s), as in the lane. The cause was not isolated. Six running requests hold 24 of the
+32 state slots (4 each; the log's state-slot usage counts only those and tops out at 0.75 in both arms), which
+leaves 8 for every saved state, and level 3 saves one at every prefill chunk and every 256 decoded tokens; the
+driver the flags won on has short turns, no finished sessions and no shared prefix. The arm's session time is
+11 % above the slots-only arm's, but its sessions also wrote 11 % more tokens, so only the 859 s of cold waits
+(2.3 %) is attributable. Each arm ran once; the three-flag behaviour is seen twice (this arm and the lane).
+
+Disposition: the `qwen4` preset keeps the state-slot re-split and no longer sets
+`--hybrid-cache-checkpoints-level 3` or `--radix-eviction-policy state_cost` (`EXTRA_ARGS` still takes them).
+Re-check of the preset as it boots now (8 request slots, 42 state slots, a 382K pool, level 2, LRU): capabilities
+4 of 4; the six-session driver in 1,011 s with the 2 cold turns of its 32-slot row (first-token wait p90 1.0 s,
+max 7.7 s) and in 1,018 s with the draft off (630K pool); a canonical sweep of 84.9 / 85.9 / 83.1 / 82.8 tok/s for
+one stream at 35 / 7.3K / 58K / 197K input tokens and 84 / 132 / 233 / 347 / 376 / 412 tok/s in total at 1 / 2 / 4
+/ 8 / 16 / 32 requests, inside the run spread of the sweep under three flags (84.8 / 83.8 / 83.3 / 86.1 and 79 /
+140 / 234 / 335 / 376 / 406). The published sweep is the new one. The 300-instance lane cell stays as measured
+under the three flags.

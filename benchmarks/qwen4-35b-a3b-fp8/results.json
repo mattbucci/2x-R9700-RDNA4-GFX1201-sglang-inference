@@ -3,78 +3,78 @@
   "engine": "SGLang",
   "hardware": "2x R9700 TP=2",
   "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
-  "timestamp": "2026-12-09 canonical sweep, SGLang v1.0.0 + RDNA4 series",
+  "timestamp": "2026-12-10 canonical sweep, SGLang v1.0.0 + RDNA4 series",
   "output_tokens": 80,
   "context_sweep": [
     {
       "context": 128,
       "input_len": 35,
       "actual_input_tokens": 35,
-      "tpot_ms": 11.8,
-      "tok_per_sec": 84.778,
-      "ttft_ms": 83.0
+      "tpot_ms": 11.78,
+      "tok_per_sec": 84.885,
+      "ttft_ms": 80.8
     },
     {
       "context": 8192,
       "input_len": 7342,
       "actual_input_tokens": 7342,
-      "tpot_ms": 11.94,
-      "tok_per_sec": 83.765,
-      "ttft_ms": 107.7
+      "tpot_ms": 11.64,
+      "tok_per_sec": 85.932,
+      "ttft_ms": 105.9
     },
     {
       "context": 65536,
       "input_len": 58494,
       "actual_input_tokens": 58494,
-      "tpot_ms": 12.0,
-      "tok_per_sec": 83.334,
-      "ttft_ms": 108.5
+      "tpot_ms": 12.03,
+      "tok_per_sec": 83.132,
+      "ttft_ms": 108.3
     },
     {
       "context": 221184,
       "input_len": 197337,
       "actual_input_tokens": 197337,
-      "tpot_ms": 11.62,
-      "tok_per_sec": 86.072,
-      "ttft_ms": 116.6
+      "tpot_ms": 12.08,
+      "tok_per_sec": 82.784,
+      "ttft_ms": 122.8
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 78.5,
-      "tpot_ms": 12.44,
-      "ttft_ms": 86.0
+      "throughput": 83.5,
+      "tpot_ms": 11.7,
+      "ttft_ms": 83.0
     },
     {
       "concurrency": 2,
-      "throughput": 140.2,
-      "tpot_ms": 13.56,
-      "ttft_ms": 110.0
+      "throughput": 131.7,
+      "tpot_ms": 13.32,
+      "ttft_ms": 134.5
     },
     {
       "concurrency": 4,
-      "throughput": 234.1,
-      "tpot_ms": 15.69,
-      "ttft_ms": 110.5
+      "throughput": 232.7,
+      "tpot_ms": 15.8,
+      "ttft_ms": 155.5
     },
     {
       "concurrency": 8,
-      "throughput": 335.1,
-      "tpot_ms": 21.46,
-      "ttft_ms": 150.0
+      "throughput": 347.3,
+      "tpot_ms": 21.59,
+      "ttft_ms": 144.5
     },
     {
       "concurrency": 16,
       "throughput": 375.9,
-      "tpot_ms": 24.73,
-      "ttft_ms": 146.0
+      "tpot_ms": 24.71,
+      "ttft_ms": 120.0
     },
     {
       "concurrency": 32,
-      "throughput": 405.5,
-      "tpot_ms": 25.97,
-      "ttft_ms": 6598.0
+      "throughput": 412.4,
+      "tpot_ms": 25.65,
+      "ttft_ms": 6706.5
     }
   ],
   "throughput_method": "conc_probe.py: n simultaneous streamed requests, 256 tokens each (ignore_eos, T=0), median of reps"
