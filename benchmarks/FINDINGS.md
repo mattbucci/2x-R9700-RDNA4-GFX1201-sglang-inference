@@ -3264,6 +3264,9 @@ receipts in `quality/`; MMLU 200 samples, LAB-Bench 50 per benchmark, needle 1K�
 | Gemma 4 31B AWQ (`gemma4-31b`) | 0.086 → **0.405** | 0.912 → 0.906 | 0.000 → **1.000** | 4/4 |
 | Gemma 4 26B-A4B AWQ (`gemma4`) | 0.034 → **0.327** | 0.772 → 0.819 | 0.000 → **0.967** | 4/4 |
 
+The Needle column was measured with the capped filler described in the next section: every row was a prompt
+of at most about 2K tokens, so it is not a depth result.
+
 Qwen3.8-27B-FP8 (0.423) stays the fleet's best LAB-Bench; Qwen3.5-27B and Gemma 4 31B tie at 0.405 with
 better MMLU (0.906). The Qwen3.5-27B MMLU 0.193 and HumanEval 0.700 think-mode cells were the same budget
 artifact (thinking consumed the 1,024-token MC budget; the 4,096-token code budget partly).
@@ -3277,6 +3280,28 @@ cell is kept as `humaneval_completion`). Re-run: Gemma 4 31B **30/30**, Gemma 4 
 Qwen3.5-27B control moved 29/30 → 30/30, so the chat condition is at most one problem easier on a model
 that does not degenerate. The quality chart labels chat-condition files `[HE chat]`; every other
 HumanEval bar is still the raw-completion condition, so compare HumanEval within a condition only.
+
+### Quality eval: capped needle rows and a per-process option order (2026-12-10)
+
+Two defects in `scripts/eval/eval_and_chart.py` that every quality cell above passed through:
+
+- **Needle rows were not depth rows.** The filler was a fixed 4,500 characters, so every row past about 2.3K was
+  the same prompt of about 2K tokens (reported by the M4 rig, issue #59). The filler now repeats per length (the
+  65,536 row is a prompt of about 58K tokens) and each row records `prompt_tokens`, `completion_tokens` and
+  `finish_reason`; a refused request records its reason and is not written as a miss by `--needle-only`, which
+  re-measures the needle section of an existing file and leaves its other cells as measured. The twelve result
+  files measured before the fix carry `haystack: capped`, and the chart reads such a section as not measured.
+  Six of the twelve belong to superseded models and the four Gemma 4 files were measured on AWQ checkpoints
+  that are no longer on disk, so those ten sections stay marked.
+- **LAB-Bench option order changed with every run.** The options were shuffled with
+  `random.seed(hash(question))`, and Python salts string hashes per process, so each eval run asked each question
+  with its own option order (the MMLU subject order moved the same way, without changing which rows were asked).
+  The order now comes from a CRC of the question text and repeats in every process. An endpoint that answers
+  "A" to every question scored 25.5 % and 21.6 % in two runs of the old code and 23.1 % twice with the fix.
+  Every LAB-Bench cell above is one draw of that order; the spread it adds between two runs of a real model
+  was not measured.
+
+Contract tests: `tests/test_eval_needle_and_repeatability.py` (14 cases, offline).
 
 ### Post-save processor files are a quantization ship gate (2026-10-25)
 

@@ -140,7 +140,7 @@ under `previous_context_sweep_v0520_2026_09_27`, and the same-day A/B is in the
 44.3 / 45.5 / 55.4 / 45.4 tok/s) measures reasoning-text decode, where the speculator accepts more, and is
 not the canonical row.
 [Quality receipt](quality/Qwen3.8-27B-FP8.json): MMLU **84.2%** (100), HumanEval **93.3%** (30),
-Needle 2/2, LAB-Bench **42.3%** overall (25/benchmark, fleet-best; measured with
+LAB-Bench **42.3%** overall (25/benchmark, fleet-best; measured with
 `--mc-no-think`, i.e. `chat_template_kwargs.enable_thinking=false`). The earlier think-mode
 LAB-Bench pass scored 5.1% because the 1024-token MC budget was consumed inside `<think>`
 (empty content scored wrong); it is preserved in the receipt as `labbench_think_budget1024`, and
@@ -150,7 +150,8 @@ cells; their `--mc-no-think` re-measures are the `quality/*-nothink.json` receip
 think-budget artifact). HumanEval has two conditions: raw `/v1/completions` on the function stub (the
 historical cells) and `--humaneval-chat` through the chat template (`he_mode: chat`; Gemma 4 scores 0/30 on the
 stub and 30/30 / 29/30 through the template). `quality/quality_comparison.png` is regenerated from every
-result file and labels chat-condition bars `[HE chat]`. The
+result file and labels chat-condition bars `[HE chat]`. Needle sections measured with the capped filler are
+marked `haystack: capped` and are not charted (FINDINGS → Quality eval: capped needle rows). The
 [single-profile 256K agentic ladder receipt](quality/tooluse256k-qwen38-27b-fp8-v0518-r9700.json)
 passes 7/7 rungs valid+correct to 245,150 actual tokens (`valid_toolcall` 1.0, `correct_action` 1.0).
 

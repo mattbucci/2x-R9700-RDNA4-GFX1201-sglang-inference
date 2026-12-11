@@ -20,10 +20,13 @@ LAB-Bench benchmarks (text-only, futurehouse/lab-bench):
 import argparse
 import json
 import os
+import random
 import re
+import string
 import sys
 import time
 import urllib.request
+import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -55,6 +58,11 @@ MC_NO_THINK = False
 # problem is solved through the chat template. Set by --humaneval-chat; the
 # results JSON records the condition in `he_mode`.
 HE_CHAT = False
+
+# When True, the needle rows ask the server to disable thinking. The needle answer shares the 512-token budget
+# with any reasoning, so a row that ends inside <think> reads as a miss; each row records `finish_reason` so that
+# case is visible, and the section records the condition in `thinking`. Set by --needle-no-think.
+NEEDLE_NO_THINK = False
 
 CODE_FENCE = re.compile(r"```(?:python|py)?[ \t]*\n(.*?)```", re.DOTALL)
 
@@ -88,7 +96,7 @@ def get_max_tokens(base_url, default=4096):
 def mmlu_eval(url, n_samples=200, max_workers=8, max_tokens=4096):
     """MMLU multiple-choice reasoning."""
     ds = load_dataset("cais/mmlu", "all", split="test")
-    subjects = list(set(ds["subject"]))
+    subjects = sorted(set(ds["subject"]))  # a set of strings iterates in a different order in every process
     per_subject = max(1, n_samples // len(subjects))
     samples = []
     for subj in subjects:
@@ -159,17 +167,24 @@ def humaneval_eval(url, n_samples=30, max_workers=4, max_tokens=4096):
     return {"passed": passed, "total": total, "pass_rate": passed / total if total else 0}
 
 
+def shuffled_options(question, ideal, distractors):
+    """Answer options in an order fixed by the question text. `hash()` of a string is salted per process, so
+    seeding with it gave every eval run its own option order: the same model at temperature 0 was asked a
+    different prompt each time."""
+    options = [ideal] + list(distractors)
+    random.Random(zlib.crc32(question.encode("utf-8"))).shuffle(options)
+    return options
+
+
 LAB_BENCH_BENCHMARKS = ["LitQA2", "DbQA", "SuppQA", "TableQA", "ProtocolQA", "SeqQA", "CloningScenarios"]
 # FigQA excluded — requires image input (VL models only)
 
 
 def labbench_eval(url, bench_name, n_samples=50, max_workers=1, max_tokens=4096):
     """Run a single LAB-Bench text-only benchmark."""
-    import random, string
     ds = list(load_dataset("futurehouse/lab-bench", name=bench_name, split="train"))
     if n_samples and n_samples < len(ds):
-        random.seed(42)
-        ds = random.sample(ds, n_samples)
+        ds = random.Random(42).sample(ds, n_samples)  # the same rows as the earlier global seed picked
     correct = total = 0
 
     def eval_one(item):
@@ -178,9 +193,7 @@ def labbench_eval(url, bench_name, n_samples=50, max_workers=1, max_tokens=4096)
         distractors = item.get("distractors") or []
         if not distractors:
             return None  # skip items with no options
-        options = [ideal] + distractors
-        random.seed(hash(q))
-        random.shuffle(options)
+        options = shuffled_options(q, ideal, distractors)
         choices_map = list(string.ascii_uppercase[:len(options)])
         correct_letter = choices_map[options.index(ideal)]
 
@@ -237,17 +250,64 @@ def needle_eval(url, lengths=[1024, 4096, 16384, 65536], max_tokens=4096):
         filler = unit * (mid // len(unit) + 1)
         haystack = filler[:mid] + "\n" + needle + "\n" + filler[:mid]
         prompt = haystack[:ctx * 4] + "\n\nWhat is the secret password? Answer with just the password."
+        row = {"context": ctx, "found": False, "prompt_tokens": None}
         try:
             r = requests.post(url, json={"model": "default", "messages": [
                 {"role": "user", "content": prompt}
-            ], "max_tokens": needle_budget, "temperature": 0}, timeout=600).json()
-            content = r["choices"][0]["message"]["content"] or ""
-            found = "BANANA42" in content
-            prompt_tokens = (r.get("usage") or {}).get("prompt_tokens")
-        except Exception:
-            found, prompt_tokens = False, None
-        results.append({"context": ctx, "found": found, "prompt_tokens": prompt_tokens})
-    return {"results": results, "haystack": "full", "score": sum(r["found"] for r in results) / len(results)}
+            ], "max_tokens": needle_budget, "temperature": 0,
+                **({"chat_template_kwargs": {"enable_thinking": False}} if NEEDLE_NO_THINK else {})},
+                timeout=600).json()
+            if "choices" not in r:
+                # A refused request (a prompt past the served context, for one) is not a retrieval miss: say why.
+                row["error"] = str(r.get("message") or r.get("error") or r)[:200]
+            else:
+                choice = r["choices"][0]
+                usage = r.get("usage") or {}
+                row["found"] = "BANANA42" in (choice["message"]["content"] or "")
+                row["prompt_tokens"] = usage.get("prompt_tokens")
+                row["completion_tokens"] = usage.get("completion_tokens")
+                row["finish_reason"] = choice.get("finish_reason")
+        except Exception as e:  # noqa: BLE001
+            row["error"] = f"{type(e).__name__}: {e}"[:200]
+        results.append(row)
+    return {"results": results, "haystack": "full", "thinking": "off" if NEEDLE_NO_THINK else "template default",
+            "score": sum(r["found"] for r in results) / len(results)}
+
+
+def needle_score(result):
+    """Needle score of a result file, or None for a section measured with the capped filler (no `haystack: full`
+    marker): every row past about 2.3K tokens was then the same 2K-token prompt, so its score is not a depth result."""
+    section = result.get("needle") or {}
+    if section.get("haystack") != "full" or not section.get("results"):
+        return None
+    return section.get("score")
+
+
+def run_needle_only(port, tag, needle_lengths=(1024, 4096, 16384, 65536)):
+    """Re-measure the needle section of an existing result file. Every other section and the mode records stay as
+    measured, so a tag whose other sections ran under different flags is not re-run or relabelled. A request that
+    failed is not written as a miss: the file is left untouched."""
+    url = f"http://localhost:{port}/v1/chat/completions"
+    outfile = RESULTS_DIR / f"{tag.replace(' ', '_')}.json"
+    if not outfile.exists():
+        raise SystemExit(f"--needle-only needs an existing result file: {outfile}")
+    with open(outfile) as f:
+        results = json.load(f)
+    mc_budget = min(1024, get_max_tokens(url) - 512)
+    print(f"Needle only: {tag} ({list(needle_lengths)})")
+    section = needle_eval(url, list(needle_lengths), max_tokens=mc_budget)
+    for r in section["results"]:
+        print(f"  {r['context']:>6d}: {'found' if r['found'] else 'missed'}  prompt_tokens={r['prompt_tokens']}"
+              f"  finish={r.get('finish_reason')}  completion_tokens={r.get('completion_tokens')}")
+    failed = [(r["context"], r.get("error")) for r in section["results"] if r["prompt_tokens"] is None]
+    if failed:
+        raise SystemExit(f"needle requests failed at {failed}: {outfile} left as it was")
+    section["measured"] = time.strftime("%Y-%m-%d %H:%M")
+    results["needle"] = section
+    with open(outfile, "w") as f:
+        json.dump(results, f, indent=2)
+    print(f"Needle: {section['score']:.1%}, saved to {outfile}")
+    return results
 
 
 def run_eval(port, tag, mmlu_n=200, he_n=30, labbench_n=50, needle_lengths=[1024, 4096, 16384, 65536], workers=1):
@@ -272,6 +332,7 @@ def run_eval(port, tag, mmlu_n=200, he_n=30, labbench_n=50, needle_lengths=[1024
     if outfile.exists():
         results = json.load(open(outfile))
         results["timestamp"] = time.strftime("%Y-%m-%d %H:%M")
+        results.setdefault("max_context", max_ctx)  # a file started by --needle-only on a bare tag has none
     else:
         results = {"tag": tag, "timestamp": time.strftime("%Y-%m-%d %H:%M"), "max_context": max_ctx}
 
@@ -372,7 +433,8 @@ def generate_charts():
     mmlu = [get_score(r, ["mmlu"], "accuracy") for r in results]
     he = [get_score(r, ["humaneval"], "pass_rate") for r in results]
     labbench = [get_score(r, ["labbench", "_overall"], "accuracy") for r in results]
-    needle = [get_score(r, ["needle"], "score") for r in results]
+    # A capped-filler section reads N/A: its rows are not prompts of the lengths they name.
+    needle = [needle_score(r) for r in results]
 
     benchmarks = [
         ("MMLU (%)", mmlu),
@@ -387,7 +449,7 @@ def generate_charts():
     fig, axes = plt.subplots(1, n_bench, figsize=(4.5 * n_bench, 5))
     if n_bench == 1:
         axes = [axes]
-    fig.suptitle("Quality Comparison (INT4 AWQ, 2x R9700 RDNA4)", fontsize=14, fontweight="bold")
+    fig.suptitle("Quality comparison (2x R9700 RDNA4)", fontsize=14, fontweight="bold")
 
     colors = ["#2196F3", "#4CAF50", "#FF9800", "#9C27B0", "#F44336"][:len(tags)]
     colors = [colors[i % len(colors)] for i in range(len(tags))]  # cycle: more result files than palette entries
@@ -459,13 +521,22 @@ if __name__ == "__main__":
                         help="Disable model thinking for MMLU/LAB-Bench via chat_template_kwargs (qwen3-family)")
     parser.add_argument("--humaneval-chat", action="store_true",
                         help="Run HumanEval through the chat template (instruct-only checkpoints degenerate on raw completions)")
+    parser.add_argument("--needle-no-think", action="store_true",
+                        help="Disable model thinking for the needle rows (recorded in the section as thinking: off)")
+    parser.add_argument("--needle-only", action="store_true",
+                        help="With --run: re-measure only the needle section of the tag's existing result file")
     args = parser.parse_args()
     MC_NO_THINK = args.mc_no_think
     HE_CHAT = args.humaneval_chat
+    NEEDLE_NO_THINK = args.needle_no_think
 
     if args.run:
         lengths = [int(x) for x in args.needle_lengths.split(",")]
-        run_eval(args.port, args.tag, args.mmlu_samples, args.humaneval_samples, args.labbench_samples, lengths, args.workers)
+        if args.needle_only:
+            run_needle_only(args.port, args.tag, lengths)
+        else:
+            run_eval(args.port, args.tag, args.mmlu_samples, args.humaneval_samples, args.labbench_samples, lengths,
+                     args.workers)
 
     if args.chart:
         generate_charts()
