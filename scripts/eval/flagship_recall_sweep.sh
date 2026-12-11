@@ -8,18 +8,9 @@ OUT="$REPO/benchmarks/validation/flagship-recall-depth.json"
 LOGDIR="${FRS_OUTDIR:-/tmp/flagship-recall}"
 PORT="${PORT:-23334}"
 mkdir -p "$LOGDIR" "$REPO/benchmarks/validation"
-cd "$REPO"; source scripts/common.sh
+cd "$REPO"; source scripts/common.sh; source scripts/wait-ready.sh
 
 MODELS=("north-mini" "laguna")
-
-wait_health(){
-  local i
-  for i in $(seq 1 240); do
-    curl -sf -m3 "http://localhost:$PORT/health" >/dev/null 2>&1 && return 0
-    [ "$i" -gt 5 ] && ! pgrep -f 'sglang.launch_server' >/dev/null 2>&1 && return 1
-    sleep 3
-  done; return 1
-}
 
 for preset in "${MODELS[@]}"; do
   ok=0
@@ -27,7 +18,10 @@ for preset in "${MODELS[@]}"; do
     echo "===== [$preset] recall sweep, boot attempt $att ====="
     bash "$REPO/scripts/free_gpu.sh"
     ( ./scripts/launch.sh "$preset" ) > "$LOGDIR/serve-$preset.log" 2>&1 &
-    if ! wait_health; then
+    wait_server_ready "$LOGDIR/serve-$preset.log" $!; ready=$?
+    # a retry on a wedged card only stalls again (scripts/wait-ready.sh)
+    if [ $ready = 2 ]; then echo "[$preset] GPU FAULT AT BOOT: sweep stopped. Check the card (scripts/gpu_recover.sh <pci>) before another boot."; bash "$REPO/scripts/free_gpu.sh"; exit 2; fi
+    if [ $ready != 0 ]; then
       echo "[$preset] BOOT FAIL attempt $att — tail:"; tail -8 "$LOGDIR/serve-$preset.log"
       continue
     fi

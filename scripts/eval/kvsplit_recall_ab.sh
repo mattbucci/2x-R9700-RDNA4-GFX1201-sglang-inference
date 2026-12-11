@@ -3,12 +3,12 @@
 # A/B north-mini deep recall at num_kv_splits=16 (baseline) vs 64 (086), plus a shallow
 # control (does north-mini recall needles at all?). Then confirm the two pending fleet
 # models (nemotron, gemma4) pass the 086 gate. Serial, one server at a time.
-REPO=/home/letsrtfm/AI/2x-R9700-RDNA4-GFX1201-sglang-inference
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT=/tmp/fleet-validate
 AB="$REPO/benchmarks/validation/north-mini-kvsplit-ab.json"
 DEEP="$REPO/benchmarks/validation/deep-probe-086.json"
 PORT=23334
-cd "$REPO"; source scripts/common.sh
+cd "$REPO"; source scripts/common.sh; source scripts/wait-ready.sh
 mkdir -p "$OUT"
 
 kill_server(){
@@ -22,20 +22,15 @@ kill_server(){
     sleep 3
   done
 }
-wait_health(){
-  local i
-  for i in $(seq 1 240); do
-    curl -sf -m3 "http://localhost:$PORT/health" >/dev/null 2>&1 && return 0
-    [ "$i" -gt 5 ] && ! pgrep -f 'sglang.launch_server' >/dev/null 2>&1 && return 1
-    sleep 3
-  done; return 1
-}
 boot(){ # $1 preset  $2 kv_override
-  local att
+  local att ready
   for att in 1 2 3; do
     kill_server
     ( SGLANG_KV_SPLITS_OVERRIDE="$2" ./scripts/launch.sh "$1" ) > "$OUT/serve-ab-$1-kv$2.log" 2>&1 &
-    if wait_health; then echo "[boot] $1 kv=$2 up (attempt $att)"; return 0; fi
+    wait_server_ready "$OUT/serve-ab-$1-kv$2.log" $!; ready=$?
+    if [ $ready = 0 ]; then echo "[boot] $1 kv=$2 up (attempt $att)"; return 0; fi
+    # a retry on a wedged card only stalls again (scripts/wait-ready.sh)
+    if [ $ready = 2 ]; then echo "[boot] $1 kv=$2 GPU FAULT AT BOOT: sweep stopped. Check the card (scripts/gpu_recover.sh <pci>) before another boot."; kill_server; exit 2; fi
     echo "[boot] $1 kv=$2 FAILED attempt $att (coredump?) — retry"
   done
   echo "[boot] $1 kv=$2 GAVE UP after 3"; return 1

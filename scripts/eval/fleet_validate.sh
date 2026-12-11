@@ -25,6 +25,7 @@ DEEP_JSON="${FV_DEEP_JSON:-$REPO/benchmarks/validation/deep-probe-086.json}"
 mkdir -p "$OUTDIR" "$REPO/benchmarks/validation"
 cd "$REPO"
 source scripts/common.sh
+source scripts/wait-ready.sh
 
 # preset | slug | deepctx(approx tok) | capability-flags | full_attn(1=mid-needle expected)
 # fast (sub-128K) first so early results land quickly; deep 256K last.
@@ -60,25 +61,18 @@ MODELS=(
 # README Known limitations), and settles before the next boot. This is what makes
 # back-to-back model cycling boot cleanly instead of hitting the ~20% coredump.
 kill_server(){ bash "$REPO/scripts/free_gpu.sh"; }
-wait_health(){
-  local i
-  for i in $(seq 1 240); do
-    curl -sf -m3 "http://localhost:$PORT/health" >/dev/null 2>&1 && return 0
-    if [ "$i" -gt 5 ] && ! pgrep -f "sglang.launch_server" >/dev/null 2>&1; then
-      echo "  (launch_server process gone — boot failed)"; return 1
-    fi
-    sleep 3
-  done
-  return 1
-}
 
 run_one(){
   local preset="$1" slug="$2" deepctx="$3" capflags="$4" fullattn="$5"
   echo "===== [$slug] preset=$preset deepctx=$deepctx capflags='$capflags' full_attn=$fullattn ====="
   kill_server
   ( ./scripts/launch.sh "$preset" ) > "$OUTDIR/serve-$slug.log" 2>&1 &
-  if ! wait_health; then
-    echo "[$slug] BOOT FAIL — tail:"; tail -25 "$OUTDIR/serve-$slug.log"; kill_server; return 1
+  wait_server_ready "$OUTDIR/serve-$slug.log" $!; local ready=$?
+  if [ $ready != 0 ]; then
+    echo "[$slug] BOOT FAIL — tail:"; tail -25 "$OUTDIR/serve-$slug.log"; kill_server
+    # 2 = GPU fault: the card may be wedged, so the caller stops the sweep (scripts/wait-ready.sh)
+    [ $ready = 2 ] && return 2
+    return 1
   fi
   echo "[$slug] health up"
   activate_conda 2>/dev/null
@@ -106,6 +100,8 @@ ONLY="${1:-}"
 for entry in "${MODELS[@]}"; do
   IFS='|' read -r preset slug deepctx capflags fullattn <<<"$entry"
   if [ -n "$ONLY" ] && [ "$ONLY" != "$slug" ] && [ "$ONLY" != "$preset" ]; then continue; fi
-  run_one "$preset" "$slug" "$deepctx" "$capflags" "$fullattn" || echo "[$slug] ERROR — continuing"
+  run_one "$preset" "$slug" "$deepctx" "$capflags" "$fullattn"; rc=$?
+  if [ $rc = 2 ]; then echo "[$slug] GPU FAULT AT BOOT: sweep stopped. Check the card (scripts/gpu_recover.sh <pci>) before another boot."; exit 2; fi
+  [ $rc = 0 ] || echo "[$slug] ERROR — continuing"
 done
 echo "FLEET VALIDATE COMPLETE"
