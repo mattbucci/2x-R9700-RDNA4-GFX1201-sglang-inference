@@ -92,8 +92,6 @@ To recover without a reboot, stop every server and driver by PID (`scripts/free_
 
 Torch also lists the integrated GPU, and touching it dumps core; the script limits itself with `HIP_VISIBLE_DEVICES=0,1`. A card that has fallen off the bus (`ENODEV`, `device lost from bus`) needs a reboot instead.
 
-Drivers that boot a server wait with `wait_server_ready <server log> <server pid>` from `scripts/wait-ready.sh`: three consecutive `/health` 200 answers, a 12-minute deadline (`BOOT_TIMEOUT`), and return code 2 as soon as the log shows `GPU Hang`, `HW Exception` or `Memory access fault`. On 2 the driver stops its sweep; a retry or the next arm on a wedged card only stalls again.
-
 ## SGLang changes
 
 - Edit the live tree (`/data/sgl-v100`) only for experiments intended for that stack.
