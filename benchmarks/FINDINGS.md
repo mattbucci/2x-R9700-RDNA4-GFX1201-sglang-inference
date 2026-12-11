@@ -629,6 +629,22 @@ against qwen38's 174 on identical instances: 156 both, 25 Qwopus-only, 18 qwen38
 no significant difference in resolve rate; Qwopus leaves fewer empties (13 vs 37) and walls (40 vs 74) and runs 27 %
 faster per instance. The qwen38 omp lane ran an older oh-my-pi build (no `scaffold_pin`), which bounds that pair.
 
+**Scaffold disagreement** ([`quality/scaffold-disagreement-qwen38-v5.json`](quality/scaffold-disagreement-qwen38-v5.json),
+`evals/swebench/scaffold_disagreement.py`): the six close cells agree on the rate and not on the instances.
+
+| Scaffolds that resolve the instance | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Instances, seven scaffolds | 86 | 13 | 12 | 12 | 18 | 27 | 35 | 97 |
+| Instances, six (without dcode) | 86 | 14 | 12 | 18 | 15 | 38 | 117 | |
+
+- At least one scaffold resolves 214 of 300 (71.3 %). All six close scaffolds resolve 117 (39.0 %), and 97 instances
+  get different verdicts among those six.
+- Any two of the six share 146 to 157 resolved instances and differ on 36 to 53 (14 to 31 in each direction,
+  McNemar exact p 0.12 to 1.0). The Qwopus pair above differs by as much on one scaffold (25 and 18), so a
+  per-instance difference between two cells is not by itself a scaffold or model effect.
+- No scaffold has instances of its own: 1 to 5 are resolved by only one of the six. dcode is the only scaffold
+  that misses a set the others all resolve (20 instances).
+
 **Leak audit** ([`quality/audit-git-peek-qwen38-v5-2026-11-08.json`](quality/audit-git-peek-qwen38-v5-2026-11-08.json),
 2,100 sessions): **0 git-history reads, 5 / 2,100 web flags, all five read by hand as failed attempts.** The audit is
 now sandbox-aware: when every prediction row carries `sandbox: true` the work tree is a single synthetic "Import

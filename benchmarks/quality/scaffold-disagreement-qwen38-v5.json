@@ -1,0 +1,3047 @@
+{
+ "preset": "qwen38",
+ "tag": "v5",
+ "instances": 300,
+ "scaffolds": [
+  "opencode",
+  "opencode-dcp",
+  "little-coder",
+  "little-coder-rtk",
+  "omp",
+  "prime",
+  "dcode"
+ ],
+ "excluded": [],
+ "resolved": {
+  "opencode": 175,
+  "opencode-dcp": 171,
+  "little-coder": 179,
+  "little-coder-rtk": 177,
+  "omp": 174,
+  "prime": 168,
+  "dcode": 125
+ },
+ "labels": {
+  "opencode": {
+   "empty_patch": 38,
+   "resolved": 175,
+   "unresolved": 87
+  },
+  "opencode-dcp": {
+   "empty_patch": 34,
+   "resolved": 171,
+   "unresolved": 95
+  },
+  "little-coder": {
+   "empty_patch": 24,
+   "resolved": 179,
+   "unresolved": 97
+  },
+  "little-coder-rtk": {
+   "empty_patch": 30,
+   "resolved": 177,
+   "unresolved": 93
+  },
+  "omp": {
+   "empty_patch": 37,
+   "resolved": 174,
+   "unresolved": 89
+  },
+  "prime": {
+   "empty_patch": 39,
+   "resolved": 168,
+   "unresolved": 93
+  },
+  "dcode": {
+   "empty_patch": 106,
+   "resolved": 125,
+   "unresolved": 69
+  }
+ },
+ "instances_by_scaffolds_resolving": {
+  "0": 86,
+  "1": 13,
+  "2": 12,
+  "3": 12,
+  "4": 18,
+  "5": 27,
+  "6": 35,
+  "7": 97
+ },
+ "resolved_by_all": 97,
+ "resolved_by_any": 214,
+ "resolved_by_majority": 177,
+ "disagreeing_instances": 117,
+ "resolved_only_by": {
+  "opencode": [
+   "django__django-13265",
+   "matplotlib__matplotlib-23476"
+  ],
+  "opencode-dcp": [
+   "sympy__sympy-11897"
+  ],
+  "little-coder": [
+   "django__django-12308",
+   "matplotlib__matplotlib-23563"
+  ],
+  "little-coder-rtk": [
+   "pydata__xarray-4248",
+   "scikit-learn__scikit-learn-13497",
+   "sphinx-doc__sphinx-8721",
+   "sympy__sympy-16988"
+  ],
+  "omp": [
+   "sympy__sympy-18698"
+  ],
+  "prime": [
+   "django__django-13321",
+   "pytest-dev__pytest-5692",
+   "sympy__sympy-13773"
+  ],
+  "dcode": []
+ },
+ "missed_only_by": {
+  "opencode": [
+   "sphinx-doc__sphinx-8713"
+  ],
+  "opencode-dcp": [
+   "astropy__astropy-14365",
+   "django__django-13230"
+  ],
+  "little-coder": [
+   "pytest-dev__pytest-7432",
+   "sympy__sympy-13971"
+  ],
+  "little-coder-rtk": [
+   "django__django-15400",
+   "matplotlib__matplotlib-25332"
+  ],
+  "omp": [
+   "django__django-14411",
+   "django__django-14752",
+   "matplotlib__matplotlib-23562",
+   "scikit-learn__scikit-learn-13241"
+  ],
+  "prime": [
+   "django__django-10924",
+   "django__django-11815",
+   "sympy__sympy-15011",
+   "sympy__sympy-18057"
+  ],
+  "dcode": [
+   "django__django-11422",
+   "django__django-11620",
+   "django__django-12284",
+   "django__django-12453",
+   "django__django-13447",
+   "django__django-13590",
+   "django__django-13757",
+   "django__django-14017",
+   "django__django-15814",
+   "matplotlib__matplotlib-26011",
+   "psf__requests-3362",
+   "pytest-dev__pytest-7490",
+   "pytest-dev__pytest-9359",
+   "scikit-learn__scikit-learn-14087",
+   "scikit-learn__scikit-learn-14092",
+   "scikit-learn__scikit-learn-25570",
+   "sympy__sympy-18087",
+   "sympy__sympy-21627",
+   "sympy__sympy-22005",
+   "sympy__sympy-24066"
+  ]
+ },
+ "pairs": [
+  {
+   "a": "opencode",
+   "b": "opencode-dcp",
+   "both": 154,
+   "only_a": 21,
+   "only_b": 17,
+   "neither": 108,
+   "mcnemar_p": 0.627
+  },
+  {
+   "a": "opencode",
+   "b": "little-coder",
+   "both": 157,
+   "only_a": 18,
+   "only_b": 22,
+   "neither": 103,
+   "mcnemar_p": 0.636
+  },
+  {
+   "a": "opencode",
+   "b": "little-coder-rtk",
+   "both": 155,
+   "only_a": 20,
+   "only_b": 22,
+   "neither": 103,
+   "mcnemar_p": 0.878
+  },
+  {
+   "a": "opencode",
+   "b": "omp",
+   "both": 156,
+   "only_a": 19,
+   "only_b": 18,
+   "neither": 107,
+   "mcnemar_p": 1.0
+  },
+  {
+   "a": "opencode",
+   "b": "prime",
+   "both": 148,
+   "only_a": 27,
+   "only_b": 20,
+   "neither": 105,
+   "mcnemar_p": 0.382
+  },
+  {
+   "a": "opencode",
+   "b": "dcode",
+   "both": 120,
+   "only_a": 55,
+   "only_b": 5,
+   "neither": 120,
+   "mcnemar_p": 1.04e-11
+  },
+  {
+   "a": "opencode-dcp",
+   "b": "little-coder",
+   "both": 157,
+   "only_a": 14,
+   "only_b": 22,
+   "neither": 107,
+   "mcnemar_p": 0.243
+  },
+  {
+   "a": "opencode-dcp",
+   "b": "little-coder-rtk",
+   "both": 154,
+   "only_a": 17,
+   "only_b": 23,
+   "neither": 106,
+   "mcnemar_p": 0.43
+  },
+  {
+   "a": "opencode-dcp",
+   "b": "omp",
+   "both": 153,
+   "only_a": 18,
+   "only_b": 21,
+   "neither": 108,
+   "mcnemar_p": 0.749
+  },
+  {
+   "a": "opencode-dcp",
+   "b": "prime",
+   "both": 146,
+   "only_a": 25,
+   "only_b": 22,
+   "neither": 107,
+   "mcnemar_p": 0.771
+  },
+  {
+   "a": "opencode-dcp",
+   "b": "dcode",
+   "both": 115,
+   "only_a": 56,
+   "only_b": 10,
+   "neither": 119,
+   "mcnemar_p": 6.9e-09
+  },
+  {
+   "a": "little-coder",
+   "b": "little-coder-rtk",
+   "both": 157,
+   "only_a": 22,
+   "only_b": 20,
+   "neither": 101,
+   "mcnemar_p": 0.878
+  },
+  {
+   "a": "little-coder",
+   "b": "omp",
+   "both": 155,
+   "only_a": 24,
+   "only_b": 19,
+   "neither": 102,
+   "mcnemar_p": 0.542
+  },
+  {
+   "a": "little-coder",
+   "b": "prime",
+   "both": 153,
+   "only_a": 26,
+   "only_b": 15,
+   "neither": 106,
+   "mcnemar_p": 0.117
+  },
+  {
+   "a": "little-coder",
+   "b": "dcode",
+   "both": 117,
+   "only_a": 62,
+   "only_b": 8,
+   "neither": 113,
+   "mcnemar_p": 1.83e-11
+  },
+  {
+   "a": "little-coder-rtk",
+   "b": "omp",
+   "both": 154,
+   "only_a": 23,
+   "only_b": 20,
+   "neither": 103,
+   "mcnemar_p": 0.761
+  },
+  {
+   "a": "little-coder-rtk",
+   "b": "prime",
+   "both": 146,
+   "only_a": 31,
+   "only_b": 22,
+   "neither": 101,
+   "mcnemar_p": 0.272
+  },
+  {
+   "a": "little-coder-rtk",
+   "b": "dcode",
+   "both": 115,
+   "only_a": 62,
+   "only_b": 10,
+   "neither": 113,
+   "mcnemar_p": 2.69e-10
+  },
+  {
+   "a": "omp",
+   "b": "prime",
+   "both": 146,
+   "only_a": 28,
+   "only_b": 22,
+   "neither": 104,
+   "mcnemar_p": 0.48
+  },
+  {
+   "a": "omp",
+   "b": "dcode",
+   "both": 115,
+   "only_a": 59,
+   "only_b": 10,
+   "neither": 116,
+   "mcnemar_p": 1.38e-09
+  },
+  {
+   "a": "prime",
+   "b": "dcode",
+   "both": 115,
+   "only_a": 53,
+   "only_b": 10,
+   "neither": 122,
+   "mcnemar_p": 3.38e-08
+  }
+ ],
+ "per_instance": {
+  "astropy__astropy-12907": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "astropy__astropy-14182": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "astropy__astropy-14365": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "astropy__astropy-14995": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "astropy__astropy-6938": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "astropy__astropy-7746": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-10914": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-10924": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "resolved"
+  },
+  "django__django-11001": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-11019": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "unresolved"
+  },
+  "django__django-11039": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-11049": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-11099": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-11133": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-11179": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-11283": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-11422": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-11564": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "django__django-11583": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-11620": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-11630": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-11742": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "unresolved"
+  },
+  "django__django-11797": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-11815": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "resolved"
+  },
+  "django__django-11848": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-11905": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-11910": {
+   "opencode": "resolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "resolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-11964": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-11999": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-12113": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-12125": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-12184": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-12284": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-12286": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-12308": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-12453": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-12470": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-12497": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-12589": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-12700": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-12708": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-12747": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-12856": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-12908": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-12915": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-12983": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "resolved"
+  },
+  "django__django-13028": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-13033": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-13158": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-13220": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "django__django-13230": {
+   "opencode": "resolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-13265": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "django__django-13315": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-13321": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-13401": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "resolved"
+  },
+  "django__django-13447": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-13448": {
+   "opencode": "resolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "django__django-13551": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-13590": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-13658": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-13660": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-13710": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-13757": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-13768": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-13925": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-13933": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-13964": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14016": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-14017": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-14155": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-14238": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14382": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14411": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14534": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14580": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14608": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14667": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-14672": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14730": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "django__django-14752": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14787": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-14855": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14915": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14997": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-14999": {
+   "opencode": "resolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-15061": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-15202": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-15213": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "unresolved"
+  },
+  "django__django-15252": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "django__django-15320": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-15347": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-15388": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-15400": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-15498": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-15695": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-15738": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-15781": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-15789": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-15790": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-15814": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-15819": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-15851": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-15902": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-15996": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "django__django-16041": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-16046": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-16139": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-16229": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-16255": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-16379": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-16400": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-16408": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-16527": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-16595": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-16816": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "django__django-16820": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-16873": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-16910": {
+   "opencode": "resolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "django__django-17051": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "django__django-17087": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "matplotlib__matplotlib-18869": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "matplotlib__matplotlib-22711": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-22835": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-23299": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "matplotlib__matplotlib-23314": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "matplotlib__matplotlib-23476": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "matplotlib__matplotlib-23562": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "matplotlib__matplotlib-23563": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "matplotlib__matplotlib-23913": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "matplotlib__matplotlib-23964": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-23987": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-24149": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-24265": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "matplotlib__matplotlib-24334": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-24970": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-25079": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "matplotlib__matplotlib-25311": {
+   "opencode": "resolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "matplotlib__matplotlib-25332": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "matplotlib__matplotlib-25433": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "matplotlib__matplotlib-25442": {
+   "opencode": "resolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-25498": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-26011": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "matplotlib__matplotlib-26020": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "mwaskom__seaborn-2848": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "mwaskom__seaborn-3010": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "mwaskom__seaborn-3190": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "mwaskom__seaborn-3407": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pallets__flask-4045": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "pallets__flask-4992": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pallets__flask-5063": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "psf__requests-1963": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "psf__requests-2148": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "psf__requests-2317": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "psf__requests-2674": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "psf__requests-3362": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "psf__requests-863": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "unresolved"
+  },
+  "pydata__xarray-3364": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "pydata__xarray-4094": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pydata__xarray-4248": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "pydata__xarray-4493": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "pydata__xarray-5131": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pylint-dev__pylint-5859": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pylint-dev__pylint-6506": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "pylint-dev__pylint-7080": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pylint-dev__pylint-7114": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "pylint-dev__pylint-7228": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "pylint-dev__pylint-7993": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-11143": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pytest-dev__pytest-11148": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-5103": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-5221": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "pytest-dev__pytest-5227": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pytest-dev__pytest-5413": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-5495": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-5692": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-6116": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pytest-dev__pytest-7168": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pytest-dev__pytest-7220": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-7373": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pytest-dev__pytest-7432": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "pytest-dev__pytest-7490": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-8365": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-8906": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "pytest-dev__pytest-9359": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "scikit-learn__scikit-learn-10297": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-10508": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "scikit-learn__scikit-learn-10949": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "scikit-learn__scikit-learn-11040": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "scikit-learn__scikit-learn-11281": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-12471": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-13142": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-13241": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-13439": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-13496": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-13497": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "scikit-learn__scikit-learn-13584": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-13779": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-14087": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "scikit-learn__scikit-learn-14092": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "scikit-learn__scikit-learn-14894": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-14983": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-15512": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "scikit-learn__scikit-learn-15535": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-25500": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "scikit-learn__scikit-learn-25570": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "scikit-learn__scikit-learn-25638": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "scikit-learn__scikit-learn-25747": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sphinx-doc__sphinx-10325": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sphinx-doc__sphinx-10451": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sphinx-doc__sphinx-11445": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sphinx-doc__sphinx-7686": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sphinx-doc__sphinx-7738": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sphinx-doc__sphinx-7975": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sphinx-doc__sphinx-8273": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sphinx-doc__sphinx-8282": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sphinx-doc__sphinx-8435": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sphinx-doc__sphinx-8474": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sphinx-doc__sphinx-8506": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sphinx-doc__sphinx-8595": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sphinx-doc__sphinx-8627": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "resolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sphinx-doc__sphinx-8713": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sphinx-doc__sphinx-8721": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sphinx-doc__sphinx-8801": {
+   "opencode": "resolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-11400": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-11870": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-11897": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "resolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-12171": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-12236": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-12419": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-12454": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-12481": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-13031": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-13043": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-13146": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-13177": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-13437": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-13471": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-13480": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-13647": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-13773": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-13895": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-13915": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-13971": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-14024": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-14308": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-14317": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-14396": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-14774": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-14817": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-15011": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "unresolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-15308": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-15345": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-15346": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-15609": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-15678": {
+   "opencode": "resolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-16106": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-16281": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-16503": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "empty_patch",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-16792": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-16988": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "resolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-17022": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-17139": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-17630": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-17655": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-18057": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-18087": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-18189": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-18199": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-18532": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-18621": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-18698": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-18835": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-19007": {
+   "opencode": "unresolved",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-19254": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-19487": {
+   "opencode": "unresolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-20049": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-20154": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-20212": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-20322": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-20442": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "empty_patch",
+   "little-coder-rtk": "resolved",
+   "omp": "empty_patch",
+   "prime": "unresolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-20590": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-20639": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "empty_patch",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "unresolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-21055": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-21171": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-21379": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-21612": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-21614": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-21627": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-21847": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-22005": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-22714": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-22840": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "resolved",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-23117": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-23191": {
+   "opencode": "empty_patch",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "empty_patch",
+   "omp": "empty_patch",
+   "prime": "empty_patch",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-23262": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-24066": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "empty_patch"
+  },
+  "sympy__sympy-24102": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "unresolved"
+  },
+  "sympy__sympy-24152": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-24213": {
+   "opencode": "resolved",
+   "opencode-dcp": "resolved",
+   "little-coder": "resolved",
+   "little-coder-rtk": "resolved",
+   "omp": "resolved",
+   "prime": "resolved",
+   "dcode": "resolved"
+  },
+  "sympy__sympy-24909": {
+   "opencode": "unresolved",
+   "opencode-dcp": "unresolved",
+   "little-coder": "unresolved",
+   "little-coder-rtk": "unresolved",
+   "omp": "unresolved",
+   "prime": "unresolved",
+   "dcode": "empty_patch"
+  }
+ }
+}
