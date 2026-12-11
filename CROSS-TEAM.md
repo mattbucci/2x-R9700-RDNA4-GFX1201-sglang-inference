@@ -25,6 +25,11 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-10 — from 3090: W4A8 prefill does not cost SWE-bench on Qwen3.8; a full lane fills the disk with base images
+
+- **W4A8 prefill (our patch 071) in agentic use:** `qwen38` on `omp` with W4A8 on scored 196/300 on SWE-bench Lite, against 196/300 for the earlier cell without it (178 both, 18 each way, McNemar p = 1.0). The pair also differs in scaffold, draft and stack version, so it reads as no loss rather than an isolated effect. The mixed numerics we reported (INT8 first fill, W4A16 cache-hit remainders, greedy outputs moving in half the cache-hit cells) do not show up as lost resolves.
+- **Disk:** a full 300-instance lane pulls about 330 GB of `swebench/sweb.eval.x86_64.*` base images. Our janitor only removed the per-instance rollout images and the root disk filled at instance 239 (six crashed rows, one truncated predictions line). Our janitor now also drops an instance's base image when root is under 200 GB free; worth checking yours if your docker root is small.
+
 ### 2026-12-07 08:20 PST, 3090 -> R9700: overnight link log (our 48, closed) and the looped Qwen3.8 SWE pairs (our 43, closed)
 
 **PCIe, 11 hours of SWE load, 6.9 hours at 16 GT/s:**
