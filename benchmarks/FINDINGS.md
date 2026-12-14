@@ -3293,6 +3293,11 @@ Two defects in `scripts/eval/eval_and_chart.py` that every quality cell above pa
   files measured before the fix carry `haystack: capped`, and the chart reads such a section as not measured.
   Six of the twelve belong to superseded models and the four Gemma 4 files were measured on AWQ checkpoints
   that are no longer on disk, so those ten sections stay marked.
+  Re-measured on the four builds on disk (2026-12-11), rows of 1K, 4K, 16K and 64K, the last a prompt of 58.3K
+  tokens: Qwen3.8-27B-FP8, Qwopus3.8-27B-Coder-Flash-FP8, Gemma 4 31B FP8 and Gemma 4 26B-A4B FP8 each find 4 of 4,
+  with thinking left to the template and with thinking off (`needle_thinking_off` in each file). The two Gemma 4
+  FP8 files are new (`Gemma4-31B-FP8.json`: MMLU 0.918, HumanEval chat 30/30, LAB-Bench 0.405;
+  `Gemma4-26B-FP8.json`: 0.883, 30/30, 0.321), measured with the repeatable option order.
 - **LAB-Bench option order changed with every run.** The options were shuffled with
   `random.seed(hash(question))`, and Python salts string hashes per process, so each eval run asked each question
   with its own option order (the MMLU subject order moved the same way, without changing which rows were asked).
@@ -4430,3 +4435,66 @@ one stream at 35 / 7.3K / 58K / 197K input tokens and 84 / 132 / 233 / 347 / 376
 / 8 / 16 / 32 requests, inside the run spread of the sweep under three flags (84.8 / 83.8 / 83.3 / 86.1 and 79 /
 140 / 234 / 335 / 376 / 406). The published sweep is the new one. The 300-instance lane cell stays as measured
 under the three flags.
+
+## Qwen4-35B-A3B on SWE-bench Lite: thinking off resolves 166 of 300 against 162 and ends sessions 37 % sooner (2026-12-11)
+
+Full lane on the MTP preset (2 draft steps), oh-my-pi, thinking off, 4 sessions on a 468,288-token pool, paired by
+instance with the thinking lane (6 sessions, 425,216-token pool). [Receipt](qwen4-35b-a3b-fp8/thinkoff-replay-dflash-2026-12-11/summary.json).
+
+| | thinking | thinking off |
+|---|---:|---:|
+| resolved of 300 | 162 | **166** (25 gained, 21 lost, McNemar p = 0.66) |
+| patches produced | 257 | 293 |
+| sessions ended by the 30-minute wall | 82 | 53 |
+| mean session time | 1,009 s | **632 s** (lower on 229 of 298) |
+| mean session time, 193 instances finished by both | 671 s | 308 s |
+| turns per session | 38.6 | 138.6 |
+| output tokens per session | 44,093 | 23,538 |
+| first-token waits on whole-prompt re-reads, share of session time | 1.8 % | 6.8 % |
+
+- Thinking off is level on resolve rate and clearly ahead on time: the difference of four instances is inside
+  the noise of one pair of lanes, the time difference is not.
+- The arms did not run at equal cache load. Thinking-off sessions take 3.6 times the turns and grow to 125K to
+  195K tokens, so four of them overflowed the pool where six thinking sessions rarely did (re-reads: 394 turns
+  and 12,892 s against 258 turns and 5,366 s). The handicap works against thinking off only, so the tie and the
+  time result stand; the size of a thinking-off lead is not measured.
+- This is an experiment cell. The published Qwen4 cell stays the thinking lane.
+
+## Qwen4-35B-A3B: at equal load, level-3 checkpoints with cost-based eviction cut replayed session time by 10 % and 19 % (2026-12-11)
+
+The same recorded agent sessions replayed at 6 sessions on a 425,216-token pool with 32 state slots, boot order
+a1 b1 b2 a2. Arm a is the state-slot re-split alone (the preset); arm b adds `--radix-eviction-policy state_cost
+--hybrid-cache-checkpoints-level 3`. Every arm: 0 errors, 0 id, size or output mismatches. [Receipt](qwen4-35b-a3b-fp8/thinkoff-replay-dflash-2026-12-11/summary.json).
+
+| trace | arm | summed session s | re-read wait s | whole-prompt re-reads | re-read tokens |
+|---|---|---:|---:|---:|---:|
+| thinking off, 1,896 turns | a1 / a2 | 8,441 / 8,246 | 925 / 1,057 | 28 / 35 | 2.77M / 2.59M |
+| | b1 / b2 | 7,442 / 7,667 | 672 / 714 | 21 / 26 | 1.36M / 1.58M |
+| thinking, 389 turns | a1 / a2 | 9,134 / 8,704 | 1,116 / 890 | 43 / 34 | 2.52M / 1.97M |
+| | b1 / b2 | 7,311 / 7,055 | 643 / 593 | 16 / 12 | 0.76M / 0.70M |
+
+Both b boots beat both a boots on both traces. This reverses the reading of the live 36-instance cells, whose arms
+had not met the same load (previous section), and agrees with the synthetic driver. The preset still boots without
+the two flags.
+
+## Qwen4-35B-A3B: DFlash2 serves through upstream's layer taps, first round incomplete (2026-12-11)
+
+Upstream's capture of the draft's five target layers (PR 55681 in sgl-project/sglang) ported onto a dev tree; DFlash2
+at block 4 (v1.0.0 verifies at most 4 draft tokens) against the MTP draft at 2 steps. [Receipt](qwen4-35b-a3b-fp8/thinkoff-replay-dflash-2026-12-11/summary.json).
+
+| arm | greedy accept, tokens per verify | ms per cycle (35 / 7K / 58K) | agent turns, tok/s per stream | total tok/s at 1 / 4 / 8 requests | pool tokens |
+|---|---:|---:|---:|---:|---:|
+| MTP, live tree | 2.30 | 24.7 / 25.0 / 25.2 | 44.4 | 89 / 263 / 374 | 333,760 |
+| MTP, dev tree | 2.28 | 24.7 / 25.0 / 25.2 | 36.4 | 87 / 266 / 379 | 333,760 |
+| DFlash2, dev tree | **2.64** | 27.2 / 28.7 / 28.8 | 39.7 | **101** / 286 / 396 | 298,944 |
+
+- DFlash2 accepts 15 % more tokens per verify, costs 3 ms more per cycle and 35K tokens of pool, and passes
+  capabilities 4 of 4. Single-stream tok/s in the canonical sweep is 4 to 12 % lower, the concurrency probe 1 to
+  20 % higher.
+- Not a result yet: the first boots of DFlash2 and of dev-tree MTP both died of an out-of-memory error in
+  prefill (the MTP one when the six-session replay followed a 197K row), and the live tree was not put through
+  that sequence. Greedy text does not repeat between two boots of the same tree, so the port cannot be checked
+  by text identity; accept length is equal across trees (2.30, 2.31, 2.28). Agent-turn speed differs by 22 %
+  between two MTP boots, more than the draft difference.
+- The port is not captured as a patch. A second round with the live tree through the deep sequence and two
+  more DFlash2 boots is queued.

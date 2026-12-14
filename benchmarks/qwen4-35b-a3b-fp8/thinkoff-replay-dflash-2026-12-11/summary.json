@@ -1,0 +1,307 @@
+{
+ "what": "Qwen4-35B-A3B-FP8, oh-my-pi, SWE-bench Lite 300: thinking lane (v5-mtp, 6 sessions, 425,216-token pool) against thinking off (v5-mtp-thinkoff-s4, 4 sessions, 468,288-token pool), MTP draft at 2 steps on both",
+ "paired_summary": {
+  "think": {
+   "n": 300,
+   "hit_wall": 82,
+   "base_hit_wall": 82,
+   "patches": 257,
+   "base_patches": 257,
+   "resolved": 162,
+   "base_resolved": 162,
+   "gained": 0,
+   "lost": 0,
+   "mcnemar_p": 1.0,
+   "wall": 1009.4,
+   "base_wall": 1009.4,
+   "wall_lower_of": [
+    0,
+    0,
+    null
+   ],
+   "turns": 38.6,
+   "base_turns": 38.6,
+   "turns_lower_of": [
+    0,
+    0,
+    null
+   ],
+   "out": 44093.0,
+   "base_out": 44093.0,
+   "out_lower_of": [
+    0,
+    0,
+    null
+   ],
+   "reasoning": 38373.4,
+   "base_reasoning": 38373.4,
+   "reasoning_lower_of": [
+    0,
+    0,
+    null
+   ],
+   "gen_s": 915.4,
+   "base_gen_s": 915.4,
+   "gen_s_lower_of": [
+    0,
+    0,
+    null
+   ],
+   "tool_calls": 44.7,
+   "base_tool_calls": 44.7,
+   "tool_calls_lower_of": [
+    0,
+    0,
+    null
+   ],
+   "both_finished": {
+    "n": 218,
+    "wall": [
+     711.7,
+     711.7
+    ],
+    "turns": [
+     36.3,
+     36.3
+    ],
+    "out": [
+     31292.7,
+     31292.7
+    ],
+    "reasoning": [
+     25833.1,
+     25833.1
+    ],
+    "wall_lower_of": [
+     0,
+     218,
+     0.0
+    ],
+    "out_lower_of": [
+     0,
+     218,
+     0.0
+    ]
+   },
+   "reasoning_per_turn": 992.8,
+   "answer_per_turn": 148.0,
+   "decode_tok_s_median": 49.3
+  },
+  "thinkoff": {
+   "n": 300,
+   "hit_wall": 53,
+   "base_hit_wall": 82,
+   "patches": 293,
+   "base_patches": 257,
+   "resolved": 166,
+   "base_resolved": 162,
+   "gained": 25,
+   "lost": 21,
+   "mcnemar_p": 0.6587,
+   "wall": 632.4,
+   "base_wall": 1009.4,
+   "wall_lower_of": [
+    229,
+    298,
+    0.0
+   ],
+   "turns": 138.6,
+   "base_turns": 38.6,
+   "turns_lower_of": [
+    42,
+    299,
+    0.0
+   ],
+   "out": 23538.3,
+   "base_out": 44093.0,
+   "out_lower_of": [
+    248,
+    300,
+    0.0
+   ],
+   "reasoning": 0.0,
+   "base_reasoning": 38373.4,
+   "reasoning_lower_of": [
+    300,
+    300,
+    0.0
+   ],
+   "gen_s": 478.0,
+   "base_gen_s": 915.4,
+   "gen_s_lower_of": [
+    255,
+    300,
+    0.0
+   ],
+   "tool_calls": 147.2,
+   "base_tool_calls": 44.7,
+   "tool_calls_lower_of": [
+    48,
+    297,
+    0.0
+   ],
+   "both_finished": {
+    "n": 193,
+    "wall": [
+     307.7,
+     670.8
+    ],
+    "turns": [
+     77.4,
+     35.2
+    ],
+    "out": [
+     12406.4,
+     29884.1
+    ],
+    "reasoning": [
+     0.0,
+     24585.9
+    ],
+    "wall_lower_of": [
+     171,
+     193,
+     0.0
+    ],
+    "out_lower_of": [
+     172,
+     193,
+     0.0
+    ]
+   },
+   "reasoning_per_turn": 0.0,
+   "answer_per_turn": 169.8,
+   "decode_tok_s_median": 64.4
+  }
+ },
+ "cold_first_token_wait": {
+  "think": {
+   "cold_turns": 258,
+   "turns": 11595,
+   "wait_s": 5366,
+   "share_of_session_time": 0.0177
+  },
+  "thinkoff": {
+   "cold_turns": 394,
+   "turns": 41589,
+   "wait_s": 12892,
+   "share_of_session_time": 0.068
+  }
+ },
+ "replay_ab": {
+  "what": "recorded agent sessions replayed at 6 sessions on a 425,216-token pool with 32 state slots; a = state-slot re-split alone, b = plus --radix-eviction-policy state_cost --hybrid-cache-checkpoints-level 3; boot order a1 b1 b2 a2; 0 errors and 0 id/size/output mismatches in every arm",
+  "thinking_off_trace_1896_turns": {
+   "a1": {
+    "session_s": 8441,
+    "cold_wait_s": 925,
+    "re_reads": 28,
+    "re_read_tokens": 2766552
+   },
+   "b1": {
+    "session_s": 7442,
+    "cold_wait_s": 672,
+    "re_reads": 21,
+    "re_read_tokens": 1360795
+   },
+   "b2": {
+    "session_s": 7667,
+    "cold_wait_s": 714,
+    "re_reads": 26,
+    "re_read_tokens": 1582358
+   },
+   "a2": {
+    "session_s": 8246,
+    "cold_wait_s": 1057,
+    "re_reads": 35,
+    "re_read_tokens": 2591657
+   }
+  },
+  "thinking_trace_389_turns": {
+   "a1": {
+    "session_s": 9134,
+    "cold_wait_s": 1116,
+    "re_reads": 43,
+    "re_read_tokens": 2523249,
+    "ttft_p90_s": 17.01
+   },
+   "b1": {
+    "session_s": 7311,
+    "cold_wait_s": 643,
+    "re_reads": 16,
+    "re_read_tokens": 757349,
+    "ttft_p90_s": 5.57
+   },
+   "b2": {
+    "session_s": 7055,
+    "cold_wait_s": 593,
+    "re_reads": 12,
+    "re_read_tokens": 699027,
+    "ttft_p90_s": 3.17
+   },
+   "a2": {
+    "session_s": 8704,
+    "cold_wait_s": 890,
+    "re_reads": 34,
+    "re_read_tokens": 1972791,
+    "ttft_p90_s": 7.62
+   }
+  }
+ },
+ "dflash_tap_gate_round_1": {
+  "what": "upstream layer taps (PR 55681 in sgl-project/sglang) on a dev tree; DFlash2 draft at block 4 against the MTP draft at 2 steps; greedy accept probe over 24 cases",
+  "d-a": "out of memory in prefill during the accept probe, no result",
+  "m-a": "dev tree MTP: accept 2.305, served to 197K, then out of memory when the six-session replay followed the 197K row",
+  "l-a": {
+   "tree": "live",
+   "accept": 2.298,
+   "agent_turn_tok_s_per_stream": 44.42,
+   "total_tok_s_by_requests": {
+    "1": 89.1,
+    "2": 145.2,
+    "4": 262.5,
+    "6": 310.5,
+    "8": 374.0
+   },
+   "capabilities": "4/4"
+  },
+  "m-b": {
+   "tree": "dev",
+   "accept": 2.282,
+   "ms_per_cycle": [
+    24.73,
+    25.03,
+    25.21
+   ],
+   "agent_turn_tok_s_per_stream": 36.36,
+   "total_tok_s_by_requests": {
+    "1": 86.8,
+    "2": 146.5,
+    "4": 266.0,
+    "6": 316.0,
+    "8": 378.5
+   },
+   "capabilities": "4/4"
+  },
+  "d-b": {
+   "tree": "dev",
+   "draft": "DFlash2 block 4",
+   "accept": 2.637,
+   "ms_per_cycle": [
+    27.2,
+    28.66,
+    28.81
+   ],
+   "agent_turn_tok_s_per_stream": 39.72,
+   "total_tok_s_by_requests": {
+    "1": 101.3,
+    "2": 175.4,
+    "4": 285.8,
+    "6": 320.3,
+    "8": 395.5
+   },
+   "capabilities": "4/4",
+   "pool_tokens": 298944,
+   "mtp_pool_tokens": 333760
+  }
+ }
+}

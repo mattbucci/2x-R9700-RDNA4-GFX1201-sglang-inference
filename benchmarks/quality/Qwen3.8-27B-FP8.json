@@ -16,16 +16,37 @@
     "results": [
       {
         "context": 1024,
-        "found": true
+        "found": true,
+        "prompt_tokens": 979,
+        "completion_tokens": 64,
+        "finish_reason": "stop"
       },
       {
         "context": 4096,
-        "found": true
+        "found": true,
+        "prompt_tokens": 3711,
+        "completion_tokens": 63,
+        "finish_reason": "stop"
+      },
+      {
+        "context": 16384,
+        "found": true,
+        "prompt_tokens": 14634,
+        "completion_tokens": 65,
+        "finish_reason": "stop"
+      },
+      {
+        "context": 65536,
+        "found": true,
+        "prompt_tokens": 58323,
+        "completion_tokens": 65,
+        "finish_reason": "stop"
       }
     ],
+    "haystack": "full",
+    "thinking": "template default",
     "score": 1.0,
-    "haystack": "capped",
-    "note": "Measured with the 4,500-character filler: every row past about 2.3K is the same 2K-token prompt, so these rows are not depth results (issue 59). The chart shows this section as not measured."
+    "measured": "2026-12-11 16:22"
   },
   "labbench_think_budget1024": {
     "LitQA2": {
@@ -115,5 +136,41 @@
       "total": 175,
       "accuracy": 0.4228571428571429
     }
+  },
+  "needle_thinking_off": {
+    "results": [
+      {
+        "context": 1024,
+        "found": true,
+        "prompt_tokens": 939,
+        "completion_tokens": 5,
+        "finish_reason": "stop"
+      },
+      {
+        "context": 4096,
+        "found": true,
+        "prompt_tokens": 3671,
+        "completion_tokens": 5,
+        "finish_reason": "stop"
+      },
+      {
+        "context": 16384,
+        "found": true,
+        "prompt_tokens": 14594,
+        "completion_tokens": 5,
+        "finish_reason": "stop"
+      },
+      {
+        "context": 65536,
+        "found": true,
+        "prompt_tokens": 58283,
+        "completion_tokens": 5,
+        "finish_reason": "stop"
+      }
+    ],
+    "haystack": "full",
+    "thinking": "off",
+    "score": 1.0,
+    "measured": "2026-12-11 16:23"
   }
 }
