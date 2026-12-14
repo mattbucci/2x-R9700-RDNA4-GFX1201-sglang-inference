@@ -4474,8 +4474,10 @@ a1 b1 b2 a2. Arm a is the state-slot re-split alone (the preset); arm b adds `--
 | | b1 / b2 | 7,311 / 7,055 | 643 / 593 | 16 / 12 | 0.76M / 0.70M |
 
 Both b boots beat both a boots on both traces. This reverses the reading of the live 36-instance cells, whose arms
-had not met the same load (previous section), and agrees with the synthetic driver. The preset still boots without
-the two flags.
+had not met the same load (previous section), and agrees with the synthetic driver. The preset carries
+both flags again (2026-12-14). Its bare boot shows them with 42 state slots and a 382,208-token pool, passes the
+capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
+7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
 ## Qwen4-35B-A3B: DFlash2 serves through upstream's layer taps, first round incomplete (2026-12-11)
 
