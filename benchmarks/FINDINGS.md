@@ -4479,6 +4479,30 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen4-35B-A3B on SWE-bench Lite: thinking leads where it finishes and loses the lane at the wall; effort `low` is not a lever (2026-12-14)
+
+The thinking lane (162 of 300) and the thinking-off lane (166) split by how the thinking session ended
+([`qwen4-35b-a3b-fp8/thinking-vs-off-2026-12-14/`](qwen4-35b-a3b-fp8/thinking-vs-off-2026-12-14/)):
+
+| Thinking session | Instances | Resolved, thinking | Resolved, thinking off | Only thinking / only off | p |
+|---|---|---|---|---|---|
+| finished before the wall | 218 | 142 | 135 | 15 / 8 | 0.21 |
+| hit the wall | 82 | 20 | 31 | 6 / 17 | 0.035 |
+| hit the wall, no patch | 43 | 0 | 13 | 0 / 13 | < 0.001 |
+| hit the wall, patch written | 39 | 20 | 18 | 6 / 4 | 0.75 |
+
+The 43 sessions without a patch deliberate instead of acting: 39 never call an edit tool, the median session carries
+73K reasoning tokens, 19 hold one thought of 20K tokens or more, thoughts of 8K tokens or more take 43 % of their
+generation time, and 8 turns run to the 32,000-token output limit inside a thought that repeats "let me just make the
+tool call". A finished thinking session reaches its first edit after a median 289 s against 52 s with thinking off.
+
+Effort `low` does not shorten this. Greedy, three reasoning prompts, the server default effort set to `low` (patch 170):
+reasoning characters 43,632 at `low` against 45,431 at `high`; the hardest prompt spends all 12,000 tokens on thought at
+either effort without an answer. The low-effort lane's gate asked for under 0.8x and did not start the 300 instances.
+
+Disposition: on this model the only thinking control that changes session shape is on or off. Open: a per-turn
+thinking cap as an experiment cell (`max_thinking_tokens` exists per request; a server default would be a new patch).
+
 ## Qwen4-35B-A3B: DFlash2 serves through upstream's layer taps, first round incomplete (2026-12-11)
 
 Upstream's capture of the draft's five target layers (PR 55681 in sgl-project/sglang) ported onto a dev tree; DFlash2
