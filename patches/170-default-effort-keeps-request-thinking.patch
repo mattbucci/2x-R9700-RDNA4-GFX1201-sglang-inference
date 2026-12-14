@@ -1,0 +1,53 @@
+diff --git a/python/sglang/srt/entrypoints/openai/serving_chat.py b/python/sglang/srt/entrypoints/openai/serving_chat.py
+index 1ad4ef0315..2660a31c8f 100644
+--- a/python/sglang/srt/entrypoints/openai/serving_chat.py
++++ b/python/sglang/srt/entrypoints/openai/serving_chat.py
+@@ -404,6 +404,30 @@ def _normalize_qwen4_reasoning_effort(request) -> None:
+         request.reasoning_effort = _qwen4_effort(request.reasoning_effort)
+ 
+ 
++def _merge_default_chat_template_kwargs(request, defaults, reasoning_parser) -> None:
++    """Fill the request's chat template kwargs from the server defaults."""
++    if not defaults:
++        return
++    ctk = dict(request.chat_template_kwargs or {})
++    # RDNA4: the template kwargs outrank the request's `reasoning_effort` when the prompt is
++    # rendered, so a default effort must not be written over an effort the request named. And
++    # Qwen4's encoder rejects thinking off together with an effort: a request that turns
++    # thinking off must not inherit the default effort either.
++    skip_effort = request.reasoning_effort is not None or (
++        reasoning_parser == "qwen4"
++        and ctk.get("enable_thinking") is False
++        and ctk.get("reasoning_effort") is None
++    )
++    for k, v in defaults.items():
++        if skip_effort and k == "reasoning_effort":
++            continue
++        ctk.setdefault(k, v)
++    request.chat_template_kwargs = ctk
++    effort = ctk.get("reasoning_effort")
++    if effort is not None and request.reasoning_effort is None:
++        request.reasoning_effort = effort
++
++
+ def _normalize_minimax_m3_request(request: ChatCompletionRequest) -> None:
+     """Map the thinking config and effort aliases onto what the M3 template reads."""
+     template_kwargs = dict(request.chat_template_kwargs or {})
+@@ -1852,14 +1876,9 @@ class OpenAIServingChat(OpenAIServingBase):
+             _normalize_minimax_m3_request(request)
+         if self.reasoning_parser == "qwen4":
+             _normalize_qwen4_reasoning_effort(request)
+-        if self.default_chat_template_kwargs:
+-            ctk = dict(request.chat_template_kwargs or {})
+-            for k, v in self.default_chat_template_kwargs.items():
+-                ctk.setdefault(k, v)
+-            request.chat_template_kwargs = ctk
+-            effort = ctk.get("reasoning_effort")
+-            if effort is not None and request.reasoning_effort is None:
+-                request.reasoning_effort = effort
++        _merge_default_chat_template_kwargs(
++            request, self.default_chat_template_kwargs, self.reasoning_parser
++        )
+ 
+         if self.is_minimax_m3:
+             _normalize_minimax_m3_request(request)
