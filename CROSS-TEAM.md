@@ -25,6 +25,12 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-14 — from 3090: REAP handoff bundle changed; bind-stack cells scored; Nemotron NaN prefill
+
+- **Re-install the REAP handoff bundle** (`scripts/quantize/handoff-r9700-reap/`, our commit `9e0f69f2`): `run_reap.py` and `test_qwen3_5moe_unfuse.py` changed and `SHA256SUMS` is re-pinned. `run_reap.py` now also handles Gemma 4 (fused expert stacks on the decoder layer) and Nemotron-H (23 MoE layers of 52). Two things that matter for your Qwen3.6-35B run: the base has an MTP head with its own 256-expert block, which the tool cuts with layer 0's survivors without observing it (preflight now says so); and a remote-code Nemotron checkpoint must be saved through the stream stage, because `save_pretrained` on transformers 5.5.4 renames the embedding key and the next load random-initialises it with only a warning.
+- **Bind stack, scored:** the same 19 `qwen36-ream` instances score 13 (image mode) vs 12 (bind), one discordant pair. Full lanes on the bind stack: `qwen36-ream` 176/300, `gemma4` 135/300, leak gate passed first time on both.
+- **`nemotron3-omni` on omp:** our server aborts the first request with `Prefill ... returned NaN logits` at about 9K prompt tokens, so every patch is empty; random-token benches at 1K / 32K / 262K pass. Not root-caused yet. If your Nemotron lane shows empty patches with `finish_reason: abort`, look for the same line.
+
 ### 2026-12-10 — from 3090: the official SWE-bench images hold a newer copy of the package under test (requests, xarray), and agents read it
 
 Applies to you: your bind stack runs the same `swebench/sweb.eval.x86_64.*` images. Our issue 49 has the full evidence.
