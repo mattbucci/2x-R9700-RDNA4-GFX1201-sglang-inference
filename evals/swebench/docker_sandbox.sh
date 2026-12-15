@@ -43,9 +43,13 @@
 #      own shell, and a `pkill -f <phrase from the issue text>` (django-11422,
 #      2026-09-19) killed the scaffold, `timeout` and this script in one go
 #      (rc 143, no diff). Without the mount, stdin is /dev/null as before.
-#   6. scratch dirs stripped, `git add -A && git diff --cached` written to
-#      /out/model.diff (bytes; the harness decodes tolerantly), rc to /out/rc,
-#      and the script exits with the agent's rc.
+#   6. scratch dirs stripped, `git add -A && git diff --cached <start commit>`
+#      written to /out/model.diff (bytes; run_rollouts.py drops binary-file
+#      stubs and undecodable sections, see patch_clean.py), rc to /out/rc, and
+#      the script exits with the agent's rc. The start commit is read before
+#      the agent runs, so a session that commits keeps its work in the patch.
+#      /out/capture.env records the start commit, the final HEAD and the number
+#      of stash entries; a non-empty stash is saved to /out/stash.diff.
 #
 # Environment overrides (run_rollouts.py --neutral-cues sets all three; unset,
 # the defaults below are the layout every lane through the v3 sixth start used):
@@ -55,6 +59,8 @@
 #                    the commit names the benchmark or the instance
 #   BASE_COMMIT_MSG  message of the single base commit
 #   BRIDGE_SOCK      in-container path of the bind-mounted bridge socket
+#   SANDBOX_OUT      user phase only: where the capture is written (default /out;
+#                    test_patch_capture.py runs the user phase outside a container)
 set -u
 log() { echo "[docker_sandbox $(date +%H:%M:%S)] $*" >&2; }
 
@@ -67,6 +73,11 @@ if [ "${1:-}" = "--agent" ]; then
   cd "$WORK" || { log "prep failed: $WORK missing in user phase"; exit 96; }
   STDIN=/dev/null
   [ -r /sandbox/prompt.md ] && STDIN=/sandbox/prompt.md
+  # The commit the session starts on. The patch is the diff against it, not against HEAD: a session
+  # that commits its own work moves HEAD, and its edits would leave a HEAD diff. A shell variable,
+  # not exported, so the agent's environment does not carry it.
+  BASE=$(git rev-parse --verify -q HEAD 2>/dev/null)
+  OUT_DIR=${SANDBOX_OUT:-/out}
   log "agent start uid=$(id -u) cwd=$PWD python=$(command -v python) node=$(command -v node || echo none) timeout=${TIMEOUT}s prompt=$([ "$STDIN" = /dev/null ] && echo argv || echo "stdin $(wc -c < "$STDIN")B")"
   t0=$(date +%s)
   timeout -s KILL "$TIMEOUT" "$@" < "$STDIN"
@@ -79,9 +90,24 @@ if [ "${1:-}" = "--agent" ]; then
   log "agent exit rc=$rc after ${elapsed}s"
   rm -rf .claw .opencode .cache .pi .omp .prime .deepagents
   git add -A >/dev/null 2>&1
-  git diff --cached > /out/model.diff 2>/out/diff.err
-  echo "$rc" > /out/rc
-  log "diff $(wc -c < /out/model.diff) bytes"
+  head=$(git rev-parse --verify -q HEAD 2>/dev/null)
+  if [ -z "$BASE" ] || ! git rev-parse --verify -q "$BASE^{commit}" >/dev/null 2>&1; then
+    log "start commit ${BASE:-unknown} is not in the repository any more: diff against HEAD"
+    BASE=HEAD
+  elif [ "$head" != "$BASE" ]; then
+    log "HEAD moved during the session (${BASE:0:10} -> ${head:0:10}): diff taken against the start commit"
+  fi
+  git diff --cached "$BASE" > "$OUT_DIR/model.diff" 2>"$OUT_DIR/diff.err"
+  # Work left in a stash is not in the tree and so not in the patch (a wall kill between `git stash`
+  # and `git stash pop` leaves it there). The newest entry is saved as a receipt, never applied.
+  stashes=$(git stash list 2>/dev/null | wc -l)
+  if [ "$stashes" -gt 0 ]; then
+    git diff "$BASE" 'stash@{0}' > "$OUT_DIR/stash.diff" 2>/dev/null
+    log "stash: $stashes entr$([ "$stashes" = 1 ] && echo y || echo ies) left by the session, newest saved to stash.diff ($(wc -c < "$OUT_DIR/stash.diff") bytes), not part of the patch"
+  fi
+  printf 'base=%s\nhead=%s\nstashes=%s\n' "$BASE" "$head" "$stashes" > "$OUT_DIR/capture.env"
+  echo "$rc" > "$OUT_DIR/rc"
+  log "diff $(wc -c < "$OUT_DIR/model.diff") bytes"
   exit "$rc"
 fi
 

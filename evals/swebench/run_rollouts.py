@@ -33,6 +33,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from patch_clean import clean_capture
 from workdirs import (NAMED_BRIDGE_SOCK, NEUTRAL_BRIDGE_SOCK, NEUTRAL_COMMIT_MSG, NEUTRAL_ROOT,
                       container_dir, neutral_slug)
 
@@ -1238,20 +1239,42 @@ def run_dcode(served: str, repo_dir: Path, prompt: str, timeout: int, log_path: 
     }, extra_env, timeout, log_path, prompt=prompt)
 
 
-def capture_diff(repo_dir: Path) -> str:
-    # Stage everything modified, untracked, deleted; capture diff against HEAD.
+def capture_diff(repo_dir: Path, start: str = "HEAD") -> tuple[str, dict]:
+    """Everything the session changed (modified, untracked, deleted) as a diff against `start`, the
+    commit the session began on, and what was left out of it ({"binary": [...], "undecodable": [...]}).
+
+    Against HEAD, a session that commits its own work leaves an empty patch. Binary files and hunks
+    that are not UTF-8 (Sphinx's objects.inv: ASCII header + zlib stream, which git prints as a raw
+    byte hunk; with text=True that raised UnicodeDecodeError and lost the whole patch,
+    sphinx-doc__sphinx-10325, little-coder 2026-09-10) are dropped by patch_clean.clean_capture: left in,
+    either costs the row its source hunks in the scorer."""
     subprocess.run(["git", "add", "-A"], cwd=repo_dir, check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     res = subprocess.run(
-        ["git", "diff", "--cached"], cwd=repo_dir, capture_output=True, check=True
+        ["git", "diff", "--cached", start], cwd=repo_dir, capture_output=True, check=True
     )
-    # Decode tolerantly: git only prints "Binary files differ" for files with a
-    # NUL in the first 8 KB, so a text-headed non-UTF-8 artefact the agent left
-    # behind (Sphinx's objects.inv: ASCII header + zlib stream) comes out as a
-    # raw byte hunk. With text=True that raised UnicodeDecodeError and lost the
-    # whole patch (sphinx-doc__sphinx-10325, little-coder 2026-09-10); replacing
-    # the bytes corrupts only that artefact's hunk, same as a binary hunk.
-    return res.stdout.decode("utf-8", errors="replace")
+    return clean_capture(res.stdout)
+
+
+def _head(repo_dir: Path) -> str:
+    """The commit a session starts on (after _commit_harness_prep), "HEAD" if git cannot say."""
+    res = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=repo_dir,
+                         capture_output=True, text=True)
+    return res.stdout.strip() or "HEAD"
+
+
+def _read_capture_env(path: Path) -> dict:
+    """docker_sandbox.sh's capture.env (base / head / stashes) as the prediction row's capture notes."""
+    try:
+        kv = dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
+    except OSError:
+        return {}
+    notes = {}
+    if kv.get("base") not in (None, "HEAD") and kv.get("head") and kv["head"] != kv["base"]:
+        notes["head_moved"] = True
+    if kv.get("stashes", "0").isdigit() and int(kv["stashes"]):
+        notes["stash_left"] = int(kv["stashes"])
+    return notes
 
 
 def _commit_harness_prep(repo_dir: Path) -> None:
@@ -1538,8 +1561,10 @@ def main():
                         venv_ok = venv is not None
 
                 # Harness edits (pre_install seds, build artefacts) must not reach the patch.
+                start_commit = "HEAD"
                 if not DOCKER:
                     _commit_harness_prep(inst_dir)
+                    start_commit = _head(inst_dir)
 
                 prompt = (PROMPT_TEMPLATE_IMAGE if DOCKER else PROMPT_TEMPLATE if venv
                           else PROMPT_NO_VENV).format(
@@ -1603,9 +1628,10 @@ def main():
                         shutil.rmtree(DOCKER["stage"], ignore_errors=True)
                     diff_path = DOCKER["out_dir"] / "model.diff"
                     if diff_path.exists():
-                        diff = diff_path.read_bytes().decode("utf-8", errors="replace")
+                        diff, capture = clean_capture(diff_path.read_bytes())
+                        capture.update(_read_capture_env(DOCKER["out_dir"] / "capture.env"))
                     else:
-                        diff = ""
+                        diff, capture = "", {}
                         print(f"  docker: no /out/model.diff from the container (rc={rc})", flush=True)
                 else:
                     # strip agent scratch dirs so they don't pollute the captured diff
@@ -1614,7 +1640,7 @@ def main():
                                     str(inst_dir / ".cache"), str(inst_dir / ".pi"),
                                     str(inst_dir / ".omp"), str(inst_dir / ".prime"),
                                     str(inst_dir / ".deepagents")], check=False)
-                    diff = capture_diff(inst_dir)
+                    diff, capture = capture_diff(inst_dir, start_commit)
                 (out / "predictions" / f"{iid}.diff").write_text(diff)
 
                 entry = {
@@ -1633,6 +1659,11 @@ def main():
                 if DOCKER:
                     entry["image"] = image
                     entry["neutral_cues"] = DOCKER["neutral"]
+                if capture:
+                    # binary / undecodable: files dropped from the patch; head_moved: the session
+                    # committed; stash_left: work in a stash at exit, saved to docker/<iid>/stash.diff
+                    entry["capture"] = capture
+                    print(f"  capture: {json.dumps(capture)[:300]}", flush=True)
                 if SCAFFOLD_PIN:
                     entry["scaffold_pin"] = SCAFFOLD_PIN  # e.g. omp@18.12.2 (3090 row field of the same name)
                 if args.scaffold == "omp" and _omp_thinking():

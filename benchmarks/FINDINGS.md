@@ -4479,6 +4479,30 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## SWE-bench patch capture: a binary-file stub made the Docker scorer reverse the source change and report the patch applied (2026-12-15)
+
+The Docker lane captured `git add -A && git diff --cached`, which writes a generated binary file as a
+`Binary files ... differ` stub. On such a row the scorer's strict `git apply` fails, `git apply --reject` applies the
+text hunks and exits non-zero, and the last fallback `patch --fuzz=5` finds them applied and reverses them. The row
+is tested without its source change and reads "applied, unresolved".
+
+| Archive audit ([`audit_patch_capture.py`](../evals/swebench/audit_patch_capture.py), [receipt](../evals/swebench/patch-capture-audit-2026-12-15.json)) | Count |
+|---|---|
+| Runs, prediction rows, scorer logs | 98, 7,265, 5,882 |
+| Rows with a binary stub | 7 |
+| Docker-scored among them, strict apply failed | 6 of 6 (and in no other row) |
+| Source hunk reversed | 5 (`django__django-12113` in four lanes, `sphinx-doc__sphinx-8506` in one) |
+| oh-my-pi sessions (3,380) that committed their work | 1, which reset the commit; nothing lost |
+| Sessions killed at the wall with their edit in a stash, empty patch | 2 |
+
+The five reversed rows scored again with the stub dropped
+([receipt](../evals/swebench/patch-capture-rescore-2026-12-15.json)): strict apply succeeds, nothing is reversed, and
+all five stay unresolved. No published cell changes; the Inkling omp cell stays 179 of 300.
+
+Disposition: the capture diffs against the session's start commit (committed work stays in the patch), binary and
+non-UTF-8 sections are dropped at ingestion and again in the scorer for older lanes, and a stash left at exit is saved
+as a receipt and never applied (`test_patch_capture.py`). Whether a stash at the wall should count stays open.
+
 ## Qwen4-35B-A3B at the wall: long thoughts with thinking on, tool-call cycles with thinking off (2026-12-15)
 
 The M4 rig's counter ([`session_stats.py`](../evals/swebench/session_stats.py), unchanged from that repo: the longest

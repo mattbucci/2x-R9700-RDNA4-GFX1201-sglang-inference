@@ -14,6 +14,9 @@ Usage:
 import argparse, json, os, subprocess, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from patch_clean import clean_predictions  # noqa: E402
+
 
 def parse_args():
     p = argparse.ArgumentParser()
@@ -49,6 +52,17 @@ def main():
     # run from a per-cell scoring dir — the harness writes <model>.<run_id>.json to CWD
     scoredir = Path(a.out).parent / "docker-score"
     scoredir.mkdir(parents=True, exist_ok=True)
+    # A binary-file stub makes the harness reverse the row's source hunks and still report the patch as
+    # applied (patch_clean.py). Lanes captured before docker_sandbox.sh excluded binary files carry stubs
+    # in predictions.jsonl, so the scorer drops them from the copy it scores; the lane's file is untouched.
+    scored = scoredir / f"predictions.{a.run_id}.scored.jsonl"
+    dropped = clean_predictions(str(preds), str(scored))
+    for iid, paths in dropped.items():
+        print(f"binary stub dropped [{a.run_id}] {iid}: {len(paths)} file(s), e.g. {paths[0]}")
+    if dropped:
+        preds = scored
+    else:
+        scored.unlink()
     # FRESH: run_evaluation SKIPS instances that already have logs under logs/run_evaluation/<run_id>,
     # so re-scoring a previously-run cell silently reuses the old (possibly broken) results. Clear the
     # prior per-instance logs + report so a re-score truly re-evaluates. (New cells have nothing here.)
@@ -57,6 +71,8 @@ def main():
         _sh.rmtree(scoredir / "logs" / "run_evaluation" / a.run_id, ignore_errors=True)
         for old in scoredir.glob(f"*.{a.run_id}.json"):
             old.unlink()
+    if dropped:   # after the --fresh cleanup, which removes every *.<run_id>.json
+        (scoredir / f"binary-dropped.{a.run_id}.json").write_text(json.dumps(dropped, indent=1) + "\n")
     # --cache_level instance: the Lite eval images aren't all on dockerhub (404 → local build),
     # so KEEP them after building. First cell builds the ~300 instance images (~600GB), every
     # later cell reuses them — without this the harness rebuilds+discards per cell and the

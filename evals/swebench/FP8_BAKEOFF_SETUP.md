@@ -292,8 +292,15 @@ the host uid with `setpriv` and runs the scaffold under `timeout -s KILL` with t
 and configs are bind-mounted read-only, only each scaffold's own state dirs read-write (opencode's
 SQLite, pi/omp/prime sessions, deepagents' checkpoints — the paths the audits read), plus a portable
 node 26 at `/opt/node` and a static ripgrep (the image's glibc 2.35 cannot run the host's). After the
-agent exits the script strips the scratch dirs and writes `git diff --cached` to a per-instance
-`/out` mount; the prediction records `"docker": true` and the image tag. The work tree path inside
+agent exits the script strips the scratch dirs and writes `git diff --cached <start commit>` to a
+per-instance `/out` mount: the diff is against the commit the session started on, so work the session
+commits stays in the patch. `run_rollouts.py` drops binary files and non-UTF-8 hunks from it
+(`patch_clean.py`): a binary stub makes the Docker scorer reverse the row's source hunks and still
+report the patch as applied, and `score_docker.py` drops stubs from older lanes' rows for the same
+reason. A row's `capture` field lists what was dropped, `head_moved` when the session committed and
+`stash_left` when work sat in a stash at exit (saved to `docker/<iid>/stash.diff`, never applied);
+`audit_patch_capture.py` counts all of it over a runs directory. The prediction records
+`"docker": true` and the image tag. The work tree path inside
 the container is the one the host lanes used (`DOCKER_WORK_ROOT`), because opencode's `--dir`,
 pi's session slugs and `audit_predictions.py`'s opencode join all key on it. Prep is ~3 s per
 instance (overlayfs `redirect_dir`); the container's writable layer — and with it anything the
