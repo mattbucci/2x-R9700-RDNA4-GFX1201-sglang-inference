@@ -4479,6 +4479,32 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen4-35B-A3B at the wall: long thoughts with thinking on, tool-call cycles with thinking off (2026-12-15)
+
+The M4 rig's counter ([`session_stats.py`](../evals/swebench/session_stats.py), unchanged from that repo: the longest
+stretch in which every turn's tool calls equal those one to four turns earlier, and oh-my-pi's own loop interrupts)
+over the sessions of five lanes, joined to each lane's verdicts by
+[`cycle_stats.py`](../evals/swebench/cycle_stats.py)
+([receipt](../evals/swebench/cycle-stats-qwen4-2026-12-15.json)):
+
+| Lane | Sessions | Killed at the wall | Sessions with a cycle of 10+ turns (at the wall) | Turns inside those cycles | omp loop interrupts | Median reasoning share of output tokens |
+|---|---|---|---|---|---|---|
+| thinking, no draft, 6 sessions (153) | 300 | 118 | 0 | 0 of 10,938 | 0 | 83 % |
+| thinking, MTP, 6 sessions (162) | 300 | 77 | 0 | 0 of 11,595 | 0 | 84 % |
+| thinking, MTP, hard set, 4 sessions | 68 | 29 | 0 | 0 of 3,241 | 0 | 87 % |
+| the same with a thinking budget of 8,192 | 68 | 26 | 0 | 0 of 3,464 | 0 | 87 % |
+| thinking off, MTP, 4 sessions (166) | 300 | 48 | 19 (18) | 4,023 of 41,589 | 351 in 24 sessions | 0 % |
+
+With thinking on no session repeats itself: the longest cycle in 736 sessions is 4 turns and omp's guard never fires.
+A wall ending there is thought (the sections below). With thinking off 18 of the 48 wall endings are inside a cycle,
+13 of them alternating two calls, which omp's guard (five identical calls in a row) does not count; the cycles are
+41 % of those 18 sessions' request time. 5 of the 18 resolve anyway, 10 leave a wrong patch and 3 none. The one cycle
+in a session that ends by itself is a single call repeated 300 times through 307 interrupts.
+
+Disposition: the wall has two causes on this model and a lever for one says nothing about the other. A thinking
+budget acts on thought (section below, no gain); a cycle interrupt could act only on the thinking-off cell, where 13
+unresolved wall sessions of 300 are in a cycle. Not run.
+
 ## Qwen4-35B-A3B: a thinking budget of 8,192 tokens does not move the commonly failed set, 41 of 68 against 39 (2026-12-15)
 
 The 68 instances and server settings of the hard-set baseline (two sections below), 4 sessions, with
