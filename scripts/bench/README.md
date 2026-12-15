@@ -16,6 +16,7 @@ streaming-TPOT harness; receipts must identify the method and actual token count
 | `profile_decode_kernels.py` | Attribute traced GPU kernel time by **phase** (decode vs prefill/extend) *and* category (attention / rocblas_gemm / triton_fp8_gemm / elementwise_norm / rccl / routed_moe / other) from a profiler trace dir |
 | `profile_native_decode.sh` | Boot preset, prime the deep prefix, warm the decode path, profile a request, and emit both a decode and a prefill/extend breakdown |
 | `measure_extend_cost.py` | Wall-clock TTFT of a cache-hit request appending N new tokens to a primed prefix — the agentic tool-result turn cost at depth |
+| `hol_probe.py` | Head-of-line probe: the stream gaps of a long-context user while a second request (one-line chat, cold 8K, cold 41K) prefills and decodes beside it, against each alone |
 
 ## Usage
 
