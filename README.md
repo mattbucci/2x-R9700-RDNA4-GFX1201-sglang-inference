@@ -23,7 +23,7 @@ in [experiments/](experiments/README.md).
   59.7 % on SWE-bench Lite at 6.9 min per session, 24/24 on the wide fan-out eval. LoopCD contrastive decoding is
   an option (`INKLING_LOOPCD=1`, 0.85× decode, thinking rows guided): on 96 paired SWE-bench Lite instances it
   resolved 57 against 60 without it (not significant) in 0.66× the session time, with 30 % less thinking per
-  turn and 35 % fewer turns. No LoopCD setting raised the resolve rate
+  turn and 35 % fewer turns
   ([findings](benchmarks/FINDINGS.md), [#52](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/52)).
 - **Laguna XS.2 FP8 is the fastest preset without a draft at depth**: 74.0 tok/s at 62 input tokens and 55.1 at
   220K on the native Triton block-FP8 lane, with a 21/21 seed-rung 256K agentic ladder. North-Mini Code passes
@@ -74,8 +74,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Gemma 4 31B | AWQ dense + SWA | 37.0 (25) | 31.1 (110K) |
 | Gemma 4 12B | AWQ omni + SWA | 38.6 (25) | 10.9 (198K) |
 
-Gemma 4 26B-A4B caps near 16–30K in its current SWA configuration. The charts also carry the superseded
-Qwen3-Coder, Qwen3.5 and Devstral presets; their rows are in [benchmarks/](benchmarks/README.md).
+Gemma 4 26B-A4B caps near 16–30K in its current SWA configuration. Rows for the superseded presets are in [benchmarks/](benchmarks/README.md).
 
 #### Speculative decoding across the fleet
 
@@ -116,8 +115,9 @@ with no diff). All 2,100 sessions are audited: one infrastructure row (a server 
 every upstream web attempt blocked by the sandbox (`audit_git_peek.py`, sandbox-aware). On oh-my-pi the Qwopus
 fine-tune scores 60.3%, Flint-FP8 with DFlash2 60.0% and Inkling-2-Mini 59.7% against this model's 58.0% on the
 same instances, all inside noise (McNemar p = 0.36, 0.47, 0.52); Inkling's mean session is 6.9 min against
-17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Qwen4-35B-A3B with its MTP draft scores 54.0%: 77 of its 300 sessions ran to
-the wall (43 with no patch) and the rest resolved 145 of 223; without the draft it scored 51.0% with 118 at the wall (p = 0.25). Every lane keeps the same 29-minute wall. New models and presets are scored on
+17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Qwen4-35B-A3B with its MTP draft scores 54.0% (51.0% without it, p = 0.25): 77 of its 300 sessions ran to the wall, and
+those follow per-session speed. Its 68 most-failed instances resolve 39 with 4 sessions on the server against 25 with the
+lane's 6, at 61 against 47 output tok/s per session (the set was chosen on its 6-session failures). Every lane keeps the same 29-minute wall. New models and presets are scored on
 oh-my-pi alone (`SCAFFOLDS=omp`); the full matrix is run only to investigate a hosting error. Setup, audits and dispositions: [`evals/swebench/FP8_BAKEOFF_SETUP.md`](evals/swebench/FP8_BAKEOFF_SETUP.md) and [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md).
 
 ### Wide agent fan-out
@@ -131,7 +131,6 @@ One oh-my-pi `workflowz` session, one subagent per module over 24 single-bug mod
 |---|:---:|:---:|:---:|
 | Inkling-2-Mini, 32 slots | 24, 24, 24, 24 | 9 to 18 | 0.3 to 0.4 |
 | Qwen4-35B-A3B, 32 slots, no draft | 24 in all 5 runs | 11 to 30 (one run at the wall) | 0.2 |
-| Qwen4-35B-A3B, 32 slots, no draft, boot in the slow decode state | 23, 24 | 30 (wall) | 0.2 |
 | Qwen3.8-27B-FP8 DSpark, 1 slot | 19, 22 | 30 (wall) | 214 |
 | Flint-FP8, 8 slots, decode graphs to 8 | 11 | 30 (wall) | 110 |
 
@@ -139,7 +138,7 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 
 | Setting | Recommendation |
 |---|---|
-| Server | Inkling-2-Mini, `MAX_RUNNING=32`, `--swa-full-tokens-ratio 0.25 --strip-thinking-cache`; DSpark on, no draft from 5 requests (791.8 tok/s at 32 concurrent, plain 830.2) |
+| Server | Inkling-2-Mini, `MAX_RUNNING=32`, `--swa-full-tokens-ratio 0.25 --strip-thinking-cache`; DSpark on, no draft from 5 requests |
 | Prompt | `orchestrate` + spec: fastest, fewest tokens; `workflowz` + spec + a written plan to fix the split |
 | `task.maxConcurrency` | at least the plan's largest phase; the default 32 is fine |
 | Agents | up to 12 on one codebase (fewer measured the same); up to 24 at once only for small independent tasks |
@@ -178,12 +177,14 @@ Superseded and no longer tuned: `coder-30b`, `coder-reap-25b`, `coder-next`, `co
   extra KV capacity. FP8 is the optimisation target on this rig; AWQ presets are maintained, not tuned.
 - Flint runs an FP8 KV cache (`KV_DTYPE=auto` restores bf16 KV). The fp8 QK dot in extend attention (patch 108;
   `EXTEND_FP8_QK=0` restores the upcast) is on for `qwen38`, `flint`, `nemotron-omni`, `qwen36-27b`, `qwen36-moe`, `qwen35`
-  and `devstral2`: cold prefill of a 197K prompt 332 → 211 s, 146 → 65 s, 72–86 → 33 s, 357 → 240 s, 117 → 74 s, 361 → 241 s
-  and 394 → 188 s respectively, needle grids and the 256K reasoning probe equal on both arms.
+  and `devstral2`: cold prefill of a 197K prompt 33–62 % shorter (332 → 211 s on `qwen38`), needle grids and the 256K reasoning probe equal on both arms.
 - Use no speculative decoding at true 256K depth unless a same-depth A/B proves it. The lanes that do are
   `qwen38` + DSpark through the split-KV verify kernel (1.5–2.2× at 24 to 197K input) and `qwen4` + MTP
   (1.3×), each its preset's default; beyond 208K neither is A/B'd (`QWEN38_SPEC=0` and `QWEN4_SPEC=0` are
   the no-spec servers). Every other trained-draft lane collapses at 244K (FINDINGS → Speculative decoding).
+- A `qwen4` thought of 8,000+ tokens is sampling luck (1 in 4 re-samples repeats it; no sampler setting moves
+  it). `EXTRA_ARGS=--enable-strict-thinking SGLANG_MAX_THINK_TOKENS=8192` caps a turn's thought: 80 of 81 forced
+  closes went on to a complete tool call, at no decode cost. Off by default.
 - Hybrid (DeltaNet/Mamba) presets whose template emits a think block run
   `--mamba-radix-cache-strategy extra_buffer` so agentic turns hit the cached state at the exact prompt end
   (`qwen38`, `qwen36-27b`, `qwen36-moe`, `qwen35`, `qwen35-moe`; `MAMBA_CACHE_STRATEGY=no_buffer` reverts;
@@ -198,7 +199,7 @@ Superseded and no longer tuned: `coder-30b`, `coder-reap-25b`, `coder-next`, `co
   flash-decode grid fills the 64 CUs at long context; override with `SGLANG_KV_SPLITS_OVERRIDE`.
 - Native Triton dense block-FP8 is Laguna's default (36.8–47.8 % over `auto`); roll back with
   `FP8_GEMM_BACKEND=auto ./scripts/launch.sh laguna`. The gfx1201 per-shape block-FP8 GEMM configs
-  (patch 106) are qwen38-only; Laguna's dense FP8 slice is too small for them to matter. Do not use the
+  (patch 106) are qwen38-only. Do not use the
   stock SGLang block-FP8 tuner on gfx1201: it lacks the correctness gates Laguna's K=256 shape needs.
 - Do not use DCP2 with the TP2 GQA coding presets ([#17](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/17)).
 
@@ -211,7 +212,7 @@ performance baseline:
 ```bash
 python scripts/eval/check_awq_scales.py /path/to/awq --base /path/to/bf16
 python scripts/eval/validate_capabilities.py --port 23334
-bash scripts/quantize/run_full_pipeline.sh qwen35   # full AWQ pipeline, base check included
+bash scripts/quantize/run_full_pipeline.sh qwen35   # full AWQ pipeline
 ```
 
 The AWQ base comparator distinguishes benign zero scales over dead MoE channels from zero scales over
