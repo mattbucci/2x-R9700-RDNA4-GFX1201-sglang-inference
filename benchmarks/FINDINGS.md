@@ -4479,6 +4479,40 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen4-35B-A3B: a thinking budget of 8,192 tokens does not move the commonly failed set, 41 of 68 against 39 (2026-12-15)
+
+The 68 instances and server settings of the hard-set baseline (two sections below), 4 sessions, with
+`--enable-strict-thinking` and `SGLANG_MAX_THINK_TOKENS=8192`
+([`hard-b8k/`](qwen4-35b-a3b-fp8/settings-tuning-2026-12-15/hard-b8k/)). An experiment cell.
+
+| Cell, same 68 instances | Resolved | Ended at the wall | Empty patch at the wall | Median session seconds | Output tokens per session | Output tok/s per session |
+|---|---|---|---|---|---|---|
+| no budget | 39 | 29 | 13 | 1,313 | 67.9K | 61.1 |
+| budget 8,192 | 41 | 26 | 12 | 1,489 | 80.7K | 60.4 |
+
+Paired, 12 instances resolve only with the budget and 10 only without it (sign test p 0.83). 22 of the 68 change
+outcome between the two runs, and the baseline has no repeat to say how many would without any change of setting.
+
+The budget does what it is built to do. 152 thoughts in 35 sessions were closed at 8,192 tokens, none ran past it, 151
+of the 152 were followed by a complete tool call (bash 85, read 40, grep 11, eval 5, edit 3, write 3, other 4), and no
+answer repeats `</think>`. It does not give the stalled sessions their time back:
+
+| Turns with a thought of 8,192+ tokens | no budget | budget 8,192 |
+|---|---|---|
+| Turns (sessions) | 88 (34) | 152 (35) |
+| Share of request time | 29 % | 26 % |
+| In sessions that end at the wall with an empty patch: sessions with one, median per session | 13 of 13, 3 | 12 of 12, 7 |
+
+A session whose thought is cut starts another long one: 29 of the 93 runs of forced closes are two to six turns in a
+row, 16 sessions have five or more forced closes, and in those 16 the forced turns are 42 % to 72 % of the request
+time (136 s per forced turn). Sessions with the budget write more tokens (80.7K against 67.9K) over more turns (48
+against 44) at the same speed. By outcome ([`transitions.json`](qwen4-35b-a3b-fp8/settings-tuning-2026-12-15/hard-b8k/transitions.json)):
+7 of the baseline's 13 empty-patch wall endings resolve under the budget, and 8 sessions that ended another way
+without it end at the wall with an empty patch under it.
+
+Disposition: the budget stays an opt-in runtime setting and is not a preset default. Open: the same 68 at a budget of
+4,096.
+
 ## Qwen4-35B-A3B: runaway thoughts are sampling luck; samplers stay inside the noise, a per-turn thinking budget closes them into a tool call (2026-12-15)
 
 24 turns of the hard-set baseline lane (section below) where the thought ran past 8,000 tokens, replayed from the
@@ -4537,8 +4571,8 @@ token shares):
 
 A projection of time, not of outcomes.
 
-Disposition: no sampler default is adopted for this model. Open: the 68 instances with a server thinking budget
-(`--enable-strict-thinking`, `SGLANG_MAX_THINK_TOKENS`) of 8,192 and of 4,096 against the 39, as experiment cells.
+Disposition: no sampler default is adopted for this model. The 68 instances with a server thinking budget
+(`--enable-strict-thinking`, `SGLANG_MAX_THINK_TOKENS`) of 8,192 are the section above.
 
 ## Qwen4-35B-A3B on SWE-bench Lite: thinking's wall losses follow per-session speed; the commonly failed set resolves 39 of 68 at 4 sessions (2026-12-15)
 

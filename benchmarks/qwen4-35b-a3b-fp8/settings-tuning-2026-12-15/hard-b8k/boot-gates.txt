@@ -1,0 +1,14 @@
+[2026-12-15 15:41:01] scored: resolved 41 of 68
+[v5-mtp-hard-b8k] [2026-12-15 15:41:01] scored: resolved 41 of 68
+[v5-mtp-hard-b8k] boot rc=0 | 68 instances | 4 sessions | tree /data/sgl-v100/python | settings {"think_budget": 8192}
+[v5-mtp-hard-b8k] flags '--max-mamba-cache-size 22 --radix-eviction-policy state_cost --hybrid-cache-checkpoints-level 3 --enable-strict-thinking  --log-requests --log-requests-level 3 --log-requests-format json --log-requests-target /data/logs/qwen4/tune/reqlog-v5-mtp-hard-b8k' env 'SGLANG_MAX_THINK_TOKENS=8192'
+[v5-mtp-hard-b8k] note: no replayed turn reached the server budget (the lane's request log is the remaining check)
+[v5-mtp-hard-b8k] note: stall-b64e920129 closed its thought by itself at 186 tokens (under the budget), trying another
+[v5-mtp-hard-b8k] note: stall-cd1db4a97c closed its thought by itself at 2341 tokens (under the budget), trying another
+[v5-mtp-hard-b8k] note: stall-efe8bee6c3 closed its thought by itself at 5681 tokens (under the budget), trying another
+[v5-mtp-hard-b8k] ok: chat request with a 150-token budget: thought closed at 150 tokens, answer of 2531 characters
+[v5-mtp-hard-b8k] ok: server pid 3935797 runs with --enable-strict-thinking
+[v5-mtp-hard-b8k] ok: SGLANG_MAX_THINK_TOKENS=8192 in the server's environment, want 8192
+[v5-mtp-hard-b8k] pool gate: pool 468288 tokens (need 455000), 4 running requests (need 4), 22 state slots: OK
+[v5-mtp-hard-b8k] request log gate: 2 of 2 requests found with full ids and output, 2 raw OpenAI bodies: OK
+[v5-mtp-hard-b8k] settings gate: {"think_budget": 8192}: OK

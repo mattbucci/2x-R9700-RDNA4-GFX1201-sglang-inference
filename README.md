@@ -183,8 +183,8 @@ Superseded and no longer tuned: `coder-30b`, `coder-reap-25b`, `coder-next`, `co
   (1.3×), each its preset's default; beyond 208K neither is A/B'd (`QWEN38_SPEC=0` and `QWEN4_SPEC=0` are
   the no-spec servers). Every other trained-draft lane collapses at 244K (FINDINGS → Speculative decoding).
 - A `qwen4` thought of 8,000+ tokens is sampling luck (1 in 4 re-samples repeats it; no sampler setting moves
-  it). `EXTRA_ARGS=--enable-strict-thinking SGLANG_MAX_THINK_TOKENS=8192` caps a turn's thought: 80 of 81 forced
-  closes went on to a complete tool call, at no decode cost. Off by default.
+  it). `EXTRA_ARGS=--enable-strict-thinking SGLANG_MAX_THINK_TOKENS=8192` caps a turn's thought and the turn
+  still ends in a tool call; the SWE-bench hard set does not move (41 of 68 against 39). Off by default.
 - Hybrid (DeltaNet/Mamba) presets whose template emits a think block run
   `--mamba-radix-cache-strategy extra_buffer` so agentic turns hit the cached state at the exact prompt end
   (`qwen38`, `qwen36-27b`, `qwen36-moe`, `qwen35`, `qwen35-moe`; `MAMBA_CACHE_STRATEGY=no_buffer` reverts;
