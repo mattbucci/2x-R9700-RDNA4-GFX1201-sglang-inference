@@ -4500,6 +4500,15 @@ Effort `low` does not shorten this. Greedy, three reasoning prompts, the server 
 reasoning characters 43,632 at `low` against 45,431 at `high`; the hardest prompt spends all 12,000 tokens on thought at
 either effort without an answer. The low-effort lane's gate asked for under 0.8x and did not start the 300 instances.
 
+What the reasoning is about (`reasoning-focus.json`): by sentence keywords 88 to 90 % of reasoning text is on the code,
+3 to 5 % names hidden tests or the benchmark, 5 % tries to remember the upstream fix and 1 % is about the environment,
+the same in sessions that finish and sessions that stall. Keywords undercount: of 16 random 700-character windows read by
+hand from the stalled sessions' long thoughts, 8 work the code and 8 guess what the hidden test checks or what the
+upstream patch was, and all 183 thoughts of 8K tokens or more carry at least one such cue. 262 of 300 thinking sessions
+(189 with thinking off) call `web_search` for the upstream fix; all 556 calls fail on name resolution, so the sandbox
+held. Community reports describe the same stall on this model (discussion 123 on the model's Hugging Face page: oh-my-pi,
+FP8, 5 of 20 replays end in thought; presence penalty 1.5 with a thinking budget gave 0 of 20).
+
 Disposition: on this model the only thinking control that changes session shape is on or off. Open: a per-turn
 thinking cap as an experiment cell (`max_thinking_tokens` exists per request; a server default would be a new patch).
 

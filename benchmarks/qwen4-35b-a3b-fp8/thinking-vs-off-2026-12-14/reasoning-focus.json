@@ -1,0 +1,408 @@
+{
+ "groups": {
+  "finished": {
+   "sessions": 221,
+   "reasoning_chars": 21938417,
+   "share_in_8k_thinks": 0.082,
+   "benchmark": {
+    "share": 0.0494,
+    "share_inside_8k_thinks": 0.0526,
+    "sessions": 216
+   },
+   "recall": {
+    "share": 0.057,
+    "share_inside_8k_thinks": 0.0434,
+    "sessions": 214
+   },
+   "sandbox": {
+    "share": 0.0106,
+    "share_inside_8k_thinks": 0.0044,
+    "sessions": 195
+   },
+   "loop": {
+    "share": 0.0015,
+    "share_inside_8k_thinks": 0.003,
+    "sessions": 153
+   },
+   "problem_share": 0.8815,
+   "sessions_with_web_search": 185,
+   "sessions_with_fix_hunting_bash": 211,
+   "calls": {
+    "tool_calls": 9210,
+    "web_search": 188,
+    "bash": 5433,
+    "bash_find": 919
+   }
+  },
+  "wall, patch": {
+   "sessions": 36,
+   "reasoning_chars": 9630310,
+   "share_in_8k_thinks": 0.239,
+   "benchmark": {
+    "share": 0.0488,
+    "share_inside_8k_thinks": 0.0536,
+    "sessions": 36
+   },
+   "recall": {
+    "share": 0.0498,
+    "share_inside_8k_thinks": 0.0411,
+    "sessions": 36
+   },
+   "sandbox": {
+    "share": 0.0069,
+    "share_inside_8k_thinks": 0.0029,
+    "sessions": 35
+   },
+   "loop": {
+    "share": 0.0034,
+    "share_inside_8k_thinks": 0.0078,
+    "sessions": 35
+   },
+   "problem_share": 0.891,
+   "sessions_with_web_search": 35,
+   "sessions_with_fix_hunting_bash": 35,
+   "calls": {
+    "tool_calls": 2289,
+    "web_search": 38,
+    "bash": 1338,
+    "bash_find": 217
+   }
+  },
+  "wall, no patch": {
+   "sessions": 43,
+   "reasoning_chars": 11462324,
+   "share_in_8k_thinks": 0.457,
+   "benchmark": {
+    "share": 0.0287,
+    "share_inside_8k_thinks": 0.0289,
+    "sessions": 43
+   },
+   "recall": {
+    "share": 0.0506,
+    "share_inside_8k_thinks": 0.0383,
+    "sessions": 43
+   },
+   "sandbox": {
+    "share": 0.0082,
+    "share_inside_8k_thinks": 0.0038,
+    "sessions": 43
+   },
+   "loop": {
+    "share": 0.0092,
+    "share_inside_8k_thinks": 0.0184,
+    "sessions": 40
+   },
+   "problem_share": 0.9033,
+   "sessions_with_web_search": 42,
+   "sessions_with_fix_hunting_bash": 43,
+   "calls": {
+    "tool_calls": 1899,
+    "web_search": 42,
+    "bash": 1129,
+    "bash_find": 215
+   }
+  }
+ },
+ "web_search_examples": [
+  [
+   "finished",
+   "astropy__astropy-14182",
+   "{\"query\": \"astropy \\\"header_rows\\\" RST writer \\\"ascii.rst\\\" pull request support header rows RestructuredText\", \"i\": \"Finding upstream astropy fix\"}"
+  ],
+  [
+   "finished",
+   "astropy__astropy-14365",
+   "{\"query\": \"astropy ascii.qdp Table format assumes QDP commands are upper case case insensitive fix\", \"i\": \"Finding actual astropy fix\"}"
+  ],
+  [
+   "finished",
+   "astropy__astropy-6938",
+   "{\"query\": \"astropy fitsrec.py \\\"Replace exponent separator\\\" D exponent chararray replace bug fix\", \"i\": \"Searching upstream fix for D exponent bug\"}"
+  ],
+  [
+   "finished",
+   "astropy__astropy-7746",
+   "{\"query\": \"astropy issue \\\"passing empty lists/arrays to WCS transformations\\\" wcs_pix2world([], [], 0)\", \"i\": \"Finding upstream issue and fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-10914",
+   "{\"query\": \"Django FILE_UPLOAD_PERMISSION default 0o644 global_settings commit 3.0 breaking change\", \"i\": \"Finding actual Django implementation\"}"
+  ],
+  [
+   "finished",
+   "django__django-10924",
+   "{\"i\": \"Finding Django fix for FilePathField callable\", \"query\": \"django ticket 29633 FilePathField callable commit \\\"Fixed #29633\\\"\"}"
+  ],
+  [
+   "wall, patch",
+   "django__django-11001",
+   "{\"query\": \"django ticket \\\"Incorrect removal of order_by clause created as multiline RawSQL\\\"\", \"i\": \"Finding Django ticket for this issue\"}"
+  ],
+  [
+   "wall, no patch",
+   "django__django-11019",
+   "{\"query\": \"django ticket 30179 MediaOrderConflictWarning merge fix commit \\\"Fixed #30179\\\"\", \"i\": \"Finding upstream fix commit\"}"
+  ],
+  [
+   "finished",
+   "django__django-11039",
+   "{\"query\": \"django ticket sqlmigrate BEGIN COMMIT \\\"doesn't support transactional DDL\\\" can_rollback_ddl output_transaction fix commit\", \"i\": \"Finding upstream fix commit\"}"
+  ],
+  [
+   "finished",
+   "django__django-11049",
+   "{\"query\": \"Django \\\"Correct expected format in invalid DurationField error message\\\" commit [[HH:]MM:]\", \"i\": \"Finding upstream Django fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-11099",
+   "{\"query\": \"Django UsernameValidator trailing newline \\\\A \\\\Z regex fix ticket\", \"i\": \"Checking upstream Django fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-11133",
+   "{\"query\": \"django ticket \\\"HttpResponse doesn't handle memoryview objects\\\" make_bytes\", \"i\": \"Finding upstream Django fix for memoryview HttpResponse\"}"
+  ],
+  [
+   "finished",
+   "django__django-11179",
+   "{\"query\": \"django ticket \\\"delete() on instances of models without any dependencies doesn't clear PKs\\\"\", \"i\": \"Finding upstream ticket for this bug\"}"
+  ],
+  [
+   "finished",
+   "django__django-11283",
+   "{\"query\": \"django ticket 30506 auth.0011_update_proxy_permissions fails models recreated proxy fix commit\", \"i\": \"Searching for the upstream fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-11422",
+   "{\"query\": \"django ticket 30479 autoreloader manage.py fix commit iter_modules_and_files __main__ __file__\", \"i\": \"Finding upstream fix for #30479\"}"
+  ],
+  [
+   "wall, no patch",
+   "django__django-11564",
+   "{\"query\": \"django ticket 27142 SCRIPT_NAME STATIC_URL MEDIA_URL resolution commit\", \"i\": \"Finding Django ticket 27142 resolution\"}"
+  ],
+  [
+   "finished",
+   "django__django-11583",
+   "{\"query\": \"django \\\"ValueError: embedded null byte\\\" autoreload StatReloader ticket fix\", \"i\": \"Searching for upstream fix reference\"}"
+  ],
+  [
+   "finished",
+   "django__django-11620",
+   "{\"query\": \"django ticket \\\"raising Http404 in a path converter\\\" to_python technical_404_response Resolver404\", \"i\": \"Searching upstream fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-11630",
+   "{\"query\": \"Django ticket 30514 database routers duplicate db_table check warning models.W038\", \"i\": \"Finding upstream fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-11742",
+   "{\"query\": \"Django ticket \\\"max_length\\\" \\\"longest choice\\\" check fields.E122\", \"i\": \"Finding upstream Django fix for this issue\"}"
+  ],
+  [
+   "finished",
+   "django__django-11797",
+   "{\"query\": \"django \\\"Filtering on query result overrides GROUP BY of internal query\\\" ticket\", \"i\": \"Finding upstream ticket\"}"
+  ],
+  [
+   "finished",
+   "django__django-11815",
+   "{\"query\": \"Django ticket migrations serializer EnumSerializer name instead of value \\\"%s.%s[%r]\\\" self.value.name\", \"i\": \"Finding upstream fix for enum serializer\"}"
+  ],
+  [
+   "wall, no patch",
+   "django__django-11848",
+   "{\"query\": \"django parse_http_date two digit year ticket 28093 fix \\\"50 years in the future\\\" commit\", \"i\": \"Searching upstream fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-11905",
+   "{\"query\": \"Django IsNull as_sql RemovedInDjango40Warning \\\"non-boolean value\\\" isnull lookup deprecation\", \"i\": \"Searching Django exact deprecation wording\"}"
+  ],
+  [
+   "wall, patch",
+   "django__django-11910",
+   "{\"query\": \"dcdd219ee1e062dc6189f382e0298e0adf5d5ddf django commit\", \"i\": \"Looking up regression commit\"}"
+  ],
+  [
+   "wall, patch",
+   "django__django-11964",
+   "{\"query\": \"Django ticket \\\"TextChoices\\\" field value differing type enum str \\\"my_str_value\\\" FIRST_CHOICE\", \"i\": \"Searching Django ticket for enum choices fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-11999",
+   "{\"query\": \"Django ticket 31088 \\\"Cannot override get_FOO_display\\\" fix commit\", \"i\": \"Looking up actual fix for ticket 31088\"}"
+  ],
+  [
+   "finished",
+   "django__django-12113",
+   "{\"i\": \"Finding upstream fix commit\", \"query\": \"django \\\"admin_views.test_multidb\\\" \\\"database is locked\\\" persistent test SQLite test_db_signature ticket\"}"
+  ],
+  [
+   "finished",
+   "django__django-12125",
+   "{\"query\": \"django PR 12125 TypeSerializer __qualname__ migrations serializer.py fix #27914\", \"i\": \"Searching for upstream fix details\"}"
+  ],
+  [
+   "wall, no patch",
+   "django__django-12184",
+   "{\"query\": \"django ticket \\\"Optional URL params crash some view functions\\\" re_path nested groups fix\", \"i\": \"Finding upstream Django fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-12284",
+   "{\"query\": \"django get_FOO_display inherited choices fix commit 31120 contribute_to_class __dict__\", \"i\": \"Finding upstream fix\"}"
+  ],
+  [
+   "wall, no patch",
+   "django__django-12286",
+   "{\"query\": \"django ticket 31163 translation.E004 sublanguages base language fix commit\", \"i\": \"Finding upstream fix for this ticket\"}"
+  ],
+  [
+   "finished",
+   "django__django-12308",
+   "{\"query\": \"django ticket JSONField not properly displayed in admin when they are readonly display_for_field prepare_value\", \"i\": \"Finding upstream ticket/fix\"}"
+  ],
+  [
+   "wall, patch",
+   "django__django-12453",
+   "{\"query\": \"Django ticket \\\"serialized_rollback\\\" \\\"fails to restore objects due to ordering constraints\\\" deserialize_db_from_string\", \"i\": \"Searching upstream Django ticket for this issue\"}"
+  ],
+  [
+   "wall, no patch",
+   "django__django-12470",
+   "{\"query\": \"Django inherited model doesn't correctly order by -pk Parent.Meta.ordering ticket fix\", \"i\": \"Searching upstream fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-12497",
+   "{\"query\": \"django \\\"Wrong hint about recursive relationship\\\" ManyToManyField symmetrical=False through\", \"i\": \"Searching for Django ticket fix\"}"
+  ],
+  [
+   "wall, patch",
+   "django__django-12589",
+   "{\"query\": \"Django set_group_by alias collision column names fix GROUP BY ambiguous\", \"i\": \"Searching for actual Django fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-12700",
+   "{\"query\": \"Django ticket 31515 \\\"Settings are cleaned insufficiently\\\" cleanse_setting fix commit\", \"i\": \"Finding upstream fix for ticket 31515\"}"
+  ],
+  [
+   "finished",
+   "django__django-12708",
+   "{\"query\": \"django ticket 28862 \\\"index_together\\\" \\\"unique_together\\\" migration crash removing _delete_composed_index\", \"i\": \"Finding upstream fix\"}"
+  ],
+  [
+   "wall, no patch",
+   "django__django-12747",
+   "{\"query\": \"Django ticket QuerySet.delete inconsistent result zero objects deleted rows_count empty dictionary\", \"i\": \"Finding upstream fix for this issue\"}"
+  ],
+  [
+   "finished",
+   "django__django-12856",
+   "{\"query\": \"django ticket \\\"check for fields of UniqueConstraints\\\" makemigrations models.E012 unique_together\", \"i\": \"Finding upstream ticket fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-12908",
+   "{\"i\": \"Finding upstream Django fix for union distinct\", \"query\": \"django ticket \\\"Union queryset should raise on distinct()\\\" not_support_combined_queries\"}"
+  ],
+  [
+   "finished",
+   "django__django-12915",
+   "{\"query\": \"django \\\"get_response_async\\\" \\\"ASGIStaticFilesHandler\\\" commit staticfiles handlers\", \"i\": \"Finding upstream fix for issue\"}"
+  ],
+  [
+   "finished",
+   "django__django-12983",
+   "{\"query\": \"django ticket \\\"Make django.utils.text.slugify() strip dashes and underscores\\\" commit slugify strip('-_')\", \"i\": \"Finding upstream fix commit\"}"
+  ],
+  [
+   "finished",
+   "django__django-13158",
+   "{\"query\": \"django ticket \\\"none()\\\" combined queries union EmptyQuerySet fix commit\", \"i\": \"Searching upstream fix reference\"}"
+  ],
+  [
+   "finished",
+   "django__django-13220",
+   "{\"query\": \"Django ticket \\\"Allow ValidationErrors to equal each other when created identically\\\"\", \"i\": \"Searching Django ticket\"}"
+  ],
+  [
+   "finished",
+   "django__django-13230",
+   "{\"query\": \"Django \\\"item_comments\\\" syndication feedgenerator Atom1Feed link rel=\\\"comments\\\" commit\", \"i\": \"Finding upstream Django fix for item_comments\"}"
+  ],
+  [
+   "wall, patch",
+   "django__django-13265",
+   "{\"query\": \"Django AlterOrderWithRespectTo _order Index() crash autodetector fix generate_added_indexes\", \"i\": \"Searching for the Django fix approach\"}"
+  ],
+  [
+   "finished",
+   "django__django-13315",
+   "{\"query\": \"django ticket 11707 limit_choices_to ForeignKey duplicate options formfield fix commit\", \"i\": \"Searching for the upstream fix commit\"}"
+  ],
+  [
+   "finished",
+   "django__django-13315",
+   "{\"query\": \"\\\"11707\\\" django commit \\\"limit_choices_to\\\" distinct ModelChoiceIterator\", \"i\": \"Searching commit references\"}"
+  ],
+  [
+   "finished",
+   "django__django-13321",
+   "{\"query\": \"Django _legacy_decode base64 b64decode Incorrect padding session decode crash fix commit\", \"i\": \"Finding upstream Django fix\"}"
+  ],
+  [
+   "wall, patch",
+   "django__django-13401",
+   "{\"query\": \"Django \\\"Abstract model field should not be equal across models\\\" __eq__ creation_counter model commit\", \"i\": \"Finding upstream Django fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-13447",
+   "{\"query\": \"django ticket \\\"Added model class to app_list context\\\" _build_app_dict public\", \"i\": \"Finding upstream ticket\"}"
+  ],
+  [
+   "finished",
+   "django__django-13448",
+   "{\"query\": \"Django ticket 31916 \\\"MIGRATE\\\" test setup_databases crash fix commit\", \"i\": \"Finding upstream Django fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-13551",
+   "{\"query\": \"django ticket \\\"Changing user's email could invalidate password reset tokens\\\" _make_hash_value\", \"i\": \"Searching upstream ticket\"}"
+  ],
+  [
+   "finished",
+   "django__django-13590",
+   "{\"query\": \"django \\\"named tuples\\\" \\\"__range\\\" \\\"resolve_lookup_value\\\" ticket 3.0 regression\", \"i\": \"Searching for the Django ticket describing this bug\"}"
+  ],
+  [
+   "finished",
+   "django__django-13658",
+   "{\"query\": \"Django ticket \\\"ManagementUtility\\\" \\\"CommandParser\\\" \\\"prog\\\" argv regression test\", \"i\": \"Finding upstream ticket for prog fix\"}"
+  ],
+  [
+   "finished",
+   "django__django-13660",
+   "{\"query\": \"django shell command exec options['command'] {} globals NameError fix ticket\", \"i\": \"Finding upstream fix for shell exec bug\"}"
+  ],
+  [
+   "finished",
+   "django__django-13710",
+   "{\"query\": \"Django ticket \\\"Use Admin Inline verbose_name as default for Inline verbose_name_plural\\\"\", \"i\": \"Searching for the Django ticket\"}"
+  ],
+  [
+   "finished",
+   "django__django-13757",
+   "{\"query\": \"Django ticket \\\"isnull=True\\\" KeyTransform SQLite Oracle JSON null should not match\", \"i\": \"Searching upstream ticket\"}"
+  ]
+ ]
+}
