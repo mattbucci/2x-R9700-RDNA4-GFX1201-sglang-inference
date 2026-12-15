@@ -4479,6 +4479,67 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen4-35B-A3B: runaway thoughts are sampling luck; samplers stay inside the noise, a per-turn thinking budget closes them into a tool call (2026-12-15)
+
+24 turns of the hard-set baseline lane (section below) where the thought ran past 8,000 tokens, replayed from the
+request log's exact token ids (prompts of 36K to 126K tokens), 3 samples per arm at 8 concurrent requests, plus 8
+ordinary turns and 8 edit or write turns at 2 samples per arm
+([`replay-sweep/`](qwen4-35b-a3b-fp8/settings-tuning-2026-12-15/replay-sweep/)). Two boots of the shipped preset: plain
+for the sampler arms, and `--enable-strict-thinking` with an unlimited server budget so that a per-request
+`max_thinking_tokens` acts.
+
+| Sampler arm, 72 samples | Thought of 8,000+ tokens | Against baseline, paired over prompts (95 %) | Complete tool call | CJK text |
+|---|---|---|---|---|
+| preset as shipped | 19 | | 65 | 0 |
+| presence penalty 0.5 | 20 | +1 point (-10 to +13) | 61 | 1 |
+| presence penalty 1.0 | 18 | -1 point (-13 to +11) | 68 | 0 |
+| presence penalty 1.5 | 11 | -11 points (-24 to +1) | 65 | 0 |
+| temperature 0.7 | 22 | +4 points (-8 to +17) | 60 | 0 |
+| temperature 0.7, presence penalty 1.0 | 10 | -13 points (-22 to -1) | 66 | 1 |
+| repetition penalty 1.05 | 16 | -4 points (-15 to +10) | 66 | 0 |
+| frequency penalty 0.3 | 1 | -24 points (-36 to -13) | 62 | 9 |
+
+Every one of the 24 turns ran away in the lane, and re-sampled at the lane's own settings 19 of 72 do: 2 of the 24
+prompts run away in half or more of their samples over all arms, 4 never do in 24 samples. The stall is a draw, not a
+property of the prompt. Four arms that are the same setting below 8,192 tokens give the size of that draw: thoughts of
+8,192+ tokens in 19 (plain boot), 18 (strict boot, no budget), 23 (budget 8,192) and 12 (budget 16,384) of 72. The
+presence penalty and temperature arms (10 to 22) sit inside that spread. Frequency penalty is outside it and drifts
+into CJK text.
+
+| Budget arm, 72 samples | Thought reached the budget | Complete tool call after a forced close | Complete tool call, all samples | Mean seconds per sample |
+|---|---|---|---|---|
+| no budget (strict boot) | | | 65 | 113 |
+| 4,096 | 41 | 41 of 41 | 72 | 73 |
+| 8,192 | 23 | 23 of 23 | 72 | 101 |
+| 16,384 | 3 | 3 of 3 | 72 | 102 |
+| 8,192, presence penalty 1.5 | 12 | 11 of 12 | 71 | 95 |
+| 16,384, presence penalty 1.0 | 2 | 2 of 2 | 72 | 119 |
+
+After a forced close the model writes a short conclusion and a tool call (median 155 tokens after the thought): bash
+52, read 11, grep 8, edit 8, web search 1, none 1 of 81. 2 of the 81 repeat `</think>` at the start of the answer text.
+Identifiers in the tool call that the prompt never shows stay at the unbudgeted rate (2.9 % to 4.6 % by arm against
+4.5 %). None of the
+448 ordinary and edit samples reached a budget. The no-budget arm stops at a 12,000-token output cap (7 of 72 unclosed
+there), so its seconds understate what the lane pays, where a thought can run to the 32,000-token output limit. The
+strict filter costs no speed: same prompts, no budget, 46.3 tok/s per sample on the plain boot and 45.6 on the strict
+boot (per-prompt ratio median 0.99).
+
+Where a budget would act in the lane (`budget_by_outcome.py`, request seconds of each of the 68 sessions split by
+token shares):
+
+| Outcome at 4 sessions | Sessions | Median longest thought | Request time on thought past 8,192 tokens | Sessions that would get back 3+ minutes |
+|---|---|---|---|---|
+| resolved, finished | 30 | 5,504 | 2 % | 1 |
+| unresolved, finished | 9 | 4,307 | 0 % | 0 |
+| resolved, at the wall | 9 | 17,613 | 19 % | 5 |
+| at the wall, wrong patch | 7 | 14,367 | 15 % | 3 |
+| at the wall, empty patch | 13 | 32,000 | 26 % | 11 |
+
+A projection of time, not of outcomes.
+
+Disposition: no sampler default is adopted for this model. Open: the 68 instances with a server thinking budget
+(`--enable-strict-thinking`, `SGLANG_MAX_THINK_TOKENS`) of 8,192 and of 4,096 against the 39, as experiment cells.
+
 ## Qwen4-35B-A3B on SWE-bench Lite: thinking's wall losses follow per-session speed; the commonly failed set resolves 39 of 68 at 4 sessions (2026-12-15)
 
 The 68 instances Qwen4 commonly fails with thinking on (failed in both 6-session thinking lanes, or failed at the wall
@@ -4506,8 +4567,8 @@ Where the time goes at 4 sessions (`think-lengths.json`, 3,240 turns): thoughts 
 and 29 % of request time. A thinking budget of 8,192 tokens would remove 14 % of generated tokens (88 turns in 34 of 68
 sessions), a budget of 4,096 would remove 27 %.
 
-Disposition: lanes that compare thinking settings on this model run at one session count. Open: sampler and
-thinking-budget cells on the same 68 instances against the 39.
+Disposition: lanes that compare thinking settings on this model run at one session count. The sampler and
+thinking-budget replay on the stalled turns of this lane is the section above.
 
 ## Qwen4-35B-A3B on SWE-bench Lite: thinking leads where it finishes and loses the lane at the wall; effort `low` is not a lever (2026-12-14)
 
