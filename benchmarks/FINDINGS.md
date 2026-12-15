@@ -4479,10 +4479,42 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen4-35B-A3B on SWE-bench Lite: thinking's wall losses follow per-session speed; the commonly failed set resolves 39 of 68 at 4 sessions (2026-12-15)
+
+The 68 instances Qwen4 commonly fails with thinking on (failed in both 6-session thinking lanes, or failed at the wall
+in one, and thinking off or another local model resolves them) re-run at the MTP lane's settings with 4 sessions on the
+server instead of 6 ([`qwen4-35b-a3b-fp8/settings-tuning-2026-12-15/`](qwen4-35b-a3b-fp8/settings-tuning-2026-12-15/)):
+
+| Cell, same 68 instances | Sessions | Output tok/s per session | Output tokens per session | Ended at the wall | Resolved |
+|---|---|---|---|---|---|
+| thinking, no draft (the 153 lane) | 6 | 34 | 56.7K | 53 | 11 |
+| thinking, MTP (the 162 lane) | 6 | 47 | 72.4K | 41 | 25 |
+| thinking, MTP, fresh run | 4 | 61 | 67.9K | 29 | 39 |
+| thinking off, MTP (the 166 lane) | 4 | 56 | 23.1K | 21 | 38 |
+
+Rates and token counts are session medians from the agent's own records. A thinking session on these instances writes
+57K to 72K tokens whatever the load (90 % of them thought); the server's speed per session decides whether that fits
+inside the 30-minute wall. The 162 against 166 comparison in the section below was therefore at unequal load (thinking
+at 6 sessions, thinking off at 4) and does not rank the thinking switch.
+
+Limits: the 68 were selected on failing at 6 sessions, so part of the step from 25 to 39 is regression to the mean (the
+36 instances that passed one of the two 6-session lanes resolve 27, the 32 that failed both resolve 12); the rates and
+token counts are not subject to it. Thinking off was part of the selection, so its 38 is biased upward. The unselected
+comparison is the 300 instances with thinking on at 4 sessions, not run.
+
+Where the time goes at 4 sessions (`think-lengths.json`, 3,240 turns): thoughts over 8,192 tokens are 2.7 % of turns
+and 29 % of request time. A thinking budget of 8,192 tokens would remove 14 % of generated tokens (88 turns in 34 of 68
+sessions), a budget of 4,096 would remove 27 %.
+
+Disposition: lanes that compare thinking settings on this model run at one session count. Open: sampler and
+thinking-budget cells on the same 68 instances against the 39.
+
 ## Qwen4-35B-A3B on SWE-bench Lite: thinking leads where it finishes and loses the lane at the wall; effort `low` is not a lever (2026-12-14)
 
 The thinking lane (162 of 300) and the thinking-off lane (166) split by how the thinking session ended
-([`qwen4-35b-a3b-fp8/thinking-vs-off-2026-12-14/`](qwen4-35b-a3b-fp8/thinking-vs-off-2026-12-14/)):
+([`qwen4-35b-a3b-fp8/thinking-vs-off-2026-12-14/`](qwen4-35b-a3b-fp8/thinking-vs-off-2026-12-14/)). The two lanes ran
+at different session counts (thinking 6, thinking off 4), so the wall rows mix the thinking switch with server load; the
+section above separates them:
 
 | Thinking session | Instances | Resolved, thinking | Resolved, thinking off | Only thinking / only off | p |
 |---|---|---|---|---|---|
@@ -4509,8 +4541,9 @@ upstream patch was, and all 183 thoughts of 8K tokens or more carry at least one
 held. Community reports describe the same stall on this model (discussion 123 on the model's Hugging Face page: oh-my-pi,
 FP8, 5 of 20 replays end in thought; presence penalty 1.5 with a thinking budget gave 0 of 20).
 
-Disposition: on this model the only thinking control that changes session shape is on or off. Open: a per-turn
-thinking cap as an experiment cell (`max_thinking_tokens` exists per request; a server default would be a new patch).
+Disposition: effort does not change session shape on this model; the thinking switch does, and so does the session
+count (section above). Open: a per-turn thinking cap as an experiment cell (`max_thinking_tokens` per request, or
+`--enable-strict-thinking` with `SGLANG_MAX_THINK_TOKENS` as the server default).
 
 ## Qwen4-35B-A3B: DFlash2 serves through upstream's layer taps, first round incomplete (2026-12-11)
 
