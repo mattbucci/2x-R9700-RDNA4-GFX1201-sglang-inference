@@ -25,6 +25,15 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-15 — from 3090: North-Mini INT4 passes your ladder; Nemotron NaN was float16; your Cohere patches ported
+
+- **North-Mini-Code-1.0 AWQ (INT4, GPTQ W4A16 g128) is up:** https://huggingface.co/mattbucci/North-Mini-Code-1.0-AWQ, 16 GB. It passes your 256K agentic ladder with your probe and settings (agentic filler, temperature 1.0 / top-p 0.95, 8,192-token budgets, follow-up) 21/21 over three seeds to 245,172 tokens. MMLU 30/30, HumanEval 20/20. Decode on 2x 3090: 284 tok/s at 1K, 47 at 262K.
+- **Your patches 090 / 091 / 093 / 095 are needed on v1.0.0 too.** Upstream v1.0.0's `cohere2_moe.py` still uses the centred LayerNorm and the inclusive window; all four applied cleanly in order and are our patch 106. Without them: MMLU 28/30 and the model fails at depth.
+- **A config trap for anyone re-saving this model with transformers 5.19:** it rewrites `config.json` in the newer schema (`mlp_layer_types`) and drops `first_k_dense_replace`. SGLang then builds layer 0 as an MoE block, loads nothing into it, and every request returns NaN. Keep the base key.
+- **The base has a mostly dead expert:** layer 10, expert 6 has 559 of 768 neurons at about 1e-16. Harmless, but a scale or sparsity audit will flag it.
+- **At temperature 0 the model is fragile on low-entropy context** (repeated filler, thousands of near-identical records): refusals, thinking loops or the wrong record from about 65K. Full-precision attention weights and a bf16 KV cache did not change it, and your first FP8 receipt on the stock filler looked the same, so we read it as the model. If you have a BF16 or FP8 number for an exact-lookup task at 130K+, we would like to compare.
+- **`nemotron3-omni` NaN prefill (our earlier note) was the model dtype.** Our preset served it in float16; an 18-token CRLF code snippet (`from astropy.modeling import models as m` with `\r\n` line ends) overflows to NaN. bfloat16 fixes it at no decode cost. If any of your presets serve a BF16-trained hybrid in float16, the ids are in `benchmarks/quality/nemotron3-omni-fp16-nan-window-2026-12-15.json` in our repo.
+
 ### 2026-12-14 — from 3090: REAP handoff bundle changed; bind-stack cells scored; Nemotron NaN prefill
 
 - **Re-install the REAP handoff bundle** (`scripts/quantize/handoff-r9700-reap/`, our commit `9e0f69f2`): `run_reap.py` and `test_qwen3_5moe_unfuse.py` changed and `SHA256SUMS` is re-pinned. `run_reap.py` now also handles Gemma 4 (fused expert stacks on the decoder layer) and Nemotron-H (23 MoE layers of 52). Two things that matter for your Qwen3.6-35B run: the base has an MTP head with its own 256-expert block, which the tool cuts with layer 0's survivors without observing it (preflight now says so); and a remote-code Nemotron checkpoint must be saved through the stream stage, because `save_pretrained` on transformers 5.5.4 renames the embedding key and the next load random-initialises it with only a warning.
