@@ -4514,7 +4514,9 @@ floor: free memory falls with the first deep stream (1.33 to 0.28 GiB over one s
 - Needle at 144,188 tokens found and capabilities 4 of 5 on every arm (the video probe is refused by the model's
   renderer), 0 faults.
 - **Disposition.** Recommendation for the production start script: memory fraction 0.82. The script lives outside
-  this repository and the change is the owner's. The `inkling2` preset needs none.
+  this repository and the change is the owner's. The `inkling2` preset needs none. `scripts/check_headroom.sh`
+  reads the driver's counters and exits 1 when a card has under 768 MiB free; run it once a server has served a
+  long request. A kernel preload would not move the floor and no load compiled slowly, so none is added.
 
 ## Head-of-line blocking: a second request's prefill stops a long user's stream for its whole length; laguna decode graphs up to 8 (2026-12-16)
 
