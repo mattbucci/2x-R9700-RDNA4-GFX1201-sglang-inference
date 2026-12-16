@@ -23,6 +23,14 @@ north-mini answers `NOT_FOUND`-style on both engines, so a LATE flip on either p
 is not evidence of a regression — the 2026-09-19 controls file above has the N-sample fresh/cached/greedy
 receipts.
 
+On v1.0.0 ([`deep-probe-controls-v100-2026-12-16.json`](deep-probe-controls-v100-2026-12-16.json), issue #13) the
+boundary still holds and its shape moved. nemotron-omni's greedy answer now carries the full form at every rung to
+198,311 tokens (3 of 3 at the deepest rung over two boots); its T=0.7 samples stay a coin (1 of 6, digits only on
+four). north-mini recalls both needles at 7,500 tokens; from 29,424 to 131,728 five of six greedy runs give no
+verdict within a 1,024 or a 4,096-token budget (with thinking off it writes its reasoning into the answer) and the
+one that ends answers LATE with the MID code; it recalls LATE only at 164,612 and neither at 197,498 (greedy, and
+0 of 6 at T=0.7).
+
 # Patch 086 fleet re-validation (2026-07-14)
 
 **Verdict: patch 086 (`num_kv_splits` 16→64) causes zero regressions across the fleet.** Every model
