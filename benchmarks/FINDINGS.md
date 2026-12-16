@@ -4479,6 +4479,33 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Hardware compute queues: 8 against 4 on five presets shows no slow decode state and no speed difference (2026-12-15)
+
+Issue #62. On Qwen4, `GPU_MAX_HW_QUEUES=8` (the fleet default in `scripts/common.sh`) puts each captured decode graph
+at random in a state about 20 ms a step slower, so the `qwen4` preset exports 4. The same test on the other serving
+presets: boots in the order 8, 4, 4, 8 (`qwen38` serves one request and got eight boots), three passes of
+`concurrent_decode` over 1 to 8 requests on each boot, decode graphs captured to 8. A cell is one boot, pass and
+request count; it is slow under 0.85 of the best rate any boot reached at that count.
+[Receipts](profiling/fleet-hw-queues-ab-2026-12-15/).
+
+| preset | cells per arm | slow at 8 | slow at 4 | median tok/s at 1 / 4 / 8 requests, 8 queues | 4 queues |
+|---|---:|---:|---:|---:|---:|
+| `inkling2` | 36 | 0 | 0 | 103.0 / 205.0 / 330.4 | 104.5 / 207.4 / 334.4 |
+| `flint` | 36 | 1 | 0 | 45.7 / 157.4 / 267.9 | 45.7 / 157.4 / 268.8 |
+| `laguna` | 36 | 1 | 0 | 70.4 / 225.9 / 383.8 | 70.3 / 226.4 / 384.1 |
+| `nemotron-omni` | 36 | 1 | 0 | 89.5 / 262.8 / 428.0 | 89.5 / 261.9 / 428.0 |
+| `qwen38` | 12 | 0 | 0 | 72.2 | 72.2 |
+
+- No preset shows Qwen4's state. Each of the three slow cells is the first pass at one request count on the
+  preset's first boot of the job, and the next two passes on the same boot read normal; on Qwen4 the state stays
+  with the graph. On `flint` and `laguna` the server log shows a Triton kernel compiled during that pass (1.2 to
+  1.5 s). The first boot of every preset was an 8-queue boot, so these cells say nothing about the queue count.
+- Speed is equal between the arms on four presets (within 0.3 %). `inkling2` reads 1.2 to 2.8 % higher at 4 because
+  one of its two 8-queue boots sat 2.5 % low at every request count; two boots per arm do not settle that.
+- 0 GPU faults and 0 tracebacks in 24 boots.
+- **Disposition.** The fleet default stays at 8 and `qwen4` keeps 4. Not run: 3 queues (issue #65 counts one
+  runtime queue on top of the configured number), and the production Inkling 2 configuration at 32 slots.
+
 ## SWE-bench patch capture: a binary-file stub made the Docker scorer reverse the source change and report the patch applied (2026-12-15)
 
 The Docker lane captured `git add -A && git diff --cached`, which writes a generated binary file as a
