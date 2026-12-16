@@ -4479,6 +4479,42 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## gemma4-12b: needle retrieval holds through 84K input tokens and is unreliable from 100K; the checkpoint, not the 4-bit weights or the FP8 KV cache (2026-12-15)
+
+Issue #73. The needle grid run for the CUDA-graph change missed every cell at 136K and 257K input tokens on
+`gemma4-12b`, with graphs and without. Natural haystack (`quality/haystack-platypus.txt`, worked Q&A problems),
+greedy, cold cache per cell, one sentence carrying a password and a question at the end.
+[Receipts](quality/gemma4-12b-needle-2026-12-15/); the first two grids are in
+[`profiling/cuda-graph-remaining-presets-2026-12-15/`](profiling/cuda-graph-remaining-presets-2026-12-15/).
+
+| input tokens | depths | preset as shipped (AWQ weights, FP8 KV) |
+|---:|---|---|
+| 8.6K, 33.8K, 50.6K, 67.4K, 84.4K | 0.1, 0.5, 0.9 | found, 15 of 15 |
+| 101.7K | 0.5 | found |
+| 122.6K, 129.1K, 133.1K | 0.5 | miss, 3 of 3 |
+| 136.1K | 0.1, 0.5, 0.9 | miss, 3 of 3 |
+| 257.2K | 0.5 | miss |
+
+| input tokens, depth 0.5 | preset | AWQ weights, BF16 KV | BF16 checkpoint, FP8 KV |
+|---:|---|---|---|
+| 101,743 | found | miss | miss |
+| 122,597 | miss | miss | found |
+| 129,135 | miss | miss | miss |
+| 133,130 | miss | miss | miss |
+
+- Every miss answers one of the worked problems inside the haystack instead of the question at the end
+  (for example "The secret password is 1000."). The same needle in 131K tokens of plain filler is found, and the
+  model's position limit is 262,144, so the miss is distraction at depth, not a context limit.
+- Neither control restores retrieval. The unquantized BF16 checkpoint misses three of four cells and a BF16 KV
+  cache misses all four, so an FP8 build of this model or a KV change would not fix it. Each arm finds a
+  different single cell from 100K on, which is a model at its limit on this haystack.
+- Graphs and eager give the same cells and the same text (10 of 10 cells compared).
+- `gemma4-31b` found 9 of 9 through 103K on the same haystack
+  ([receipt](quality/gemma4-31b-graph-needle.json)).
+- **Disposition.** No change to the preset. The README row states the measured retrieval depth next to the 256K
+  context: retrieval holds through 84K input tokens at three depths. Work that needs a fact recalled from deeper
+  in a distracting context belongs on another preset.
+
 ## Qwen3.8 at 2 to 4 request slots: state slots follow `--max-running`; three slots take 18 to 19 % less session time on replayed agent sessions (2026-12-15)
 
 Issue #69. The `qwen38` preset pins 8 recurrent-state slots and the server needs five per running request, so it

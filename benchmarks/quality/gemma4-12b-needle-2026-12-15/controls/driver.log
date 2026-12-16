@@ -1,0 +1,11 @@
+[20:16:56] huge pages reserved: 0; host memory available 56 GiB
+[20:17:39] boot awq-bf16kv: gemma4-12b  FORCE_CUDA_GRAPH=1 KV_DTYPE=auto
+[20:18:22] UP awq-bf16kv: pid 247453 max_total_num_tokens=906271 queues GPU_MAX_HW_QUEUES=8
+[20:18:22] awq-bf16kv server: max_total_num_tokens=906271 | --model-path gemma-4-12B-AWQ --kv-cache-dtype auto --quantization awq 
+[20:29:51] awq-bf16kv needle rc=0: found 0/4  101743@0.5:MISS/264t/120.7s 122597@0.5:MISS/19t/161.1s 129135@0.5:MISS/19t/177.5s 133130@0.5:MISS/2048t/229.4s
+[20:29:51] awq-bf16kv server log: faults 0, tracebacks 0
+[20:30:33] boot bf16-fp8kv: gemma4-12b  FORCE_CUDA_GRAPH=1 MODEL=models/gemma-4-12B-it-BF16 G4_12B_QUANT=
+[20:31:32] UP bf16-fp8kv: pid 256675 max_total_num_tokens=1199088 queues GPU_MAX_HW_QUEUES=8
+[20:31:32] bf16-fp8kv server: max_total_num_tokens=1199088 | --model-path gemma-4-12B-it-BF16 --kv-cache-dtype fp8_e4m3 
+[20:46:50] bf16-fp8kv needle rc=0: found 1/4  101743@0.5:MISS/2048t/203.8s 122597@0.5:ok/10t/194.7s 129135@0.5:MISS/2048t/279.7s 133130@0.5:MISS/375t/239.1s
+[20:46:50] bf16-fp8kv server log: faults 0, tracebacks 0

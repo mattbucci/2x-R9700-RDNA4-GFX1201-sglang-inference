@@ -159,7 +159,7 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 | `qwen36-moe` | Qwen3.6-35B-A3B | AWQ/FP8 MoE + DeltaNet | 256K |
 | `qwen3vl-32b` | Qwen3-VL-32B | AWQ dense + vision | 256K override |
 | `gemma4` | Gemma 4 26B-A4B | AWQ/FP8 MoE + vision | 256K |
-| `gemma4-12b` | Gemma 4 12B Unified | AWQ multimodal | 256K |
+| `gemma4-12b` | Gemma 4 12B Unified | AWQ multimodal | 256K (needle retrieval holds to 84K) |
 | `gemma4-31b` | Gemma 4 31B (text only: the local AWQ checkpoint has no vision tower) | AWQ dense | 256K override |
 | `nemotron-omni` | Nemotron-3-Nano-Omni | FP8 Mamba2 hybrid MoE | 256K |
 
