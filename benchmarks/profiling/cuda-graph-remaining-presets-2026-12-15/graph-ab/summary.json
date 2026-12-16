@@ -1,0 +1,230 @@
+{
+ "gemma4-12b": {
+  "capabilities": {
+   "g1": "5/5 passed",
+   "e2": "5/5 passed",
+   "g3": "5/5 passed"
+  },
+  "decode": [
+   {
+    "context": 128,
+    "input_len": 26,
+    "tok_s": {
+     "g1": 65.517,
+     "e2": 33.461,
+     "g3": 65.433
+    },
+    "graph_gain": 0.957,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   },
+   {
+    "context": 8192,
+    "input_len": 7367,
+    "tok_s": {
+     "g1": 62.538,
+     "e2": 33.185,
+     "g3": 62.786
+    },
+    "graph_gain": 0.888,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   },
+   {
+    "context": 32768,
+    "input_len": 29388,
+    "tok_s": {
+     "g1": 61.175,
+     "e2": 32.982,
+     "g3": 61.231
+    },
+    "graph_gain": 0.856,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   }
+  ],
+  "long_generation": {
+   "g1": {
+    "completion_tokens": 1643,
+    "tok_s": 63.87,
+    "finish": "stop",
+    "unique_4gram_ratio": 0.981,
+    "longest_repeated_line_run": 3,
+    "non_ascii_share": 0.0
+   },
+   "e2": {
+    "completion_tokens": 1643,
+    "tok_s": 33.04,
+    "finish": "stop",
+    "unique_4gram_ratio": 0.981,
+    "longest_repeated_line_run": 3,
+    "non_ascii_share": 0.0
+   },
+   "g3": {
+    "completion_tokens": 1643,
+    "tok_s": 63.83,
+    "finish": "stop",
+    "unique_4gram_ratio": 0.981,
+    "longest_repeated_line_run": 3,
+    "non_ascii_share": 0.0
+   },
+   "common_prefix_chars_graph_eager": 5548
+  }
+ },
+ "qwen36-27b": {
+  "capabilities": {
+   "g1": "5/5 passed",
+   "e2": "5/5 passed",
+   "g3": "5/5 passed"
+  },
+  "decode": [
+   {
+    "context": 128,
+    "input_len": 24,
+    "tok_s": {
+     "g1": 17.017,
+     "e2": 15.571,
+     "g3": 17.027
+    },
+    "graph_gain": 0.093,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   },
+   {
+    "context": 8192,
+    "input_len": 7331,
+    "tok_s": {
+     "g1": 16.849,
+     "e2": 15.535,
+     "g3": 16.858
+    },
+    "graph_gain": 0.085,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   },
+   {
+    "context": 32768,
+    "input_len": 29253,
+    "tok_s": {
+     "g1": 16.686,
+     "e2": 15.542,
+     "g3": 16.701
+    },
+    "graph_gain": 0.074,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   },
+   {
+    "context": 197000,
+    "input_len": 175753,
+    "tok_s": {
+     "g1": 15.645,
+     "e2": 14.804,
+     "g3": 15.654
+    },
+    "graph_gain": 0.057,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   }
+  ],
+  "long_generation": {
+   "g1": {
+    "completion_tokens": 2000,
+    "tok_s": 16.95,
+    "finish": "length",
+    "unique_4gram_ratio": 0.977,
+    "longest_repeated_line_run": 2,
+    "non_ascii_share": 0.0012
+   },
+   "e2": {
+    "completion_tokens": 2000,
+    "tok_s": 15.4,
+    "finish": "length",
+    "unique_4gram_ratio": 0.977,
+    "longest_repeated_line_run": 2,
+    "non_ascii_share": 0.0012
+   },
+   "g3": {
+    "completion_tokens": 2000,
+    "tok_s": 16.97,
+    "finish": "length",
+    "unique_4gram_ratio": 0.977,
+    "longest_repeated_line_run": 2,
+    "non_ascii_share": 0.0012
+   },
+   "common_prefix_chars_graph_eager": 6627
+  }
+ },
+ "qwen3vl-32b": {
+  "capabilities": {
+   "g1": "4/5 passed",
+   "e2": "4/5 passed",
+   "g3": "4/5 passed"
+  },
+  "decode": [
+   {
+    "context": 128,
+    "input_len": 20,
+    "tok_s": {
+     "g1": 20.635,
+     "e2": 15.221,
+     "g3": 20.627
+    },
+    "graph_gain": 0.355,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   },
+   {
+    "context": 8192,
+    "input_len": 7327,
+    "tok_s": {
+     "g1": 19.856,
+     "e2": 15.293,
+     "g3": 19.825
+    },
+    "graph_gain": 0.297,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   },
+   {
+    "context": 24000,
+    "input_len": 21428,
+    "tok_s": {
+     "g1": 19.27,
+     "e2": 15.235,
+     "g3": 19.243
+    },
+    "graph_gain": 0.264,
+    "same_text_g1_g3": true,
+    "same_text_graph_eager": true
+   }
+  ],
+  "long_generation": {
+   "g1": {
+    "completion_tokens": 2000,
+    "tok_s": 20.42,
+    "finish": "length",
+    "unique_4gram_ratio": 0.919,
+    "longest_repeated_line_run": 2,
+    "non_ascii_share": 0.0021
+   },
+   "e2": {
+    "completion_tokens": 2000,
+    "tok_s": 15.29,
+    "finish": "length",
+    "unique_4gram_ratio": 0.919,
+    "longest_repeated_line_run": 2,
+    "non_ascii_share": 0.0021
+   },
+   "g3": {
+    "completion_tokens": 2000,
+    "tok_s": 20.4,
+    "finish": "length",
+    "unique_4gram_ratio": 0.919,
+    "longest_repeated_line_run": 2,
+    "non_ascii_share": 0.0021
+   },
+   "common_prefix_chars_graph_eager": 7038
+  }
+ }
+}

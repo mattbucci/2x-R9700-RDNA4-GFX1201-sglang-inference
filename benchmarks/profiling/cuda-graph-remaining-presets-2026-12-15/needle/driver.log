@@ -1,0 +1,29 @@
+[17:59:46] huge pages reserved: 0; host memory available 56 GiB
+[18:00:28] boot gemma4-12b-graph: gemma4-12b  FORCE_CUDA_GRAPH=1
+[18:01:06] UP gemma4-12b-graph: pid 151254 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[18:14:25] gemma4-12b-graph-needle1 rc=0: found 6/9  8592@0.1:ok/5t/3.3s 8592@0.5:ok/5t/3.1s 8592@0.9:ok/5t/3.1s 33769@0.1:ok/5t/21.4s 33769@0.5:ok/5t/21.2s 33769@0.9:ok/5t/21.2s 136113@0.1:MISS/342t/242.2s 136114@0.5:MISS/343t/241.4s 136114@0.9:MISS/342t/241.5s
+[18:28:06] gemma4-12b-graph-needle2 rc=0: found 0/1  257242@0.5:MISS/2048t/821.1s
+[18:29:21] gemma4-12b-graph concurrency rc=0: n=1:65.1 n=2:42.3 n=4:24.2 n=8:163.5 
+[18:29:21] gemma4-12b-graph graph capture: Capture target decode CUDA graph end. bs=[1, 2, 4, 8], elapsed=2.58 s, mem usage=0.98 GB, avail mem=1.99 GB.; decode batches cuda graph True 107, False 788; faults 0, tracebacks 0
+[18:29:21] gemma4-12b graph arm: a cell missed or the boot failed: the eager arm repeats the grid
+[18:30:04] boot gemma4-12b-eager: gemma4-12b  DISABLE_CUDA_GRAPH=1
+[18:30:30] UP gemma4-12b-eager: pid 165980 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[18:43:56] gemma4-12b-eager-needle1 rc=0: found 6/9  8592@0.1:ok/5t/3.3s 8592@0.5:ok/5t/3.2s 8592@0.9:ok/5t/3.2s 33769@0.1:ok/5t/21.4s 33769@0.5:ok/5t/21.1s 33769@0.9:ok/5t/21.2s 136113@0.1:MISS/342t/244.2s 136114@0.5:MISS/343t/244.2s 136114@0.9:MISS/342t/244.2s
+[18:57:54] gemma4-12b-eager-needle2 rc=0: found 0/1  257242@0.5:MISS/2048t/837.7s
+[18:58:48] gemma4-12b-eager concurrency rc=0: n=1:33.4 n=2:40.0 n=4:78.9 n=8:154.8 
+[18:58:48] gemma4-12b-eager graph capture: ; decode batches cuda graph True 0, False 895; faults 0, tracebacks 0
+[18:59:30] boot qwen36-27b-graph: qwen36-27b  FORCE_CUDA_GRAPH=1 MODEL=models/Qwen3.6-27B-FP8
+[19:00:47] UP qwen36-27b-graph: pid 178904 max_total_num_tokens=176940 queues GPU_MAX_HW_QUEUES=8
+[19:20:13] qwen36-27b-graph-needle1 rc=0: found 9/9  34201@0.1:ok/651t/60.7s 34201@0.5:ok/304t/39.6s 34201@0.9:ok/735t/65.5s 138142@0.1:ok/226t/137.4s 138143@0.5:ok/316t/143.0s 138143@0.9:ok/426t/149.9s 169751@0.1:ok/480t/195.6s 169751@0.5:ok/317t/185.2s 169751@0.9:ok/354t/187.6s
+[19:20:13] qwen36-27b-graph graph capture: Capture target decode CUDA graph end. bs=[1], elapsed=1.63 s, mem usage=0.34 GB, avail mem=5.99 GB.; decode batches cuda graph True 90, False 508; faults 0, tracebacks 0
+[19:20:13] qwen36-27b graph arm: every needle cell found
+[19:20:55] boot qwen3vl-32b-graph: qwen3vl-32b  FORCE_CUDA_GRAPH=1 MODEL=models/Qwen3-VL-32B-FP8
+[19:22:03] UP qwen3vl-32b-graph: pid 188713 max_total_num_tokens=157360 queues GPU_MAX_HW_QUEUES=8
+[19:23:44] qwen3vl-32b-graph-needle1 rc=0: found 6/6  8601@0.1:ok/6t/6.3s 8601@0.5:ok/6t/6.2s 8601@0.9:ok/6t/6.2s 24623@0.1:ok/6t/27.4s 24623@0.5:ok/6t/27.5s 24623@0.9:ok/6t/27.5s
+[19:24:49] qwen3vl-32b-graph concurrency rc=0: n=1:20.6 n=2:39.9 n=4:78.3 n=8:147.0 
+[19:24:49] qwen3vl-32b-graph graph capture: Capture target decode CUDA graph end. bs=[1, 2, 4, 8], elapsed=3.46 s, mem usage=0.33 GB, avail mem=4.20 GB.; decode batches cuda graph True 32, False 42; faults 0, tracebacks 0
+[19:24:49] qwen3vl-32b graph arm: every needle cell found
+[19:25:32] boot qwen3vl-32b-eager: qwen3vl-32b  DISABLE_CUDA_GRAPH=1 MODEL=models/Qwen3-VL-32B-FP8
+[19:26:13] UP qwen3vl-32b-eager: pid 191411 max_total_num_tokens=157360 queues GPU_MAX_HW_QUEUES=8
+[19:27:37] qwen3vl-32b-eager concurrency rc=0: n=1:15.3 n=2:30.1 n=4:60.4 n=8:118.8 
+[19:27:37] qwen3vl-32b-eager graph capture: ; decode batches cuda graph True 0, False 44; faults 0, tracebacks 0

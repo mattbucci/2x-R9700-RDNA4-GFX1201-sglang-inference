@@ -830,12 +830,16 @@ PYEOF
             # passes 3/3, so 8 is the proven-safe value across the family.
             # Cost: slightly slower batch decode; Benefit: thinking works.
             CTX=262144; MEM=0.80; MAX_RUNNING=8; CHUNKED=8192; DECODE_STEPS=8
-            # cuda-graph OFF: dense DeltaNet 27B is GPU-bound at M=1 (no launch gap).
+            # AWQ: cuda-graph OFF. Dense DeltaNet 27B is GPU-bound at M=1 (no launch gap).
             # Measured 2026-06-14: even under EAGLE3 spec-decode, cuda-graph gives 0
             # help (18.3 ON vs 18.1 OFF) — the spec step is GPU-COMPUTE-bound (sequential
             # DeltaNet verify), not dispatch-bound, so there's nothing for a graph to
             # recover. Stays OFF.
             CUDA_GRAPH="--disable-decode-cuda-graph --disable-prefill-cuda-graph"
+            # FP8: CUDA graphs on (issue #53): decode 15.6 / 15.5 / 15.5 / 14.8 -> 17.0 / 16.8 / 16.7 / 15.6 tok/s at
+            # 24 / 7.3K / 29K / 176K input tokens, greedy text identical to eager, caps 5/5, needle 9 of 9 through 170K.
+            # DISABLE_CUDA_GRAPH=1 turns them off.
+            [[ "$QUANT" == "compressed-tensors" ]] && CUDA_GRAPH=""
             MAMBA_CACHE="--max-mamba-cache-size 8"
             # R97-R (2026-11-01): hybrid radix cache on extra_buffer (64-token Mamba state grid, overlap on) — see the
             # qwen38 block. Same gates on this preset: 1-token agentic turn 4.80 / 3.45 / 11.4 s -> 0.28 / 0.75 / 1.34 s
@@ -877,6 +881,12 @@ PYEOF
             # Drop it for agentic/tool use; re-enable only with explicit thinking (emits </think>).
             TOOL_CALL_PARSER="qwen"
             EXTRA_ARGS="${EXTRA_ARGS:-} --enable-multimodal --swa-full-tokens-ratio 0.0625"  # 3090 Track A: SWA sub-pool default 0.8 wastes KV; ratio floor=window+chunk (UNVALIDATED here)
+            # FP8 build (MODEL=<fp8 dir>): CUDA graphs on (issue #53): decode 15.2 / 15.3 / 15.2 -> 20.6 / 19.9 / 19.3 tok/s at
+            # 20 / 7.3K / 21K input tokens and 118.8 -> 147.0 at 8 requests, greedy text identical to eager, caps equal,
+            # needle 6 of 6 through 25K. The AWQ build was not measured and stays eager. DISABLE_CUDA_GRAPH=1 turns them off.
+            if [[ -f "$MODEL/config.json" ]] && grep -q '"quant_method": *"compressed-tensors"' "$MODEL/config.json" 2>/dev/null; then
+                CUDA_GRAPH=""
+            fi
             ;;
         nemotron-omni)
             # Nemotron-3-Nano-Omni-30B-A3B-Reasoning FP8 — NVIDIA Mamba2-Transformer

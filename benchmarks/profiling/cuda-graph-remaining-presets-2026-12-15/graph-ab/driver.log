@@ -1,0 +1,73 @@
+[15:50:26] huge pages reserved: 0; host memory available 56 GiB
+[15:51:08] boot gemma4-12b-g1: gemma4-12b  FORCE_CUDA_GRAPH=1
+[15:51:55] UP gemma4-12b-g1: pid 55078 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[15:51:55] gemma4-12b-g1 graph flags on the command line: []
+[15:52:18] gemma4-12b-g1 caps rc=0: --- 5/5 passed in 21.4s ---|
+[15:52:55] gemma4-12b-g1 decode rc=0:   ctx~128: MEDIAN 65.517 tok/s  input_len~26  [65.08..65.52]  sample='|  ctx~8192: MEDIAN 62.538 tok/s  input_len~7367  [62.19..62.61]  sampl|  ctx~32768: MEDIAN 61.175 tok/s  input_len~29388  [60.99..61.26]  sam|
+[15:53:21] gemma4-12b-g1 long generation rc=0: 1643 tokens in 26 s (63.9 tok/s), finish stop, unique 4-gram ratio 0.981, longest repeated line run 3, non-ASCII share 0.0
+[15:53:21] gemma4-12b-g1 decode batches logged: cuda graph True 100, False 48
+[15:53:21] gemma4-12b-g1 server log: faults 0, tracebacks 0
+[15:54:06] boot gemma4-12b-e2: gemma4-12b  DISABLE_CUDA_GRAPH=1
+[15:54:32] UP gemma4-12b-e2: pid 58069 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[15:54:32] gemma4-12b-e2 graph flags on the command line: [--disable-decode-cuda-graph --disable-prefill-cuda-graph ]
+[15:55:13] gemma4-12b-e2 caps rc=0: --- 5/5 passed in 40.4s ---|
+[15:56:07] gemma4-12b-e2 decode rc=0:   ctx~128: MEDIAN 33.461 tok/s  input_len~26  [33.15..33.49]  sample='|  ctx~8192: MEDIAN 33.185 tok/s  input_len~7367  [32.96..33.56]  sampl|  ctx~32768: MEDIAN 32.982 tok/s  input_len~29388  [32.95..33.12]  sam|
+[15:56:57] gemma4-12b-e2 long generation rc=0: 1643 tokens in 50 s (33.0 tok/s), finish stop, unique 4-gram ratio 0.981, longest repeated line run 3, non-ASCII share 0.0
+[15:56:57] gemma4-12b-e2 decode batches logged: cuda graph True 0, False 149
+[15:56:57] gemma4-12b-e2 server log: faults 0, tracebacks 0
+[15:57:39] boot gemma4-12b-g3: gemma4-12b  FORCE_CUDA_GRAPH=1
+[15:58:05] UP gemma4-12b-g3: pid 61719 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[15:58:05] gemma4-12b-g3 graph flags on the command line: []
+[15:58:20] gemma4-12b-g3 caps rc=0: --- 5/5 passed in 13.3s ---|
+[15:58:57] gemma4-12b-g3 decode rc=0:   ctx~128: MEDIAN 65.433 tok/s  input_len~26  [65.24..65.44]  sample='|  ctx~8192: MEDIAN 62.786 tok/s  input_len~7367  [62.72..62.89]  sampl|  ctx~32768: MEDIAN 61.231 tok/s  input_len~29388  [61.13..61.26]  sam|
+[15:59:23] gemma4-12b-g3 long generation rc=0: 1643 tokens in 26 s (63.8 tok/s), finish stop, unique 4-gram ratio 0.981, longest repeated line run 3, non-ASCII share 0.0
+[15:59:23] gemma4-12b-g3 decode batches logged: cuda graph True 88, False 48
+[15:59:23] gemma4-12b-g3 server log: faults 0, tracebacks 0
+[16:00:05] boot qwen36-27b-g1: qwen36-27b  FORCE_CUDA_GRAPH=1 MODEL=models/Qwen3.6-27B-FP8
+[16:01:31] UP qwen36-27b-g1: pid 63805 max_total_num_tokens=176940 queues GPU_MAX_HW_QUEUES=8
+[16:01:31] qwen36-27b-g1 graph flags on the command line: []
+[16:03:07] qwen36-27b-g1 caps rc=0: --- 5/5 passed in 95.0s ---|
+[16:10:30] qwen36-27b-g1 decode rc=0:   ctx~128: MEDIAN 17.017 tok/s  input_len~24  [17.02..17.02]  sample='|  ctx~8192: MEDIAN 16.849 tok/s  input_len~7331  [16.81..16.86]  sampl|  ctx~32768: MEDIAN 16.686 tok/s  input_len~29253  [16.68..16.69]  sam|  ctx~197000: MEDIAN 15.645 tok/s  input_len~175753  [15.64..15.65]  s|
+[16:12:28] qwen36-27b-g1 long generation rc=0: 2000 tokens in 118 s (17.0 tok/s), finish length, unique 4-gram ratio 0.977, longest repeated line run 2, non-ASCII share 0.0012
+[16:12:28] qwen36-27b-g1 decode batches logged: cuda graph True 127, False 193
+[16:12:28] qwen36-27b-g1 server log: faults 0, tracebacks 0
+[16:13:13] boot qwen36-27b-e2: qwen36-27b  DISABLE_CUDA_GRAPH=1 MODEL=models/Qwen3.6-27B-FP8
+[16:13:45] UP qwen36-27b-e2: pid 69961 max_total_num_tokens=176940 queues GPU_MAX_HW_QUEUES=8
+[16:13:45] qwen36-27b-e2 graph flags on the command line: [--disable-decode-cuda-graph --disable-prefill-cuda-graph ]
+[16:15:16] qwen36-27b-e2 caps rc=0: --- 5/5 passed in 89.8s ---|
+[16:22:46] qwen36-27b-e2 decode rc=0:   ctx~128: MEDIAN 15.571 tok/s  input_len~24  [15.38..15.62]  sample='|  ctx~8192: MEDIAN 15.535 tok/s  input_len~7331  [15.44..15.59]  sampl|  ctx~32768: MEDIAN 15.542 tok/s  input_len~29253  [15.36..15.56]  sam|  ctx~197000: MEDIAN 14.804 tok/s  input_len~175753  [14.67..14.82]  s|
+[16:24:56] qwen36-27b-e2 long generation rc=0: 2000 tokens in 130 s (15.4 tok/s), finish length, unique 4-gram ratio 0.977, longest repeated line run 2, non-ASCII share 0.0012
+[16:24:56] qwen36-27b-e2 decode batches logged: cuda graph True 0, False 315
+[16:24:56] qwen36-27b-e2 server log: faults 0, tracebacks 0
+[16:25:38] boot qwen36-27b-g3: qwen36-27b  FORCE_CUDA_GRAPH=1 MODEL=models/Qwen3.6-27B-FP8
+[16:26:07] UP qwen36-27b-g3: pid 75468 max_total_num_tokens=176940 queues GPU_MAX_HW_QUEUES=8
+[16:26:07] qwen36-27b-g3 graph flags on the command line: []
+[16:27:48] qwen36-27b-g3 caps rc=0: --- 5/5 passed in 99.9s ---|
+[16:35:10] qwen36-27b-g3 decode rc=0:   ctx~128: MEDIAN 17.027 tok/s  input_len~24  [17.02..17.03]  sample='|  ctx~8192: MEDIAN 16.858 tok/s  input_len~7331  [16.82..16.87]  sampl|  ctx~32768: MEDIAN 16.701 tok/s  input_len~29253  [16.70..16.70]  sam|  ctx~197000: MEDIAN 15.654 tok/s  input_len~175753  [15.65..15.67]  s|
+[16:37:08] qwen36-27b-g3 long generation rc=0: 2000 tokens in 118 s (17.0 tok/s), finish length, unique 4-gram ratio 0.977, longest repeated line run 2, non-ASCII share 0.0012
+[16:37:08] qwen36-27b-g3 decode batches logged: cuda graph True 130, False 193
+[16:37:08] qwen36-27b-g3 server log: faults 0, tracebacks 0
+[16:37:50] boot qwen3vl-32b-g1: qwen3vl-32b  FORCE_CUDA_GRAPH=1 MODEL=models/Qwen3-VL-32B-FP8
+[16:38:56] UP qwen3vl-32b-g1: pid 81113 max_total_num_tokens=157360 queues GPU_MAX_HW_QUEUES=8
+[16:38:56] qwen3vl-32b-g1 graph flags on the command line: []
+[16:39:06] qwen3vl-32b-g1 caps rc=1:   [FAIL] thinking  answer_ok                      (112 tok, finish=stop)|--- 4/5 passed in 9.0s ---|
+[16:40:27] qwen3vl-32b-g1 decode rc=0:   ctx~128: MEDIAN 20.635 tok/s  input_len~20  [20.63..20.64]  sample='|  ctx~8192: MEDIAN 19.856 tok/s  input_len~7327  [19.84..19.86]  sampl|  ctx~24000: MEDIAN 19.270 tok/s  input_len~21428  [19.23..19.27]  sam|
+[16:42:05] qwen3vl-32b-g1 long generation rc=0: 2000 tokens in 98 s (20.4 tok/s), finish length, unique 4-gram ratio 0.919, longest repeated line run 2, non-ASCII share 0.0021
+[16:42:05] qwen3vl-32b-g1 decode batches logged: cuda graph True 82, False 25
+[16:42:05] qwen3vl-32b-g1 server log: faults 0, tracebacks 0
+[16:42:50] boot qwen3vl-32b-e2: qwen3vl-32b  DISABLE_CUDA_GRAPH=1 MODEL=models/Qwen3-VL-32B-FP8
+[16:43:40] UP qwen3vl-32b-e2: pid 83791 max_total_num_tokens=157360 queues GPU_MAX_HW_QUEUES=8
+[16:43:40] qwen3vl-32b-e2 graph flags on the command line: [--disable-decode-cuda-graph --disable-prefill-cuda-graph ]
+[16:43:53] qwen3vl-32b-e2 caps rc=1:   [FAIL] thinking  answer_ok                      (107 tok, finish=stop)|--- 4/5 passed in 11.5s ---|
+[16:45:32] qwen3vl-32b-e2 decode rc=0:   ctx~128: MEDIAN 15.221 tok/s  input_len~20  [15.07..15.24]  sample='|  ctx~8192: MEDIAN 15.293 tok/s  input_len~7327  [15.11..15.36]  sampl|  ctx~24000: MEDIAN 15.235 tok/s  input_len~21428  [15.22..15.24]  sam|
+[16:47:42] qwen3vl-32b-e2 long generation rc=0: 2000 tokens in 131 s (15.3 tok/s), finish length, unique 4-gram ratio 0.919, longest repeated line run 2, non-ASCII share 0.0021
+[16:47:42] qwen3vl-32b-e2 decode batches logged: cuda graph True 0, False 107
+[16:47:42] qwen3vl-32b-e2 server log: faults 0, tracebacks 0
+[16:48:28] boot qwen3vl-32b-g3: qwen3vl-32b  FORCE_CUDA_GRAPH=1 MODEL=models/Qwen3-VL-32B-FP8
+[16:49:06] UP qwen3vl-32b-g3: pid 86943 max_total_num_tokens=157360 queues GPU_MAX_HW_QUEUES=8
+[16:49:06] qwen3vl-32b-g3 graph flags on the command line: []
+[16:49:16] qwen3vl-32b-g3 caps rc=1:   [FAIL] thinking  answer_ok                      (105 tok, finish=stop)|--- 4/5 passed in 8.6s ---|
+[16:50:37] qwen3vl-32b-g3 decode rc=0:   ctx~128: MEDIAN 20.627 tok/s  input_len~20  [20.63..20.63]  sample='|  ctx~8192: MEDIAN 19.825 tok/s  input_len~7327  [19.76..19.84]  sampl|  ctx~24000: MEDIAN 19.243 tok/s  input_len~21428  [19.20..19.25]  sam|
+[16:52:15] qwen3vl-32b-g3 long generation rc=0: 2000 tokens in 98 s (20.4 tok/s), finish length, unique 4-gram ratio 0.919, longest repeated line run 2, non-ASCII share 0.0021
+[16:52:15] qwen3vl-32b-g3 decode batches logged: cuda graph True 82, False 25
+[16:52:15] qwen3vl-32b-g3 server log: faults 0, tracebacks 0
