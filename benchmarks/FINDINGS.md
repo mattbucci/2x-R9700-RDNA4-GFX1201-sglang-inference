@@ -4479,6 +4479,31 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Context-overflow 400: the tokenizer manager's wording ended oh-my-pi sessions where it should compact; patch 171 (2026-12-16)
+
+Issue #75, found on the M4 rig. oh-my-pi decides from the text of a 400 whether the context overflowed: on a match it
+compacts its history and sends the turn again, otherwise the session ends. The list in the pinned 18.12.2 binary
+has 26 patterns. SGLang v1.0.0 raises three context-limit messages.
+[Receipts](validation/context-overflow-wording-2026-12-16/).
+
+| check | message | read as an overflow |
+|---|---|---|
+| tokenizer manager, prompt over the context | "The input (N tokens) is longer than the model's context length (M tokens)." | **no** |
+| tokenizer manager, prompt plus `max_tokens` over the context | "Requested token count exceeds the model's maximum context length of M tokens. ..." | yes |
+| scheduler, prompt over the token pool (`validate_input_length`) | "Input length (N tokens) exceeds the maximum allowed length (M tokens). This model's maximum context length is M tokens on this server. ..." | yes |
+
+- **Patch 171** appends OpenAI's sentence to the first message, the same hunk as the M4 rig's patch 087. On `laguna`
+  as shipped a 330,051-token prompt now gets "The input (330051 tokens) is longer than the model's context length
+  (262144 tokens). This model's maximum context length is 262144 tokens on this server. Use a shorter input.", which
+  matches; a short request on the same boot answers 200.
+- On this rig no archived session ended on the old wording: 0 hits in 98 run directories and in the oh-my-pi session
+  store. The lanes serve 262,144 tokens and the client's own compaction threshold fires first. The fix matters for
+  the small-context presets and keeps the three rigs on one wording.
+- `scripts/test/test_context_overflow_wording.py` renders every length-check message from the server source and
+  requires one of the client's patterns to match; it fails on the unpatched tree. The patch went into the serving
+  tree in a queue slot of its own (apply, compile, unit test, rollback on a failure). Replay gate: 133 patches,
+  0 apply failures, 214 paths, 0 mismatches.
+
 ## fp8 QK dot on laguna: cold prefill 2.3 times faster at 198K, three needle cells lost from 134K; the preset keeps the bf16 upcast (2026-12-16)
 
 Issue #25. Patch 108's fp8 QK dot in extend attention is on for the presets that passed its gate (an equal needle
