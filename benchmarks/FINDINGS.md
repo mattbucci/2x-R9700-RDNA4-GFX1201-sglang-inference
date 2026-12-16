@@ -4566,6 +4566,24 @@ the order 1, 8, 8, 1 (`--cuda-graph-max-bs-decode`), each with `decode_ab` at fo
   395.8 tok/s at 1 / 2 / 4 / 8) and +3.3 % on a single stream behind 157,768 cached tokens. One boot is not a gate;
   the preset keeps it off until the both-orders run.
 
+**north-mini decode graphs.** The preset had the same one-request graph. The same gate, four boots in the order 1,
+8, 8, 1. [Receipts](profiling/hol-probe-2026-12-16/north-mini-graphs/).
+
+| | graph for 1 request | graphs to 8 |
+|---|---:|---:|
+| pool, tokens | 1,558,763 | 1,558,763 |
+| VRAM in use at boot, MiB per card | 28,925 | 28,988 |
+| one request at 128 / 7.4K / 52K / 176K input tokens, tok/s | 68.0 / 63.2 / 62.3 / 55.9 and 68.1 / 64.7 / 62.5 / 56.1 | 68.1 / 64.8 / 61.9 / 56.1 and 68.0 / 64.5 / 62.3 / 56.1 |
+| 2 / 4 / 8 requests, total tok/s | 48 / 83 / 191 and 48 / 96 / 193 | 121 / 218 / 382 and 121 / 218 / 381 |
+
+- Two overlapping requests on the one-request graph decode at 24.2 tok/s each: 48 tok/s together against 67 for one.
+- Greedy text is identical across all four boots at every depth (one hash per depth over 12 runs), and the
+  concurrent rows wrote the same number of characters on every boot at 1 to 8 requests. Capabilities are equal: 3 of
+  5, the image and video probes are refused by a text-only model. 0 faults.
+- 16 requests read the same as 8 (384 tok/s): the preset has 8 slots.
+- **Disposition.** The `north-mini` preset now captures graphs up to its slot count, 8 at most. An `EXTRA_ARGS`
+  `--cuda-graph-max-bs-decode N` still wins.
+
 **Turns that branch or are cut off.** inkling2 re-read its whole 188,281-token prefix on 6 of A's 12 turns in the
 probe above (97.5 s to the first token against 0.54 s); laguna hit the cache on 12 of 12. Each of those turns
 replaced the last user message of the same cached conversation after a turn the client had cut off.

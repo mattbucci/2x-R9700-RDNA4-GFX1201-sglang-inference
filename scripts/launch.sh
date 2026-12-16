@@ -984,7 +984,11 @@ PYEOF
             # layers can reach only window=4096. The validated 0.0625 ratio leaves
             # 1.57M full-layer tokens while keeping ample SWA concurrency at 256K.
             EXTRA_ARGS="${EXTRA_ARGS:-} --swa-full-tokens-ratio ${SWA_FULL_TOKENS_RATIO:-0.0625}"
-            [[ "${EXTRA_ARGS:-}" == *--cuda-graph-max-bs-decode* ]] || EXTRA_ARGS="$EXTRA_ARGS --cuda-graph-max-bs-decode 1"
+            # Decode graphs up to the slot count, 8 at most (issue #33). Against the one-request graph: pool unchanged,
+            # VRAM +63 MiB per card, 2 / 4 / 8 requests 48 / 83 to 96 / 192 -> 121 / 218 / 381 tok/s, one request 68.1 /
+            # 64.7 / 62.5 / 56.1 -> 68.0 / 64.5 / 62.3 / 56.1 tok/s at 128 / 7.4K / 52K / 176K input tokens, greedy text
+            # identical over four boots. An EXTRA_ARGS --cuda-graph-max-bs-decode N wins.
+            [[ "${EXTRA_ARGS:-}" == *--cuda-graph-max-bs-decode* ]] || EXTRA_ARGS="$EXTRA_ARGS --cuda-graph-max-bs-decode $(( MAX_RUNNING < 8 ? MAX_RUNNING : 8 ))"
             # cuda-graph ON (validated 2026-06-11 on cohere2_moe): 128-expert MoE M=1 decode
             # is dispatch-bound; single-bs capture is the conc=1 throughput path.
             # With the v0.5.15 internal fusions the measured curve is 71.1 tok/s
