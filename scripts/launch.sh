@@ -590,7 +590,9 @@ PYEOF
             CUDA_GRAPH=""
             # single-user default; an EXTRA_ARGS --cuda-graph-max-bs-decode N (multi-user A/Bs) must win, so only
             # append the 1 when the caller did not set one (argparse keeps the last occurrence)
-            [[ "${EXTRA_ARGS:-}" == *--cuda-graph-max-bs-decode* ]] || EXTRA_ARGS="${EXTRA_ARGS:-} --cuda-graph-max-bs-decode 1"
+            # (2 to 4 request slots raise both this and the state slots after the CLI overrides, issue #69)
+            _Q38_GRAPH_BS_PRESET=""
+            [[ "${EXTRA_ARGS:-}" == *--cuda-graph-max-bs-decode* ]] || { EXTRA_ARGS="${EXTRA_ARGS:-} --cuda-graph-max-bs-decode 1"; _Q38_GRAPH_BS_PRESET=1; }
             MAMBA_CACHE="--max-mamba-cache-size 8"
             # R97-Q (patch 108, 2026-11-01): the gfx1201 extend-attention prefix QK runs as an fp8 WMMA dot
             # (q downcast to the FP8 cache dtype, what every non-RDNA platform does) instead of upcasting K to
@@ -1380,6 +1382,20 @@ fi
 [[ -n "$CLI_DECODE_STEPS" ]] && DECODE_STEPS="$CLI_DECODE_STEPS"
 [[ -n "$CLI_CHUNKED" ]] && CHUNKED="$CLI_CHUNKED"
 [[ -n "$CLI_WATCHDOG" ]] && WATCHDOG="$CLI_WATCHDOG"
+
+# qwen38 at 2 to 4 request slots (--max-running N, issue #69): five recurrent-state slots per request slot plus two
+# and decode graphs to N. On the default 8 state slots the server runs one request at a time whatever N says (it
+# needs five per running request). Measured on the DSpark default: token pool 428,579 / 382,047 / 331,935 / 281,823
+# at 1 / 2 / 3 / 4 slots against the 262,144 context, capabilities 5/5 at each, one request 57.8 / 66.1 / 59.5 tok/s
+# at 24 / 7.3K / 52K input tokens at 1 slot and 58.3 / 66.7 / 60.0 at 3. Six recorded agent sessions replayed three
+# at a time from an empty cache: summed session time 2,283 s at 1 slot against 1,867 and 1,853 s at 3, median
+# first-token wait 1.73 against 0.36 s. Level-3 checkpoints with cost-based eviction were slower on the same replay
+# (2,094 and 1,944 s, three whole-prompt re-reads in one boot) and are not set. Above 4 slots nothing changes (at about
+# 50K tokens a slot a fifth would leave the pool below the context). An EXTRA_ARGS --max-mamba-cache-size or --cuda-graph-max-bs-decode wins.
+if [[ "$PRESET" == "qwen38" ]] && (( MAX_RUNNING >= 2 && MAX_RUNNING <= 4 )); then
+    [[ "${EXTRA_ARGS:-}" == *--max-mamba-cache-size* ]] || MAMBA_CACHE="--max-mamba-cache-size $((5 * MAX_RUNNING + 2))"
+    [[ -n "${_Q38_GRAPH_BS_PRESET:-}" ]] && EXTRA_ARGS="${EXTRA_ARGS/--cuda-graph-max-bs-decode 1/--cuda-graph-max-bs-decode $MAX_RUNNING}"
+fi
 
 # --- Spec-decode (--spec): validated SHORT/MID-ctx (≤64K) speculative lane -----
 # Wires the preset's known draft + the split-KV tree-verify kernel (patch 065,

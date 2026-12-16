@@ -1,0 +1,1570 @@
+{
+ "job": "5600-issue69-qwen38-sessions.sh",
+ "preset": "qwen38 (DSpark default)",
+ "boot_order": [
+  "n1-a",
+  "n3-a",
+  "n3c-a",
+  "n2-a",
+  "n4-a",
+  "n3c-b",
+  "n3-b"
+ ],
+ "trace": "q38-off-3x2.json: six recorded agent sessions, three at a time, token counts and waits as recorded",
+ "boots": [
+  {
+   "boot": "n1-a",
+   "request_slots": 1,
+   "level3_state_cost": false,
+   "token_pool": 428579,
+   "state_slots": 8,
+   "capped_warnings": 0,
+   "gpu_faults": 0,
+   "tracebacks": 0,
+   "capabilities": "5/5",
+   "decode_one_request": [
+    {
+     "input_tokens": 24,
+     "median_tok_s": 57.79,
+     "runs_tok_s": [
+      57.9,
+      57.66,
+      57.79
+     ],
+     "runs_text_sha": [
+      "c83253b6c505",
+      "c83253b6c505",
+      "c83253b6c505"
+     ]
+    },
+    {
+     "input_tokens": 7331,
+     "median_tok_s": 66.06,
+     "runs_tok_s": [
+      66.03,
+      66.06,
+      66.18
+     ],
+     "runs_text_sha": [
+      "8625ec425bd5",
+      "8625ec425bd5",
+      "8625ec425bd5"
+     ]
+    },
+    {
+     "input_tokens": 51761,
+     "median_tok_s": 59.47,
+     "runs_tok_s": [
+      59.27,
+      59.47,
+      59.51
+     ],
+     "runs_text_sha": [
+      "1307daf0d54c",
+      "1307daf0d54c",
+      "1307daf0d54c"
+     ]
+    },
+    {
+     "input_tokens": 175753,
+     "median_tok_s": 48.69,
+     "runs_tok_s": [
+      48.69,
+      48.67,
+      53.26
+     ],
+     "runs_text_sha": [
+      "6336c59d6931",
+      "6336c59d6931",
+      "ea669f3d818d"
+     ]
+    }
+   ],
+   "replay_smoke": {
+    "label": "qwen38-n1-a-smoke",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 3,
+     "turns": 15,
+     "prompt_tokens": 158164,
+     "output_tokens": 1077,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 1,
+     "turns_per_session": 5
+    },
+    "time_scale": 1.0,
+    "wall_s": 37.5,
+    "sessions": 3,
+    "session_s_sum": 74.5,
+    "turns": 15,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 74.2,
+    "ttft_s_sum": 65.2,
+    "ttft_p50": 2.728,
+    "ttft_p90": 11.221,
+    "ttft_max": 12.644,
+    "deep_turns": 2,
+    "cold_turns": 0,
+    "cold_wait_s": 0,
+    "rereads": 0,
+    "reread_tokens": 0,
+    "prompt_tokens": 158164,
+    "cached_tokens": 125312,
+    "cached_share": 0.7923,
+    "pool": 428579,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 2,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off": {
+    "label": "qwen38-n1-a-off",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 6,
+     "turns": 510,
+     "prompt_tokens": 32831102,
+     "output_tokens": 75681,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 2,
+     "turns_per_session": null
+    },
+    "time_scale": 1.0,
+    "wall_s": 930.9,
+    "sessions": 6,
+    "session_s_sum": 2282.6,
+    "turns": 510,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 1407.8,
+    "ttft_s_sum": 960.0,
+    "ttft_p50": 1.731,
+    "ttft_p90": 3.801,
+    "ttft_max": 9.42,
+    "deep_turns": 485,
+    "cold_turns": 37,
+    "cold_wait_s": 195.2,
+    "rereads": 0,
+    "reread_tokens": 0,
+    "prompt_tokens": 32831102,
+    "cached_tokens": 32484160,
+    "cached_share": 0.9894,
+    "pool": 428579,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 485,
+      "cold": 37,
+      "cold_wait_s": 195.2
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off_max_live_prompt_tokens": 229158,
+   "replay_off_cold_turns_after_first": [
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 4,
+     "prompt_tokens": 15869,
+     "cached_tokens": 11328,
+     "first_token_s": 3.495,
+     "live_prompt_tokens": 39779
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 5,
+     "prompt_tokens": 24741,
+     "cached_tokens": 15872,
+     "first_token_s": 6.485,
+     "live_prompt_tokens": 52867
+    },
+    {
+     "session": "astropy__astropy-14365",
+     "turn": 7,
+     "prompt_tokens": 21549,
+     "cached_tokens": 17408,
+     "first_token_s": 3.771,
+     "live_prompt_tokens": 60312
+    },
+    {
+     "session": "astropy__astropy-12907",
+     "turn": 21,
+     "prompt_tokens": 28200,
+     "cached_tokens": 22144,
+     "first_token_s": 4.286,
+     "live_prompt_tokens": 85563
+    },
+    {
+     "session": "django__django-11001",
+     "turn": 25,
+     "prompt_tokens": 32607,
+     "cached_tokens": 27904,
+     "first_token_s": 4.378,
+     "live_prompt_tokens": 106931
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 48,
+     "prompt_tokens": 73397,
+     "cached_tokens": 61440,
+     "first_token_s": 7.542,
+     "live_prompt_tokens": 135963
+    },
+    {
+     "session": "django__django-10914",
+     "turn": 87,
+     "prompt_tokens": 73713,
+     "cached_tokens": 58112,
+     "first_token_s": 9.42,
+     "live_prompt_tokens": 188223
+    }
+   ]
+  },
+  {
+   "boot": "n3-a",
+   "request_slots": 3,
+   "level3_state_cost": false,
+   "token_pool": 331935,
+   "state_slots": 17,
+   "capped_warnings": 0,
+   "gpu_faults": 0,
+   "tracebacks": 0,
+   "capabilities": "5/5",
+   "decode_one_request": [
+    {
+     "input_tokens": 24,
+     "median_tok_s": 58.29,
+     "runs_tok_s": [
+      58.49,
+      58.27,
+      58.29
+     ],
+     "runs_text_sha": [
+      "c83253b6c505",
+      "c83253b6c505",
+      "c83253b6c505"
+     ]
+    },
+    {
+     "input_tokens": 7331,
+     "median_tok_s": 66.72,
+     "runs_tok_s": [
+      66.72,
+      66.69,
+      66.8
+     ],
+     "runs_text_sha": [
+      "8625ec425bd5",
+      "8625ec425bd5",
+      "8625ec425bd5"
+     ]
+    },
+    {
+     "input_tokens": 51761,
+     "median_tok_s": 59.99,
+     "runs_tok_s": [
+      59.76,
+      59.99,
+      60.05
+     ],
+     "runs_text_sha": [
+      "1307daf0d54c",
+      "1307daf0d54c",
+      "1307daf0d54c"
+     ]
+    },
+    {
+     "input_tokens": 175753,
+     "median_tok_s": 49.1,
+     "runs_tok_s": [
+      49.1,
+      49.09,
+      53.75
+     ],
+     "runs_text_sha": [
+      "6336c59d6931",
+      "6336c59d6931",
+      "ea669f3d818d"
+     ]
+    }
+   ],
+   "replay_smoke": {
+    "label": "qwen38-n3-a-smoke",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 3,
+     "turns": 15,
+     "prompt_tokens": 158164,
+     "output_tokens": 1077,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 1,
+     "turns_per_session": 5
+    },
+    "time_scale": 1.0,
+    "wall_s": 34.2,
+    "sessions": 3,
+    "session_s_sum": 58.6,
+    "turns": 15,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 58.2,
+    "ttft_s_sum": 34.5,
+    "ttft_p50": 0.647,
+    "ttft_p90": 9.073,
+    "ttft_max": 10.579,
+    "deep_turns": 2,
+    "cold_turns": 0,
+    "cold_wait_s": 0,
+    "rereads": 0,
+    "reread_tokens": 0,
+    "prompt_tokens": 158164,
+    "cached_tokens": 117703,
+    "cached_share": 0.7442,
+    "pool": 331935,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 2,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off": {
+    "label": "qwen38-n3-a-off",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 6,
+     "turns": 510,
+     "prompt_tokens": 32831102,
+     "output_tokens": 75681,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 2,
+     "turns_per_session": null
+    },
+    "time_scale": 1.0,
+    "wall_s": 816.5,
+    "sessions": 6,
+    "session_s_sum": 1866.7,
+    "turns": 510,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 991.8,
+    "ttft_s_sum": 287.5,
+    "ttft_p50": 0.357,
+    "ttft_p90": 0.834,
+    "ttft_max": 8.918,
+    "deep_turns": 485,
+    "cold_turns": 4,
+    "cold_wait_s": 22.5,
+    "rereads": 0,
+    "reread_tokens": 0,
+    "prompt_tokens": 32831102,
+    "cached_tokens": 32476673,
+    "cached_share": 0.9892,
+    "pool": 331935,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 485,
+      "cold": 4,
+      "cold_wait_s": 22.5
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off_max_live_prompt_tokens": 242479,
+   "replay_off_cold_turns_after_first": [
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 4,
+     "prompt_tokens": 15869,
+     "cached_tokens": 11328,
+     "first_token_s": 2.012,
+     "live_prompt_tokens": 45276
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 5,
+     "prompt_tokens": 24741,
+     "cached_tokens": 15872,
+     "first_token_s": 5.039,
+     "live_prompt_tokens": 58203
+    },
+    {
+     "session": "astropy__astropy-14365",
+     "turn": 7,
+     "prompt_tokens": 21549,
+     "cached_tokens": 17408,
+     "first_token_s": 1.804,
+     "live_prompt_tokens": 64367
+    },
+    {
+     "session": "astropy__astropy-12907",
+     "turn": 21,
+     "prompt_tokens": 28200,
+     "cached_tokens": 22144,
+     "first_token_s": 3.141,
+     "live_prompt_tokens": 83488
+    },
+    {
+     "session": "django__django-11001",
+     "turn": 25,
+     "prompt_tokens": 32607,
+     "cached_tokens": 27904,
+     "first_token_s": 2.534,
+     "live_prompt_tokens": 104727
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 48,
+     "prompt_tokens": 73397,
+     "cached_tokens": 61440,
+     "first_token_s": 5.515,
+     "live_prompt_tokens": 140241
+    },
+    {
+     "session": "django__django-10914",
+     "turn": 87,
+     "prompt_tokens": 73713,
+     "cached_tokens": 58112,
+     "first_token_s": 7.075,
+     "live_prompt_tokens": 238566
+    }
+   ]
+  },
+  {
+   "boot": "n3c-a",
+   "request_slots": 3,
+   "level3_state_cost": true,
+   "token_pool": 331935,
+   "state_slots": 17,
+   "capped_warnings": 0,
+   "gpu_faults": 0,
+   "tracebacks": 0,
+   "capabilities": "5/5",
+   "decode_one_request": [
+    {
+     "input_tokens": 24,
+     "median_tok_s": 58.38,
+     "runs_tok_s": [
+      58.48,
+      58.38,
+      58.38
+     ],
+     "runs_text_sha": [
+      "c83253b6c505",
+      "c83253b6c505",
+      "c83253b6c505"
+     ]
+    },
+    {
+     "input_tokens": 7331,
+     "median_tok_s": 66.92,
+     "runs_tok_s": [
+      66.79,
+      66.92,
+      66.97
+     ],
+     "runs_text_sha": [
+      "8625ec425bd5",
+      "8625ec425bd5",
+      "8625ec425bd5"
+     ]
+    },
+    {
+     "input_tokens": 51761,
+     "median_tok_s": 60.07,
+     "runs_tok_s": [
+      59.84,
+      60.07,
+      60.16
+     ],
+     "runs_text_sha": [
+      "1307daf0d54c",
+      "1307daf0d54c",
+      "1307daf0d54c"
+     ]
+    },
+    {
+     "input_tokens": 175753,
+     "median_tok_s": 53.81,
+     "runs_tok_s": [
+      48.93,
+      53.82,
+      53.82
+     ],
+     "runs_text_sha": [
+      "6336c59d6931",
+      "ea669f3d818d",
+      "ea669f3d818d"
+     ]
+    }
+   ],
+   "replay_smoke": {
+    "label": "qwen38-n3c-a-smoke",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 3,
+     "turns": 15,
+     "prompt_tokens": 158164,
+     "output_tokens": 1077,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 1,
+     "turns_per_session": 5
+    },
+    "time_scale": 1.0,
+    "wall_s": 28.0,
+    "sessions": 3,
+    "session_s_sum": 41.1,
+    "turns": 15,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 40.8,
+    "ttft_s_sum": 22.1,
+    "ttft_p50": 0.656,
+    "ttft_p90": 4.83,
+    "ttft_max": 4.889,
+    "deep_turns": 2,
+    "cold_turns": 0,
+    "cold_wait_s": 0,
+    "rereads": 0,
+    "reread_tokens": 0,
+    "prompt_tokens": 158164,
+    "cached_tokens": 129392,
+    "cached_share": 0.8181,
+    "pool": 331935,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 2,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off": {
+    "label": "qwen38-n3c-a-off",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 6,
+     "turns": 510,
+     "prompt_tokens": 32831102,
+     "output_tokens": 75681,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 2,
+     "turns_per_session": null
+    },
+    "time_scale": 1.0,
+    "wall_s": 864.6,
+    "sessions": 6,
+    "session_s_sum": 2094.0,
+    "turns": 510,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 1219.1,
+    "ttft_s_sum": 361.2,
+    "ttft_p50": 0.36,
+    "ttft_p90": 0.786,
+    "ttft_max": 26.808,
+    "deep_turns": 485,
+    "cold_turns": 7,
+    "cold_wait_s": 109.8,
+    "rereads": 3,
+    "reread_tokens": 158036,
+    "prompt_tokens": 32831102,
+    "cached_tokens": 32309040,
+    "cached_share": 0.9841,
+    "pool": 331935,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 485,
+      "cold": 7,
+      "cold_wait_s": 109.8
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off_max_live_prompt_tokens": 246637,
+   "replay_off_cold_turns_after_first": [
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 4,
+     "prompt_tokens": 15869,
+     "cached_tokens": 11328,
+     "first_token_s": 1.84,
+     "live_prompt_tokens": 45276
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 5,
+     "prompt_tokens": 24741,
+     "cached_tokens": 15872,
+     "first_token_s": 3.718,
+     "live_prompt_tokens": 58203
+    },
+    {
+     "session": "astropy__astropy-14365",
+     "turn": 7,
+     "prompt_tokens": 21549,
+     "cached_tokens": 17408,
+     "first_token_s": 1.845,
+     "live_prompt_tokens": 64367
+    },
+    {
+     "session": "astropy__astropy-12907",
+     "turn": 21,
+     "prompt_tokens": 28200,
+     "cached_tokens": 22144,
+     "first_token_s": 2.507,
+     "live_prompt_tokens": 81701
+    },
+    {
+     "session": "django__django-11001",
+     "turn": 25,
+     "prompt_tokens": 32607,
+     "cached_tokens": 27904,
+     "first_token_s": 2.004,
+     "live_prompt_tokens": 108621
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 48,
+     "prompt_tokens": 73397,
+     "cached_tokens": 61440,
+     "first_token_s": 5.505,
+     "live_prompt_tokens": 132317
+    },
+    {
+     "session": "django__django-11001",
+     "turn": 52,
+     "prompt_tokens": 47644,
+     "cached_tokens": 0,
+     "first_token_s": 18.218,
+     "live_prompt_tokens": 188421
+    },
+    {
+     "session": "django__django-11001",
+     "turn": 53,
+     "prompt_tokens": 47848,
+     "cached_tokens": 32768,
+     "first_token_s": 6.235,
+     "live_prompt_tokens": 202078
+    },
+    {
+     "session": "django__django-10914",
+     "turn": 76,
+     "prompt_tokens": 52209,
+     "cached_tokens": 0,
+     "first_token_s": 20.048,
+     "live_prompt_tokens": 219197
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 133,
+     "prompt_tokens": 111313,
+     "cached_tokens": 105472,
+     "first_token_s": 26.808,
+     "live_prompt_tokens": 227539
+    },
+    {
+     "session": "django__django-11001",
+     "turn": 72,
+     "prompt_tokens": 58183,
+     "cached_tokens": 0,
+     "first_token_s": 25.884,
+     "live_prompt_tokens": 226628
+    },
+    {
+     "session": "django__django-10914",
+     "turn": 87,
+     "prompt_tokens": 73713,
+     "cached_tokens": 58112,
+     "first_token_s": 7.143,
+     "live_prompt_tokens": 243209
+    }
+   ]
+  },
+  {
+   "boot": "n2-a",
+   "request_slots": 2,
+   "level3_state_cost": false,
+   "token_pool": 382047,
+   "state_slots": 12,
+   "capped_warnings": 0,
+   "gpu_faults": 0,
+   "tracebacks": 0,
+   "capabilities": "5/5",
+   "decode_one_request": [
+    {
+     "input_tokens": 24,
+     "median_tok_s": 57.83,
+     "runs_tok_s": [
+      57.83,
+      57.83,
+      57.89
+     ],
+     "runs_text_sha": [
+      "c83253b6c505",
+      "c83253b6c505",
+      "c83253b6c505"
+     ]
+    },
+    {
+     "input_tokens": 7331,
+     "median_tok_s": 66.14,
+     "runs_tok_s": [
+      66.14,
+      66.08,
+      66.27
+     ],
+     "runs_text_sha": [
+      "8625ec425bd5",
+      "8625ec425bd5",
+      "8625ec425bd5"
+     ]
+    },
+    {
+     "input_tokens": 51761,
+     "median_tok_s": 59.53,
+     "runs_tok_s": [
+      59.2,
+      59.53,
+      59.62
+     ],
+     "runs_text_sha": [
+      "1307daf0d54c",
+      "1307daf0d54c",
+      "1307daf0d54c"
+     ]
+    },
+    {
+     "input_tokens": 175753,
+     "median_tok_s": 48.73,
+     "runs_tok_s": [
+      48.73,
+      48.7,
+      53.34
+     ],
+     "runs_text_sha": [
+      "6336c59d6931",
+      "6336c59d6931",
+      "ea669f3d818d"
+     ]
+    }
+   ]
+  },
+  {
+   "boot": "n4-a",
+   "request_slots": 4,
+   "level3_state_cost": false,
+   "token_pool": 281823,
+   "state_slots": 22,
+   "capped_warnings": 0,
+   "gpu_faults": 0,
+   "tracebacks": 0,
+   "capabilities": "5/5",
+   "decode_one_request": [
+    {
+     "input_tokens": 24,
+     "median_tok_s": 58.4,
+     "runs_tok_s": [
+      58.41,
+      58.36,
+      58.4
+     ],
+     "runs_text_sha": [
+      "c83253b6c505",
+      "c83253b6c505",
+      "c83253b6c505"
+     ]
+    },
+    {
+     "input_tokens": 7331,
+     "median_tok_s": 66.8,
+     "runs_tok_s": [
+      66.78,
+      66.8,
+      66.96
+     ],
+     "runs_text_sha": [
+      "8625ec425bd5",
+      "8625ec425bd5",
+      "8625ec425bd5"
+     ]
+    },
+    {
+     "input_tokens": 51761,
+     "median_tok_s": 60.05,
+     "runs_tok_s": [
+      59.86,
+      60.05,
+      60.07
+     ],
+     "runs_text_sha": [
+      "1307daf0d54c",
+      "1307daf0d54c",
+      "1307daf0d54c"
+     ]
+    },
+    {
+     "input_tokens": 175753,
+     "median_tok_s": 49.17,
+     "runs_tok_s": [
+      49.17,
+      49.17,
+      53.76
+     ],
+     "runs_text_sha": [
+      "6336c59d6931",
+      "6336c59d6931",
+      "ea669f3d818d"
+     ]
+    }
+   ]
+  },
+  {
+   "boot": "n3c-b",
+   "request_slots": 3,
+   "level3_state_cost": true,
+   "token_pool": 331935,
+   "state_slots": 17,
+   "capped_warnings": 0,
+   "gpu_faults": 0,
+   "tracebacks": 0,
+   "capabilities": "5/5",
+   "decode_one_request": [
+    {
+     "input_tokens": 24,
+     "median_tok_s": 58.32,
+     "runs_tok_s": [
+      58.36,
+      58.31,
+      58.32
+     ],
+     "runs_text_sha": [
+      "c83253b6c505",
+      "c83253b6c505",
+      "c83253b6c505"
+     ]
+    },
+    {
+     "input_tokens": 7331,
+     "median_tok_s": 66.82,
+     "runs_tok_s": [
+      66.68,
+      66.82,
+      66.83
+     ],
+     "runs_text_sha": [
+      "8625ec425bd5",
+      "8625ec425bd5",
+      "8625ec425bd5"
+     ]
+    },
+    {
+     "input_tokens": 51761,
+     "median_tok_s": 59.92,
+     "runs_tok_s": [
+      59.69,
+      59.92,
+      59.97
+     ],
+     "runs_text_sha": [
+      "1307daf0d54c",
+      "1307daf0d54c",
+      "1307daf0d54c"
+     ]
+    },
+    {
+     "input_tokens": 175753,
+     "median_tok_s": 53.7,
+     "runs_tok_s": [
+      49.0,
+      53.72,
+      53.7
+     ],
+     "runs_text_sha": [
+      "6336c59d6931",
+      "ea669f3d818d",
+      "ea669f3d818d"
+     ]
+    }
+   ],
+   "replay_smoke": {
+    "label": "qwen38-n3c-b-smoke",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 3,
+     "turns": 15,
+     "prompt_tokens": 158164,
+     "output_tokens": 1077,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 1,
+     "turns_per_session": 5
+    },
+    "time_scale": 1.0,
+    "wall_s": 28.0,
+    "sessions": 3,
+    "session_s_sum": 40.4,
+    "turns": 15,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 40.0,
+    "ttft_s_sum": 22.0,
+    "ttft_p50": 0.661,
+    "ttft_p90": 4.838,
+    "ttft_max": 4.897,
+    "deep_turns": 2,
+    "cold_turns": 0,
+    "cold_wait_s": 0,
+    "rereads": 0,
+    "reread_tokens": 0,
+    "prompt_tokens": 158164,
+    "cached_tokens": 129383,
+    "cached_share": 0.818,
+    "pool": 331935,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 2,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off": {
+    "label": "qwen38-n3c-b-off",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 6,
+     "turns": 510,
+     "prompt_tokens": 32831102,
+     "output_tokens": 75681,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 2,
+     "turns_per_session": null
+    },
+    "time_scale": 1.0,
+    "wall_s": 808.9,
+    "sessions": 6,
+    "session_s_sum": 1943.5,
+    "turns": 510,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 1068.7,
+    "ttft_s_sum": 289.2,
+    "ttft_p50": 0.366,
+    "ttft_p90": 0.813,
+    "ttft_max": 7.171,
+    "deep_turns": 485,
+    "cold_turns": 5,
+    "cold_wait_s": 31.0,
+    "rereads": 0,
+    "reread_tokens": 0,
+    "prompt_tokens": 32831102,
+    "cached_tokens": 32462759,
+    "cached_share": 0.9888,
+    "pool": 331935,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 485,
+      "cold": 5,
+      "cold_wait_s": 31.0
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off_max_live_prompt_tokens": 248265,
+   "replay_off_cold_turns_after_first": [
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 4,
+     "prompt_tokens": 15869,
+     "cached_tokens": 11328,
+     "first_token_s": 1.844,
+     "live_prompt_tokens": 45276
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 5,
+     "prompt_tokens": 24741,
+     "cached_tokens": 15872,
+     "first_token_s": 3.56,
+     "live_prompt_tokens": 58516
+    },
+    {
+     "session": "astropy__astropy-14365",
+     "turn": 7,
+     "prompt_tokens": 21549,
+     "cached_tokens": 17408,
+     "first_token_s": 1.787,
+     "live_prompt_tokens": 64367
+    },
+    {
+     "session": "astropy__astropy-12907",
+     "turn": 21,
+     "prompt_tokens": 28200,
+     "cached_tokens": 22144,
+     "first_token_s": 2.502,
+     "live_prompt_tokens": 82319
+    },
+    {
+     "session": "django__django-11001",
+     "turn": 25,
+     "prompt_tokens": 32607,
+     "cached_tokens": 27904,
+     "first_token_s": 2.002,
+     "live_prompt_tokens": 108802
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 48,
+     "prompt_tokens": 73397,
+     "cached_tokens": 61440,
+     "first_token_s": 6.678,
+     "live_prompt_tokens": 131802
+    },
+    {
+     "session": "django__django-10914",
+     "turn": 76,
+     "prompt_tokens": 52209,
+     "cached_tokens": 44544,
+     "first_token_s": 3.361,
+     "live_prompt_tokens": 220504
+    },
+    {
+     "session": "django__django-11001",
+     "turn": 72,
+     "prompt_tokens": 58183,
+     "cached_tokens": 46080,
+     "first_token_s": 7.149,
+     "live_prompt_tokens": 244778
+    },
+    {
+     "session": "django__django-10914",
+     "turn": 87,
+     "prompt_tokens": 73713,
+     "cached_tokens": 58112,
+     "first_token_s": 7.171,
+     "live_prompt_tokens": 244488
+    }
+   ]
+  },
+  {
+   "boot": "n3-b",
+   "request_slots": 3,
+   "level3_state_cost": false,
+   "token_pool": 331935,
+   "state_slots": 17,
+   "capped_warnings": 0,
+   "gpu_faults": 0,
+   "tracebacks": 0,
+   "capabilities": "5/5",
+   "decode_one_request": [
+    {
+     "input_tokens": 24,
+     "median_tok_s": 58.39,
+     "runs_tok_s": [
+      58.39,
+      58.4,
+      58.36
+     ],
+     "runs_text_sha": [
+      "c83253b6c505",
+      "c83253b6c505",
+      "c83253b6c505"
+     ]
+    },
+    {
+     "input_tokens": 7331,
+     "median_tok_s": 66.68,
+     "runs_tok_s": [
+      66.68,
+      66.67,
+      66.85
+     ],
+     "runs_text_sha": [
+      "8625ec425bd5",
+      "8625ec425bd5",
+      "8625ec425bd5"
+     ]
+    },
+    {
+     "input_tokens": 51761,
+     "median_tok_s": 60.05,
+     "runs_tok_s": [
+      59.76,
+      60.06,
+      60.05
+     ],
+     "runs_text_sha": [
+      "1307daf0d54c",
+      "1307daf0d54c",
+      "1307daf0d54c"
+     ]
+    },
+    {
+     "input_tokens": 175753,
+     "median_tok_s": 49.12,
+     "runs_tok_s": [
+      49.11,
+      49.11,
+      53.75
+     ],
+     "runs_text_sha": [
+      "6336c59d6931",
+      "6336c59d6931",
+      "ea669f3d818d"
+     ]
+    }
+   ],
+   "replay_smoke": {
+    "label": "qwen38-n3-b-smoke",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 3,
+     "turns": 15,
+     "prompt_tokens": 158164,
+     "output_tokens": 1077,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 1,
+     "turns_per_session": 5
+    },
+    "time_scale": 1.0,
+    "wall_s": 32.4,
+    "sessions": 3,
+    "session_s_sum": 53.3,
+    "turns": 15,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 52.9,
+    "ttft_s_sum": 29.3,
+    "ttft_p50": 0.647,
+    "ttft_p90": 7.4,
+    "ttft_max": 8.912,
+    "deep_turns": 2,
+    "cold_turns": 0,
+    "cold_wait_s": 0,
+    "rereads": 0,
+    "reread_tokens": 0,
+    "prompt_tokens": 158164,
+    "cached_tokens": 117703,
+    "cached_share": 0.7442,
+    "pool": 331935,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 2,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off": {
+    "label": "qwen38-n3-b-off",
+    "trace": {
+     "label": "thinkoff-6-sessions-40min-sub",
+     "shards": 3,
+     "history": "keep",
+     "system_tokens": 7604,
+     "sessions": 6,
+     "turns": 510,
+     "prompt_tokens": 32831102,
+     "output_tokens": 75681,
+     "turn_fields": [
+      "wait before the request s",
+      "prompt tokens",
+      "output tokens",
+      "recorded first-token wait s"
+     ],
+     "source": "trace-thinkoff6-40min.json",
+     "source_shards": [
+      0,
+      1,
+      2
+     ],
+     "sessions_per_shard": 2,
+     "turns_per_session": null
+    },
+    "time_scale": 1.0,
+    "wall_s": 808.4,
+    "sessions": 6,
+    "session_s_sum": 1853.2,
+    "turns": 510,
+    "errors": 0,
+    "id_mismatches": 0,
+    "size_mismatches": 0,
+    "output_short": 0,
+    "request_s_sum": 978.3,
+    "ttft_s_sum": 271.7,
+    "ttft_p50": 0.353,
+    "ttft_p90": 0.75,
+    "ttft_max": 8.916,
+    "deep_turns": 485,
+    "cold_turns": 3,
+    "cold_wait_s": 16.7,
+    "rereads": 0,
+    "reread_tokens": 0,
+    "prompt_tokens": 32831102,
+    "cached_tokens": 32476545,
+    "cached_share": 0.9892,
+    "pool": 331935,
+    "by_live_prompt_share_of_pool": {
+     "0": {
+      "turns": 485,
+      "cold": 3,
+      "cold_wait_s": 16.7
+     },
+     "90": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "100": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     },
+     "110": {
+      "turns": 0,
+      "cold": 0,
+      "cold_wait_s": 0
+     }
+    }
+   },
+   "replay_off_max_live_prompt_tokens": 242850,
+   "replay_off_cold_turns_after_first": [
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 4,
+     "prompt_tokens": 15869,
+     "cached_tokens": 11328,
+     "first_token_s": 2.014,
+     "live_prompt_tokens": 45276
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 5,
+     "prompt_tokens": 24741,
+     "cached_tokens": 15872,
+     "first_token_s": 3.523,
+     "live_prompt_tokens": 58203
+    },
+    {
+     "session": "astropy__astropy-14365",
+     "turn": 7,
+     "prompt_tokens": 21549,
+     "cached_tokens": 17408,
+     "first_token_s": 1.806,
+     "live_prompt_tokens": 64748
+    },
+    {
+     "session": "astropy__astropy-12907",
+     "turn": 21,
+     "prompt_tokens": 28200,
+     "cached_tokens": 22144,
+     "first_token_s": 2.488,
+     "live_prompt_tokens": 83488
+    },
+    {
+     "session": "django__django-11001",
+     "turn": 25,
+     "prompt_tokens": 32607,
+     "cached_tokens": 27904,
+     "first_token_s": 2.07,
+     "live_prompt_tokens": 104550
+    },
+    {
+     "session": "astropy__astropy-14182",
+     "turn": 48,
+     "prompt_tokens": 73397,
+     "cached_tokens": 61440,
+     "first_token_s": 5.509,
+     "live_prompt_tokens": 140241
+    },
+    {
+     "session": "django__django-10914",
+     "turn": 87,
+     "prompt_tokens": 73713,
+     "cached_tokens": 58112,
+     "first_token_s": 7.2,
+     "live_prompt_tokens": 239387
+    }
+   ]
+  }
+ ]
+}

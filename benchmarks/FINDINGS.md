@@ -4479,6 +4479,49 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen3.8 at 2 to 4 request slots: state slots follow `--max-running`; three slots take 18 to 19 % less session time on replayed agent sessions (2026-12-15)
+
+Issue #69. The `qwen38` preset pins 8 recurrent-state slots and the server needs five per running request, so it
+ran one request at a time whatever `--max-running` said. Seven boots of the DSpark default in the order 1, 3, 3c,
+2, 4, 3c, 3 request slots, with five state slots per request slot plus two and decode graphs to the slot count
+(3c adds level-3 checkpoints and cost-based state eviction). Every boot ran the capability probes and `decode_ab`
+(thinking off, `ignore_eos`, 3 runs of 128 tokens). The 1, 3 and 3c boots replayed six recorded agent sessions,
+three at a time, from an empty cache: 510 turns, 32.8M prompt tokens, token counts and waits as recorded.
+[Receipts](qwen38-27b-fp8/request-slots-2026-12-15/).
+
+| request slots | state slots | token pool | one request, tok/s at 24 / 7.3K / 52K input tokens | capabilities |
+|---|---:|---:|---:|---|
+| 1 (as shipped) | 8 | 428,579 | 57.8 / 66.1 / 59.5 | 5/5 |
+| 2 | 12 | 382,047 | 57.8 / 66.1 / 59.5 | 5/5 |
+| 3 | 17 | 331,935 | 58.3 / 66.7 / 60.0 | 5/5 |
+| 4 | 22 | 281,823 | 58.4 / 66.8 / 60.0 | 5/5 |
+
+| replay arm | summed session s | summed request s | first-token wait, median / p90 s | turns waiting 4 s or more | whole-prompt re-reads |
+|---|---:|---:|---:|---:|---:|
+| 1 slot | 2,283 | 1,408 | 1.73 / 3.80 | 37 (195 s) | 0 |
+| 3 slots, boot 1 | 1,867 | 992 | 0.36 / 0.83 | 4 (22 s) | 0 |
+| 3 slots, boot 2 | 1,853 | 978 | 0.35 / 0.75 | 3 (17 s) | 0 |
+| 3 slots, level 3, cost-based eviction, boot 1 | 2,094 | 1,219 | 0.36 / 0.79 | 7 (110 s) | 3 (158K tokens) |
+| 3 slots, level 3, cost-based eviction, boot 2 | 1,944 | 1,069 | 0.37 / 0.81 | 5 (31 s) | 0 |
+
+- Each request slot costs about 50K tokens of pool. Four slots is the most that keeps the pool above the
+  262,144-token context.
+- One request decodes the same at every slot count, and the greedy text is identical over all seven boots at
+  24, 7.3K and 52K input tokens. At 176K every boot produces the same two continuations (48.7 and 53.8 tok/s),
+  so the median of three flips between them and does not rank the arms.
+- Three slots take 18 to 19 % less summed session time than one. The gain is waiting: with one slot the three
+  sessions queue behind each other (37 turns waited 4 s or more for a first token against 3 and 4).
+- Level-3 checkpoints with cost-based eviction were slower than the slot split alone in both boots (5 and 12 %),
+  and one boot re-read three whole prompts of 48K to 58K tokens. The live prompts summed to 57 to 68 % of the
+  pool at those turns, so the token pool was not full; 17 state slots leave five for saved states while three
+  requests run. On Qwen4 the same two flags won with 32 state slots and the pool overflowing.
+- The replay never passed 75 % of the pool on any arm, so it does not measure what the smaller pool costs once
+  sessions outgrow it. 0 GPU faults, 0 errors and 0 token mismatches on all boots.
+- **Disposition.** `launch.sh qwen38 --max-running N` for N from 2 to 4 now sets 5N + 2 state slots and decode
+  graphs to N. The default stays at one request slot: the single-user pool is 29 % larger there, and the
+  repository's first target is one user at long context. Level-3 checkpoints and cost-based eviction are not set
+  on `qwen38`.
+
 ## CUDA graphs on the last three eager presets: +96 % on gemma4-12b, +36 % on qwen3vl-32b FP8, +9 % on qwen36-27b FP8 at one request (2026-12-15)
 
 Issue #53. Per preset three boots in the order graph, eager, graph, each with the capability probes, `decode_ab`

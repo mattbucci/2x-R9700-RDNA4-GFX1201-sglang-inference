@@ -1,0 +1,63 @@
+[20:47:45] huge pages reserved: 0; host memory available 56 GiB
+[20:48:27] boot qwen38-n1-a: qwen38  
+[20:49:32] UP qwen38-n1-a: pid 265247 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[20:49:32] qwen38-n1-a pool 428579 tokens | --max-running-requests 1 --max-mamba-cache-size 8 --cuda-graph-max-bs-decode 1 | 
+[20:49:38] qwen38-n1-a caps rc=0: --- 5/5 passed in 5.0s ---|
+[20:52:39] qwen38-n1-a decode rc=0:   ctx~128: MEDIAN 57.792 tok/s  input_len~24  [57.66..57.90]  sample='|  ctx~8192: MEDIAN 66.056 tok/s  input_len~7331  [66.03..66.18]  sampl|  ctx~58000: MEDIAN 59.471 tok/s  input_len~51761  [59.27..59.51]  sam|  ctx~197000: MEDIAN 48.686 tok/s  input_len~175753  [48.67..53.26]  s|
+[20:52:39] qwen38-n1-a flush: http 200
+[20:53:16] qwen38-n1-a smoke rc=0: {"label": "qwen38-n1-a-smoke", "time_scale": 1.0, "wall_s": 37.5, "sessions": 3, "session_s_sum": 74.5, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 74.2, "ttft_s_sum": 65.2, "ttft_p50": 2.728, "ttft_p90": 11.221, "ttft_max": 12.644, "deep_t
+[20:53:16] qwen38-n1-a flush: http 200
+[21:08:47] qwen38-n1-a replay rc=0: {"label": "qwen38-n1-a-off", "time_scale": 1.0, "wall_s": 930.9, "sessions": 6, "session_s_sum": 2282.6, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 1407.8, "ttft_s_sum": 960.0, "ttft_p50": 1.731, "ttft_p90": 3.801, "ttft_max": 9.42, "deep_turns": 485, "cold_turns": 37, "cold_wait_s": 195.2, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 32831102, "cach
+[21:08:47] qwen38-n1-a server log: faults 0, tracebacks 0
+[21:09:33] boot qwen38-n3-a: qwen38 --max-running 3 EXTRA_ARGS=--max-mamba-cache-size 17 --cuda-graph-max-bs-decode 3
+[21:10:35] UP qwen38-n3-a: pid 275407 max_total_num_tokens=331935 queues GPU_MAX_HW_QUEUES=8
+[21:10:35] qwen38-n3-a pool 331935 tokens | --max-running-requests 3 --max-mamba-cache-size 8 --max-mamba-cache-size 17 --cuda-graph-max-bs-decode 3 | 
+[21:10:41] qwen38-n3-a caps rc=0: --- 5/5 passed in 5.0s ---|
+[21:13:41] qwen38-n3-a decode rc=0:   ctx~128: MEDIAN 58.293 tok/s  input_len~24  [58.27..58.49]  sample='|  ctx~8192: MEDIAN 66.720 tok/s  input_len~7331  [66.69..66.80]  sampl|  ctx~58000: MEDIAN 59.990 tok/s  input_len~51761  [59.76..60.05]  sam|  ctx~197000: MEDIAN 49.101 tok/s  input_len~175753  [49.09..53.75]  s|
+[21:13:41] qwen38-n3-a flush: http 200
+[21:14:15] qwen38-n3-a smoke rc=0: {"label": "qwen38-n3-a-smoke", "time_scale": 1.0, "wall_s": 34.2, "sessions": 3, "session_s_sum": 58.6, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 58.2, "ttft_s_sum": 34.5, "ttft_p50": 0.647, "ttft_p90": 9.073, "ttft_max": 10.579, "deep_tu
+[21:14:15] qwen38-n3-a flush: http 200
+[21:27:52] qwen38-n3-a replay rc=0: {"label": "qwen38-n3-a-off", "time_scale": 1.0, "wall_s": 816.5, "sessions": 6, "session_s_sum": 1866.7, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 991.8, "ttft_s_sum": 287.5, "ttft_p50": 0.357, "ttft_p90": 0.834, "ttft_max": 8.918, "deep_turns": 485, "cold_turns": 4, "cold_wait_s": 22.5, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 32831102, "cached
+[21:27:52] qwen38-n3-a server log: faults 0, tracebacks 0
+[21:28:37] boot qwen38-n3c-a: qwen38 --max-running 3 EXTRA_ARGS=--max-mamba-cache-size 17 --cuda-graph-max-bs-decode 3 --radix-eviction-policy state_cost --hybrid-cache-checkpoints-level 3
+[21:29:12] UP qwen38-n3c-a: pid 284320 max_total_num_tokens=331935 queues GPU_MAX_HW_QUEUES=8
+[21:29:12] qwen38-n3c-a pool 331935 tokens | --max-running-requests 3 --max-mamba-cache-size 8 --max-mamba-cache-size 17 --cuda-graph-max-bs-decode 3 --radix-eviction-policy state_cost --hybrid-cache-checkpoints-level 3 | 
+[21:29:18] qwen38-n3c-a caps rc=0: --- 5/5 passed in 4.2s ---|
+[21:31:11] qwen38-n3c-a decode rc=0:   ctx~128: MEDIAN 58.378 tok/s  input_len~24  [58.38..58.48]  sample='|  ctx~8192: MEDIAN 66.924 tok/s  input_len~7331  [66.79..66.97]  sampl|  ctx~58000: MEDIAN 60.071 tok/s  input_len~51761  [59.84..60.16]  sam|  ctx~197000: MEDIAN 53.815 tok/s  input_len~175753  [48.93..53.82]  s|
+[21:31:11] qwen38-n3c-a flush: http 200
+[21:31:39] qwen38-n3c-a smoke rc=0: {"label": "qwen38-n3c-a-smoke", "time_scale": 1.0, "wall_s": 28.0, "sessions": 3, "session_s_sum": 41.1, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 40.8, "ttft_s_sum": 22.1, "ttft_p50": 0.656, "ttft_p90": 4.83, "ttft_max": 4.889, "deep_tur
+[21:31:39] qwen38-n3c-a flush: http 200
+[21:46:03] qwen38-n3c-a replay rc=0: {"label": "qwen38-n3c-a-off", "time_scale": 1.0, "wall_s": 864.6, "sessions": 6, "session_s_sum": 2094.0, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 1219.1, "ttft_s_sum": 361.2, "ttft_p50": 0.36, "ttft_p90": 0.786, "ttft_max": 26.808, "deep_turns": 485, "cold_turns": 7, "cold_wait_s": 109.8, "rereads": 3, "reread_tokens": 158036, "prompt_tokens": 32831102,
+[21:46:03] qwen38-n3c-a server log: faults 0, tracebacks 0
+[21:46:49] boot qwen38-n2-a: qwen38 --max-running 2 EXTRA_ARGS=--max-mamba-cache-size 12 --cuda-graph-max-bs-decode 2
+[21:47:21] UP qwen38-n2-a: pid 293219 max_total_num_tokens=382047 queues GPU_MAX_HW_QUEUES=8
+[21:47:21] qwen38-n2-a pool 382047 tokens | --max-running-requests 2 --max-mamba-cache-size 8 --max-mamba-cache-size 12 --cuda-graph-max-bs-decode 2 | 
+[21:47:26] qwen38-n2-a caps rc=0: --- 5/5 passed in 4.0s ---|
+[21:50:27] qwen38-n2-a decode rc=0:   ctx~128: MEDIAN 57.830 tok/s  input_len~24  [57.83..57.89]  sample='|  ctx~8192: MEDIAN 66.142 tok/s  input_len~7331  [66.08..66.27]  sampl|  ctx~58000: MEDIAN 59.529 tok/s  input_len~51761  [59.20..59.62]  sam|  ctx~197000: MEDIAN 48.729 tok/s  input_len~175753  [48.70..53.34]  s|
+[21:50:27] qwen38-n2-a server log: faults 0, tracebacks 0
+[21:51:09] boot qwen38-n4-a: qwen38 --max-running 4 EXTRA_ARGS=--max-mamba-cache-size 22 --cuda-graph-max-bs-decode 4
+[21:51:41] UP qwen38-n4-a: pid 295802 max_total_num_tokens=281823 queues GPU_MAX_HW_QUEUES=8
+[21:51:41] qwen38-n4-a pool 281823 tokens | --max-running-requests 4 --max-mamba-cache-size 8 --max-mamba-cache-size 22 --cuda-graph-max-bs-decode 4 | 
+[21:51:46] qwen38-n4-a caps rc=0: --- 5/5 passed in 4.5s ---|
+[21:54:47] qwen38-n4-a decode rc=0:   ctx~128: MEDIAN 58.401 tok/s  input_len~24  [58.36..58.41]  sample='|  ctx~8192: MEDIAN 66.799 tok/s  input_len~7331  [66.78..66.97]  sampl|  ctx~58000: MEDIAN 60.049 tok/s  input_len~51761  [59.85..60.07]  sam|  ctx~197000: MEDIAN 49.172 tok/s  input_len~175753  [49.17..53.76]  s|
+[21:54:47] qwen38-n4-a server log: faults 0, tracebacks 0
+[21:55:29] boot qwen38-n3c-b: qwen38 --max-running 3 EXTRA_ARGS=--max-mamba-cache-size 17 --cuda-graph-max-bs-decode 3 --radix-eviction-policy state_cost --hybrid-cache-checkpoints-level 3
+[21:56:01] UP qwen38-n3c-b: pid 298517 max_total_num_tokens=331935 queues GPU_MAX_HW_QUEUES=8
+[21:56:01] qwen38-n3c-b pool 331935 tokens | --max-running-requests 3 --max-mamba-cache-size 8 --max-mamba-cache-size 17 --cuda-graph-max-bs-decode 3 --radix-eviction-policy state_cost --hybrid-cache-checkpoints-level 3 | 
+[21:56:07] qwen38-n3c-b caps rc=0: --- 5/5 passed in 4.9s ---|
+[21:58:01] qwen38-n3c-b decode rc=0:   ctx~128: MEDIAN 58.319 tok/s  input_len~24  [58.31..58.36]  sample='|  ctx~8192: MEDIAN 66.820 tok/s  input_len~7331  [66.68..66.83]  sampl|  ctx~58000: MEDIAN 59.924 tok/s  input_len~51761  [59.69..59.97]  sam|  ctx~197000: MEDIAN 53.705 tok/s  input_len~175753  [49.00..53.72]  s|
+[21:58:01] qwen38-n3c-b flush: http 200
+[21:58:29] qwen38-n3c-b smoke rc=0: {"label": "qwen38-n3c-b-smoke", "time_scale": 1.0, "wall_s": 28.0, "sessions": 3, "session_s_sum": 40.4, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 40.0, "ttft_s_sum": 22.0, "ttft_p50": 0.661, "ttft_p90": 4.838, "ttft_max": 4.897, "deep_tu
+[21:58:29] qwen38-n3c-b flush: http 200
+[22:11:58] qwen38-n3c-b replay rc=0: {"label": "qwen38-n3c-b-off", "time_scale": 1.0, "wall_s": 808.9, "sessions": 6, "session_s_sum": 1943.5, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 1068.7, "ttft_s_sum": 289.2, "ttft_p50": 0.366, "ttft_p90": 0.813, "ttft_max": 7.171, "deep_turns": 485, "cold_turns": 5, "cold_wait_s": 31.0, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 32831102, "cach
+[22:11:58] qwen38-n3c-b server log: faults 0, tracebacks 0
+[22:12:40] boot qwen38-n3-b: qwen38 --max-running 3 EXTRA_ARGS=--max-mamba-cache-size 17 --cuda-graph-max-bs-decode 3
+[22:13:12] UP qwen38-n3-b: pid 306707 max_total_num_tokens=331935 queues GPU_MAX_HW_QUEUES=8
+[22:13:12] qwen38-n3-b pool 331935 tokens | --max-running-requests 3 --max-mamba-cache-size 8 --max-mamba-cache-size 17 --cuda-graph-max-bs-decode 3 | 
+[22:13:18] qwen38-n3-b caps rc=0: --- 5/5 passed in 4.5s ---|
+[22:16:18] qwen38-n3-b decode rc=0:   ctx~128: MEDIAN 58.386 tok/s  input_len~24  [58.36..58.40]  sample='|  ctx~8192: MEDIAN 66.684 tok/s  input_len~7331  [66.67..66.85]  sampl|  ctx~58000: MEDIAN 60.055 tok/s  input_len~51761  [59.76..60.06]  sam|  ctx~197000: MEDIAN 49.115 tok/s  input_len~175753  [49.11..53.75]  s|
+[22:16:18] qwen38-n3-b flush: http 200
+[22:16:50] qwen38-n3-b smoke rc=0: {"label": "qwen38-n3-b-smoke", "time_scale": 1.0, "wall_s": 32.4, "sessions": 3, "session_s_sum": 53.3, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 52.9, "ttft_s_sum": 29.3, "ttft_p50": 0.647, "ttft_p90": 7.4, "ttft_max": 8.912, "deep_turns
+[22:16:50] qwen38-n3-b flush: http 200
+[22:30:19] qwen38-n3-b replay rc=0: {"label": "qwen38-n3-b-off", "time_scale": 1.0, "wall_s": 808.4, "sessions": 6, "session_s_sum": 1853.2, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 978.3, "ttft_s_sum": 271.7, "ttft_p50": 0.353, "ttft_p90": 0.75, "ttft_max": 8.916, "deep_turns": 485, "cold_turns": 3, "cold_wait_s": 16.7, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 32831102, "cached_
+[22:30:19] qwen38-n3-b server log: faults 0, tracebacks 0
