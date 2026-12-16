@@ -4513,8 +4513,8 @@ floor: free memory falls with the first deep stream (1.33 to 0.28 GiB over one s
   the batch sizes that fall between two captured sizes.
 - Needle at 144,188 tokens found and capabilities 4 of 5 on every arm (the video probe is refused by the model's
   renderer), 0 faults.
-- **Disposition.** Recommendation for the production start script: memory fraction 0.82. The script lives outside
-  this repository and the change is the owner's. The `inkling2` preset needs none. `scripts/check_headroom.sh`
+- **Disposition.** The production start script runs memory fraction 0.82 (the owner's decision; the script lives
+  outside this repository). The `inkling2` preset keeps 0.85: at 4 slots it ends at 3.74 GiB. `scripts/check_headroom.sh`
   reads the driver's counters and exits 1 when a card has under 768 MiB free; run it once a server has served a
   long request. A kernel preload would not move the floor and no load compiled slowly, so none is added.
 
