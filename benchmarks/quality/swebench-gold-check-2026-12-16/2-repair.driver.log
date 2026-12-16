@@ -1,0 +1,63 @@
+[01:55:03] disk: 728G free on /data
+[01:55:14] django__django-15789: Hub image in place (2026-08-15); local build kept as :local-build
+[01:56:32] matplotlib__matplotlib-23913: Hub image in place (2026-08-15); local build kept as :local-build
+[01:57:09] matplotlib__matplotlib-23964: Hub image in place (2026-08-15); local build kept as :local-build
+[01:57:37] matplotlib__matplotlib-23987: Hub image in place (2026-08-15); local build kept as :local-build
+[01:58:44] matplotlib__matplotlib-24149: Hub image in place (2026-08-15); local build kept as :local-build
+[01:59:17] matplotlib__matplotlib-24265: Hub image in place (2026-08-15); local build kept as :local-build
+[02:00:04] matplotlib__matplotlib-24334: Hub image in place (2026-08-15); local build kept as :local-build
+[02:01:15] matplotlib__matplotlib-24970: Hub image in place (2026-08-15); local build kept as :local-build
+[02:02:24] matplotlib__matplotlib-25079: Hub image in place (2026-08-15); local build kept as :local-build
+[02:02:43] pylint-dev__pylint-6506: Hub image in place (2026-08-15); local build kept as :local-build
+[02:03:03] sphinx-doc__sphinx-7686: Hub image in place (2026-08-15); local build kept as :local-build
+[02:03:09] sphinx-doc__sphinx-7738: Hub image in place (2026-08-15); local build kept as :local-build
+[02:03:17] sphinx-doc__sphinx-7975: Hub image in place (2026-08-15); local build kept as :local-build
+[02:03:24] sphinx-doc__sphinx-8273: Hub image in place (2026-08-15); local build kept as :local-build
+[02:03:29] sphinx-doc__sphinx-8282: Hub image in place (2026-08-15); local build kept as :local-build
+[02:03:36] sphinx-doc__sphinx-8435: Hub image in place (2026-08-15); local build kept as :local-build
+[02:03:41] sphinx-doc__sphinx-8506: Hub image in place (2026-08-15); local build kept as :local-build
+[02:03:54] sphinx-doc__sphinx-8595: Hub image in place (2026-08-15); local build kept as :local-build
+[02:04:02] sympy__sympy-13177: Hub image in place (2026-08-15); local build kept as :local-build
+[02:04:02] Hub images in place: 19, failed: 0; disk: 679G free
+[02:04:02] arm hub: gold on the swapped instances, score_docker.py as cells use it
+[02:07:23] hub: docker score [gold-hub]: resolved=17 applied=19 empty=0 of 19
+[02:07:23] build and start the local httpbin
+[02:07:32] httpbin at 172.17.0.2: Flask 3.1.3 gunicorn 27.0.1 httpbin 0.10.4 Werkzeug 3.1.9  | smoke: http 200 https 200 
+[02:07:32] arm loopback-a: the same harness call with httpbin.org at 172.17.0.2 and the local CA in the testbed bundle
+[02:10:09] loopback-a: 7 bundle appends; Instances completed: 6 Instances resolved: 6 Instances with errors: 0 
+[02:10:09] arm loopback-b: the same harness call with httpbin.org at 172.17.0.2 and the local CA in the testbed bundle
+[02:12:46] loopback-b: 7 bundle appends; Instances completed: 6 Instances resolved: 6 Instances with errors: 0 
+hub: resolved 17 of 19
+   django__django-15789 resolved F2P 1/1 P2P 17/17 cert 0 429 0 | fails: 
+   matplotlib__matplotlib-23913 UNRESOLVED F2P 2/2 P2P 100/101 cert 0 429 0 | fails: test_warn_big_data_best_loc
+   matplotlib__matplotlib-23964 resolved F2P 1/1 P2P 16/16 cert 0 429 0 | fails: 
+   matplotlib__matplotlib-23987 resolved F2P 1/1 P2P 43/43 cert 0 429 0 | fails: 
+   matplotlib__matplotlib-24149 resolved F2P 1/1 P2P 767/767 cert 0 429 0 | fails: 
+   matplotlib__matplotlib-24265 resolved F2P 1/1 P2P 16/16 cert 0 429 0 | fails: 
+   matplotlib__matplotlib-24334 resolved F2P 1/1 P2P 770/770 cert 0 429 0 | fails: 
+   matplotlib__matplotlib-24970 resolved F2P 1/1 P2P 253/253 cert 0 429 0 | fails: 
+   matplotlib__matplotlib-25079 resolved F2P 1/1 P2P 253/253 cert 0 429 0 | fails: 
+   pylint-dev__pylint-6506 resolved F2P 2/2 P2P 6/6 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-7686 resolved F2P 2/2 P2P 15/15 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-7738 resolved F2P 1/1 P2P 30/30 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-7975 resolved F2P 1/1 P2P 7/7 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-8273 resolved F2P 1/1 P2P 3/3 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-8282 resolved F2P 1/1 P2P 16/16 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-8435 resolved F2P 1/1 P2P 16/16 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-8506 resolved F2P 1/1 P2P 14/14 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-8595 resolved F2P 1/1 P2P 0/0 cert 0 429 0 | fails: 
+   sympy__sympy-13177 UNRESOLVED F2P 1/2 P2P 76/76 cert 0 429 0 | fails: test_mod_inverse
+loopback-a: resolved 6 of 6
+   psf__requests-1963 resolved F2P 7/7 P2P 112/112 cert 0 429 0 | fails: 
+   psf__requests-2148 resolved F2P 10/10 P2P 118/118 cert 0 429 0 | fails: 
+   psf__requests-2317 resolved F2P 8/8 P2P 133/133 cert 0 429 0 | fails: 
+   psf__requests-2674 resolved F2P 12/12 P2P 142/142 cert 0 429 0 | fails: 
+   psf__requests-3362 resolved F2P 1/1 P2P 75/75 cert 0 429 0 | fails: 
+   psf__requests-863 resolved F2P 4/4 P2P 60/60 cert 0 429 0 | fails: 
+loopback-b: resolved 6 of 6
+   psf__requests-1963 resolved F2P 7/7 P2P 112/112 cert 0 429 0 | fails: 
+   psf__requests-2148 resolved F2P 10/10 P2P 118/118 cert 0 429 0 | fails: 
+   psf__requests-2317 resolved F2P 8/8 P2P 133/133 cert 0 429 0 | fails: 
+   psf__requests-2674 resolved F2P 12/12 P2P 142/142 cert 0 429 0 | fails: 
+   psf__requests-3362 resolved F2P 1/1 P2P 75/75 cert 0 429 0 | fails: 
+   psf__requests-863 resolved F2P 4/4 P2P 60/60 cert 0 429 0 | fails: 

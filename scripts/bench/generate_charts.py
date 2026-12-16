@@ -1568,6 +1568,53 @@ def make_bakeoff_chart():
     print(f"  {out}")
 
 
+def make_swebench_omp_rate_vs_time_chart():
+    """Resolve rate and mean session time of the oh-my-pi lanes listed in
+    `benchmarks/inkling2/swebench-omp-session-times.json` (label, colour, mean session minutes and wall count per
+    cell). Rates are read from the cells' `quality/bakeoff-*.json` receipts and the smallest pairwise McNemar p
+    from the pairs receipt that file names (`evals/swebench/pair_mcnemar.py --json`), so a rescored cell only
+    needs this function run again. Both axes start at zero."""
+    spec_path = os.path.join(BENCH_DIR, "inkling2", "swebench-omp-session-times.json")
+    try:
+        spec = json.load(open(spec_path))
+        rows = [(c, json.load(open(os.path.join(BENCH_DIR, "quality", c["receipt"])))) for c in spec["cells"]]
+    except (OSError, ValueError, KeyError) as e:
+        print(f"  SKIP SWE-bench rate vs time chart ({e})")
+        return
+    runs = {os.path.basename(str(d.get("run_dir", ""))) for _, d in rows}
+    try:
+        pairs = json.load(open(os.path.join(os.path.dirname(spec_path), spec["pairs"])))
+        ps = [x["mcnemar_exact_p"] for x in pairs if x["a"] in runs and x["b"] in runs]
+    except (OSError, ValueError, KeyError):
+        ps = []
+    bg, panel, fg, rule = "#0d1117", "#161b22", "#c9d1d9", "#30363d"
+    fig, (a, b) = plt.subplots(1, 2, figsize=(11, 4.6), facecolor=bg)
+    for ax in (a, b):
+        ax.set_facecolor(panel); ax.tick_params(colors=fg); ax.grid(True, axis="y", color=rule, linewidth=0.6, zorder=0)
+        ax.grid(False, axis="x")
+        for sp in ax.spines.values():
+            sp.set_color(rule)
+        ax.yaxis.label.set_color(fg); ax.title.set_color(fg); ax.tick_params(axis="x", labelsize=8.5)
+    names, colors = [c["label"] for c, _ in rows], [c["color"] for c, _ in rows]
+    rates = [d["resolve_rate_pct"] for _, d in rows]
+    for bar, (c, d) in zip(a.bar(names, rates, color=colors, width=0.62, zorder=3), rows):
+        a.text(bar.get_x() + bar.get_width() / 2, d["resolve_rate_pct"] + 1.2,
+               f"{d['resolve_rate_pct']:.1f} %\n{d['resolved']} of {d.get('total_predictions', 0)}", ha="center", color=fg, fontsize=9)
+    a.set_ylim(0, max(rates) + 14); a.set_ylabel("resolved, % of 300")
+    a.set_title("Resolve rate" + (f" (pairwise McNemar p >= {min(ps):.2f})" if ps else ""))
+    mins = [c["mean_session_min"] for c, _ in rows]
+    for bar, (c, _) in zip(b.bar(names, mins, color=colors, width=0.62, zorder=3), rows):
+        b.text(bar.get_x() + bar.get_width() / 2, c["mean_session_min"] + 0.3,
+               f"{c['mean_session_min']:.1f} min\n{c['wall_sessions']} walls", ha="center", color=fg, fontsize=9)
+    b.set_ylim(0, max(mins) + 4.5); b.set_ylabel("mean session, minutes"); b.set_title("Time per instance (29-min wall)")
+    fig.suptitle("SWE-bench Lite through oh-my-pi, v5 harness, one request at a time", color=fg, fontsize=12)
+    fig.tight_layout()
+    out = os.path.join(BENCH_DIR, "inkling2", "swebench_omp_rate_vs_time.png")
+    fig.savefig(out, dpi=130, facecolor=bg)
+    plt.close(fig)
+    print(f"  {out}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1623,6 +1670,7 @@ def main():
 
     print("SWE-bench Lite bake-off:")
     make_bakeoff_chart()
+    make_swebench_omp_rate_vs_time_chart()
 
     print("FP8 vs AWQ:")
     make_fp8_comparison_chart()

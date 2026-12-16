@@ -20,7 +20,7 @@ in [experiments/](experiments/README.md).
   parsed structured tool calls at boot.
 - **Inkling-2-Mini with DSpark is the serving default**: 125.2 tok/s at 27 input tokens and 70.5 at 237K for one
   request (77.0 and 49.1 without the draft), 792 tok/s total at 32 concurrent requests (drafting stops from 5),
-  59.7 % on SWE-bench Lite at 6.9 min per session, 24/24 on the wide fan-out eval. LoopCD contrastive decoding is
+  65.0 % on SWE-bench Lite at 6.9 min per session, 24/24 on the wide fan-out eval. LoopCD contrastive decoding is
   an option (`INKLING_LOOPCD=1`, 0.85× decode, thinking rows guided): on 96 paired SWE-bench Lite instances it
   resolved 57 against 60 without it (not significant) in 0.66× the session time, with 30 % less thinking per
   turn and 35 % fewer turns
@@ -108,14 +108,14 @@ cells and the Qwopus, Flint-FP8, Inkling-2-Mini and Qwen4 cells on oh-my-pi
 
 **Qwen3.8-27B-FP8 v5** (DSpark preset, CTX=262144): seven scaffolds at 300/300 instances each, inside the
 official per-instance SWE-bench image with no network, an opaque work tree, the prompt on stdin and a
-32,000-token output cap: little-coder 59.7%, little-coder-rtk 59.0%, opencode 58.3%, oh-my-pi 58.0%,
-opencode-dcp 57.0%, prime-agent 56.0%, deepagents-code 41.7%.
-Six scaffolds sit within four points; deepagents-code's gap is its own harness (91 of 300 sessions ran to the wall
+32,000-token output cap: little-coder 64.7%, little-coder-rtk 64.7%, opencode 63.0%, oh-my-pi 63.0%,
+opencode-dcp 61.0%, prime-agent 59.7%, deepagents-code 45.3%.
+Six scaffolds sit within five points; deepagents-code's gap is its own harness (91 of 300 sessions ran to the wall
 with no diff). All 2,100 sessions are audited: one infrastructure row (a server 5xx), zero git-history reads, and
 every upstream web attempt blocked by the sandbox (`audit_git_peek.py`, sandbox-aware). On oh-my-pi the Qwopus
-fine-tune scores 60.3%, Flint-FP8 with DFlash2 60.0% and Inkling-2-Mini 59.7% against this model's 58.0% on the
-same instances, all inside noise (McNemar p = 0.36, 0.47, 0.52); Inkling's mean session is 6.9 min against
-17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Qwen4-35B-A3B with its MTP draft scores 54.0% (51.0% without it, p = 0.25): 77 of its 300 sessions ran to the wall, and
+fine-tune scores 65.0%, Flint-FP8 with DFlash2 64.3% and Inkling-2-Mini 65.0% against this model's 63.0% on the
+same instances, all inside noise (McNemar p = 0.46, 0.68, 0.45); Inkling's mean session is 6.9 min against
+17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Qwen4-35B-A3B with its MTP draft scores 59.0% (56.0% without it, p = 0.26): 77 of its 300 sessions ran to the wall, and
 those follow per-session speed. Its 68 most-failed instances resolve 39 with 4 sessions on the server against 25 with the
 lane's 6, at 61 against 47 output tok/s per session (the set was chosen on its 6-session failures). Every lane keeps the same 29-minute wall. New models and presets are scored on
 oh-my-pi alone (`SCAFFOLDS=omp`); the full matrix is run only to investigate a hosting error. Setup, audits and dispositions: [`evals/swebench/FP8_BAKEOFF_SETUP.md`](evals/swebench/FP8_BAKEOFF_SETUP.md) and [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md).

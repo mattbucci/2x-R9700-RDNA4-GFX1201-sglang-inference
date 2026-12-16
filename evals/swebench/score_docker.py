@@ -12,6 +12,9 @@ The psf/requests instances are scored against a local httpbin behind the name ht
 eval_container_shim.py): against the public service the dataset's own patch fails five of the six. Their score rows
 carry "httpbin": "local"; if the local server cannot start they are scored against the public one and say so.
 
+CPU_LIMITS names the instances whose tests depend on the host's speed; their eval container gets a CPU quota and their
+score rows carry "cpus". `--cpu-limit INSTANCE=CPUS` adds or changes one for a run (0 removes it).
+
 Usage:
     score_docker.py --predictions <preds.jsonl> --out <scores.jsonl> --run-id <cell> [--max-workers N]
 """
@@ -21,6 +24,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from patch_clean import clean_predictions  # noqa: E402
 import local_httpbin  # noqa: E402
+
+# Instance id -> CPUs for its eval container. An entry belongs here only when the dataset's own patch fails
+# without the limit and resolves with it (gold_check.py); FP8_BAKEOFF_SETUP.md, "Gold check", has the receipts.
+CPU_LIMITS = {
+    # test_warn_big_data_best_loc wants a warning that is raised when a legend placement takes over a second;
+    # idle, this host does it in about one. Gold: 0 of 3 without a limit, 3 of 3 at 0.5, 2 of 2 at 0.25.
+    "matplotlib__matplotlib-23913": 0.5,
+}
+
+
+def cpu_limits(args, pred_ids):
+    """The limits that apply to this prediction set: CPU_LIMITS, then --cpu-limit INSTANCE=CPUS (0 removes)."""
+    limits = dict(CPU_LIMITS)
+    for item in args:
+        iid, _, cpus = item.partition("=")
+        limits[iid] = float(cpus)
+    return {i: c for i, c in limits.items() if c > 0 and i in set(pred_ids)}
 
 
 def parse_args():
@@ -34,6 +54,8 @@ def parse_args():
     p.add_argument("--tmpdir", default="/data/dockerscore-tmp")
     p.add_argument("--no-local-httpbin", action="store_true",
                    help="score the psf/requests instances against the public httpbin.org (the stock harness)")
+    p.add_argument("--cpu-limit", action="append", default=[], metavar="INSTANCE=CPUS",
+                   help="CPU quota for one instance's eval container, on top of CPU_LIMITS (0 removes a limit)")
     p.add_argument("--fresh", action="store_true",
                    help="clear prior run_evaluation logs/report for this run_id before scoring "
                         "(force a true re-evaluation instead of reusing skipped instances)")
@@ -99,6 +121,11 @@ def main():
                 print(f"local httpbin [{a.run_id}]: {httpbin['name']} at {httpbin['ip']}")
             except Exception as e:  # scoring goes on against the public service, and the rows say so
                 print(f"LOCAL HTTPBIN UNAVAILABLE [{a.run_id}]: {e}; psf/requests instances are scored against httpbin.org")
+    limits = cpu_limits(a.cpu_limit, pred_ids)
+    if limits:
+        env["SWE_EVAL_CPUS"] = json.dumps(limits)
+        harness = [str(Path(__file__).resolve().parent / "eval_container_shim.py")]
+        print(f"cpu limits [{a.run_id}]: {json.dumps(limits, sort_keys=True)}")
     cmd = [sys.executable, *harness,
            "--dataset_name", a.dataset, "--split", a.split,
            "--predictions_path", str(preds.resolve()),
@@ -133,6 +160,8 @@ def main():
             }
             if httpbin_mode and iid.startswith(local_httpbin.PREFIX):
                 row["httpbin"] = httpbin_mode
+            if iid in limits:
+                row["cpus"] = limits[iid]
             f.write(json.dumps(row) + "\n")
     print(f"docker score [{a.run_id}]: resolved={len(resolved)} applied={len(completed)} "
           f"empty={len(empty)} of {len(pred_ids)}")

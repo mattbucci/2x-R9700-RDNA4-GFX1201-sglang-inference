@@ -94,6 +94,10 @@ def display_path(path: Path, repo_root: Path) -> str:
     try:
         return str(path.relative_to(repo_root))
     except ValueError:
+        # Runs kept in another checkout of this repository (a worktree aggregating the main tree's runs):
+        # the receipt names the repository path, never a host path.
+        if path.parts[-4:-1] == ("evals", "swebench", "runs"):
+            return str(Path(*path.parts[-4:]))
         return str(path)
 
 
@@ -164,11 +168,16 @@ def write_cell_json(preset: str, scaffold: str, run_dir: Path,
     harness = harness or prior.get("harness") or harness_for_preset(preset)
     if harness:
         payload["harness"] = harness
+    if summary.get("rescored"):
+        payload["rescored"] = summary["rescored"]
     if preset.endswith("-v2"):
         # The v2 lanes ran before the sandbox: 45-61 % of their sessions read the upstream fix
         # (git history / web tools; FP8_BAKEOFF_SETUP.md "answer leak"). Kept as receipts, never charted.
         payload["superseded"] = ("answer-leak audit: 45-61 % of v2 sessions exposed; "
                                  "superseded by the sandboxed v3+ lanes")
+    # Hand-written fields of the cell's receipt (wall_sessions, a superseded note) survive a re-aggregation.
+    for key, value in prior.items():
+        payload.setdefault(key, value)
     if prior and {k: v for k, v in prior.items() if k != "timestamp"} == \
             {k: v for k, v in payload.items() if k != "timestamp"}:
         payload["timestamp"] = prior.get("timestamp", payload["timestamp"])
@@ -282,6 +291,10 @@ def _external_summary(run_dir: Path) -> dict | None:
             per_instance[str(instance_id)] = label
     if per_instance:
         summary["per_instance"] = per_instance
+    # rescore_merge.py folded a partial rescoring into this cell: the receipt says which pass and how many rows.
+    rescored = report.get("rescored")
+    if isinstance(rescored, dict) and isinstance(rescored.get("instance_ids"), list):
+        summary["rescored"] = {"tag": str(rescored.get("tag")), "instances": len(rescored["instance_ids"])}
     return summary
 
 

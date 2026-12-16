@@ -1,0 +1,52 @@
+[02:40:03] harness at 991301a, uncommitted under evals/swebench: 2; disk: 679G free on /data
+[02:40:09] pull_hub_images.sh: 0 pulled, 0 failed
+[02:40:10] gold: wrote 35 of 35 gold patches to /data/logs/fleet/issue74-rescore/gold-gate.jsonl
+[02:40:10] gate: gold on 35 instances through score_docker.py at 8 workers
+[02:49:42] gate: local httpbin [gold-gate]: swe-httpbin-gold-gate at 172.17.0.2 | 30 bundle appends | docker score [gold-gate]: resolved=32 applied=35 empty=0 of 35
+gate: resolved 32 of 35
+   pytest-dev__pytest-11148 UNRESOLVED F2P 2/2 P2P 128/129 cert 0 429 0 | fails: test_cmdline_python_namespace_package
+   sphinx-doc__sphinx-8474 UNRESOLVED F2P 0/4 P2P 0/436 cert 0 429 0 | fails: test_numfig_without_numbered_toctree_warn, test_numfig_with_numbered_toctree_warn, test_numfig_with_prefix_warn, test_numfig_with_secnum_depth_warn, test_html4_output, test_html5_output[images.html-expect0]
+   sympy__sympy-13177 UNRESOLVED F2P 2/2 P2P 75/76 cert 0 429 0 | fails: test_powers_Rational
+[02:49:42] gate verdict: REQUESTS_OK fails: pytest-dev__pytest-11148 sphinx-doc__sphinx-8474 sympy__sympy-13177
+[02:52:11] repeat 1: docker score [gold-rep1]: resolved=1 applied=3 empty=0 of 3
+[02:54:39] repeat 2: docker score [gold-rep2]: resolved=0 applied=3 empty=0 of 3
+[02:57:07] repeat 3: docker score [gold-rep3]: resolved=1 applied=3 empty=0 of 3
+rep1: resolved 1 of 3
+   pytest-dev__pytest-11148 UNRESOLVED F2P 2/2 P2P 128/129 cert 0 429 0 | fails: test_cmdline_python_namespace_package
+   sphinx-doc__sphinx-8474 UNRESOLVED F2P 0/4 P2P 0/436 cert 0 429 0 | fails: test_numfig_without_numbered_toctree_warn, test_numfig_with_numbered_toctree_warn, test_numfig_with_prefix_warn, test_numfig_with_secnum_depth_warn, test_html4_output, test_html5_output[images.html-expect0]
+   sympy__sympy-13177 resolved F2P 2/2 P2P 76/76 cert 0 429 0 | fails: 
+rep2: resolved 0 of 3
+   pytest-dev__pytest-11148 UNRESOLVED F2P 2/2 P2P 128/129 cert 0 429 0 | fails: test_cmdline_python_namespace_package
+   sphinx-doc__sphinx-8474 UNRESOLVED F2P 0/4 P2P 0/436 cert 0 429 0 | fails: test_numfig_without_numbered_toctree_warn, test_numfig_with_numbered_toctree_warn, test_numfig_with_prefix_warn, test_numfig_with_secnum_depth_warn, test_html4_output, test_html5_output[images.html-expect0]
+   sympy__sympy-13177 UNRESOLVED F2P 1/2 P2P 75/76 cert 0 429 0 | fails: test_mod_inverse, test_powers_Rational
+rep3: resolved 1 of 3
+   pytest-dev__pytest-11148 UNRESOLVED F2P 2/2 P2P 128/129 cert 0 429 0 | fails: test_cmdline_python_namespace_package
+   sphinx-doc__sphinx-8474 UNRESOLVED F2P 0/4 P2P 0/436 cert 0 429 0 | fails: test_numfig_without_numbered_toctree_warn, test_numfig_with_numbered_toctree_warn, test_numfig_with_prefix_warn, test_numfig_with_secnum_depth_warn, test_html4_output, test_html5_output[images.html-expect0]
+   sympy__sympy-13177 resolved F2P 2/2 P2P 76/76 cert 0 429 0 | fails: 
+[03:00:15] qwen38-omp-v5: 24 predictions | 22 bundle appends | docker score [qwen38-omp-v5-r74]: resolved=15 applied=22 empty=2 of 24
+[03:03:20] qwen38-little-coder-v5: 24 predictions | 23 bundle appends | docker score [qwen38-little-coder-v5-r74]: resolved=14 applied=23 empty=1 of 24
+[03:06:36] qwen38-little-coder-rtk-v5: 24 predictions | 24 bundle appends | docker score [qwen38-little-coder-rtk-v5-r74]: resolved=16 applied=24 empty=0 of 24
+[03:09:40] qwen38-opencode-v5: 24 predictions | 20 bundle appends | docker score [qwen38-opencode-v5-r74]: resolved=14 applied=20 empty=4 of 24
+[03:12:55] qwen38-opencode-dcp-v5: 24 predictions | 24 bundle appends | docker score [qwen38-opencode-dcp-v5-r74]: resolved=12 applied=24 empty=0 of 24
+[03:16:02] qwen38-prime-v5: 24 predictions | 22 bundle appends | docker score [qwen38-prime-v5-r74]: resolved=11 applied=22 empty=2 of 24
+[03:18:58] qwen38-dcode-v5: 24 predictions | 16 bundle appends | docker score [qwen38-dcode-v5-r74]: resolved=11 applied=16 empty=8 of 24
+[03:22:13] qwen38-omp-v5-qwopus: 24 predictions | 24 bundle appends | docker score [qwen38-omp-v5-qwopus-r74]: resolved=14 applied=24 empty=0 of 24
+[03:25:28] flint-omp-v5-dflash-editorder: 24 predictions | 24 bundle appends | docker score [flint-omp-v5-dflash-editorder-r74]: resolved=13 applied=24 empty=0 of 24
+[03:28:43] inkling2-omp-v5: 24 predictions | 24 bundle appends | docker score [inkling2-omp-v5-r74]: resolved=16 applied=24 empty=0 of 24
+[03:31:41] qwen4-omp-v5: 24 predictions | 20 bundle appends | docker score [qwen4-omp-v5-r74]: resolved=13 applied=20 empty=4 of 24
+[03:34:46] qwen4-omp-v5-mtp: 24 predictions | 22 bundle appends | docker score [qwen4-omp-v5-mtp-r74]: resolved=15 applied=22 empty=2 of 24
+[03:37:51] qwen4-omp-v5-mtp-thinkoff-s4: 24 predictions | 23 bundle appends | docker score [qwen4-omp-v5-mtp-thinkoff-s4-r74]: resolved=13 applied=23 empty=1 of 24
+flint-omp-v5-dflash-editorder      180 -> 193 of 300 | affected: applied 24, resolved 0 -> 13 | httpbin local | lost 0
+inkling2-omp-v5                    179 -> 195 of 300 | affected: applied 24, resolved 0 -> 16 | httpbin local | lost 0
+qwen38-dcode-v5                    125 -> 136 of 300 | affected: applied 16, resolved 0 -> 11 | httpbin local | lost 0
+qwen38-little-coder-rtk-v5         177 -> 193 of 300 | affected: applied 24, resolved 0 -> 16 | httpbin local | lost 0
+qwen38-little-coder-v5             179 -> 193 of 300 | affected: applied 23, resolved 0 -> 14 | httpbin local | lost 0
+qwen38-omp-v5                      174 -> 189 of 300 | affected: applied 22, resolved 0 -> 15 | httpbin local | lost 0
+qwen38-omp-v5-qwopus               181 -> 195 of 300 | affected: applied 24, resolved 0 -> 14 | httpbin local | lost 0
+qwen38-opencode-dcp-v5             171 -> 183 of 300 | affected: applied 24, resolved 0 -> 12 | httpbin local | lost 0
+qwen38-opencode-v5                 175 -> 189 of 300 | affected: applied 20, resolved 0 -> 14 | httpbin local | lost 0
+qwen38-prime-v5                    168 -> 179 of 300 | affected: applied 22, resolved 0 -> 11 | httpbin local | lost 0
+qwen4-omp-v5                       153 -> 166 of 300 | affected: applied 20, resolved 0 -> 13 | httpbin local | lost 0
+qwen4-omp-v5-mtp                   162 -> 177 of 300 | affected: applied 22, resolved 0 -> 15 | httpbin local | lost 0
+qwen4-omp-v5-mtp-thinkoff-s4       166 -> 179 of 300 | affected: applied 23, resolved 0 -> 13 | httpbin local | lost 0
+[03:37:51] containers left: 0; disk: 679G free

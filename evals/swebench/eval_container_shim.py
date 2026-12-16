@@ -7,9 +7,12 @@ harness creates containers from threads of that process) and then runs the harne
   SWE_EVAL_EXTRA_HOSTS  JSON object of host name to address, added to every eval container (extra_hosts)
   SWE_EVAL_CA_FILE      PEM file appended, after a container starts, to the CA bundles the testbed's own `requests`
                         verifies with (requests/cacert.pem and requests.certs.where())
+  SWE_EVAL_CPUS         JSON object of instance id to a CPU count (0.5 is half a core), set as the CPU quota of that
+                        instance's eval container
 
-score_docker.py uses it to put a local httpbin behind the name httpbin.org (local_httpbin.py). Only containers named
-sweb.eval.* are touched. With neither variable set it is the stock harness.
+score_docker.py uses it to put a local httpbin behind the name httpbin.org (local_httpbin.py) and to slow the
+instances whose tests depend on the host's speed. Only containers named sweb.eval.* are touched. With no variable
+set it is the stock harness.
 """
 import io, json, os, runpy, sys, tarfile
 
@@ -17,6 +20,7 @@ import docker.models.containers as dmc
 
 HOSTS = json.loads(os.environ.get("SWE_EVAL_EXTRA_HOSTS") or "{}")
 CA = os.environ.get("SWE_EVAL_CA_FILE") or ""
+CPUS = {str(k).lower(): float(v) for k, v in json.loads(os.environ.get("SWE_EVAL_CPUS") or "{}").items()}
 _create, _start = dmc.ContainerCollection.create, dmc.Container.start
 
 APPEND = r'''
@@ -46,9 +50,22 @@ PY
 '''
 
 
+def cpu_limit(name):
+    """CPUs for the eval container of a limited instance (the harness names it sweb.eval.<instance id>.<run id>)."""
+    for iid, cpus in CPUS.items():
+        if str(name).startswith(f"sweb.eval.{iid}.") and cpus > 0:
+            return cpus
+    return None
+
+
 def create(self, image, command=None, **kw):
-    if HOSTS and str(kw.get("name", "")).startswith("sweb.eval."):
+    name = str(kw.get("name", ""))
+    if HOSTS and name.startswith("sweb.eval."):
         kw["extra_hosts"] = {**(kw.get("extra_hosts") or {}), **HOSTS}
+    cpus = cpu_limit(name)
+    if cpus:
+        kw["nano_cpus"] = int(cpus * 1e9)
+        print(f"[eval_container_shim] {name}: limited to {cpus} CPU", flush=True)
     return _create(self, image, command, **kw)
 
 
@@ -70,6 +87,6 @@ def start(self, **kw):
 dmc.ContainerCollection.create, dmc.Container.start = create, start
 
 if __name__ == "__main__":
-    print(f"[eval_container_shim] hosts={HOSTS} ca={CA}", flush=True)
+    print(f"[eval_container_shim] hosts={HOSTS} ca={CA} cpus={CPUS}", flush=True)
     sys.argv = ["run_evaluation"] + sys.argv[1:]
     runpy.run_module("swebench.harness.run_evaluation", run_name="__main__")

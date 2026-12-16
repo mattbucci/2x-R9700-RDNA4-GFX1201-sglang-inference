@@ -4479,6 +4479,56 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## SWE-bench: the scorer failed the dataset's own patch on 26 of 300 instances; every v5 cell rescored (2026-12-16)
+
+Issue #74, raised from the M4 rig for two psf/requests instances. Scoring the dataset's gold patch through
+`score_docker.py` exactly as the cells are scored showed the problem was wider here: on 26 Lite instances no patch
+could resolve, so every cell scored since early November had a ceiling of 274 and nothing in a report said so.
+The check covered the 71 instances that no cell had resolved since 2026-11-01 (the other 229 have each been
+resolved by at least one cell on this scorer). [Receipts](quality/swebench-gold-check-2026-12-16/);
+method in [`FP8_BAKEOFF_SETUP.md`](../evals/swebench/FP8_BAKEOFF_SETUP.md), "Gold check".
+
+| cause | instances | fix | gold after the fix |
+|---|---:|---|---|
+| local eval-image builds of 2026-09-18 whose unpinned dependencies drifted (matplotlib image comparisons, every sphinx test through docutils, pylint's checker registration, an html-parser change, `pkg_resources` in a pytest test) | 20: eight matplotlib, nine sphinx, `django-15789`, `pylint-6506`, `pytest-11148` | the Hub images (`hub-images.txt`, `REPLACE_LOCAL=1 pull_hub_images.sh`; the builds stay as `:local-build`) | 19 resolve every run; `matplotlib-23913` needs the next row too |
+| a pass-to-pass test that times the host: `matplotlib-23913` expects a warning raised only when a legend placement takes over a second, and idle this host takes about one | 1 (also in the row above) | half a core for that instance's container (`score_docker.py` `CPU_LIMITS`, a CPU quota through the container shim) | 0 of 3 with no limit on an idle host, 3 of 3 at 0.5, 2 of 2 at 0.25 |
+| the psf/requests suites call the public httpbin.org: a 2014 CA bundle that no longer verifies its certificate, 429 under eight workers, changed redirects | 5 of the 6 requests instances | a local httpbin behind the name httpbin.org with a per-host CA (`local_httpbin.py`, `eval_container_shim.py`) | 6 of 6, three runs out of three (1 of 6 against the public service) |
+| `sympy-13177`: its tests end in a `RecursionError` on some runs, in the local build and in the Hub image | 1 | none | 2 of 5 runs; stays unreliable |
+
+The 13 full cells were rescored on those 26 instances with each cell's own patches (`rescore_merge.py` keeps the
+originals as `scores.pre-issue74.jsonl`, marks the rows, and refuses a changed patch or a lost resolve). 181
+verdicts moved from unresolved to resolved and none the other way:
+
+| cell | before | after | | cell | before | after |
+|---|---:|---:|---|---|---:|---:|
+| Qwen3.8 oh-my-pi | 174 | **189** (63.0 %) | | Qwopus oh-my-pi | 181 | **195** (65.0 %) |
+| Qwen3.8 little-coder | 179 | **194** (64.7 %) | | Flint-FP8 DFlash2 oh-my-pi | 180 | **193** (64.3 %) |
+| Qwen3.8 little-coder-rtk | 177 | **194** (64.7 %) | | Inkling-2-Mini oh-my-pi | 179 | **195** (65.0 %) |
+| Qwen3.8 opencode | 175 | **189** (63.0 %) | | Qwen4 oh-my-pi, no draft | 153 | **168** (56.0 %) |
+| Qwen3.8 opencode-dcp | 171 | **183** (61.0 %) | | Qwen4 oh-my-pi, MTP | 162 | **177** (59.0 %) |
+| Qwen3.8 prime-agent | 168 | **179** (59.7 %) | | Qwen4 MTP, thinking off, 4 sessions | 166 | **179** (59.7 %) |
+| Qwen3.8 deepagents-code | 125 | **136** (45.3 %) | | | | |
+
+- **No comparison changes sign or significance.** McNemar exact, before and after
+  ([pairs](quality/swebench-omp-pairs-2026-12-16.json), `pair_mcnemar.py`): Qwopus against Qwen3.8 p 0.36 and 0.46,
+  Flint 0.47 and 0.68, Inkling 0.52 and 0.45, Qwen4 MTP against no draft 0.25 and 0.26, thinking off at 4 sessions
+  against MTP 0.66 and 0.89. Every cell gained 11 to 17, so the ranking of models and of scaffolds stands; the six
+  close scaffolds now span five points where they spanned four.
+- 20 of the 26 instances are now resolved by at least one cell. Six are not, and for five of them that is the
+  models, on images where the gold patch resolves: every applied patch fails a fail-to-pass test or, in three
+  cells on `sphinx-7738`, passes it and breaks a pass-to-pass one (`pylint-6506`, `sphinx-7686`, `-7738`, `-8282`,
+  `-8474`). The sixth is `sympy-13177`, where every cell's patch also fails the fail-to-pass test `test_mod`.
+- The first pass skipped ten never-resolved instances because fewer than ten patches had applied to them; two of
+  those (`sphinx-8474`, `pytest-11148`) were broken local builds. A gold check has to cover every instance no cell
+  has resolved.
+- The M4's other two harness faults do not occur here. No session or score log of a pytest instance carries the
+  placeholder-version refusal (0 of 465 session logs, 0 of 317 score outputs): the rollouts run in the official
+  image, which has the version installed. `pylint-6506` did fail here, but inside the locally built image rather
+  than through pip's editable install, and its gold patch resolves on the Hub image.
+- Earlier sections of this file and the dated receipts quote the counts as they were scored at the time. The
+  hard-set cells of the Qwen4 tuning (68 instances) contain none of the 26 and are unchanged. The 47 subset cells
+  of the LoopCD and pair work hold one to five of them each, equally in every arm.
+
 ## Qwen3.6 request slots, and `qwen36-27b` FP8 could not hold its own context: memory fraction 0.85 (2026-12-16)
 
 Issue #30, the pool record for the DeltaNet presets other than `qwen38`. FP8 builds, the checkpoints on this host;

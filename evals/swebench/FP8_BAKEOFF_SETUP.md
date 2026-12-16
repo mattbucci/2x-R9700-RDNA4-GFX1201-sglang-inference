@@ -1,8 +1,8 @@
 # FP8 SWE-bench bake-off
 
 **Default scaffold: oh-my-pi only.** `run_model_cycle.sh` defaults to `SCAFFOLDS=omp`. The seven-scaffold Qwen3.8
-v5 matrix (opencode 58.3, opencode-dcp 57.0, little-coder 59.7, little-coder-rtk 59.0, omp 58.0, prime 56.0,
-dcode 41.7 %) showed that scaffold choice moves the resolve rate by under four points once the harness is sound,
+v5 matrix (opencode 63.0, opencode-dcp 61.0, little-coder 64.7, little-coder-rtk 64.7, omp 63.0, prime 59.7,
+dcode 45.3 %) showed that scaffold choice moves the resolve rate by five points or less once the harness is sound,
 so a new model or preset is scored on one lane; the full list is passed explicitly only to investigate a hosting
 error (one scaffold off by more than that margin, as dcode's wall-exit behaviour was).
 
@@ -645,8 +645,8 @@ never `docker image prune` those tags without re-running the script.
 ### Gold check: the scorer must resolve the dataset's own patch
 
 A scorer on which the gold patch fails measures its environment: no model patch can resolve that
-instance, and nothing in a cell's report says so. On 2026-12-16 that held for 24 of the 300 Lite
-instances on this rig, so every cell scored since early November had a ceiling of 276 (issue 74).
+instance, and nothing in a cell's report says so. On 2026-12-16 that held for 26 of the 300 Lite
+instances on this rig, so every cell scored since early November had a ceiling of 274 (issue 74).
 `gold_check.py` is the receipt:
 
 ```bash
@@ -656,10 +656,12 @@ gold_check.py summary /tmp/gold/summary.json gold=/tmp/gold/docker-score
 ```
 
 Run it after building or pulling eval images, after a harness upgrade, and whenever a repository's
-instances stop resolving in every cell. The two causes found, and their fixes:
+instances stop resolving in every cell. Check every instance that no cell has resolved, however few
+patches it has seen: the first pass skipped ten instances with under ten applied patches, and two of
+them were broken. The causes found, and their fixes:
 
-- **Local eval-image builds drift.** 19 instances (eight matplotlib, eight sphinx, `pylint-6506`,
-  `django-15789`, `sympy-13177`) ran in images built here on 2026-09-18 whose unpinned dependencies
+- **Local eval-image builds drift.** 20 instances (eight matplotlib, nine sphinx, `pylint-6506`,
+  `django-15789`, `pytest-11148`) ran in images built here on 2026-09-18 whose unpinned dependencies
   had moved since the instances were validated. They are in `hub-images.txt` now;
   `REPLACE_LOCAL=1 pull_hub_images.sh <ids>` swaps a local build for the Hub image and keeps the build
   as `:local-build`.
@@ -669,7 +671,24 @@ instances stop resolving in every cell. The two causes found, and their fixes:
   `httpbin/`) for any prediction set that names a `psf__requests` instance and runs the harness
   through `eval_container_shim.py`, which maps `httpbin.org` to that container and appends a
   per-host CA to the testbed's bundle. Those score rows carry `"httpbin": "local"`. The six gold
-  patches resolve, twice out of twice; against the public service one of six did.
+  patches resolve, three times out of three; against the public service one of six did.
+- **A test that times the host.** `matplotlib-23913`'s pass-to-pass test
+  `test_warn_big_data_best_loc` expects a warning that matplotlib raises only when a legend placement
+  takes over a second. On this host, idle, the placement takes about one second: the gold patch failed
+  three of three runs alone on the host and resolved under the load of eight workers. `score_docker.py`
+  gives that instance's container half a core (`CPU_LIMITS`, set through the shim as a CPU quota; the
+  row carries `"cpus": 0.5`), which takes the placement to about two seconds: gold resolved three of
+  three. `--cpu-limit INSTANCE=CPUS` sets or removes a limit for one run. An entry belongs in
+  `CPU_LIMITS` only with that evidence: gold fails without the limit and resolves with it.
+
+One instance stays unreliable: `sympy-13177`'s tests end in a `RecursionError` on some runs in the
+Hub image and in the local build (gold resolved 2 of 5 runs). None of the 13 full cells' patches
+passes its fail-to-pass test `test_mod`, so no published verdict depends on it yet.
+
+`rescore_merge.py <run_dir> <rescored_dir> --tag <tag>` folds a partial rescoring into a cell after
+a scorer repair: it keeps the originals as `scores.pre-<tag>.jsonl` and `<report>.pre-<tag>.json`,
+marks the rescored rows, and refuses a patch that differs from the cell's own prediction or a
+resolved instance that comes back unresolved. `pair_mcnemar.py` recomputes the paired comparisons.
 
 Docker images require substantial storage (~600 GB for the 300 Lite instance images, 272 GB of
 sglang-rdna4 images and build cache on top). Docker 29 uses the containerd image store, so

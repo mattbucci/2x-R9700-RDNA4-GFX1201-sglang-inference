@@ -474,6 +474,7 @@ session: decode medians, greedy text hashes, verify counts, capability counts, c
 deep-probe summaries, the deep-probe controls (6 samples at T=0.7 + greedy per tree), the needle receipts and the
 teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-2026-12-04.md).
 
+- [`quality/swebench-gold-check-2026-12-16/`](quality/swebench-gold-check-2026-12-16/), [`quality/swebench-omp-pairs-2026-12-16.json`](quality/swebench-omp-pairs-2026-12-16.json): issue #74, the Docker scorer against the dataset's own patches (26 of 300 instances could not resolve: drifted local image builds, httpbin.org, a host-speed test), the repair, the 13 full cells before and after their rescoring, and the paired McNemar comparisons recomputed.
 - [`qwen4-35b-a3b-fp8/`](qwen4-35b-a3b-fp8/): Qwen4-35B-A3B on the `qwen4` preset (patches 157-168). `results.json`
   is the canonical sweep read by the fleet charts (an attempt counts only when no depth reads in the slow decode
   state, issue #60); `prefill-cold-*.json` cold prefill at 1.9K / 29K / 117K / 208K input; `vision-repeat-*.json` the
@@ -523,5 +524,6 @@ v0.5.23, `O` = v0.5.22). Tables: [rebase note](../patches/v0523-rebase-2026-11-1
 - [`qwen38-27b-fp8/exact-cache-hit-2026-11-28/`](qwen38-27b-fp8/exact-cache-hit-2026-11-28/): issue #37 and patch 141, teacher-forced logprobs after a hybrid cache hit against a cold prefill, before and after, with the chunk-size controls, the switch bisect, the tensor-dump summary, prefill A/B and needle.
 - [`inkling2/swebench-omp-pairs-2026-11-24.json`](inkling2/swebench-omp-pairs-2026-11-24.json),
   [`swebench-omp-git-peek-2026-11-24.json`](inkling2/swebench-omp-git-peek-2026-11-24.json): Inkling-2-Mini SWE-bench Lite
-  oh-my-pi cell (179 / 300), paired counts against the qwen38, Qwopus and Flint cells and the leak audit; charts
-  `inkling2/swebench_omp_rate_vs_time.png` and `inkling2/concurrency_hip_kernels.png`.
+  oh-my-pi cell (179 / 300 as scored then, 195 after the issue 74 rescoring), paired counts against the qwen38,
+  Qwopus and Flint cells as scored then, and the leak audit; charts `inkling2/swebench_omp_rate_vs_time.png`
+  (drawn from `inkling2/swebench-omp-session-times.json` and the cell receipts) and `inkling2/concurrency_hip_kernels.png`.

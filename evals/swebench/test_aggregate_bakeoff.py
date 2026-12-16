@@ -261,6 +261,36 @@ class TaggedRunTest(unittest.TestCase):
         self.assertEqual(cell["resolved"], 2)
 
 
+class ReceiptRewriteTest(unittest.TestCase):
+    """A re-aggregation after a rescoring: counts change, hand-written fields and the repository path stay."""
+
+    def test_runs_in_another_checkout_are_named_by_repository_path(self):
+        run = pathlib.Path("/somewhere/else/repo/evals/swebench/runs/qwen4-omp-v5")
+        self.assertEqual(aggregate.display_path(run, pathlib.Path("/a/worktree")), "evals/swebench/runs/qwen4-omp-v5")
+        self.assertEqual(aggregate.display_path(pathlib.Path("/a/worktree/evals/swebench/runs/x-omp"), pathlib.Path("/a/worktree")),
+                         "evals/swebench/runs/x-omp")
+        self.assertEqual(aggregate.display_path(pathlib.Path("/data/bakeoff/runs/x-omp"), pathlib.Path("/a/worktree")),
+                         "/data/bakeoff/runs/x-omp")
+
+    def test_hand_written_fields_survive_and_counts_update(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = pathlib.Path(temp_dir)
+            run = root / "evals" / "swebench" / "runs" / "m-omp-v5"
+            run.mkdir(parents=True)
+            quality = root / "benchmarks" / "quality"
+            summary = {"total_predictions": 4, "resolved": 1, "unresolved": 3}
+            out = aggregate.write_cell_json("m-v5", "omp", run, summary, quality, root, harness="v5 harness: test")
+            first = json.loads(out.read_text())
+            first["wall_sessions"], first["superseded"] = 7, "a hand-written note"
+            out.write_text(json.dumps(first, indent=2) + "\n")
+            summary = {"total_predictions": 4, "resolved": 3, "unresolved": 1, "rescored": {"tag": "t", "instances": 2}}
+            second = json.loads(aggregate.write_cell_json("m-v5", "omp", run, summary, quality, root).read_text())
+        self.assertEqual((second["resolved"], second["resolve_rate_pct"]), (3, 75.0))
+        self.assertEqual((second["wall_sessions"], second["superseded"], second["harness"]), (7, "a hand-written note", "v5 harness: test"))
+        self.assertEqual(second["rescored"], {"tag": "t", "instances": 2})
+        self.assertEqual(second["run_dir"], "evals/swebench/runs/m-omp-v5")
+
+
 class OutputPathTest(unittest.TestCase):
     def test_defaults_are_anchored_to_repo_not_external_runs(self):
         with tempfile.TemporaryDirectory() as temp_dir:

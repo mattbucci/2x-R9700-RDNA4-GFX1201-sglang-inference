@@ -35,12 +35,14 @@ scikit-learn__scikit-learn-25747
 sympy__sympy-20590
 pylint-dev__pylint-7114
 scikit-learn__scikit-learn-25638
-# Local builds of 2026-09-18 on which the dataset's own patch failed (gold_check.py, issue 74): dependencies
-# drifted since the instances were validated (matplotlib image comparisons, every sphinx test, pylint's
-# checker registration, an html-parser change, a sympy assumption). With the Hub images the gold patch
-# resolves 17 of these 19. Two still fail there: matplotlib-23913 (a pass-to-pass test expects a warning
-# that is raised only when a legend placement takes over a second) and sympy-13177 (a fail-to-pass test
-# ends in a RecursionError). A host that still holds the local builds swaps them with
+# Local builds of 2026-09-18 on which the dataset's own patch failed (gold_check.py, issue 74). In 20 of them
+# dependencies had drifted since the instances were validated (matplotlib image comparisons, every sphinx
+# test through docutils, pylint's checker registration, an html-parser change, pkg_resources in a pytest
+# test); with the Hub images the gold patch resolves 19 of those every time. matplotlib-23913 needs more
+# than the image: a pass-to-pass test expects a warning raised only when a legend placement takes over a
+# second, which this host beats when idle (score_docker.py CPU_LIMITS slows that container). sympy-13177
+# is not shown to be drift: its tests end in a RecursionError on some runs in either image (gold resolved
+# 2 of 5 runs on the Hub image). A host that still holds the local builds swaps them with
 # REPLACE_LOCAL=1 pull_hub_images.sh <ids>.
 django__django-15789
 matplotlib__matplotlib-23913
@@ -61,3 +63,5 @@ sphinx-doc__sphinx-8435
 sphinx-doc__sphinx-8506
 sphinx-doc__sphinx-8595
 sympy__sympy-13177
+sphinx-doc__sphinx-8474
+pytest-dev__pytest-11148

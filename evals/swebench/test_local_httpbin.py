@@ -121,6 +121,37 @@ class Shim(unittest.TestCase):
         self.assertEqual([c for c in calls if c[0] == "exec"], [("exec", "root")])
 
 
+@unittest.skipUnless(dmc, "docker-py is not installed (use the harness interpreter)")
+class CpuLimit(unittest.TestCase):
+    def test_only_the_named_instance_gets_a_quota(self):
+        calls = []
+        orig = dmc.ContainerCollection.create, dmc.Container.start
+        dmc.ContainerCollection.create = lambda self, image, command=None, **kw: calls.append(kw) or "C"
+        try:
+            with mock.patch.dict(os.environ, {"SWE_EVAL_CPUS": '{"matplotlib__matplotlib-23913": 0.5, "x__y-1": 0}'}):
+                os.environ.pop("SWE_EVAL_EXTRA_HOSTS", None), os.environ.pop("SWE_EVAL_CA_FILE", None)
+                spec = importlib.util.spec_from_file_location("eval_container_shim_cpu_test", HERE / "eval_container_shim.py")
+                m = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(m)
+            cc = dmc.ContainerCollection(client=types.SimpleNamespace(api=None))
+            cc.create("img", name="sweb.eval.matplotlib__matplotlib-23913.cell")
+            cc.create("img", name="sweb.eval.matplotlib__matplotlib-239130.cell")   # another instance, same prefix
+            cc.create("img", name="sweb.eval.x__y-1.cell")                          # 0 is no limit
+            cc.create("img", name="swe-httpbin-cell")
+        finally:
+            dmc.ContainerCollection.create, dmc.Container.start = orig
+        self.assertEqual([c.get("nano_cpus") for c in calls], [500_000_000, None, None, None])
+        self.assertTrue(all("extra_hosts" not in c for c in calls))
+
+    def test_score_docker_limits_apply_to_the_prediction_set_only(self):
+        import score_docker
+        self.assertEqual(score_docker.cpu_limits([], ["matplotlib__matplotlib-23913", "a__a-1"]), {"matplotlib__matplotlib-23913": 0.5})
+        self.assertEqual(score_docker.cpu_limits(["matplotlib__matplotlib-23913=0"], ["matplotlib__matplotlib-23913"]), {})
+        with mock.patch.dict(score_docker.CPU_LIMITS, {"a__a-1": 0.5, "b__b-2": 0.25}, clear=True):
+            self.assertEqual(score_docker.cpu_limits([], ["a__a-1", "c__c-3"]), {"a__a-1": 0.5})
+            self.assertEqual(score_docker.cpu_limits(["a__a-1=0", "c__c-3=0.5"], ["a__a-1", "c__c-3"]), {"c__c-3": 0.5})
+
+
 class GoldCheck(unittest.TestCase):
     def test_never_resolved_needs_enough_applied_patches_and_no_resolve(self):
         with tempfile.TemporaryDirectory() as d:

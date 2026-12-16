@@ -1,0 +1,77 @@
+[04:02:27] harness at 991301a, uncommitted under evals/swebench: 6; disk: 679G free on /data
+[04:02:59] pull_hub_images.sh: 2 pulled, 0 failed, 2 local builds kept
+[04:03:01] gold: wrote 2 of 2 gold patches to /data/logs/fleet/issue74-followup/gold-swap.jsonl
+[04:05:13] swapped gold, repeat 1: docker score [gold-swap1]: resolved=2 applied=2 empty=0 of 2
+[04:07:21] swapped gold, repeat 2: docker score [gold-swap2]: resolved=2 applied=2 empty=0 of 2
+swap1: resolved 2 of 2
+   pytest-dev__pytest-11148 resolved F2P 2/2 P2P 129/129 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-8474 resolved F2P 4/4 P2P 436/436 cert 0 429 0 | fails: 
+swap2: resolved 2 of 2
+   pytest-dev__pytest-11148 resolved F2P 2/2 P2P 129/129 cert 0 429 0 | fails: 
+   sphinx-doc__sphinx-8474 resolved F2P 4/4 P2P 436/436 cert 0 429 0 | fails: 
+[04:07:21] swapped instances whose gold resolved twice: pytest-dev__pytest-11148 sphinx-doc__sphinx-8474
+cpus=none rep=1 draw_artist 2.433 s, slow-legend warnings 0 (the test needs 2)
+cpus=none rep=2 draw_artist 2.525 s, slow-legend warnings 2 (the test needs 2)
+cpus=none rep=3 draw_artist 2.594 s, slow-legend warnings 2 (the test needs 2)
+cpus=0.75 rep=1 draw_artist 3.588 s, slow-legend warnings 2 (the test needs 2)
+cpus=0.75 rep=2 draw_artist 3.409 s, slow-legend warnings 2 (the test needs 2)
+cpus=0.75 rep=3 draw_artist 3.403 s, slow-legend warnings 2 (the test needs 2)
+cpus=0.5 rep=1 draw_artist 4.821 s, slow-legend warnings 2 (the test needs 2)
+cpus=0.5 rep=2 draw_artist 5.002 s, slow-legend warnings 2 (the test needs 2)
+cpus=0.5 rep=3 draw_artist 5.459 s, slow-legend warnings 2 (the test needs 2)
+cpus=0.25 rep=1 draw_artist 11.900 s, slow-legend warnings 2 (the test needs 2)
+cpus=0.25 rep=2 draw_artist 12.394 s, slow-legend warnings 2 (the test needs 2)
+cpus=0.25 rep=3 draw_artist 12.496 s, slow-legend warnings 2 (the test needs 2)
+[04:11:30] none-1: 0 limited container(s) | docker score [gold-23913-none-1]: resolved=0 applied=1 empty=0 of 1
+[04:13:35] none-2: 0 limited container(s) | docker score [gold-23913-none-2]: resolved=0 applied=1 empty=0 of 1
+[04:15:40] none-3: 0 limited container(s) | docker score [gold-23913-none-3]: resolved=0 applied=1 empty=0 of 1
+[04:17:57] cpu50-1: 1 limited container(s) | docker score [gold-23913-cpu50-1]: resolved=1 applied=1 empty=0 of 1
+[04:20:13] cpu50-2: 1 limited container(s) | docker score [gold-23913-cpu50-2]: resolved=1 applied=1 empty=0 of 1
+[04:22:31] cpu50-3: 1 limited container(s) | docker score [gold-23913-cpu50-3]: resolved=1 applied=1 empty=0 of 1
+[04:25:22] cpu25-1: 1 limited container(s) | docker score [gold-23913-cpu25-1]: resolved=1 applied=1 empty=0 of 1
+[04:28:13] cpu25-2: 1 limited container(s) | docker score [gold-23913-cpu25-2]: resolved=1 applied=1 empty=0 of 1
+none-1: resolved 0 of 1
+   matplotlib__matplotlib-23913 UNRESOLVED F2P 2/2 P2P 100/101 cert 0 429 0 | fails: test_warn_big_data_best_loc
+none-2: resolved 0 of 1
+   matplotlib__matplotlib-23913 UNRESOLVED F2P 2/2 P2P 100/101 cert 0 429 0 | fails: test_warn_big_data_best_loc
+none-3: resolved 0 of 1
+   matplotlib__matplotlib-23913 UNRESOLVED F2P 2/2 P2P 100/101 cert 0 429 0 | fails: test_warn_big_data_best_loc
+cpu50-1: resolved 1 of 1
+   matplotlib__matplotlib-23913 resolved F2P 2/2 P2P 101/101 cert 0 429 0 | fails: 
+cpu50-2: resolved 1 of 1
+   matplotlib__matplotlib-23913 resolved F2P 2/2 P2P 101/101 cert 0 429 0 | fails: 
+cpu50-3: resolved 1 of 1
+   matplotlib__matplotlib-23913 resolved F2P 2/2 P2P 101/101 cert 0 429 0 | fails: 
+cpu25-1: resolved 1 of 1
+   matplotlib__matplotlib-23913 resolved F2P 2/2 P2P 101/101 cert 0 429 0 | fails: 
+cpu25-2: resolved 1 of 1
+   matplotlib__matplotlib-23913 resolved F2P 2/2 P2P 101/101 cert 0 429 0 | fails: 
+[04:28:13] limit for matplotlib__matplotlib-23913: 0.5
+[04:28:13] rescoring 3 instance(s) per cell: pytest-dev__pytest-11148 sphinx-doc__sphinx-8474 matplotlib__matplotlib-23913 --cpu-limit matplotlib__matplotlib-23913=0.5
+[04:31:24] qwen38-opencode-v5: 3 predictions | 1 limited | docker score [qwen38-opencode-v5-r74b]: resolved=1 applied=1 empty=2 of 3
+[04:31:24] qwen38-little-coder-rtk-v5: 3 predictions | 1 limited | docker score [qwen38-little-coder-rtk-v5-r74b]: resolved=2 applied=2 empty=1 of 3
+[04:31:24] qwen38-little-coder-v5: 3 predictions | 1 limited | docker score [qwen38-little-coder-v5-r74b]: resolved=2 applied=2 empty=1 of 3
+[04:31:24] qwen38-omp-v5: 3 predictions | 1 limited | docker score [qwen38-omp-v5-r74b]: resolved=1 applied=1 empty=2 of 3
+[04:33:05] qwen38-dcode-v5: 3 predictions | 0 limited | docker score [qwen38-dcode-v5-r74b]: resolved=0 applied=0 empty=3 of 3
+[04:34:27] qwen38-opencode-dcp-v5: 3 predictions | 1 limited | docker score [qwen38-opencode-dcp-v5-r74b]: resolved=1 applied=1 empty=2 of 3
+[04:34:27] qwen38-omp-v5-qwopus: 3 predictions | 1 limited | docker score [qwen38-omp-v5-qwopus-r74b]: resolved=1 applied=1 empty=2 of 3
+[04:34:27] qwen38-prime-v5: 3 predictions | 1 limited | docker score [qwen38-prime-v5-r74b]: resolved=1 applied=2 empty=1 of 3
+[04:37:38] inkling2-omp-v5: 3 predictions | 1 limited | docker score [inkling2-omp-v5-r74b]: resolved=1 applied=3 empty=0 of 3
+[04:37:38] qwen4-omp-v5-mtp: 3 predictions | 1 limited | docker score [qwen4-omp-v5-mtp-r74b]: resolved=1 applied=1 empty=2 of 3
+[04:37:38] flint-omp-v5-dflash-editorder: 3 predictions | 1 limited | docker score [flint-omp-v5-dflash-editorder-r74b]: resolved=1 applied=3 empty=0 of 3
+[04:37:38] qwen4-omp-v5: 3 predictions | 1 limited | docker score [qwen4-omp-v5-r74b]: resolved=2 applied=2 empty=1 of 3
+[04:39:55] qwen4-omp-v5-mtp-thinkoff-s4: 3 predictions | 1 limited | docker score [qwen4-omp-v5-mtp-thinkoff-s4-r74b]: resolved=1 applied=2 empty=1 of 3
+flint-omp-v5-dflash-editorder      180 -> 181 of 300 | affected: applied  3, resolved 0 -> 1 | httpbin  | lost 0
+inkling2-omp-v5                    179 -> 180 of 300 | affected: applied  3, resolved 0 -> 1 | httpbin  | lost 0
+qwen38-dcode-v5                    125 -> 125 of 300 | affected: applied  0, resolved 0 -> 0 | httpbin  | lost 0
+qwen38-little-coder-rtk-v5         177 -> 179 of 300 | affected: applied  2, resolved 0 -> 2 | httpbin  | lost 0
+qwen38-little-coder-v5             179 -> 181 of 300 | affected: applied  2, resolved 0 -> 2 | httpbin  | lost 0
+qwen38-omp-v5                      174 -> 175 of 300 | affected: applied  1, resolved 0 -> 1 | httpbin  | lost 0
+qwen38-omp-v5-qwopus               181 -> 182 of 300 | affected: applied  1, resolved 0 -> 1 | httpbin  | lost 0
+qwen38-opencode-dcp-v5             171 -> 172 of 300 | affected: applied  1, resolved 0 -> 1 | httpbin  | lost 0
+qwen38-opencode-v5                 175 -> 176 of 300 | affected: applied  1, resolved 0 -> 1 | httpbin  | lost 0
+qwen38-prime-v5                    168 -> 169 of 300 | affected: applied  2, resolved 0 -> 1 | httpbin  | lost 0
+qwen4-omp-v5                       153 -> 155 of 300 | affected: applied  2, resolved 0 -> 2 | httpbin  | lost 0
+qwen4-omp-v5-mtp                   162 -> 163 of 300 | affected: applied  1, resolved 0 -> 1 | httpbin  | lost 0
+qwen4-omp-v5-mtp-thinkoff-s4       166 -> 167 of 300 | affected: applied  2, resolved 0 -> 1 | httpbin  | lost 0
+[04:39:55] containers left: 0; disk: 677G free
