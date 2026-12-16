@@ -1,0 +1,73 @@
+[01:08:00] huge pages reserved: 0; host memory available 56 GiB
+[01:08:42] boot qwen36-27b-ship: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8
+[01:10:00] UP qwen36-27b-ship: pid 401943 max_total_num_tokens=176940 queues GPU_MAX_HW_QUEUES=8
+[01:10:00] qwen36-27b-ship command line: --max-running-requests 8 --quantization compressed-tensors --max-mamba-cache-size 8 
+[01:10:00] qwen36-27b-ship pool 176940 tokens | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request)
+[01:10:00] qwen36-27b-ship Mamba Cache is allocated. max_mamba_cache_size: 8, conv_state size: 0.02GB, ssm_state size: 1.27GB 
+[01:10:00] qwen36-27b-ship KV Cache is allocated. dtype: torch.float8_e4m3fn, #tokens: 176940, K size: 1.35 GB, V size: 1.35 GB | Memory pool end. avail mem=6.47 GB 
+[01:11:30] qwen36-27b-ship caps rc=0: --- 5/5 passed in 89.8s ---|
+[01:13:20] qwen36-27b-ship decode rc=0:   ctx~128: MEDIAN 16.923 tok/s  input_len~24  [16.90..16.93]  sample='# The Memory Wall: A Comprehensive Analysis of GPU Memory Hi'|  ctx~8192: MEDIAN 16.754 tok/s  input_len~7331  [16.70..16.77]  sample='The provided text consists of the pangram "The quick brown f'|  ctx~58000: MEDIAN 16.174 tok/s  input_len~51761  [16.13..16.42]  sample='The provided text consists of the pangram "The quick brown f'|
+[01:13:20] qwen36-27b-ship server log: faults 0, tracebacks 0
+[01:14:02] boot qwen36-27b-n1: qwen36-27b --max-running 1 MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--max-mamba-cache-size 7
+[01:14:50] UP qwen36-27b-n1: pid 410788 max_total_num_tokens=186336 queues GPU_MAX_HW_QUEUES=8
+[01:14:50] qwen36-27b-n1 command line: --max-running-requests 1 --quantization compressed-tensors --max-mamba-cache-size 8 --max-mamba-cache-size 7 
+[01:14:50] qwen36-27b-n1 pool 186336 tokens | no cap line
+[01:14:50] qwen36-27b-n1 Mamba Cache is allocated. max_mamba_cache_size: 7, conv_state size: 0.02GB, ssm_state size: 1.12GB 
+[01:14:50] qwen36-27b-n1 KV Cache is allocated. dtype: torch.float8_e4m3fn, #tokens: 186336, K size: 1.42 GB, V size: 1.42 GB | Memory pool end. avail mem=6.48 GB 
+[01:16:02] qwen36-27b-n1 caps rc=0: --- 5/5 passed in 70.9s ---|
+[01:17:50] qwen36-27b-n1 decode rc=0:   ctx~128: MEDIAN 17.027 tok/s  input_len~24  [17.01..17.03]  sample='# The Memory Wall: A Comprehensive Analysis of GPU Memory Hi'|  ctx~8192: MEDIAN 16.870 tok/s  input_len~7331  [16.85..16.88]  sample='The provided text consists of the pangram "The quick brown f'|  ctx~58000: MEDIAN 16.537 tok/s  input_len~51761  [16.53..16.54]  sample='The provided text consists of the pangram "The quick brown f'|
+[01:17:50] qwen36-27b-n1 server log: faults 0, tracebacks 0
+[01:18:32] boot qwen36-27b-n2: qwen36-27b --max-running 2 MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--max-mamba-cache-size 12
+[01:19:19] UP qwen36-27b-n2: pid 415554 max_total_num_tokens=139356 queues GPU_MAX_HW_QUEUES=8
+[01:19:20] qwen36-27b-n2 command line: --max-running-requests 2 --quantization compressed-tensors --max-mamba-cache-size 8 --max-mamba-cache-size 12 
+[01:19:20] qwen36-27b-n2 pool 139356 tokens | no cap line
+[01:19:20] qwen36-27b-n2 Mamba Cache is allocated. max_mamba_cache_size: 12, conv_state size: 0.04GB, ssm_state size: 1.83GB 
+[01:19:20] qwen36-27b-n2 KV Cache is allocated. dtype: torch.float8_e4m3fn, #tokens: 139356, K size: 1.06 GB, V size: 1.06 GB | Memory pool end. avail mem=6.46 GB 
+[01:20:50] qwen36-27b-n2 caps rc=0: --- 5/5 passed in 89.7s ---|
+[01:22:39] qwen36-27b-n2 decode rc=0:   ctx~128: MEDIAN 17.011 tok/s  input_len~24  [16.97..17.02]  sample='# The Memory Wall: A Comprehensive Analysis of GPU Memory Hi'|  ctx~8192: MEDIAN 16.860 tok/s  input_len~7331  [16.83..16.86]  sample='The provided text consists of the pangram "The quick brown f'|  ctx~58000: MEDIAN 16.521 tok/s  input_len~51761  [16.52..16.52]  sample='The provided text consists of the pangram "The quick brown f'|
+[01:22:39] qwen36-27b-n2 server log: faults 0, tracebacks 0
+[01:23:24] boot qwen36-27b-n4: qwen36-27b --max-running 4 MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--max-mamba-cache-size 22
+[01:24:05] UP qwen36-27b-n4: pid 419110 max_total_num_tokens=45396 queues GPU_MAX_HW_QUEUES=8
+[01:24:05] qwen36-27b-n4 command line: --max-running-requests 4 --quantization compressed-tensors --max-mamba-cache-size 8 --max-mamba-cache-size 22 
+[01:24:05] qwen36-27b-n4 pool 45396 tokens | no cap line
+[01:24:05] qwen36-27b-n4 Mamba Cache is allocated. max_mamba_cache_size: 22, conv_state size: 0.06GB, ssm_state size: 3.23GB 
+[01:24:05] qwen36-27b-n4 KV Cache is allocated. dtype: torch.float8_e4m3fn, #tokens: 45396, K size: 0.35 GB, V size: 0.35 GB | Memory pool end. avail mem=6.46 GB 
+[01:25:39] qwen36-27b-n4 caps rc=0: --- 5/5 passed in 92.9s ---|
+[01:26:34] qwen36-27b-n4 decode rc=0:   ctx~128: MEDIAN 17.016 tok/s  input_len~24  [16.65..17.02]  sample='# The Memory Wall: A Comprehensive Analysis of GPU Memory Hi'|  ctx~8192: MEDIAN 16.859 tok/s  input_len~7331  [16.86..16.86]  sample='The provided text consists of the pangram "The quick brown f'|  ctx~58000: MEDIAN 0.000 tok/s  input_len~1  [0.00..0.00]  sample=''|
+[01:26:34] qwen36-27b-n4 server log: faults 0, tracebacks 0
+[01:27:16] boot qwen36-moe-ship: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8
+[01:28:46] UP qwen36-moe-ship: pid 423381 max_total_num_tokens=1538527 queues GPU_MAX_HW_QUEUES=8
+[01:28:46] qwen36-moe-ship command line: --max-running-requests 8 --quantization compressed-tensors --max-mamba-cache-size 8 
+[01:28:46] qwen36-moe-ship pool 1538527 tokens | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request)
+[01:28:46] qwen36-moe-ship Mamba Cache is allocated. max_mamba_cache_size: 8, conv_state size: 0.01GB, ssm_state size: 0.53GB 
+[01:28:46] qwen36-moe-ship KV Cache is allocated. dtype: torch.float8_e4m3fn, #tokens: 1538527, K size: 3.67 GB, V size: 3.67 GB | Memory pool end. avail mem=4.95 GB 
+[01:29:25] qwen36-moe-ship caps rc=0: --- 5/5 passed in 38.7s ---|
+[01:30:26] qwen36-moe-ship decode rc=0:   ctx~128: MEDIAN 40.013 tok/s  input_len~24  [39.93..40.03]  sample='# The Architecture of Speed: A Deep Dive into GPU Memory Hie'|  ctx~8192: MEDIAN 39.565 tok/s  input_len~7331  [39.33..39.65]  sample='The provided text consists entirely of the repetitive phrase'|  ctx~58000: MEDIAN 38.519 tok/s  input_len~51761  [38.34..38.67]  sample='The provided text consists entirely of the repetitive phrase'|
+[01:30:26] qwen36-moe-ship server log: faults 0, tracebacks 0
+[01:31:11] boot qwen36-moe-n1: qwen36-moe --max-running 1 MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--max-mamba-cache-size 7
+[01:32:01] UP qwen36-moe-n1: pid 426320 max_total_num_tokens=1551103 queues GPU_MAX_HW_QUEUES=8
+[01:32:01] qwen36-moe-n1 command line: --max-running-requests 1 --quantization compressed-tensors --max-mamba-cache-size 8 --max-mamba-cache-size 7 
+[01:32:01] qwen36-moe-n1 pool 1551103 tokens | no cap line
+[01:32:01] qwen36-moe-n1 Mamba Cache is allocated. max_mamba_cache_size: 7, conv_state size: 0.01GB, ssm_state size: 0.47GB 
+[01:32:01] qwen36-moe-n1 KV Cache is allocated. dtype: torch.float8_e4m3fn, #tokens: 1551103, K size: 3.70 GB, V size: 3.70 GB | Memory pool end. avail mem=4.93 GB 
+[01:32:39] qwen36-moe-n1 caps rc=0: --- 5/5 passed in 36.8s ---|
+[01:33:21] qwen36-moe-n1 decode rc=0:   ctx~128: MEDIAN 40.014 tok/s  input_len~24  [40.00..40.02]  sample='# The Architecture of Speed: A Deep Dive into GPU Memory Hie'|  ctx~8192: MEDIAN 39.519 tok/s  input_len~7331  [39.50..39.57]  sample='The provided text consists entirely of the repetitive phrase'|  ctx~58000: MEDIAN 38.620 tok/s  input_len~51761  [38.52..38.64]  sample='The provided text consists entirely of the repetitive phrase'|
+[01:33:21] qwen36-moe-n1 server log: faults 0, tracebacks 0
+[01:34:03] boot qwen36-moe-n2: qwen36-moe --max-running 2 MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--max-mamba-cache-size 12
+[01:34:44] UP qwen36-moe-n2: pid 428292 max_total_num_tokens=1488223 queues GPU_MAX_HW_QUEUES=8
+[01:34:44] qwen36-moe-n2 command line: --max-running-requests 2 --quantization compressed-tensors --max-mamba-cache-size 8 --max-mamba-cache-size 12 
+[01:34:44] qwen36-moe-n2 pool 1488223 tokens | no cap line
+[01:34:44] qwen36-moe-n2 Mamba Cache is allocated. max_mamba_cache_size: 12, conv_state size: 0.02GB, ssm_state size: 0.76GB 
+[01:34:44] qwen36-moe-n2 KV Cache is allocated. dtype: torch.float8_e4m3fn, #tokens: 1488223, K size: 3.55 GB, V size: 3.55 GB | Memory pool end. avail mem=4.93 GB 
+[01:35:25] qwen36-moe-n2 caps rc=0: --- 5/5 passed in 40.3s ---|
+[01:36:07] qwen36-moe-n2 decode rc=0:   ctx~128: MEDIAN 39.984 tok/s  input_len~24  [39.98..39.99]  sample='# The Architecture of Speed: A Deep Dive into GPU Memory Hie'|  ctx~8192: MEDIAN 39.546 tok/s  input_len~7331  [39.52..39.55]  sample='The provided text consists entirely of the repetitive phrase'|  ctx~58000: MEDIAN 38.580 tok/s  input_len~51761  [38.40..38.63]  sample='The provided text consists entirely of the repetitive phrase'|
+[01:36:07] qwen36-moe-n2 server log: faults 0, tracebacks 0
+[01:36:49] boot qwen36-moe-n4: qwen36-moe --max-running 4 MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--max-mamba-cache-size 22
+[01:37:21] UP qwen36-moe-n4: pid 430391 max_total_num_tokens=1362463 queues GPU_MAX_HW_QUEUES=8
+[01:37:21] qwen36-moe-n4 command line: --max-running-requests 4 --quantization compressed-tensors --max-mamba-cache-size 8 --max-mamba-cache-size 22 
+[01:37:21] qwen36-moe-n4 pool 1362463 tokens | no cap line
+[01:37:21] qwen36-moe-n4 Mamba Cache is allocated. max_mamba_cache_size: 22, conv_state size: 0.03GB, ssm_state size: 1.35GB 
+[01:37:21] qwen36-moe-n4 KV Cache is allocated. dtype: torch.float8_e4m3fn, #tokens: 1362463, K size: 3.25 GB, V size: 3.25 GB | Memory pool end. avail mem=4.91 GB 
+[01:38:03] qwen36-moe-n4 caps rc=0: --- 5/5 passed in 40.8s ---|
+[01:38:44] qwen36-moe-n4 decode rc=0:   ctx~128: MEDIAN 40.002 tok/s  input_len~24  [40.00..40.01]  sample='# The Architecture of Speed: A Deep Dive into GPU Memory Hie'|  ctx~8192: MEDIAN 39.589 tok/s  input_len~7331  [39.58..39.61]  sample='The provided text consists entirely of the repetitive phrase'|  ctx~58000: MEDIAN 38.724 tok/s  input_len~51761  [38.54..38.75]  sample='The provided text consists entirely of the repetitive phrase'|
+[01:38:44] qwen36-moe-n4 server log: faults 0, tracebacks 0

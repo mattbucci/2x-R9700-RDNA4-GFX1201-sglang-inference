@@ -1,0 +1,8 @@
+=== Capability validator — http://localhost:23334  model=models/Qwen3.6-35B-A3B-FP8 ===
+  [PASS] basic     finish=stop answer='paris'
+  [PASS] tool_call finish=tool_calls name='get_weather' args='{"location": "Paris"}'
+  [PASS] thinking  reasoning_seen terminated answer_ok (1278 tok, finish=stop)
+  [PASS] vision    saw=['red', 'circle']  response=' a red circle.'
+  [PASS] video     saw=['move', 'slide', 'right', 'travel', 'across', 'ball', 'circle', 'red']  response='\n\na red circle moves from left to right.'
+--- 5/5 passed in 40.3s ---
+Saved to /data/logs/fleet/issue30-qwen36-pool/qwen36-moe-n2-cap.json

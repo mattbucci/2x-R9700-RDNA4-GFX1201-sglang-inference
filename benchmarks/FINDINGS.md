@@ -4479,6 +4479,55 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen3.6 request slots, and `qwen36-27b` FP8 could not hold its own context: memory fraction 0.85 (2026-12-16)
+
+Issue #30, the pool record for the DeltaNet presets other than `qwen38`. FP8 builds, the checkpoints on this host;
+state slots at five per request slot plus two; sizes are per card. "As shipped" declares 8 request slots on 8 state
+slots, which the server caps to one running request. Eight boots, 0 GPU faults, capabilities 5/5 on each.
+[Receipts](profiling/qwen36-request-slots-2026-12-16/).
+
+| preset | `--max-running` | state slots | state cache | KV pool | token pool | one request, tok/s at 24 / 7.3K / 52K |
+|---|---|---:|---:|---:|---:|---:|
+| `qwen36-27b` | as shipped | 8 | 1.27 GB | 2.70 GB | 176,940 | 16.9 / 16.8 / 16.2 |
+| | 1 | 7 | 1.12 GB | 2.84 GB | 186,336 | 17.0 / 16.9 / 16.5 |
+| | 2 | 12 | 1.83 GB | 2.12 GB | 139,356 | 17.0 / 16.9 / 16.5 |
+| | 4 | 22 | 3.23 GB | 0.70 GB | 45,396 | 17.0 / 16.9 / not served |
+| `qwen36-moe` | as shipped | 8 | 0.53 GB | 7.34 GB | 1,538,527 | 40.0 / 39.6 / 38.5 |
+| | 1 | 7 | 0.47 GB | 7.40 GB | 1,551,103 | 40.0 / 39.5 / 38.6 |
+| | 2 | 12 | 0.76 GB | 7.10 GB | 1,488,223 | 40.0 / 39.5 / 38.6 |
+| | 4 | 22 | 1.35 GB | 6.50 GB | 1,362,463 | 40.0 / 39.6 / 38.7 |
+
+- A request slot costs about 47K tokens of pool on `qwen36-27b` and about 63K on `qwen36-moe`. The single-user decode
+  cost is nil on both: rates agree within 2 % and the greedy text is identical on every boot of a preset.
+- `qwen36-moe` keeps 1.36M tokens at four slots, more than five contexts. Whether its preset takes more than one
+  running request is issue #69's session replay.
+- **`qwen36-27b` on the FP8 build declared 262,144 tokens of context over a 176,940-token pool.** A 197,326-token
+  prompt was refused ("Input length (197326 tokens) exceeds the maximum allowed length (176933 tokens)"). The preset
+  ran at a memory fraction of 0.80 with 6.5 GB per card left after the pools.
+
+At `--mem-fraction 0.85` the pool is 279,787 tokens with 4.9 GB per card left after the pools
+([receipts](profiling/qwen36-request-slots-2026-12-16/mem-fraction/), three boots):
+
+| check at 0.85 | result |
+|---|---|
+| capabilities | 5/5 on each boot, including after the deepest requests of a boot |
+| cold prefill at 7,331 / 58,483 / 197,326 input tokens | 1,550 / 1,458 / 957 tok/s (4.7 / 40.1 / 206.2 s) |
+| decode at 24 / 7,331 / 51,761 / 175,753 / 254,251 input tokens | 17.0 / 16.0 / 16.5 / 15.7 / 15.2 tok/s (medians) |
+| natural needle, flushed | 3 of 3 depths at 209,767 tokens, 2 of 2 at 258,311 (340 s and 327 s per request) |
+| VRAM high-water mark | 29,770 and 29,537 MiB of 32,624 per card, after the decode at 254K |
+| GPU faults, tracebacks, out-of-memory lines | 0, 0, 0 |
+
+- **The FP8 build of `qwen36-27b` now boots at 0.85** (`--mem-fraction` still overrides). The 0.87 arm was not
+  needed. An AWQ checkpoint keeps 0.80: none is on this host, so nothing was measured for it.
+- Decode at 24 and 52K input tokens matches the 0.80 boots (16.9 and 16.2 there). The 7.3K point had two slow runs
+  of three at 0.85 (16.9, 16.0, 13.0 against 16.8, 16.8, 16.7 at 0.80); every other depth repeated within 0.1 tok/s.
+- A second request slot would take the pool back under the context (279,787 less about 47K), so the preset stays at
+  one running request.
+- The first full-depth job asked the needle probe for `--lengths 242000` on an extrapolated ratio; the tokenizer
+  counts that prompt as 264,042 tokens and the server refused it. The probe's length is not linear in tokens.
+  `mem-fraction/needle_tok.py` counts a probe prompt with the model's tokenizer on the CPU, and its count matched the
+  server's on both lengths.
+
 ## Context-overflow 400: the tokenizer manager's wording ended oh-my-pi sessions where it should compact; patch 171 (2026-12-16)
 
 Issue #75, found on the M4 rig. oh-my-pi decides from the text of a 400 whether the context overflowed: on a match it

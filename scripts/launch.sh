@@ -840,6 +840,11 @@ PYEOF
             # passes 3/3, so 8 is the proven-safe value across the family.
             # Cost: slightly slower batch decode; Benefit: thinking works.
             CTX=262144; MEM=0.80; MAX_RUNNING=8; CHUNKED=8192; DECODE_STEPS=8
+            # FP8: 0.85 (issue #30). At 0.80 the token pool is 176,940, so a 197K prompt was refused inside the declared
+            # 262,144 context. 0.85 gives 279,787: caps 5/5 before and after the deep requests, cold prefill 957 tok/s at
+            # 197K, decode 17.0 / 15.7 / 15.2 tok/s at 24 / 176K / 254K input tokens, natural needle found at 210K and
+            # 258K, 2.8 GiB of VRAM left on the fuller card, no fault or out-of-memory line. `--mem-fraction` overrides.
+            [[ "$QUANT" == "compressed-tensors" ]] && MEM=0.85
             # AWQ: cuda-graph OFF. Dense DeltaNet 27B is GPU-bound at M=1 (no launch gap).
             # Measured 2026-06-14: even under EAGLE3 spec-decode, cuda-graph gives 0
             # help (18.3 ON vs 18.1 OFF) — the spec step is GPU-COMPUTE-bound (sequential

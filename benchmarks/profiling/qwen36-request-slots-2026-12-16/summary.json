@@ -1,0 +1,324 @@
+{
+ "note": "FP8 builds; state slots = 5 per request slot + 2 for the n arms; sizes are per card",
+ "presets": {
+  "qwen36-27b": {
+   "rows": [
+    {
+     "arm": "ship",
+     "request_slots_asked": 8,
+     "capped_to": 1,
+     "state_slots": 8,
+     "state_cache_gb": 1.27,
+     "token_pool": 176940,
+     "kv_k_gb": 1.35,
+     "kv_v_gb": 1.35,
+     "avail_after_pools_gb": 6.47,
+     "capabilities": "5/5 passed",
+     "faults": 0,
+     "decode": [
+      {
+       "input_tokens": 24,
+       "median_tps": 16.92,
+       "text_sha": [
+        "3509a4b85cc7"
+       ]
+      },
+      {
+       "input_tokens": 7331,
+       "median_tps": 16.75,
+       "text_sha": [
+        "842eacea2006",
+        "9fe6f095f443"
+       ]
+      },
+      {
+       "input_tokens": 51761,
+       "median_tps": 16.17,
+       "text_sha": [
+        "d701787d6fab",
+        "f73aa4b1dbc7"
+       ]
+      }
+     ]
+    },
+    {
+     "arm": "n1",
+     "request_slots_asked": 1,
+     "capped_to": null,
+     "state_slots": 7,
+     "state_cache_gb": 1.12,
+     "token_pool": 186336,
+     "kv_k_gb": 1.42,
+     "kv_v_gb": 1.42,
+     "avail_after_pools_gb": 6.48,
+     "capabilities": "5/5 passed",
+     "faults": 0,
+     "decode": [
+      {
+       "input_tokens": 24,
+       "median_tps": 17.03,
+       "text_sha": [
+        "3509a4b85cc7"
+       ]
+      },
+      {
+       "input_tokens": 7331,
+       "median_tps": 16.87,
+       "text_sha": [
+        "842eacea2006",
+        "9fe6f095f443"
+       ]
+      },
+      {
+       "input_tokens": 51761,
+       "median_tps": 16.54,
+       "text_sha": [
+        "d701787d6fab",
+        "f73aa4b1dbc7"
+       ]
+      }
+     ]
+    },
+    {
+     "arm": "n2",
+     "request_slots_asked": 2,
+     "capped_to": null,
+     "state_slots": 12,
+     "state_cache_gb": 1.83,
+     "token_pool": 139356,
+     "kv_k_gb": 1.06,
+     "kv_v_gb": 1.06,
+     "avail_after_pools_gb": 6.46,
+     "capabilities": "5/5 passed",
+     "faults": 0,
+     "decode": [
+      {
+       "input_tokens": 24,
+       "median_tps": 17.01,
+       "text_sha": [
+        "3509a4b85cc7"
+       ]
+      },
+      {
+       "input_tokens": 7331,
+       "median_tps": 16.86,
+       "text_sha": [
+        "842eacea2006",
+        "9fe6f095f443"
+       ]
+      },
+      {
+       "input_tokens": 51761,
+       "median_tps": 16.52,
+       "text_sha": [
+        "d701787d6fab",
+        "f73aa4b1dbc7"
+       ]
+      }
+     ]
+    },
+    {
+     "arm": "n4",
+     "request_slots_asked": 4,
+     "capped_to": null,
+     "state_slots": 22,
+     "state_cache_gb": 3.23,
+     "token_pool": 45396,
+     "kv_k_gb": 0.35,
+     "kv_v_gb": 0.35,
+     "avail_after_pools_gb": 6.46,
+     "capabilities": "5/5 passed",
+     "faults": 0,
+     "decode": [
+      {
+       "input_tokens": 24,
+       "median_tps": 17.02,
+       "text_sha": [
+        "3509a4b85cc7"
+       ]
+      },
+      {
+       "input_tokens": 7331,
+       "median_tps": 16.86,
+       "text_sha": [
+        "842eacea2006",
+        "9fe6f095f443"
+       ]
+      },
+      {
+       "input_tokens": 1,
+       "median_tps": 0.0,
+       "text_sha": [
+        "e3b0c44298fc"
+       ]
+      }
+     ]
+    }
+   ],
+   "tokens_per_state_slot": 9396,
+   "tokens_per_request_slot": 46980
+  },
+  "qwen36-moe": {
+   "rows": [
+    {
+     "arm": "ship",
+     "request_slots_asked": 8,
+     "capped_to": 1,
+     "state_slots": 8,
+     "state_cache_gb": 0.53,
+     "token_pool": 1538527,
+     "kv_k_gb": 3.67,
+     "kv_v_gb": 3.67,
+     "avail_after_pools_gb": 4.95,
+     "capabilities": "5/5 passed",
+     "faults": 0,
+     "decode": [
+      {
+       "input_tokens": 24,
+       "median_tps": 40.01,
+       "text_sha": [
+        "8660a1ce889a"
+       ]
+      },
+      {
+       "input_tokens": 7331,
+       "median_tps": 39.56,
+       "text_sha": [
+        "d4a2223fd854",
+        "d8f8a828c213",
+        "f43b1a101ae3"
+       ]
+      },
+      {
+       "input_tokens": 51761,
+       "median_tps": 38.52,
+       "text_sha": [
+        "6c1fa0d998d9",
+        "953601b0f565"
+       ]
+      }
+     ]
+    },
+    {
+     "arm": "n1",
+     "request_slots_asked": 1,
+     "capped_to": null,
+     "state_slots": 7,
+     "state_cache_gb": 0.47,
+     "token_pool": 1551103,
+     "kv_k_gb": 3.7,
+     "kv_v_gb": 3.7,
+     "avail_after_pools_gb": 4.93,
+     "capabilities": "5/5 passed",
+     "faults": 0,
+     "decode": [
+      {
+       "input_tokens": 24,
+       "median_tps": 40.01,
+       "text_sha": [
+        "8660a1ce889a"
+       ]
+      },
+      {
+       "input_tokens": 7331,
+       "median_tps": 39.52,
+       "text_sha": [
+        "d4a2223fd854",
+        "d8f8a828c213",
+        "f43b1a101ae3"
+       ]
+      },
+      {
+       "input_tokens": 51761,
+       "median_tps": 38.62,
+       "text_sha": [
+        "6c1fa0d998d9",
+        "953601b0f565"
+       ]
+      }
+     ]
+    },
+    {
+     "arm": "n2",
+     "request_slots_asked": 2,
+     "capped_to": null,
+     "state_slots": 12,
+     "state_cache_gb": 0.76,
+     "token_pool": 1488223,
+     "kv_k_gb": 3.55,
+     "kv_v_gb": 3.55,
+     "avail_after_pools_gb": 4.93,
+     "capabilities": "5/5 passed",
+     "faults": 0,
+     "decode": [
+      {
+       "input_tokens": 24,
+       "median_tps": 39.98,
+       "text_sha": [
+        "8660a1ce889a"
+       ]
+      },
+      {
+       "input_tokens": 7331,
+       "median_tps": 39.55,
+       "text_sha": [
+        "d4a2223fd854",
+        "d8f8a828c213",
+        "f43b1a101ae3"
+       ]
+      },
+      {
+       "input_tokens": 51761,
+       "median_tps": 38.58,
+       "text_sha": [
+        "6c1fa0d998d9",
+        "953601b0f565"
+       ]
+      }
+     ]
+    },
+    {
+     "arm": "n4",
+     "request_slots_asked": 4,
+     "capped_to": null,
+     "state_slots": 22,
+     "state_cache_gb": 1.35,
+     "token_pool": 1362463,
+     "kv_k_gb": 3.25,
+     "kv_v_gb": 3.25,
+     "avail_after_pools_gb": 4.91,
+     "capabilities": "5/5 passed",
+     "faults": 0,
+     "decode": [
+      {
+       "input_tokens": 24,
+       "median_tps": 40.0,
+       "text_sha": [
+        "8660a1ce889a"
+       ]
+      },
+      {
+       "input_tokens": 7331,
+       "median_tps": 39.59,
+       "text_sha": [
+        "d4a2223fd854",
+        "d8f8a828c213",
+        "f43b1a101ae3"
+       ]
+      },
+      {
+       "input_tokens": 51761,
+       "median_tps": 38.72,
+       "text_sha": [
+        "6c1fa0d998d9",
+        "953601b0f565"
+       ]
+      }
+     ]
+    }
+   ],
+   "tokens_per_state_slot": 12576,
+   "tokens_per_request_slot": 62880
+  }
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "label": "qwen36-27b-m85",
+ "model": "models/Qwen3.6-27B-FP8",
+ "port": 23334,
+ "runs": 1,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-16 02:22",
+ "rows": [
+  {
+   "context": 8192,
+   "input_len": 7331,
+   "runs_s": [
+    4.728
+   ],
+   "median_s": 4.728,
+   "prefill_tok_per_s": 1550.5
+  },
+  {
+   "context": 65536,
+   "input_len": 58483,
+   "runs_s": [
+    40.112
+   ],
+   "median_s": 40.112,
+   "prefill_tok_per_s": 1458.0
+  },
+  {
+   "context": 221184,
+   "input_len": 197326,
+   "runs_s": [
+    206.203
+   ],
+   "median_s": 206.203,
+   "prefill_tok_per_s": 956.9
+  }
+ ]
+}

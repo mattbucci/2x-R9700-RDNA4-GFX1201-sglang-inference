@@ -1,0 +1,16 @@
+[02:12:46] huge pages reserved: 0; host memory available 56 GiB
+[02:13:29] boot qwen36-27b-m80: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8
+[02:14:55] UP qwen36-27b-m80: pid 509026 max_total_num_tokens=176940 queues GPU_MAX_HW_QUEUES=8
+[02:14:55] qwen36-27b-m80 pool 176940 tokens | --context-length 262144 --mem-fraction-static 0.80 --max-mamba-cache-size 8 | avail mem=10.55 GB, mem usage=20.83 GB. | Memory pool end. avail mem=6.47 GB 
+[02:14:56] qwen36-27b-m80 one request above the pool rc=1: KeyError: 'usage'|
+[02:14:56] qwen36-27b-m80 server said: Input length (197326 tokens) exceeds the maximum allowed length (176933 tokens). This model's maximum context length is 176933 tokens on this server. Use a shorter input or enable --allow-auto-truncate., self.rid='47279c1b4ecf4230bb3c5d
+[02:15:42] boot qwen36-27b-m85: qwen36-27b --mem-fraction 0.85 MODEL=models/Qwen3.6-27B-FP8
+[02:16:17] UP qwen36-27b-m85: pid 510944 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[02:16:17] qwen36-27b-m85 pool 279787 tokens | --context-length 262144 --mem-fraction-static 0.85 --max-mamba-cache-size 8 | avail mem=10.55 GB, mem usage=20.83 GB. | Memory pool end. avail mem=4.90 GB 
+[02:18:00] qwen36-27b-m85 caps rc=0: --- 5/5 passed in 101.5s ---|
+[02:22:14] qwen36-27b-m85 prefill rc=0:   "prefill_tok_per_s": 956.9| }|]|wrote /data/logs/fleet/issue30-qwen36-27b-mem/qwen36-27b-m85-prefill.json|
+[02:22:14] qwen36-27b-m85 VRAM after the 198K prefill: 0000:03:00.0 29603 MiB  0000:07:00.0 29370 MiB  
+[02:26:45] qwen36-27b-m85 decode rc=0:   ctx~128: MEDIAN 17.008 tok/s  input_len~24  [16.99..17.02]  sample='|  ctx~8192: MEDIAN 16.006 tok/s  input_len~7331  [12.98..16.86]  sampl|  ctx~58000: MEDIAN 16.518 tok/s  input_len~51761  [16.51..16.52]  sam|  ctx~197000: MEDIAN 15.660 tok/s  input_len~175753  [15.65..15.66]  s|
+[02:39:05] qwen36-27b-m85 needle rc=0: found 3/3  209767@0.1:ok/306t/246.2s 209767@0.5:ok/336t/248.2s 209767@0.9:ok/292t/245.6s
+[02:39:05] qwen36-27b-m85 VRAM at the end: 0000:03:00.0 29700 MiB  0000:07:00.0 29466 MiB  
+[02:39:05] qwen36-27b-m85 server log: faults 0, tracebacks 0, out-of-memory lines 0
