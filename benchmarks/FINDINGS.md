@@ -4479,6 +4479,43 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Inkling at production flags runs with 0.3 GiB of device memory free or less; memory fraction 0.82 leaves 1 GiB at equal throughput (2026-12-16)
+
+Issue #46: card 03:00.0 hung while extra graphs were captured with 0.40 GiB free. `SGLANG_TRITON_LOAD_WARNING_THRESHOLD_GB=64`
+makes the server log every kernel that loads after serving starts, with the free device memory at that moment.
+Receipts: [`profiling/inkling2-late-loads-2026-12-16/`](profiling/inkling2-late-loads-2026-12-16/).
+
+**Which kernels load late.** 35 distinct kernels load after the server reports ready, on the `inkling2` preset and
+at production flags alike: 24 in the server's own warmup, 10 with the first capability probes (nine sampling
+kernels and `_ink2_expert_gemm`), 1 (`_sconv_prefill_kernel`) with the first long prefill. A load does not set the
+floor: free memory falls with the first deep stream (1.33 to 0.28 GiB over one stream to 62K input tokens) and the
+58 loads after it all read 0.28 GiB. The preset (4 slots) ends at 3.74 GiB.
+
+**Headroom at production flags** (32 slots, decode graphs at 20 batch sizes, LoopCD, `--swa-full-tokens-ratio 0.25
+--strip-thinking-cache`), one boot per arm, the same probes in the same order:
+
+| | as run | fraction 0.82 | 10 graph sizes | both |
+|---|---:|---:|---:|---:|
+| pool, tokens | 323,640 | 303,074 | 323,640 | 303,074 |
+| free after graph capture, GB | 2.13 | 3.17 | 2.18 | 3.22 |
+| least free at a kernel load after boot / capabilities / one 62K stream / ten concurrency levels, GiB | 1.38 / 1.33 / 0.28 / 0.28 | 2.42 / 2.37 / 1.02 / 0.96 | 1.45 / 1.39 / 0.11 / 0.11 | 2.49 / 2.43 / 1.08 / 1.02 |
+| free at the end, MiB per card of 32,624 | 480 / 63 | 985 / 985 | 216 / 128 | 1,194 / 1,194 |
+| one request at 27 / 8.8K / 62K input tokens, tok/s | 74.0 / 126.0 / 111.4 | 73.9 / 126.1 / 111.9 | 73.6 / 125.9 / 111.8 | 73.8 / 126.2 / 112.0 |
+| 1 / 4 / 8 / 16 / 32 requests, answer rows, tok/s | 84 / 165 / 284 / 453 / 661 | 85 / 167 / 283 / 452 / 659 | 84 / 167 / 284 / 453 / 661 | 84 / 167 / 284 / 453 / 661 |
+| 5 / 10 / 20 / 28 requests, answer rows, tok/s | 204 / 332 / 497 / 611 | 204 / 331 / 496 / 614 | 187 / 297 / 439 / 552 | 188 / 293 / 441 / 549 |
+| cold prefill of 144,188 tokens, s | 80.3 | 80.4 | 80.4 | 80.3 |
+
+- **The configuration as run ends below the level of the hang.** The load log samples free memory only when a kernel
+  loads; the driver's own counter at the end of the arm reads 63 MiB free on one card.
+- **Memory fraction 0.82** gives back 0.7 to 1.0 GiB at every stage for 20,566 pool tokens (6.4 %). Decode, all ten
+  concurrency levels and the cold prefill are equal.
+- **Fewer graph sizes are not a lever.** Ten sizes instead of twenty free 0.05 GB at capture and cost 8 to 12 % at
+  the batch sizes that fall between two captured sizes.
+- Needle at 144,188 tokens found and capabilities 4 of 5 on every arm (the video probe is refused by the model's
+  renderer), 0 faults.
+- **Disposition.** Recommendation for the production start script: memory fraction 0.82. The script lives outside
+  this repository and the change is the owner's. The `inkling2` preset needs none.
+
 ## Head-of-line blocking: a second request's prefill stops a long user's stream for its whole length; laguna decode graphs up to 8 (2026-12-16)
 
 Issue #33 (R97-O). `scripts/bench/hol_probe.py`: client A streams a turn on a cached prefix, client B arrives after

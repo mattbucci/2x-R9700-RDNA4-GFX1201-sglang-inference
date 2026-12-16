@@ -1,0 +1,29 @@
+[05:24:52] huge pages reserved: 0; host memory available 56 GiB
+[05:25:34] boot preset: inkling2  SGLANG_TRITON_LOAD_WARNING_THRESHOLD_GB=64
+[05:26:28] UP preset: pid 917844 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[05:26:28] preset memory per card: Memory pool end. avail mem=7.82 GB;
+[05:26:28] preset after boot: 70 late loads, 24 distinct kernels, least free memory 5.25 GiB, slow compiles 0
+[05:26:36] preset caps rc=1: --- 4/5 passed in 6.9s ---
+[05:26:36] preset after capabilities: 110 late loads, 34 distinct kernels, least free memory 5.11 GiB, slow compiles 0
+[05:27:10] preset decode rc=0:   ctx~128: MEDIAN 126.163 tok/s  input_len~27  [120.39..126.|  ctx~8192: MEDIAN 115.260 tok/s  input_len~8789  [114.89..1|  ctx~58000: MEDIAN 109.453 tok/s  input_len~62064  [108.67.|
+[05:27:10] preset after one stream to 58K: 136 late loads, 35 distinct kernels, least free memory 3.78 GiB, slow compiles 0
+[05:27:44] preset concurrency (thinking rows): n=1:120.5 n=2:163.4 n=3:182.7 n=4:226.8  | (answer rows): n=1:104.9 n=2:160.4 n=3:185.2 n=4:208.0
+[05:27:44] preset after concurrency 1,2,3,4: 160 late loads, 35 distinct kernels, least free memory 3.75 GiB, slow compiles 0
+[05:28:55] preset deep cold prefill:    131072 @ 0.5  found actual=144188 finish=stop out=184 71.0s
+[05:28:55] preset after a cold 131K prefill: 168 late loads, 35 distinct kernels, least free memory 3.74 GiB, slow compiles 0
+[05:28:55] preset late loads by kernel (count, least free GiB): _split_sum_kernel x2 5.16; _fwd_kernel x8 3.76; _combine_kernel x2 5.24; _sconv_kernel x6 5.56; get_and_clear_swa_pages_kernel x4 5.11; _build_out_tokens_kernel x4 3.77; _finalize_accept_lens_kernel x4 3.77; _fused_correct_drafts_and_bonus_kernel x2 5.29; _fused_gather_scatter_to_sconv_cache_kernel x4 5.57; _normalize_kernel x4 5.16; _gate_down_kernel x2 5.25; set_kv_buffer_prefix_valid_tiled x2 5.28; _softmax_temp_stats_kernel x2 5.21; _partial_max_sumexp_kernel x2 5.25; _ink2_expert_gemm x40 3.74; _small_copy_kernel x12 3.75; write_req_to_token_pool_triton x4 3.77; _update_sconv_cache_kernel x8 3.76; _sconv_prefill_kernel x6 4.35; _gate_combine_kernel x4 5.25; _fused_conv_window_scatter_multi_kernel x2 5.28; _fused_slot_clear_kernel x2 5.81; _gathered_softcap_logits_kernel x2 5.56; _softmax_temp_write_kernel x2 5.21; assign_req_to_token_pool x4 5.15; _mix_rmsnorm x4 5.29; _fused_extend
+[05:28:55] preset server log: faults 0, tracebacks 0
+[05:29:37] boot prod: inkling2  SGLANG_TRITON_LOAD_WARNING_THRESHOLD_GB=64 INKLING_LOOPCD=1 INKLING_LOOPCD_LAZY=0 _ENV_MAX_RUNNING=32 EXTRA_ARGS=--cuda-graph-max-bs-decode 32 --enable-cache-report --strip-thinking-cache --swa-full-tokens-ratio 0.25
+[05:30:34] UP prod: pid 921080 max_total_num_tokens=323640 queues GPU_MAX_HW_QUEUES=8
+[05:30:34] prod memory per card: Memory pool end. avail mem=6.62 GB;
+[05:30:34] prod after boot: 70 late loads, 24 distinct kernels, least free memory 1.38 GiB, slow compiles 0
+[05:30:39] prod caps rc=1: --- 4/5 passed in 4.4s ---
+[05:30:39] prod after capabilities: 100 late loads, 34 distinct kernels, least free memory 1.33 GiB, slow compiles 0
+[05:31:19] prod decode rc=0:   ctx~128: MEDIAN 74.027 tok/s  input_len~27  [72.81..74.13]|  ctx~8192: MEDIAN 126.322 tok/s  input_len~8789  [96.85..12|  ctx~58000: MEDIAN 111.918 tok/s  input_len~62064  [111.42.|
+[05:31:19] prod after one stream to 58K: 126 late loads, 35 distinct kernels, least free memory 0.28 GiB, slow compiles 0
+[05:32:50] prod concurrency (thinking rows): n=1:80.3 n=2:114.8 n=4:167.9 n=8:285.8 n=16:444.8 n=32:658.2  | (answer rows): n=1:84.5 n=2:117.7 n=4:166.0 n=8:284.2 n=16:453.9 n=32:657.4
+[05:32:50] prod after concurrency 1,2,4,8,16,32: 172 late loads, 35 distinct kernels, least free memory 0.28 GiB, slow compiles 0
+[05:34:10] prod deep cold prefill:    131072 @ 0.5  found actual=144188 finish=stop out=247 80.3s
+[05:34:10] prod after a cold 131K prefill: 172 late loads, 35 distinct kernels, least free memory 0.28 GiB, slow compiles 0
+[05:34:10] prod late loads by kernel (count, least free GiB): _split_sum_kernel x2 1.34; _fwd_kernel x8 0.28; _combine_kernel x2 1.38; _sconv_kernel x6 1.72; get_and_clear_swa_pages_kernel x2 1.41; _build_out_tokens_kernel x4 0.28; _finalize_accept_lens_kernel x6 0.28; _fused_correct_drafts_and_bonus_kernel x2 1.42; _fused_gather_scatter_to_sconv_cache_kernel x4 1.73; _normalize_kernel x4 1.34; _gate_down_kernel x2 1.39; set_kv_buffer_prefix_valid_tiled x4 0.28; _softmax_temp_stats_kernel x2 1.37; _partial_max_sumexp_kernel x2 1.38; _ink2_expert_gemm x32 0.28; _small_copy_kernel x14 0.28; write_req_to_token_pool_triton x4 0.28; _update_sconv_cache_kernel x8 0.28; _sconv_prefill_kernel x6 0.55; _gate_combine_kernel x4 1.38; _fused_conv_window_scatter_multi_kernel x2 1.42; _fused_slot_clear_kernel x2 1.95; _gathered_softcap_logits_kernel x2 1.71; _softmax_temp_write_kernel x2 1.37; assign_req_to_token_pool x4 1.34; _mix_rmsnorm x4 1.43; _fused_extend
+[05:34:10] prod server log: faults 0, tracebacks 0
