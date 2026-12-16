@@ -1,0 +1,31 @@
+[23:22:55] huge pages reserved: 0; host memory available 56 GiB
+[23:23:37] boot qwen38-rccl-a: qwen38  SGLANG_RDNA4_CUSTOM_AR_OVERSIZE=rccl
+[23:24:42] UP qwen38-rccl-a: pid 350533 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[23:24:42] qwen38-rccl-a identity: custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes stay on RCCL | SGLANG_USE_1STAGE_ALLREDUCE=1 PYTHONPATH=/data/sgl-v100-dev6/python SGLANG_RDNA4_CUSTOM_AR_OVERSIZE=rccl 
+[23:24:48] qwen38-rccl-a caps rc=0: --- 5/5 passed in 4.1s ---|
+[23:29:02] qwen38-rccl-a prefill rc=0:   "prefill_tok_per_s": 2006.4| }|]|wrote /data/logs/fleet/issue42-allreduce-oversize/qwen38-rccl-a-prefill.json|
+[23:30:54] qwen38-rccl-a decode rc=0:   ctx~128: MEDIAN 57.722 tok/s  input_len~24  [57.59..57.74]  sample='|  ctx~8192: MEDIAN 66.283 tok/s  input_len~7331  [65.94..66.31]  sampl|  ctx~58000: MEDIAN 60.814 tok/s  input_len~51761  [59.12..60.86]  sam|  ctx~197000: MEDIAN 52.152 tok/s  input_len~175753  [49.62..53.26]  s|
+[23:34:06] qwen38-rccl-a needle rc=0:    131072 @ 0.1  found actual=138184 finish=stop out=83 63.4s|   131072 @ 0.5  found actual=138185 finish=stop out=184 64.5s|   131072 @ 0.9  found actual=138185 finish=stop out=89 63.6s|score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen38-allreduce-rccl.json|
+[23:34:06] qwen38-rccl-a server log: faults 0, tracebacks 0, rank data overflow 0
+[23:34:52] boot qwen38-chunk-a: qwen38  SGLANG_RDNA4_CUSTOM_AR_OVERSIZE=chunk
+[23:35:33] UP qwen38-chunk-a: pid 356600 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[23:35:33] qwen38-chunk-a identity: custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes are reduced in pieces of 16777216 bytes | SGLANG_USE_1STAGE_ALLREDUCE=1 PYTHONPATH=/data/sgl-v100-dev6/python SGLANG_RDNA4_CUSTOM_AR_OVERSIZE=chunk 
+[23:35:38] qwen38-chunk-a caps rc=0: --- 5/5 passed in 4.3s ---|
+[23:39:52] qwen38-chunk-a prefill rc=0:   "prefill_tok_per_s": 2008.6| }|]|wrote /data/logs/fleet/issue42-allreduce-oversize/qwen38-chunk-a-prefill.json|
+[23:41:44] qwen38-chunk-a decode rc=0:   ctx~128: MEDIAN 57.797 tok/s  input_len~24  [57.64..57.87]  sample='|  ctx~8192: MEDIAN 66.322 tok/s  input_len~7331  [65.99..66.36]  sampl|  ctx~58000: MEDIAN 60.839 tok/s  input_len~51761  [59.12..60.89]  sam|  ctx~197000: MEDIAN 52.161 tok/s  input_len~175753  [49.71..53.29]  s|
+[23:44:56] qwen38-chunk-a needle rc=0:    131072 @ 0.1  found actual=138184 finish=stop out=83 63.4s|   131072 @ 0.5  found actual=138185 finish=stop out=184 64.4s|   131072 @ 0.9  found actual=138185 finish=stop out=89 63.5s|score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen38-allreduce-chunk.json|
+[23:44:56] qwen38-chunk-a server log: faults 0, tracebacks 0, rank data overflow 0
+[23:45:42] boot qwen38-chunk-b: qwen38  SGLANG_RDNA4_CUSTOM_AR_OVERSIZE=chunk
+[23:46:17] UP qwen38-chunk-b: pid 362096 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[23:46:17] qwen38-chunk-b identity: custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes are reduced in pieces of 16777216 bytes | SGLANG_USE_1STAGE_ALLREDUCE=1 PYTHONPATH=/data/sgl-v100-dev6/python SGLANG_RDNA4_CUSTOM_AR_OVERSIZE=chunk 
+[23:46:22] qwen38-chunk-b caps rc=0: --- 5/5 passed in 3.9s ---|
+[23:50:36] qwen38-chunk-b prefill rc=0:   "prefill_tok_per_s": 2006.2| }|]|wrote /data/logs/fleet/issue42-allreduce-oversize/qwen38-chunk-b-prefill.json|
+[23:52:28] qwen38-chunk-b decode rc=0:   ctx~128: MEDIAN 57.723 tok/s  input_len~24  [57.47..57.76]  sample='|  ctx~8192: MEDIAN 66.333 tok/s  input_len~7331  [65.98..66.34]  sampl|  ctx~58000: MEDIAN 60.807 tok/s  input_len~51761  [58.75..60.86]  sam|  ctx~197000: MEDIAN 52.174 tok/s  input_len~175753  [49.67..53.32]  s|
+[23:52:28] qwen38-chunk-b server log: faults 0, tracebacks 0, rank data overflow 0
+[23:53:11] boot qwen38-rccl-b: qwen38  SGLANG_RDNA4_CUSTOM_AR_OVERSIZE=rccl
+[23:53:43] UP qwen38-rccl-b: pid 366073 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[23:53:43] qwen38-rccl-b identity: custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes stay on RCCL | SGLANG_USE_1STAGE_ALLREDUCE=1 PYTHONPATH=/data/sgl-v100-dev6/python SGLANG_RDNA4_CUSTOM_AR_OVERSIZE=rccl 
+[23:53:48] qwen38-rccl-b caps rc=0: --- 5/5 passed in 4.2s ---|
+[23:58:03] qwen38-rccl-b prefill rc=0:   "prefill_tok_per_s": 2003.2| }|]|wrote /data/logs/fleet/issue42-allreduce-oversize/qwen38-rccl-b-prefill.json|
+[23:59:55] qwen38-rccl-b decode rc=0:   ctx~128: MEDIAN 57.780 tok/s  input_len~24  [57.42..57.81]  sample='|  ctx~8192: MEDIAN 66.364 tok/s  input_len~7331  [66.03..66.37]  sampl|  ctx~58000: MEDIAN 60.829 tok/s  input_len~51761  [59.13..60.85]  sam|  ctx~197000: MEDIAN 52.217 tok/s  input_len~175753  [49.72..53.35]  s|
+[23:59:55] qwen38-rccl-b server log: faults 0, tracebacks 0, rank data overflow 0

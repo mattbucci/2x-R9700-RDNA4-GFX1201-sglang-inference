@@ -4479,6 +4479,27 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## All-reduce inputs above the staging buffer: upstream's piecewise loop and RCCL are equal on qwen38 (2026-12-15)
+
+Issue #42. On a PCIe-linked pair patch 129 keeps all-reduce inputs larger than the 16 MiB staging buffer on RCCL;
+upstream reduces them in buffer-sized pieces through the custom all-reduce. Every 4,096-token prefill chunk is
+oversized, so cold prefill is where the two could differ. One dev tree with a switch between the two paths, preset
+`qwen38` as shipped, four boots in the order RCCL, pieces, pieces, RCCL.
+[Receipts](profiling/allreduce-oversize-ab-2026-12-15/).
+
+| | RCCL (patch 129 as carried) | pieces of 16 MiB (upstream's loop) |
+|---|---:|---:|
+| cold prefill at 7.3K / 58.5K / 197K input tokens, s | 2.75, 2.74 / 22.94, 22.99 / 98.35, 98.51 | 2.73, 2.74 / 22.89, 22.92 / 98.24, 98.36 |
+| decode at 24 / 7.3K / 52K / 176K, tok/s | 57.7 / 66.3 / 60.8 / 52.2 | 57.8 / 66.3 / 60.8 / 52.2 |
+| needle at 138K, depths 0.1 / 0.5 / 0.9 | 3 of 3 | 3 of 3, the same output lengths |
+| capabilities | 5/5 | 5/5 |
+
+- The two paths are within 0.2 % at every point, and the greedy text is identical on every boot at all four
+  depths (the sum of two ranks is the same either way). 0 GPU faults, no rank-data overflow.
+- **Disposition.** Null: the cap in patch 129 stays as carried, because switching would edit the serving tree for
+  no gain. If the cap conflicts in a later rebase it can give way to upstream's loop without another speed gate.
+  The switch itself is not carried (its diff is in the receipts).
+
 ## gemma4-12b: needle retrieval holds through 84K input tokens and is unreliable from 100K; the checkpoint, not the 4-bit weights or the FP8 KV cache (2026-12-15)
 
 Issue #73. The needle grid run for the CUDA-graph change missed every cell at 136K and 257K input tokens on

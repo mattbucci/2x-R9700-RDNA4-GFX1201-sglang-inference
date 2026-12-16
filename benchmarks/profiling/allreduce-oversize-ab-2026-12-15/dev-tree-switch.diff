@@ -1,0 +1,42 @@
+diff -ru '--exclude=__pycache__' '--exclude=*.pyc' '--exclude=*.so' a/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py b/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
+--- a/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py	2026-12-04 22:29:18.491444281 -0800
++++ b/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py	2026-12-15 10:43:42.653179360 -0800
+@@ -73,6 +73,7 @@
+         self.use_amd_deterministic_impl = _use_amd_deterministic_impl()
+         self.staging_uncached = False
+         self.pcie_max_bytes = 0
++        self.pcie_chunk_oversized = False
+ 
+         if not ops.IS_CUSTOM_AR_AVAILABLE:
+             # disable because of missing custom allreduce library
+@@ -140,10 +141,20 @@
+                 self.pcie_max_bytes = (
+                     min(cap, max_size - 1) if cap > 0 else max_size - 1
+                 )
++                # Experiment (issue 42): send inputs above the cap through the piecewise
++                # loop of _deterministic_all_reduce_oversized instead of RCCL.
++                self.pcie_chunk_oversized = (
++                    os.environ.get("SGLANG_RDNA4_CUSTOM_AR_OVERSIZE", "rccl") == "chunk"
++                )
+                 log_info_on_rank0(
+                     logger,
+                     "[RDNA4] custom all-reduce: uncached staging buffer on a PCIe-linked "
+-                    f"group, inputs above {self.pcie_max_bytes} bytes stay on RCCL",
++                    f"group, inputs above {self.pcie_max_bytes} bytes "
++                    + (
++                        f"are reduced in pieces of {max_size} bytes"
++                        if self.pcie_chunk_oversized
++                        else "stay on RCCL"
++                    ),
+                 )
+             else:
+                 self.buffer = torch.empty(
+@@ -302,7 +313,7 @@
+         if _is_hip:
+             if self.use_amd_deterministic_impl:
+                 if self.staging_uncached:
+-                    return inp_size <= self.pcie_max_bytes
++                    return self.pcie_chunk_oversized or inp_size <= self.pcie_max_bytes
+                 return True
+             if self.full_nvlink:
+                 return inp_size <= self.max_size
