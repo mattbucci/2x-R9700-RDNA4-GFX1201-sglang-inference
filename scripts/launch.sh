@@ -1053,7 +1053,12 @@ PYEOF
             # 14/49 layers are full attention; the SWA pool only needs the 512-token
             # window plus a prefill chunk. Laguna's BF16-KV ratio as the starting point.
             EXTRA_ARGS="${EXTRA_ARGS:-} --swa-full-tokens-ratio ${SWA_FULL_TOKENS_RATIO:-0.02} --grammar-backend flint"
-            [[ "${EXTRA_ARGS:-}" == *--cuda-graph-max-bs-decode* ]] || EXTRA_ARGS="$EXTRA_ARGS --cuda-graph-max-bs-decode 1"
+            # Decode graphs up to the slot count, 8 at most (issue #43). Against the one-request graph: pool unchanged,
+            # VRAM +44 MiB per card, 2 / 4 / 8 requests 27 / 55 / 108 -> 85 / 148 / 268 tok/s (without a graph two
+            # overlapping requests decode at 13 tok/s each), one request 46.1 / 45.4 / 44.1 / 40.4 -> 45.6 / 44.8 / 43.5 /
+            # 40.2 tok/s at 14 / 7.3K / 52K / 176K input tokens, greedy text identical over four boots.
+            # An EXTRA_ARGS --cuda-graph-max-bs-decode N wins.
+            [[ "${EXTRA_ARGS:-}" == *--cuda-graph-max-bs-decode* ]] || EXTRA_ARGS="$EXTRA_ARGS --cuda-graph-max-bs-decode $(( MAX_RUNNING < 8 ? MAX_RUNNING : 8 ))"
             # Patch 112 (2026-11-02): the split-KV turn route now carries the learned sinks, so the 14 full-attention
             # layers take it (the 35 SWA layers keep the extend kernel). Order-controlled pair, warmed, same session:
             # 1-token agentic turn 237 -> 128 ms at 52K and 443 -> 201 ms at 104K cached (64 / 256-token turns the same),

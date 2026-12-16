@@ -4479,6 +4479,28 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Flint: decode graphs up to 8 requests cost 44 MiB and about 1 % at one request, and give 2.5 to 3.1 times at 2 to 8 (2026-12-15)
+
+Issue #43. The `flint` preset captured a decode graph for one request only, so any second request moved the whole
+batch out of the graph. Four boots in the order 1, 8, 8, 1 (`--cuda-graph-max-bs-decode`), each with the pool size,
+VRAM in use, capabilities, `decode_ab` at four depths (thinking off, `ignore_eos`, 3 runs) and one
+`concurrent_decode` pass. [Receipts](profiling/flint-decode-graphs-8-2026-12-15/).
+
+| | graph for 1 request | graphs to 8 |
+|---|---:|---:|
+| pool, tokens | 1,044,688 | 1,044,688 |
+| VRAM in use at boot, MiB per card | 28,703 | 28,747 |
+| one request at 14 / 7.3K / 52K / 176K input tokens, tok/s | 46.1 / 45.4 / 44.1 / 40.4 | 45.6 / 44.8 / 43.5 / 40.2 |
+| 2 / 4 / 8 requests, total tok/s | 27 / 55 / 108 | 85 / 148 / 268 |
+
+- Two overlapping requests on the one-request graph decode at 13 tok/s each, slower than running them in turn.
+- One request reads 0.5 to 1.3 % lower with graphs to 8. One of the two boots carries that (2 % low at short
+  depth, the other within 0.3 %); two boots per arm do not separate it from boot variance.
+- Greedy text is identical across all four boots at every depth, and capabilities are equal (text-only model).
+- **Disposition.** The preset now captures graphs up to its slot count, 8 at most. An `EXTRA_ARGS`
+  `--cuda-graph-max-bs-decode N` still wins. The fan-out eval already ran this configuration: 11 of 24 modules
+  against 1.
+
 ## Hardware compute queues: 8 against 4 on five presets shows no slow decode state and no speed difference (2026-12-15)
 
 Issue #62. On Qwen4, `GPU_MAX_HW_QUEUES=8` (the fleet default in `scripts/common.sh`) puts each captured decode graph
