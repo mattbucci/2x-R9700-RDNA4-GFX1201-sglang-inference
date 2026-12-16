@@ -130,8 +130,13 @@ NORTH_PROFILE_AB_PROFILES = {
 
 # One row per model.  Each row is rendered from every one of its declared
 # seeds; a row with a missing seed is not renderable at all.
-def tooluse_row(tag_prefix, label, order, context_length=262144, seeds=None, sampling=None):
-    """Declare a ladder row; its rung lengths derive from ``context_length`` (no per-preset length table)."""
+def tooluse_row(tag_prefix, label, order, context_length=262144, seeds=None, sampling=None,
+                filler_profile="agentic"):
+    """Declare a ladder row; its rung lengths derive from ``context_length`` (no per-preset length table).
+
+    ``filler_profile`` is the prompt filler every seed of the row must have used: a row measured on the
+    repeated stress filler says so here instead of passing as an agentic-filler row.
+    """
     scored = tooluse_scored_lengths_for(context_length)
     if not scored:
         raise ValueError(f"row {tag_prefix!r}: context_length {context_length} cannot hold the completion reserve")
@@ -141,6 +146,7 @@ def tooluse_row(tag_prefix, label, order, context_length=262144, seeds=None, sam
         "order": order,
         "seeds": list(TOOLUSE_SEEDS if seeds is None else seeds),
         "sampling": dict(TOOLUSE_SAMPLED_SAMPLING if sampling is None else sampling),
+        "filler_profile": filler_profile,
         "context_length": int(context_length),
         "requested_lengths": list(TOOLUSE_REQUESTED_LENGTHS),
         "scored_lengths": scored,
@@ -150,9 +156,10 @@ def tooluse_row(tag_prefix, label, order, context_length=262144, seeds=None, sam
 TOOLUSE_LADDER_ROWS = {
     "laguna-sampled": tooluse_row("laguna-sampled", "Laguna XS.2 FP8 (MoE)", 0),
     "north-mini-post095": tooluse_row("north-mini-post095", "North-Mini-Code FP8 (cohere2_moe)", 1),
-    # Qwen4's generation_config samples with top-k 20.
+    # Qwen4's generation_config samples with top-k 20. Its seeds ran on the repeated filler.
     "qwen4-sampled": tooluse_row("qwen4-sampled", "Qwen4-35B-A3B FP8 (MoE + DeltaNet + QSA)", 2,
-                                 sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20}),
+                                 sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20},
+                                 filler_profile="repeated"),
 }
 
 TOOLUSE_RESULT_STYLES = {
@@ -368,6 +375,8 @@ def tooluse_receipt_reason(receipt, row, seed):
         return "max_tokens must be 8192"
     if settings.get("followup_max_tokens") != 8192:
         return "followup_max_tokens must be 8192"
+    if settings.get("filler_profile") != row["filler_profile"]:
+        return f"filler_profile must be {row['filler_profile']!r} for this row"
     if settings.get("context_length") != row["context_length"]:
         return f"context_length must be {row['context_length']} for this row"
     if settings.get("requested_lengths") != row["requested_lengths"]:
@@ -382,6 +391,8 @@ def tooluse_receipt_reason(receipt, row, seed):
 
     if server.get("tp_size") != 2:
         return "tp_size must be 2"
+    if server.get("enable_deterministic_inference") is not True:
+        return "the server must run with enable_deterministic_inference"
     if len(results) != len(row["scored_lengths"]):
         return f"results must contain exactly {len(row['scored_lengths'])} rungs"
     if [result.get("approx_tokens") for result in results] != row["scored_lengths"]:

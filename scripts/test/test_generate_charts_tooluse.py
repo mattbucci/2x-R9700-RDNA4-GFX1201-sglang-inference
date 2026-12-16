@@ -60,7 +60,7 @@ def _default_results():
     ]
 
 
-def _receipt(row_key, seed, *, settings_update=None, results=None, tag=None):
+def _receipt(row_key, seed, *, settings_update=None, results=None, tag=None, server_update=None):
     """Build one canonical per-seed receipt for a registered ladder row."""
     row = charts.TOOLUSE_LADDER_ROWS[row_key]
     sampling = dict(row["sampling"])
@@ -75,6 +75,7 @@ def _receipt(row_key, seed, *, settings_update=None, results=None, tag=None):
         "structured_followup_content": True,
         "context_length": 262144,
         "completion_reserve": 16896,
+        "filler_profile": row["filler_profile"],
         "sampling": sampling,
     }
     if settings_update:
@@ -84,7 +85,7 @@ def _receipt(row_key, seed, *, settings_update=None, results=None, tag=None):
     return {
         "schema_version": 2,
         "tag": tag if tag is not None else f'{row["tag_prefix"]}-seed{seed}',
-        "server": {"tp_size": 2},
+        "server": {"tp_size": 2, "enable_deterministic_inference": True, **(server_update or {})},
         "settings": settings,
         "results": copy.deepcopy(results),
     }
@@ -213,6 +214,9 @@ class TooluseChartTest(unittest.TestCase):
             {"max_tokens": 2048},
             {"followup_max_tokens": 2048},
             {"context_length": 131072},
+            # an agentic-filler row must not load seeds measured on the repeated stress filler
+            {"filler_profile": "repeated"},
+            {"filler_profile": None},
             {"scored_lengths": [16384, 65536]},
             {"requested_lengths": [16384, 65536]},
         ]
@@ -223,6 +227,28 @@ class TooluseChartTest(unittest.TestCase):
                 _write_row(root, LAGUNA, per_seed={0: {"settings_update": update}})
                 with self.assertRaisesRegex(ValueError, LAGUNA):
                     charts.load_tooluse_ladders(str(root / "*.json"))
+
+    def test_loader_rejects_a_server_without_deterministic_inference(self):
+        for value in (False, None, "true"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                _write_both_rows(root)
+                _write_row(
+                    root,
+                    LAGUNA,
+                    per_seed={1: {"server_update": {"enable_deterministic_inference": value}}},
+                )
+                with self.assertRaisesRegex(ValueError, LAGUNA):
+                    charts.load_tooluse_ladders(str(root / "*.json"))
+
+    def test_row_declares_its_filler_profile(self):
+        rows = charts.TOOLUSE_LADDER_ROWS
+        self.assertEqual(rows[LAGUNA]["filler_profile"], "agentic")
+        self.assertEqual(rows[NORTH]["filler_profile"], "agentic")
+        receipt = _receipt(LAGUNA, 0)
+        self.assertIsNone(charts.tooluse_receipt_reason(receipt, rows[LAGUNA], 0))
+        receipt["settings"]["filler_profile"] = "repeated"
+        self.assertIn("filler_profile", charts.tooluse_receipt_reason(receipt, rows[LAGUNA], 0))
 
     def test_loader_rejects_wrong_sampling_for_a_row(self):
         canonical = dict(charts.TOOLUSE_LADDER_ROWS[LAGUNA]["sampling"])
