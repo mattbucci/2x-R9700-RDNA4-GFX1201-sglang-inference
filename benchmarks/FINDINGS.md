@@ -4479,6 +4479,77 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## nemotron-omni re-read its whole prompt on every turn on v1.0.0; `no_buffer` at checkpoint level 3 restores the chunk-boundary hits (2026-12-16)
+
+Issue #69. `scripts/bench/branch_turn_probe.py` on the preset as shipped (`--mamba-radix-cache-strategy no_buffer`,
+SGLang's checkpoint level 2): six turns per arm on a 43K-token first message, turns that append, branch or repeat,
+48 tokens or 768 tokens long. The server reported 0 cached tokens on every turn of every arm, on three boots.
+Receipts: [`profiling/nemotron-omni-turns-2026-12-16/`](profiling/nemotron-omni-turns-2026-12-16/).
+
+- **Why.** In November `no_buffer` kept a state at every prefill chunk boundary and a turn cost 0.67 s at 52K. On
+  v1.0.0 a running request below checkpoint level 3 publishes a state only at its branching point
+  (`MambaComponent._defers_checkpoint`; a sliding-window model is exempt). `no_buffer` then donates one state at the
+  end of prompt plus output. A turn can name that state only if its history renders to exactly those tokens: the
+  consistency probe's follow-up (thinking off) does and is served in 0.7 to 2.0 s at 70K against 8 s fresh; a
+  client that drops the reasoning, a branch and a repeat do not.
+- **Level 3 publishes a state per prefill chunk.** Boots in the order A B C B A: A as shipped, B `no_buffer` with
+  `--hybrid-cache-checkpoints-level 3`, C `MAMBA_CACHE_STRATEGY=extra_buffer`
+  ([receipts](profiling/nemotron-omni-turns-2026-12-16/level3/)).
+
+| | A: as shipped | B: `no_buffer`, level 3 | C: `extra_buffer` |
+|---|---:|---:|---:|
+| turns that re-read the whole prompt at 43K, five shapes of six turns | 30 of 30 and 30 of 30 | 0 of 30 and 0 of 30 | 0 of 30 |
+| first token on those turns | 4.05 to 4.19 s | 0.28 to 0.43 s | 0.05 to 0.14 s |
+| cached tokens of the 43,05x-token prefix | 0 | 40,960 | 43,008 and up |
+| first token at a 157,754-token prefix, append / branch after 768 tokens | not run (a cold read is 23.2 s) | 0.75 to 0.80 / 0.69 to 0.71 s | 0.29 to 0.34 / 0.28 to 0.30 s |
+| one request at 28 / 7.4K / 52K / 177K input tokens, tok/s | 90.1 / 89.0 / 86.1 / 81.5 and 90.1 / 89.2 / 86.3 / 81.6 | 90.0 / 88.8 / 87.0 / 82.4 and 90.1 / 89.4 / 87.0 / 82.3 | 88.8 / 87.4 / 85.7 / 80.4 |
+| `cache_hit_consistency.py`: identical repeats that leave the fresh text, of 6 | 0 | 0 | 3 (at character 1, 1 and 15) |
+| the same: follow-up turns that leave the fresh text, of 6 | 6 | 6, the same cells at the same characters | 5 |
+| the same: largest first-token logprob shift, repeat / follow-up | 0.0 / 3.4 | 0.0 / 3.4 | 4.0 / 3.75 |
+| repeated greedy request, texts over three runs at 7.4K / 52K / 177K | 1 / 1 / 1 | 1 / 1 / 1 | 2 / 2 / 2 |
+| cached states of 190 slots after the 43K turns | 42 and 37 | 176 and 166 | 36 |
+| VRAM in use after the 43K turns, MiB per card | 29,424 and 29,406 | 29,462 and 29,412 | 29,473 |
+
+- **B reads like the control wherever a state is restored.** The consistency probe gives the same twelve numbers on
+  A and B: a repeat resumed from a chunk state matches the fresh text to its end with a first-token shift of 0.0,
+  and the follow-up cells leave the fresh text at the same characters with the same shifts (the control restores a
+  state on that turn too). At 52K and 177K the 128 forced tokens of `decode_ab` hash differently on A and B with
+  the same visible answer: the difference is in the filler written after the natural stop (`ignore_eos`), one text
+  per arm on both boots.
+- **C is still the worst restored-state class.** Identical repeats leave the fresh text from the first character
+  in two cells and repeated greedy requests change their text. Its turns are the fastest (the state grid is 64
+  tokens, B re-reads up to one 4,096-token chunk), and one request decodes 1.3 to 1.6 % slower.
+- **State slots.** Level 3 keeps one state per chunk: 176 of 190 slots after five 43K sessions. The 158K turns that
+  followed took the cache past its slots and were served from evictions with 0 errors (115 cached states at the
+  end). Capabilities 5 of 5 on every arm, 0 faults.
+
+### Six concurrent sessions with the state cache full, boots in the order level 2, 3, 3, 2
+
+`sessions_pressure.py`: six tool-using sessions of 14 turns on 40K-token first messages (345K prompt tokens at the
+end), answers checked, 1,024 output tokens at most; seed 1, then seed 2 on the same boot, which needs the slots the
+first run filled ([receipts](profiling/nemotron-omni-turns-2026-12-16/sessions/)).
+
+| | level 2 (as shipped) | level 3 |
+|---|---:|---:|
+| session time summed, seed 1 / seed 2 | 2,944 / 2,899 s and 2,866 / 2,918 s | 1,126 / 1,166 s and 1,082 / 1,201 s |
+| wall for the six sessions | 511 / 537 s and 519 / 567 s | 209 / 224 s and 210 / 217 s |
+| first token, median | 10.4 / 8.4 s and 9.8 / 7.1 s | 0.56 / 0.52 s and 0.51 / 0.54 s |
+| first token, 90th percentile | 18.3 / 16.6 s and 17.3 / 13.6 s | 0.86 / 1.03 s and 1.02 / 0.83 s |
+| prompt tokens served from the cache | 0 % | 93.2 / 93.3 % and 93.4 / 93.2 % |
+| turns with nothing cached, of 84 | 83 / 83 and 84 / 84 | 0 / 0 and 0 / 0 |
+| answers correct, of 90 | 81 / 71 and 81 / 65 | 79 / 75 and 84 / 72 |
+| cached states of 190 slots after each run | 92 / 182 | 190 / 190 |
+| VRAM in use, MiB per card | 29,402 to 29,408 | 29,406 to 29,410 |
+
+The second run on a level-3 boot starts with no free state slot and still reads 0 turns cold: the cache evicts the
+first run's states. 0 request errors, 0 faults and 0 tracebacks on the four boots.
+
+**Disposition.** The `nemotron-omni` preset adds `--hybrid-cache-checkpoints-level 3` to its `no_buffer` default
+(`tests/test_nemotron_checkpoint_level.sh`). `MAMBA_CACHE_STRATEGY=extra_buffer` keeps SGLang's level and stays
+opt-in; an `EXTRA_ARGS` level wins. Not measured: more than six concurrent sessions, or concurrent sessions past
+58K tokens each. The other recurrent-state presets run `extra_buffer` (0 of 30 re-reads on this model) or already
+set level 3 (`qwen4`, `inkling2` at up to 4 slots); the turn probe was not run on the `extra_buffer` presets here.
+
 ## Inkling at production flags runs with 0.3 GiB of device memory free or less; memory fraction 0.82 leaves 1 GiB at equal throughput (2026-12-16)
 
 Issue #46: card 03:00.0 hung while extra graphs were captured with 0.40 GiB free. `SGLANG_TRITON_LOAD_WARNING_THRESHOLD_GB=64`
@@ -4695,14 +4766,19 @@ state slots), boots in the order level 2, 3, 3, 2.
 | cached states at the end, of 214 slots | 18 to 20 | 73 to 80 |
 | free device memory at the end, MiB per card | 1,002 and 1,006 | 1,008 and 1,018 |
 
-- Level 2 shows no re-read on the branch at these flags. The stripped thinking cache keeps only the prompt of a
-  thinking turn in the tree, so the long answer is never inserted behind the state; that flag was not isolated here.
+- Level 2 shows no re-read at these flags on any shape tried: a branch after 1,536 tokens or after a cut-off with
+  thinking off, a branch after 256 tokens or after a cut-off with thinking on, 0 of 24 turns (level 3: 0 of 24).
+  `--strip-thinking-cache` is the flag that does it: added alone to the preset's 4 slots at level 2 it reads 0 of
+  18 where the preset read 3 of 6, thinking on and off
+  ([receipts](profiling/hol-probe-2026-12-16/path-states/production-flags/thinking-off/)). It keeps only the
+  prompt of a turn in the tree, so the long answer is never inserted behind the state.
 - Under pool pressure level 3 trades turns with nothing cached for partly cached turns that still read most of the
   prompt (361K and 392K prompt tokens not cached on those turns). Summed session time is 8 % higher on average, 4 to
   13 % by pairing, with two boots a side.
 - **Disposition.** `inkling2` takes `--hybrid-cache-checkpoints-level 3` at up to 4 request slots. Above 4 slots
   SGLang's level 2 stays, so the production command line is unchanged. `EXTRA_ARGS` with the flag sets either level
-  at any slot count. Slot counts from 5 to 31 are not measured (issue #33).
+  at any slot count. Slot counts from 5 to 31 are not measured, and the stripped thinking cache was only probed
+  for re-reads at the preset's flags, not gated as an alternative (issue #33).
 
 ## SWE-bench: the scorer failed the dataset's own patch on 26 of 300 instances; every v5 cell rescored (2026-12-16)
 

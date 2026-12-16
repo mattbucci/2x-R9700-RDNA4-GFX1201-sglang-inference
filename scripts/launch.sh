@@ -957,6 +957,16 @@ PYEOF
             # nemotron-omni-*-2026-11-02.json, FINDINGS -> hybrid cache. extra_buffer's turn gain (666 -> 144 ms at 52K) is not
             # worth the worst restored-state class in the fleet. MAMBA_CACHE_STRATEGY=extra_buffer opts in.
             EXTRA_ARGS="${EXTRA_ARGS:-} --mamba-radix-cache-strategy ${MAMBA_CACHE_STRATEGY:-no_buffer}"
+            # no_buffer needs checkpoint level 3 on v1.0.0. Below level 3 a running request publishes a state only at
+            # its branching point, and no_buffer then keeps one state at the end of prompt plus output, which a turn
+            # that drops the reasoning, branches or repeats cannot name: every turn re-read its whole prompt (60 of 60,
+            # 4.1 s at 43K). Level 3 publishes a state per 4,096-token prefill chunk: 0 of 60, first token 0.28 to
+            # 0.43 s at 43K and 0.69 to 0.80 s at 158K; six concurrent sessions 2,866 to 2,944 s -> 1,082 to 1,201 s
+            # summed; cache_hit_consistency.py equal to level 2 cell by cell, decode and VRAM equal, caps 5/5. The 190
+            # state slots fill and evict (0 errors). extra_buffer keeps SGLang's level; an EXTRA_ARGS level wins.
+            if [[ "${MAMBA_CACHE_STRATEGY:-no_buffer}" == "no_buffer" && "${EXTRA_ARGS:-}" != *--hybrid-cache-checkpoints-level* ]]; then
+                EXTRA_ARGS="$EXTRA_ARGS --hybrid-cache-checkpoints-level 3"
+            fi
             # Patch 108 fp8 QK dot in extend attention (gate 2026-11-02, same session, default first): cold prefill
             # 15.2–16.7 -> 5.9–6.0 s at 58K and 72–86 -> 32.5 s at 197K; warmed 1-token turn 158 -> 108 ms at 52K and
             # 261 -> 188 ms at 104K; natural needle 5/6 on both arms (same 131K @ 0.9 cell wrong on both), 256K reasoning

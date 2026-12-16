@@ -1,0 +1,32 @@
+[12:52:13] huge pages reserved: 0; host memory available 56 GiB
+[12:52:55] boot prod-l2: inkling2  INKLING_LOOPCD=1 INKLING_LOOPCD_LAZY=0 _ENV_MAX_RUNNING=32 _ENV_MEM=0.82 EXTRA_ARGS=--cuda-graph-max-bs-decode 32 --enable-cache-report --strip-thinking-cache --swa-full-tokens-ratio 0.25 --hybrid-cache-checkpoints-level 2
+[12:53:57] UP prod-l2: pid 1233381 max_total_num_tokens=303074 queues GPU_MAX_HW_QUEUES=8
+[12:53:57] prod-l2 command line: --mem-fraction-static 0.82 --max-running-requests 32 --strip-thinking-cache --swa-full-tokens-ratio 0.25 --hybrid-cache-checkpoints-level 2
+[12:59:05] prod-l2-thinkoff probe rc=0
+[12:59:05] prod-l2-thinkoff | branch:1536: prefix 51385 tokens, cold 21.43 s | re-reads 0 of 6 (turns []) | first-token s [0.298, 0.311, 0.266, 0.262, 0.265, 0.267] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[12:59:05] prod-l2-thinkoff | branch-abort:320: prefix 51386 tokens, cold 21.53 s | re-reads 0 of 6 (turns []) | first-token s [0.305, 0.3, 0.263, 0.267, 0.266, 0.264] | cached [None, None, None, None, None, None]
+[12:59:05] prod-l2-thinkoff | append:1536: prefix 51385 tokens, cold 21.47 s | re-reads 0 of 6 (turns []) | first-token s [0.296, 0.464, 0.771, 0.695, 0.681, 0.866] | cached [51328, 51456, 51968, 53184, 54208, 55168]
+[13:01:25] prod-l2-think probe rc=0
+[13:01:25] prod-l2-think | branch:256: prefix 51383 tokens, cold 21.46 s | re-reads 0 of 6 (turns []) | first-token s [0.295, 0.297, 0.261, 0.26, 0.261, 0.265] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[13:01:25] prod-l2-think | branch-abort:320: prefix 51385 tokens, cold 21.42 s | re-reads 0 of 6 (turns []) | first-token s [0.294, 0.301, 0.265, 0.264, 0.266, 0.263] | cached [None, None, None, None, None, None]
+[13:01:26] prod-l2 server log: faults 0, tracebacks 0
+[13:02:11] boot prod-l3: inkling2  INKLING_LOOPCD=1 INKLING_LOOPCD_LAZY=0 _ENV_MAX_RUNNING=32 _ENV_MEM=0.82 EXTRA_ARGS=--cuda-graph-max-bs-decode 32 --enable-cache-report --strip-thinking-cache --swa-full-tokens-ratio 0.25 --hybrid-cache-checkpoints-level 3
+[13:03:07] UP prod-l3: pid 1239219 max_total_num_tokens=303074 queues GPU_MAX_HW_QUEUES=8
+[13:03:07] prod-l3 command line: --mem-fraction-static 0.82 --max-running-requests 32 --strip-thinking-cache --swa-full-tokens-ratio 0.25 --hybrid-cache-checkpoints-level 3
+[13:08:32] prod-l3-thinkoff probe rc=0
+[13:08:32] prod-l3-thinkoff | branch:1536: prefix 51385 tokens, cold 21.43 s | re-reads 0 of 6 (turns []) | first-token s [0.294, 0.301, 0.267, 0.265, 0.265, 0.263] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[13:08:32] prod-l3-thinkoff | branch-abort:320: prefix 51386 tokens, cold 21.47 s | re-reads 0 of 6 (turns []) | first-token s [0.297, 0.299, 0.267, 0.264, 0.264, 0.264] | cached [None, None, None, None, None, None]
+[13:08:32] prod-l3-thinkoff | append:1536: prefix 51385 tokens, cold 21.46 s | re-reads 0 of 6 (turns []) | first-token s [0.303, 0.54, 0.54, 0.742, 0.494, 0.483] | cached [51328, 51456, 52160, 52864, 54016, 54656]
+[13:10:53] prod-l3-think probe rc=0
+[13:10:53] prod-l3-think | branch:256: prefix 51383 tokens, cold 21.46 s | re-reads 0 of 6 (turns []) | first-token s [0.295, 0.298, 0.263, 0.26, 0.26, 0.263] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[13:10:53] prod-l3-think | branch-abort:320: prefix 51385 tokens, cold 21.44 s | re-reads 0 of 6 (turns []) | first-token s [0.298, 0.3, 0.268, 0.261, 0.266, 0.267] | cached [None, None, None, None, None, None]
+[13:10:53] prod-l3 server log: faults 0, tracebacks 0
+[13:11:38] boot preset-strip-l2: inkling2  EXTRA_ARGS=--enable-cache-report --strip-thinking-cache --hybrid-cache-checkpoints-level 2
+[13:12:19] UP preset-strip-l2: pid 1243974 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[13:12:19] preset-strip-l2 command line: --max-running-requests 4 --strip-thinking-cache --hybrid-cache-checkpoints-level 2
+[13:15:13] preset-strip-l2-think probe rc=0
+[13:15:13] preset-strip-l2-think | branch:1536: prefix 51387 tokens, cold 19.49 s | re-reads 0 of 6 (turns []) | first-token s [0.267, 0.271, 0.241, 0.241, 0.24, 0.239] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[13:15:13] preset-strip-l2-think | branch-abort:320: prefix 51388 tokens, cold 19.42 s | re-reads 0 of 6 (turns []) | first-token s [0.269, 0.282, 0.254, 0.244, 0.244, 0.241] | cached [None, None, None, None, None, None]
+[13:16:44] preset-strip-l2-thinkoff probe rc=0
+[13:16:44] preset-strip-l2-thinkoff | branch:1536: prefix 51388 tokens, cold 19.37 s | re-reads 0 of 6 (turns []) | first-token s [0.271, 0.275, 0.244, 0.246, 0.246, 0.244] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[13:16:44] preset-strip-l2 server log: faults 0, tracebacks 0

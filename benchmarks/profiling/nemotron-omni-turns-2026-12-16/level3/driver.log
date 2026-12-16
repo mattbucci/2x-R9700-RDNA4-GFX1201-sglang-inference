@@ -1,0 +1,102 @@
+[12:06:26] huge pages reserved: 0; host memory available 56 GiB
+[12:07:09] boot nemotron-A-b1: nemotron-omni  MAMBA_CACHE_STRATEGY=no_buffer EXTRA_ARGS=--enable-cache-report
+[12:08:35] UP nemotron-A-b1: pid 1209352 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[12:08:35] nemotron-A-b1 command line: --max-running-requests 8 --enable-metrics --disable-overlap-schedule --mamba-radix-cache-strategy no_buffer | pool max_total_num_tokens=3401577 | state cache max_mamba_cache_size: 190
+[12:08:42] nemotron-A-b1 caps rc=0: --- 5/5 passed in 5.8s ---|
+[12:10:38] nemotron-A-b1 decode rc=0:   ctx~128: MEDIAN 90.122 tok/s  input_len~28  [90.10..90.73]  sample='|  ctx~8192: MEDIAN 88.992 tok/s  input_len~7369  [88.77..89.16]  sampl|  ctx~58000: MEDIAN 86.139 tok/s  input_len~52000  [86.02..86.24]  sam|  ctx~197000: MEDIAN 81.527 tok/s  input_len~176553  [81.50..81.57]  s|
+[12:10:38] nemotron-A-b1 text hash by run: 28: d4a396 d4a396 d4a396 | 7369: 3ffbd1 3ffbd1 3ffbd1 | 52000: 7b5c32 7b5c32 7b5c32 | 176553: c33713 c33713 c33713
+[12:15:28] nemotron-A-b1-48k probe rc=0
+[12:15:28] nemotron-A-b1-48k | append: prefix 43053 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.088, 4.094, 4.103, 4.111, 4.118, 4.127] | cached [0, 0, 0, 0, 0, 0]
+[12:15:28] nemotron-A-b1-48k | append:768: prefix 43057 tokens, cold 4.24 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.083, 4.1, 4.115, 4.134, 4.164, 4.182] | cached [0, 0, 0, 0, 0, 0]
+[12:15:28] nemotron-A-b1-48k | branch: prefix 43053 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.091, 4.102, 4.088, 4.089, 4.088, 4.093] | cached [0, 0, 0, 0, 0, 0]
+[12:15:28] nemotron-A-b1-48k | branch:768: prefix 43057 tokens, cold 4.26 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.087, 4.095, 4.092, 4.095, 4.096, 4.091] | cached [0, 0, 0, 0, 0, 0]
+[12:15:28] nemotron-A-b1-48k | repeat: prefix 43052 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.086, 4.054, 4.057, 4.055, 4.054, 4.054] | cached [0, 0, 0, 0, 0, 0]
+[12:15:28] nemotron-A-b1 pools (after the 48K turns): kv_available_tokens=2.995435e+06 kv_evictable_tokens=406142.0 mamba_available_tokens=148.0 mamba_evictable_tokens=42.0 | vram in use MiB: 29424 29424
+[12:18:04] nemotron-A-b1 consistency rc=1 (rc 1 = some pair differs; read against the control arm)
+[12:18:04] nemotron-A-b1 | nemotron-A-b1 8192 cell 0: prompt=9975 A hit-prefix 267/267 vs fresh-fresh 267 ok | B hit-prefix 51/502 vs fresh-fresh 502 WORSE secs=[2.2, 1.7, 1.6, 2.4] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=2.5 (floor 0.0)
+[12:18:04] nemotron-A-b1 | nemotron-A-b1 8192 cell 1: prompt=9553 A hit-prefix 99/99 vs fresh-fresh 99 ok | B hit-prefix 13/270 vs fresh-fresh 270 WORSE secs=[1.1, 1.1, 0.7, 1.5] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=0.75 (floor 0.0)
+[12:18:04] nemotron-A-b1 | nemotron-A-b1 8192 cell 2: prompt=10262 A hit-prefix 167/167 vs fresh-fresh 167 ok | B hit-prefix 54/507 vs fresh-fresh 507 WORSE secs=[1.6, 1.6, 1.9, 2.7] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=1.375 (floor 0.0)
+[12:18:04] nemotron-A-b1 | nemotron-A-b1 58000 cell 0: prompt=69609 A hit-prefix 251/251 vs fresh-fresh 251 ok | B hit-prefix 123/324 vs fresh-fresh 324 WORSE secs=[8.4, 8.3, 0.8, 8.5] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=3.375 (floor 0.0)
+[12:18:04] nemotron-A-b1 | nemotron-A-b1 58000 cell 1: prompt=69989 A hit-prefix 60/60 vs fresh-fresh 60 ok | B hit-prefix 5/141 vs fresh-fresh 141 WORSE secs=[7.9, 7.8, 0.7, 8.0] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=1.625 (floor 0.0)
+[12:18:04] nemotron-A-b1 | nemotron-A-b1 58000 cell 2: prompt=70997 A hit-prefix 19/19 vs fresh-fresh 19 ok | B hit-prefix 52/56 vs fresh-fresh 56 WORSE secs=[7.9, 7.8, 2.0, 8.0] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=1.875 (floor 0.0)
+[12:18:04] nemotron-A-b1 | nemotron-A-b1: 6 hit comparisons worse than the fresh-vs-fresh noise floor, of 12 -> nemotron-A-b1-consistency.json
+[12:18:04] nemotron-A-b1 pools (at the end): kv_available_tokens=3.330549e+06 kv_evictable_tokens=0.0 mamba_available_tokens=189.0 mamba_evictable_tokens=0.0 | vram in use MiB: 29497 29497
+[12:18:04] nemotron-A-b1 server log: faults 0, tracebacks 0
+[12:18:46] boot nemotron-B-b2: nemotron-omni  MAMBA_CACHE_STRATEGY=no_buffer EXTRA_ARGS=--enable-cache-report --hybrid-cache-checkpoints-level 3
+[12:19:33] UP nemotron-B-b2: pid 1215555 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[12:19:33] nemotron-B-b2 command line: --max-running-requests 8 --enable-metrics --disable-overlap-schedule --hybrid-cache-checkpoints-level 3 --mamba-radix-cache-strategy no_buffer | pool max_total_num_tokens=3401577 | state cache max_mamba_cache_size: 190
+[12:19:42] nemotron-B-b2 caps rc=0: --- 5/5 passed in 7.1s ---|
+[12:20:29] nemotron-B-b2 decode rc=0:   ctx~128: MEDIAN 89.999 tok/s  input_len~28  [89.99..90.14]  sample='|  ctx~8192: MEDIAN 88.790 tok/s  input_len~7369  [88.68..89.12]  sampl|  ctx~58000: MEDIAN 87.024 tok/s  input_len~52000  [86.27..87.31]  sam|  ctx~197000: MEDIAN 82.362 tok/s  input_len~176553  [81.51..82.75]  s|
+[12:20:29] nemotron-B-b2 text hash by run: 28: d4a396 d4a396 d4a396 | 7369: 3ffbd1 3ffbd1 3ffbd1 | 52000: 88a24e 88a24e 88a24e | 176553: 92c0d7 92c0d7 92c0d7
+[12:23:25] nemotron-B-b2-48k probe rc=0
+[12:23:25] nemotron-B-b2-48k | append: prefix 43053 tokens, cold 4.25 s | re-reads 0 of 6 (turns []) | first-token s [0.309, 0.328, 0.328, 0.339, 0.344, 0.358] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:23:25] nemotron-B-b2-48k | append:768: prefix 43057 tokens, cold 4.26 s | re-reads 0 of 6 (turns []) | first-token s [0.31, 0.317, 0.342, 0.356, 0.387, 0.409] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:23:25] nemotron-B-b2-48k | branch: prefix 43053 tokens, cold 4.26 s | re-reads 0 of 6 (turns []) | first-token s [0.325, 0.318, 0.312, 0.309, 0.323, 0.311] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:23:25] nemotron-B-b2-48k | branch:768: prefix 43057 tokens, cold 4.25 s | re-reads 0 of 6 (turns []) | first-token s [0.308, 0.313, 0.313, 0.318, 0.312, 0.313] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:23:25] nemotron-B-b2-48k | repeat: prefix 43052 tokens, cold 4.26 s | re-reads 0 of 6 (turns []) | first-token s [0.318, 0.276, 0.276, 0.277, 0.277, 0.277] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:23:25] nemotron-B-b2 pools (after the 48K turns): kv_available_tokens=2.995228e+06 kv_evictable_tokens=406349.0 mamba_available_tokens=14.0 mamba_evictable_tokens=176.0 | vram in use MiB: 29462 29462
+[12:25:38] nemotron-B-b2 consistency rc=1 (rc 1 = some pair differs; read against the control arm)
+[12:25:38] nemotron-B-b2 | nemotron-B-b2 8192 cell 0: prompt=9975 A hit-prefix 267/267 vs fresh-fresh 267 ok | B hit-prefix 51/502 vs fresh-fresh 502 WORSE secs=[2.4, 1.1, 1.6, 2.4] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=2.5 (floor 0.0)
+[12:25:38] nemotron-B-b2 | nemotron-B-b2 8192 cell 1: prompt=9553 A hit-prefix 99/99 vs fresh-fresh 99 ok | B hit-prefix 13/270 vs fresh-fresh 270 WORSE secs=[1.1, 0.4, 0.7, 1.5] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=0.75 (floor 0.0)
+[12:25:38] nemotron-B-b2 | nemotron-B-b2 8192 cell 2: prompt=10262 A hit-prefix 167/167 vs fresh-fresh 167 ok | B hit-prefix 54/507 vs fresh-fresh 507 WORSE secs=[1.6, 0.9, 1.9, 2.7] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=1.375 (floor 0.0)
+[12:25:38] nemotron-B-b2 | nemotron-B-b2 58000 cell 0: prompt=69609 A hit-prefix 251/251 vs fresh-fresh 251 ok | B hit-prefix 123/324 vs fresh-fresh 324 WORSE secs=[8.5, 1.4, 0.8, 8.5] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=3.375 (floor 0.0)
+[12:25:38] nemotron-B-b2 | nemotron-B-b2 58000 cell 1: prompt=69989 A hit-prefix 60/60 vs fresh-fresh 60 ok | B hit-prefix 5/141 vs fresh-fresh 141 WORSE secs=[8.0, 0.3, 0.7, 8.0] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=1.625 (floor 0.0)
+[12:25:38] nemotron-B-b2 | nemotron-B-b2 58000 cell 2: prompt=70997 A hit-prefix 19/19 vs fresh-fresh 19 ok | B hit-prefix 52/56 vs fresh-fresh 56 WORSE secs=[7.9, 0.3, 2.0, 8.0] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=1.875 (floor 0.0)
+[12:25:38] nemotron-B-b2 | nemotron-B-b2: 6 hit comparisons worse than the fresh-vs-fresh noise floor, of 12 -> nemotron-B-b2-consistency.json
+[12:27:52] nemotron-B-b2-176k probe rc=0
+[12:27:52] nemotron-B-b2-176k | append:768: prefix 157754 tokens, cold 23.2 s | re-reads 0 of 4 (turns []) | first-token s [0.759, 0.754, 0.765, 0.797] | cached [155648, 155648, 155648, 155648]
+[12:27:52] nemotron-B-b2-176k | branch:768: prefix 157754 tokens, cold 23.0 s | re-reads 0 of 4 (turns []) | first-token s [0.692, 0.712, 0.689, 0.689] | cached [155648, 155648, 155648, 155648]
+[12:27:52] nemotron-B-b2 pools (at the end): kv_available_tokens=3.007884e+06 kv_evictable_tokens=393693.0 mamba_available_tokens=75.0 mamba_evictable_tokens=115.0 | vram in use MiB: 29495 29495
+[12:27:52] nemotron-B-b2 server log: faults 0, tracebacks 0
+[12:28:37] boot nemotron-C-b3: nemotron-omni  MAMBA_CACHE_STRATEGY=extra_buffer EXTRA_ARGS=--enable-cache-report
+[12:29:27] UP nemotron-C-b3: pid 1220703 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[12:29:27] nemotron-C-b3 command line: --max-running-requests 8 --enable-metrics --disable-overlap-schedule --mamba-radix-cache-strategy extra_buffer | pool max_total_num_tokens=3401577 | state cache max_mamba_cache_size: 190
+[12:29:33] nemotron-C-b3 caps rc=0: --- 5/5 passed in 4.8s ---|
+[12:30:42] nemotron-C-b3 decode rc=0:   ctx~128: MEDIAN 88.787 tok/s  input_len~28  [88.48..88.81]  sample='|  ctx~8192: MEDIAN 87.442 tok/s  input_len~7369  [87.43..87.67]  sampl|  ctx~58000: MEDIAN 85.672 tok/s  input_len~52000  [84.72..86.07]  sam|  ctx~197000: MEDIAN 80.388 tok/s  input_len~176553  [80.24..81.31]  s|
+[12:30:42] nemotron-C-b3 text hash by run: 28: d4a396 d4a396 d4a396 | 7369: 3ffbd1 3ffbd1 ff7239 | 52000: 7b5c32 b29f13 b29f13 | 176553: 400a79 400a79 59243f
+[12:33:34] nemotron-C-b3-48k probe rc=0
+[12:33:34] nemotron-C-b3-48k | append: prefix 43053 tokens, cold 4.29 s | re-reads 0 of 6 (turns []) | first-token s [0.108, 0.107, 0.113, 0.122, 0.105, 0.119] | cached [43008, 43136, 43136, 43200, 43392, 43392]
+[12:33:34] nemotron-C-b3-48k | append:768: prefix 43057 tokens, cold 4.3 s | re-reads 0 of 6 (turns []) | first-token s [0.108, 0.124, 0.127, 0.132, 0.14, 0.135] | cached [43008, 43008, 43136, 43264, 43392, 43520]
+[12:33:34] nemotron-C-b3-48k | branch: prefix 43053 tokens, cold 4.28 s | re-reads 0 of 6 (turns []) | first-token s [0.108, 0.108, 0.11, 0.111, 0.118, 0.108] | cached [43008, 43008, 43008, 43008, 43008, 43008]
+[12:33:34] nemotron-C-b3-48k | branch:768: prefix 43057 tokens, cold 4.27 s | re-reads 0 of 6 (turns []) | first-token s [0.121, 0.11, 0.11, 0.111, 0.111, 0.111] | cached [43008, 43008, 43008, 43008, 43008, 43008]
+[12:33:34] nemotron-C-b3-48k | repeat: prefix 43052 tokens, cold 4.28 s | re-reads 0 of 6 (turns []) | first-token s [0.106, 0.055, 0.054, 0.054, 0.053, 0.053] | cached [43008, 43136, 43136, 43136, 43136, 43136]
+[12:33:34] nemotron-C-b3 pools (after the 48K turns): kv_available_tokens=2.998836e+06 kv_evictable_tokens=402741.0 mamba_available_tokens=154.0 mamba_evictable_tokens=36.0 | vram in use MiB: 29473 29473
+[12:35:54] nemotron-C-b3 consistency rc=1 (rc 1 = some pair differs; read against the control arm)
+[12:35:54] nemotron-C-b3 | nemotron-C-b3 8192 cell 0: prompt=9975 A hit-prefix 267/267 vs fresh-fresh 267 ok | B hit-prefix 173/502 vs fresh-fresh 502 WORSE secs=[2.3, 1.8, 1.3, 2.4] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=0.625 (floor 0.0)
+[12:35:54] nemotron-C-b3 | nemotron-C-b3 8192 cell 1: prompt=9553 A hit-prefix 1/99 vs fresh-fresh 99 WORSE | B hit-prefix 13/270 vs fresh-fresh 270 WORSE secs=[1.1, 0.1, 0.6, 1.5] first-tok dlogp hit/fresh A=4.0 (floor 0.0) B=3.125 (floor 0.0)
+[12:35:54] nemotron-C-b3 | nemotron-C-b3 8192 cell 2: prompt=10262 A hit-prefix 167/167 vs fresh-fresh 167 ok | B hit-prefix 507/507 vs fresh-fresh 507 ok secs=[1.6, 0.8, 1.9, 2.7] first-tok dlogp hit/fresh A=1.375 (floor 0.0) B=1.0 (floor 0.0)
+[12:35:54] nemotron-C-b3 | nemotron-C-b3 58000 cell 0: prompt=69609 A hit-prefix 251/251 vs fresh-fresh 251 ok | B hit-prefix 76/324 vs fresh-fresh 324 WORSE secs=[8.4, 8.4, 0.9, 8.5] first-tok dlogp hit/fresh A=0.0 (floor 0.0) B=2.25 (floor 0.0)
+[12:35:54] nemotron-C-b3 | nemotron-C-b3 58000 cell 1: prompt=69989 A hit-prefix 1/60 vs fresh-fresh 60 WORSE | B hit-prefix 117/141 vs fresh-fresh 141 WORSE secs=[7.9, 0.2, 0.5, 8.0] first-tok dlogp hit/fresh A=1.625 (floor 0.0) B=3.0 (floor 0.0)
+[12:35:54] nemotron-C-b3 | nemotron-C-b3 58000 cell 2: prompt=70997 A hit-prefix 15/19 vs fresh-fresh 19 WORSE | B hit-prefix 4/56 vs fresh-fresh 56 WORSE secs=[7.9, 0.2, 2.1, 8.0] first-tok dlogp hit/fresh A=1.125 (floor 0.0) B=3.75 (floor 0.0)
+[12:35:54] nemotron-C-b3 | nemotron-C-b3: 8 hit comparisons worse than the fresh-vs-fresh noise floor, of 12 -> nemotron-C-b3-consistency.json
+[12:38:06] nemotron-C-b3-176k probe rc=0
+[12:38:06] nemotron-C-b3-176k | append:768: prefix 157754 tokens, cold 23.18 s | re-reads 0 of 4 (turns []) | first-token s [0.287, 0.32, 0.342, 0.342] | cached [157696, 157696, 157824, 158016]
+[12:38:06] nemotron-C-b3-176k | branch:768: prefix 157754 tokens, cold 23.08 s | re-reads 0 of 4 (turns []) | first-token s [0.29, 0.298, 0.276, 0.289] | cached [157696, 157696, 157760, 157760]
+[12:38:06] nemotron-C-b3 pools (at the end): kv_available_tokens=3.008864e+06 kv_evictable_tokens=392713.0 mamba_available_tokens=179.0 mamba_evictable_tokens=11.0 | vram in use MiB: 29532 29532
+[12:38:06] nemotron-C-b3 server log: faults 0, tracebacks 0
+[12:38:51] boot nemotron-B-b4: nemotron-omni  MAMBA_CACHE_STRATEGY=no_buffer EXTRA_ARGS=--enable-cache-report --hybrid-cache-checkpoints-level 3
+[12:39:29] UP nemotron-B-b4: pid 1225876 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[12:39:29] nemotron-B-b4 command line: --max-running-requests 8 --enable-metrics --disable-overlap-schedule --hybrid-cache-checkpoints-level 3 --mamba-radix-cache-strategy no_buffer | pool max_total_num_tokens=3401577 | state cache max_mamba_cache_size: 190
+[12:40:16] nemotron-B-b4 decode rc=0:   ctx~128: MEDIAN 90.073 tok/s  input_len~28  [89.28..90.08]  sample='|  ctx~8192: MEDIAN 89.367 tok/s  input_len~7369  [89.03..89.44]  sampl|  ctx~58000: MEDIAN 86.967 tok/s  input_len~52000  [86.16..87.25]  sam|  ctx~197000: MEDIAN 82.305 tok/s  input_len~176553  [81.61..82.58]  s|
+[12:40:16] nemotron-B-b4 text hash by run: 28: d4a396 d4a396 d4a396 | 7369: 3ffbd1 3ffbd1 3ffbd1 | 52000: 88a24e 88a24e 88a24e | 176553: 92c0d7 92c0d7 92c0d7
+[12:43:12] nemotron-B-b4-48k probe rc=0
+[12:43:12] nemotron-B-b4-48k | append: prefix 43053 tokens, cold 4.26 s | re-reads 0 of 6 (turns []) | first-token s [0.308, 0.317, 0.325, 0.339, 0.345, 0.355] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:43:12] nemotron-B-b4-48k | append:768: prefix 43057 tokens, cold 4.25 s | re-reads 0 of 6 (turns []) | first-token s [0.319, 0.315, 0.352, 0.357, 0.385, 0.427] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:43:12] nemotron-B-b4-48k | branch: prefix 43053 tokens, cold 4.25 s | re-reads 0 of 6 (turns []) | first-token s [0.307, 0.312, 0.31, 0.318, 0.312, 0.313] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:43:12] nemotron-B-b4-48k | branch:768: prefix 43057 tokens, cold 4.25 s | re-reads 0 of 6 (turns []) | first-token s [0.31, 0.312, 0.313, 0.317, 0.313, 0.32] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:43:12] nemotron-B-b4-48k | repeat: prefix 43052 tokens, cold 4.26 s | re-reads 0 of 6 (turns []) | first-token s [0.312, 0.277, 0.277, 0.277, 0.276, 0.276] | cached [40960, 40960, 40960, 40960, 40960, 40960]
+[12:43:12] nemotron-B-b4 pools (after the 48K turns): kv_available_tokens=2.996546e+06 kv_evictable_tokens=405031.0 mamba_available_tokens=24.0 mamba_evictable_tokens=166.0 | vram in use MiB: 29412 29412
+[12:43:12] nemotron-B-b4 server log: faults 0, tracebacks 0
+[12:43:55] boot nemotron-A-b5: nemotron-omni  MAMBA_CACHE_STRATEGY=no_buffer EXTRA_ARGS=--enable-cache-report
+[12:44:33] UP nemotron-A-b5: pid 1228734 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[12:44:33] nemotron-A-b5 command line: --max-running-requests 8 --enable-metrics --disable-overlap-schedule --mamba-radix-cache-strategy no_buffer | pool max_total_num_tokens=3401577 | state cache max_mamba_cache_size: 190
+[12:46:29] nemotron-A-b5 decode rc=0:   ctx~128: MEDIAN 90.111 tok/s  input_len~28  [89.22..90.31]  sample='|  ctx~8192: MEDIAN 89.189 tok/s  input_len~7369  [89.18..89.36]  sampl|  ctx~58000: MEDIAN 86.313 tok/s  input_len~52000  [86.19..86.53]  sam|  ctx~197000: MEDIAN 81.648 tok/s  input_len~176553  [81.62..81.67]  s|
+[12:46:29] nemotron-A-b5 text hash by run: 28: d4a396 d4a396 d4a396 | 7369: 3ffbd1 3ffbd1 3ffbd1 | 52000: 7b5c32 7b5c32 7b5c32 | 176553: c33713 c33713 c33713
+[12:51:18] nemotron-A-b5-48k probe rc=0
+[12:51:18] nemotron-A-b5-48k | append: prefix 43053 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.086, 4.093, 4.103, 4.112, 4.117, 4.127] | cached [0, 0, 0, 0, 0, 0]
+[12:51:18] nemotron-A-b5-48k | append:768: prefix 43057 tokens, cold 4.24 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.084, 4.095, 4.118, 4.141, 4.17, 4.185] | cached [0, 0, 0, 0, 0, 0]
+[12:51:18] nemotron-A-b5-48k | branch: prefix 43053 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.084, 4.086, 4.085, 4.089, 4.093, 4.09] | cached [0, 0, 0, 0, 0, 0]
+[12:51:18] nemotron-A-b5-48k | branch:768: prefix 43057 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.087, 4.093, 4.093, 4.093, 4.094, 4.092] | cached [0, 0, 0, 0, 0, 0]
+[12:51:18] nemotron-A-b5-48k | repeat: prefix 43052 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.09, 4.052, 4.054, 4.052, 4.052, 4.052] | cached [0, 0, 0, 0, 0, 0]
+[12:51:18] nemotron-A-b5 pools (after the 48K turns): kv_available_tokens=2.996701e+06 kv_evictable_tokens=404876.0 mamba_available_tokens=153.0 mamba_evictable_tokens=37.0 | vram in use MiB: 29406 29406
+[12:51:18] nemotron-A-b5 server log: faults 0, tracebacks 0
