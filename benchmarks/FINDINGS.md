@@ -4542,9 +4542,33 @@ or cut off after 16 stream events, six turns on a first message of 43K to 51K to
 | laguna as shipped | 0 of 30 | 0.09 to 0.14 s |
 | qwen4 as shipped | 0 of 30 | 0.09 to 0.15 s |
 
-- Neither a branch nor a client cut-off costs the prefix at this depth and output length, on any preset, and the
-  checkpoint settings make no difference. The 188K re-reads followed turns of about 1,200 generated tokens; their
-  cause is tracked in issue #33.
+- Neither a branch nor a client cut-off costs the prefix at this depth with short turns, on any preset.
+
+**The length of the turn before the branch decides it, on inkling2 only.** The same probe with every turn forced to a
+length (`branch:1536` generates exactly 1,536 tokens with `ignore_eos`, `branch-abort:320` cuts the stream after 320
+events), six turns on 43K to 51K, thinking on. [Receipts](profiling/hol-probe-2026-12-16/output-length/).
+
+| boot | turns | re-reads | first token, cached / re-read |
+|---|---|---:|---:|
+| inkling2 as shipped | branch after 256 tokens | 1 of 6 (turn 2) | 0.24 to 0.29 / 19.3 s |
+| inkling2 as shipped | branch after 1,536 tokens | 3 of 6 (turns 2, 4, 6) | 0.24 to 0.28 / 19.4 s |
+| inkling2 as shipped | branch after a cut at 320 events | 3 of 6 (turns 2, 4, 6) | 0.25 to 0.27 / 19.4 to 19.6 s |
+| inkling2 as shipped | append after 1,536 tokens | 0 of 6 | 0.27 to 1.13 s |
+| inkling2 as shipped | repeat after 1,536 tokens | 0 of 6 | 0.14 to 0.27 s |
+| inkling2, `--hybrid-cache-checkpoints-level 3` | branch after 1,536 tokens | 0 of 6 | 0.24 to 0.28 s |
+| laguna as shipped | branch after 256 / 768 / 1,536, append after 768 | 0 of 24 | 0.11 to 0.30 s |
+| qwen38 as shipped | branch after 1,536 tokens | 0 of 6 | 0.18 to 0.19 s |
+
+- A turn that hits the cached state and then generates a long answer loses that state for the next turn that
+  branches before it: the server reports 0 cached tokens and reads the whole prefix again. A turn that re-read leaves
+  the state in place, so the re-reads alternate.
+- A conversation that only appends is not affected. That is the agent-scaffold shape: the client drops the
+  reasoning and appends, and each turn's cached tokens end within 64 of the previous prompt. A repeated request is
+  not affected either.
+- On a sliding-window model level 3 changes one thing: it lifts the cap of one cached recurrent state per
+  conversation path (`mamba_path_state_cap_of`); the window already makes level 2 checkpoint every prefill chunk.
+- **Disposition.** Open. The preset keeps level 2 until level 3 passes a gate on state slots, several concurrent
+  sessions and both boot orders (issue #33).
 
 ## SWE-bench: the scorer failed the dataset's own patch on 26 of 300 instances; every v5 cell rescored (2026-12-16)
 

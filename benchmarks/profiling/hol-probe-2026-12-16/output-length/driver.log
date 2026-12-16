@@ -1,0 +1,33 @@
+[06:33:36] huge pages reserved: 0; host memory available 56 GiB
+[06:34:18] boot inkling2-shipped: inkling2  EXTRA_ARGS=--enable-cache-report
+[06:35:12] UP inkling2-shipped: pid 963045 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[06:35:12] inkling2-shipped command line: --enable-cache-report --speculative-algorithm DSPARK
+[06:43:54] inkling2-shipped probe rc=0
+[06:43:54] inkling2-shipped | branch:256: prefix 51383 tokens, cold 19.71 s | re-reads 1 of 6 (turns [2]) | first-token s [0.294, 19.284, 0.241, 0.283, 0.256, 0.244] | cached [51328, 0, 51392, 51392, 51392, 51392]
+[06:43:54] inkling2-shipped | branch:1536: prefix 51384 tokens, cold 19.35 s | re-reads 3 of 6 (turns [2, 4, 6]) | first-token s [0.276, 19.399, 0.238, 19.351, 0.238, 19.379] | cached [51328, 0, 51392, 0, 51392, 0]
+[06:43:54] inkling2-shipped | branch-abort:320: prefix 51385 tokens, cold 19.52 s | re-reads 3 of 6 (turns [2, 4, 6]) | first-token s [0.268, 19.373, 0.245, 19.639, 0.247, 19.366] | cached [None, None, None, None, None, None]
+[06:43:54] inkling2-shipped | append:1536: prefix 51384 tokens, cold 19.34 s | re-reads 0 of 6 (turns []) | first-token s [0.267, 0.49, 0.649, 0.607, 1.131, 0.345] | cached [51328, 51456, 52224, 53312, 54208, 54656]
+[06:43:54] inkling2-shipped | repeat:1536: prefix 51384 tokens, cold 19.33 s | re-reads 0 of 6 (turns []) | first-token s [0.267, 0.137, 0.137, 0.137, 0.137, 0.138] | cached [51328, 51456, 51456, 51456, 51456, 51456]
+[06:43:54] inkling2-shipped re-reads at 48K: 7
+[06:43:54] inkling2-shipped server log: prefill batches 183, faults 0, tracebacks 0
+[06:44:40] boot inkling2-level3: inkling2  EXTRA_ARGS=--enable-cache-report --hybrid-cache-checkpoints-level 3
+[06:45:33] UP inkling2-level3: pid 974125 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[06:45:33] inkling2-level3 command line: --enable-cache-report --hybrid-cache-checkpoints-level 3 --speculative-algorithm DSPARK
+[06:47:01] inkling2-level3 probe rc=0
+[06:47:01] inkling2-level3 | branch:1536: prefix 51384 tokens, cold 19.46 s | re-reads 0 of 6 (turns []) | first-token s [0.281, 0.275, 0.238, 0.237, 0.255, 0.238] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[06:47:01] inkling2-level3 server log: prefill batches 23, faults 0, tracebacks 0
+[06:47:43] boot laguna-shipped: laguna  EXTRA_ARGS=--enable-cache-report
+[06:49:03] UP laguna-shipped: pid 976343 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[06:49:03] laguna-shipped command line: --enable-cache-report --swa-full-tokens-ratio 0.01
+[06:55:13] laguna-shipped probe rc=0
+[06:55:13] laguna-shipped | branch:256: prefix 43086 tokens, cold 9.49 s | re-reads 0 of 6 (turns []) | first-token s [0.138, 0.112, 0.116, 0.121, 0.111, 0.11] | cached [43101, 43109, 43109, 43109, 43109, 43109]
+[06:55:13] laguna-shipped | branch:768: prefix 43086 tokens, cold 9.5 s | re-reads 0 of 6 (turns []) | first-token s [0.107, 0.125, 0.109, 0.11, 0.113, 0.113] | cached [43101, 43109, 43109, 43109, 43109, 43109]
+[06:55:13] laguna-shipped | branch:1536: prefix 43087 tokens, cold 9.52 s | re-reads 0 of 6 (turns []) | first-token s [0.11, 0.11, 0.116, 0.11, 0.112, 0.114] | cached [43102, 43110, 43110, 43110, 43110, 43110]
+[06:55:13] laguna-shipped | append:768: prefix 43086 tokens, cold 9.54 s | re-reads 0 of 6 (turns []) | first-token s [0.108, 0.303, 0.112, 0.114, 0.117, 0.118] | cached [43101, 43177, 44366, 45209, 46052, 46897]
+[06:55:13] laguna-shipped server log: prefill batches 72, faults 0, tracebacks 0
+[06:55:59] boot qwen38-shipped: qwen38  EXTRA_ARGS=--enable-cache-report
+[06:57:07] UP qwen38-shipped: pid 980803 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[06:57:07] qwen38-shipped command line: --max-mamba-cache-size 8 --enable-cache-report --mamba-radix-cache-strategy extra_buffer --speculative-algorithm DSPARK
+[06:59:24] qwen38-shipped probe rc=0
+[06:59:24] qwen38-shipped | branch:1536: prefix 42899 tokens, cold 16.81 s | re-reads 0 of 6 (turns []) | first-token s [0.191, 0.177, 0.176, 0.176, 0.19, 0.18] | cached [42880, 42880, 42880, 42880, 42880, 42880]
+[06:59:24] qwen38-shipped server log: prefill batches 21, faults 0, tracebacks 0
