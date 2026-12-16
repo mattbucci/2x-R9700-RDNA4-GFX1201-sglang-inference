@@ -4690,7 +4690,7 @@ Disposition: effort does not change session shape on this model; the thinking sw
 count (section above). Open: a per-turn thinking cap as an experiment cell (`max_thinking_tokens` per request, or
 `--enable-strict-thinking` with `SGLANG_MAX_THINK_TOKENS` as the server default).
 
-## Qwen4-35B-A3B: DFlash2 serves through upstream's layer taps, first round incomplete (2026-12-11)
+## Qwen4-35B-A3B: DFlash2 serves through upstream's layer taps and does not replace the MTP draft; the tap port is not carried (2026-12-14)
 
 Upstream's capture of the draft's five target layers (PR 55681 in sgl-project/sglang) ported onto a dev tree; DFlash2
 at block 4 (v1.0.0 verifies at most 4 draft tokens) against the MTP draft at 2 steps. [Receipt](qwen4-35b-a3b-fp8/thinkoff-replay-dflash-2026-12-11/summary.json).
@@ -4704,10 +4704,29 @@ at block 4 (v1.0.0 verifies at most 4 draft tokens) against the MTP draft at 2 s
 - DFlash2 accepts 15 % more tokens per verify, costs 3 ms more per cycle and 35K tokens of pool, and passes
   capabilities 4 of 4. Single-stream tok/s in the canonical sweep is 4 to 12 % lower, the concurrency probe 1 to
   20 % higher.
-- Not a result yet: the first boots of DFlash2 and of dev-tree MTP both died of an out-of-memory error in
-  prefill (the MTP one when the six-session replay followed a 197K row), and the live tree was not put through
+- Round 1 was not a result: the first boots of DFlash2 and of dev-tree MTP both died of an out-of-memory error in
+  prefill (the MTP one when the six-session replay followed a 197K row), and the live tree had not been put through
   that sequence. Greedy text does not repeat between two boots of the same tree, so the port cannot be checked
   by text identity; accept length is equal across trees (2.30, 2.31, 2.28). Agent-turn speed differs by 22 %
   between two MTP boots, more than the draft difference.
-- The port is not captured as a patch. A second round with the live tree through the deep sequence and two
-  more DFlash2 boots is queued.
+
+Round 2 (2026-12-14, five boots; "deep sequence" is the 197K row followed by the six-session replay;
+[receipt](qwen4-35b-a3b-fp8/thinkoff-replay-dflash-2026-12-11/round2-summary.json)):
+
+| arm | boots that served | greedy accept | one stream, tok/s at 35 / 7.3K / 58K / 197K input | total tok/s at 8 requests | pool tokens |
+|---|---:|---:|---:|---:|---:|
+| MTP, live tree, deep sequence | 1 of 1 | 2.27 | 89.1 / 84.8 / 84.8 / 86.2 | 378 | 333,760 |
+| MTP, dev tree, deep sequence | 1 of 1 | 2.30 | 86.6 / 89.2 / 80.8 / 85.3 | 366 | 333,760 |
+| MTP, dev tree | 1 of 1 | 2.31 | 86.7 / 88.6 / 87.5 | 351 | 333,760 |
+| DFlash2, dev tree | 1 of 2 | **2.65** | 76.8 / 78.1 / 78.6 | **399** | 298,944 |
+
+- The tap port does not cause the out-of-memory errors: MTP on the dev tree passed the deep sequence with the live
+  tree's accept length and cycle time (24.7 to 25.5 ms).
+- DFlash2 is short of memory: over both rounds 2 of its 4 boots died in prefill at the same point (about 27 prefill
+  batches in, a chunk of 5.6K to 7.9K tokens, one card 128 MiB short), with 4.23 GB free at boot against 4.70 GB for
+  MTP. A larger reserve would shrink its pool further.
+- Where it serves, DFlash2 accepts 15 % more tokens per verify at 3 ms more per cycle: one stream is 7 to 12 %
+  slower than the mean of the three MTP boots, and total throughput at 8 requests is 5 to 14 % higher.
+- **Disposition.** DFlash2 is not adopted: the target here is one stream at long context, where MTP is faster,
+  holds a 35K-token larger pool and boots every time. The tap port is not captured as a patch: nothing served on
+  this rig uses it, and the change is on upstream main (commit `0f853ba6`), so it arrives with the next rebase.

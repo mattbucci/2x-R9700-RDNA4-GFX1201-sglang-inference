@@ -1,0 +1,223 @@
+{
+ "what": "Qwen4-35B-A3B FP8: DFlash2 draft at block 4 on upstream's layer taps (dev tree) against the MTP draft at 2 steps (dev tree and live tree); one boot per arm, every boot runs the same phases",
+ "arms": {
+  "l-deep": {
+   "accept": {
+    "cases": 24,
+    "completion_tokens": 6993,
+    "verify_ct": 3075,
+    "accept_len": 2.2741
+   },
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 89.1,
+     "cycle_ms": 24.7,
+     "tokens_per_cycle": 2.17
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 84.8,
+     "cycle_ms": 25.0,
+     "tokens_per_cycle": 2.12
+    },
+    {
+     "input_tokens": 58494,
+     "tok_s": 84.8,
+     "cycle_ms": 25.16,
+     "tokens_per_cycle": 2.09
+    },
+    {
+     "input_tokens": 197337,
+     "tok_s": 86.2,
+     "cycle_ms": 25.54,
+     "tokens_per_cycle": 2.2
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 71175,
+    "tok_s_per_stream": 41.18,
+    "tok_s_total": 174.7,
+    "tool_turns": 46
+   },
+   "total_tok_s_by_requests": {
+    "1": 88.3,
+    "2": 148.1,
+    "4": 262.0,
+    "6": 315.2,
+    "8": 378.2
+   },
+   "capabilities": {
+    "passed": 4,
+    "total": 4,
+    "failed": []
+   }
+  },
+  "m-deep": {
+   "accept": {
+    "cases": 24,
+    "completion_tokens": 7068,
+    "verify_ct": 3070,
+    "accept_len": 2.3023
+   },
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 86.6,
+     "cycle_ms": 24.73,
+     "tokens_per_cycle": 2.19
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 89.2,
+     "cycle_ms": 25.01,
+     "tokens_per_cycle": 2.27
+    },
+    {
+     "input_tokens": 58494,
+     "tok_s": 80.8,
+     "cycle_ms": 25.18,
+     "tokens_per_cycle": 2.09
+    },
+    {
+     "input_tokens": 197337,
+     "tok_s": 85.3,
+     "cycle_ms": 25.55,
+     "tokens_per_cycle": 2.21
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 83841,
+    "tok_s_per_stream": 43.09,
+    "tok_s_total": 146.5,
+    "tool_turns": 44
+   },
+   "total_tok_s_by_requests": {
+    "1": 93.0,
+    "2": 139.2,
+    "4": 250.0,
+    "6": 315.2,
+    "8": 365.7
+   },
+   "capabilities": {
+    "passed": 4,
+    "total": 4,
+    "failed": []
+   }
+  },
+  "d-c": {
+   "accept": {
+    "cases": 24,
+    "completion_tokens": 7031,
+    "verify_ct": 2651,
+    "accept_len": 2.6522
+   },
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 76.8,
+     "cycle_ms": 27.17,
+     "tokens_per_cycle": 2.08
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 78.1,
+     "cycle_ms": 28.65,
+     "tokens_per_cycle": 2.26
+    },
+    {
+     "input_tokens": 58494,
+     "tok_s": 78.6,
+     "cycle_ms": 28.82,
+     "tokens_per_cycle": 2.33
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 72576,
+    "tok_s_per_stream": 40.83,
+    "tok_s_total": 174.0,
+    "tool_turns": 47
+   },
+   "total_tok_s_by_requests": {
+    "1": 101.2,
+    "2": 164.5,
+    "4": 270.8,
+    "6": 329.0,
+    "8": 398.5
+   },
+   "capabilities": {
+    "passed": 4,
+    "total": 4,
+    "failed": []
+   }
+  },
+  "m-c": {
+   "accept": {
+    "cases": 24,
+    "completion_tokens": 7046,
+    "verify_ct": 3045,
+    "accept_len": 2.314
+   },
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 86.7,
+     "cycle_ms": 24.71,
+     "tokens_per_cycle": 2.15
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 88.6,
+     "cycle_ms": 25.02,
+     "tokens_per_cycle": 2.17
+    },
+    {
+     "input_tokens": 58494,
+     "tok_s": 87.5,
+     "cycle_ms": 25.18,
+     "tokens_per_cycle": 2.15
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 88324,
+    "tok_s_per_stream": 36.95,
+    "tok_s_total": 153.0,
+    "tool_turns": 47
+   },
+   "total_tok_s_by_requests": {
+    "1": 49.0,
+    "2": 152.9,
+    "4": 239.1,
+    "6": 295.4,
+    "8": 351.0
+   },
+   "capabilities": {
+    "passed": 4,
+    "total": 4,
+    "failed": []
+   }
+  },
+  "d-d": {
+   "replay": {
+    "turns": 0,
+    "errors": 48,
+    "tokens": 0,
+    "tok_s_per_stream": null,
+    "tok_s_total": null,
+    "tool_turns": 0
+   }
+  }
+ },
+ "pairs": {},
+ "port_check": "not measured",
+ "dflash_over_mtp": {},
+ "verdict": "DFlash2 did not serve: see the d-a server log"
+}
