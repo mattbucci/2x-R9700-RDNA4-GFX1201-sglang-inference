@@ -4479,6 +4479,49 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## fp8 QK dot on laguna: cold prefill 2.3 times faster at 198K, three needle cells lost from 134K; the preset keeps the bf16 upcast (2026-12-16)
+
+Issue #25. Patch 108's fp8 QK dot in extend attention is on for the presets that passed its gate (an equal needle
+grid and reasoning probe on both arms). `laguna` (FP8 KV cache, short cache hits already on the split-KV route) had
+no gate run. Gate: four boots in the order upcast, fp8, fp8, upcast. One needle cell missed under the fp8 dot, so a
+control grid followed on four more boots in the order fp8, upcast, upcast, fp8 (natural haystack, greedy, cache
+flushed before every cell). 0 GPU faults in eight boots.
+[Receipts](profiling/extend-fp8qk-laguna-2026-12-16/); gate needle JSON in `quality/laguna-qk{0,1}-fp8qk.json`.
+
+| | bf16-upcast QK (preset as shipped) | fp8 QK (`SGLANG_EXTEND_FP8_QK=1`) |
+|---|---:|---:|
+| cold prefill at 7.4K / 58.8K / 198K input tokens, s | 0.81, 0.80 / 15.40, 15.39 / 141.8, 142.1 | 0.76, 0.76 / 9.05, 9.04 / 61.9, 61.8 |
+| cache-hit turn of 1 or 64 new tokens at 52K / 103K, s | 0.10 to 0.12 / 0.16 to 0.17 | 0.10 to 0.11 / 0.16 |
+| decode at 62 / 7.4K / 52K, tok/s | 70.5, 70.7 / 68.7, 68.9 / 64.5, 64.9 | 71.0, 70.9 / 69.1, 69.0 / 64.9, 64.8 |
+| reasoning probe at 33K / 131K | 100 % / 100 % | 100 % / 100 % |
+| capabilities | 3/5 (text-only model: vision and video fail on both arms) | 3/5 |
+
+Needle cells (found on both boots of an arm, or missed on both; seconds are the whole request):
+
+| input tokens | depth 0.1 / 0.5 / 0.9, bf16-upcast QK | depth 0.1 / 0.5 / 0.9, fp8 QK | request s, upcast vs fp8 |
+|---:|---|---|---:|
+| 33,273 (gate) | found / found / found | found / found / found | 6.4 vs 4.4 |
+| 100,275 | found / found / found | found / found / found | 40 vs 20.5 |
+| 134,075 (gate and control) | found / found / found | **miss** / found / found | 68.5 vs 32.5 |
+| 168,977 | found / miss / found | found / miss / **miss** | 105.5 vs 47.7 |
+| 203,480 | miss / miss / found | miss / miss / **miss** | 150 vs 71 (a 316-token answer) |
+| control grid total | 9 of 12 | 6 of 12 | |
+
+- Each arm repeats cell by cell on its second boot (the same found flags, output lengths and answer tails), so the
+  differences are between the arms, not between boots. The 134K cell at depth 0.1 missed in the gate and in both
+  control boots.
+- The fp8 dot loses three cells the upcast finds and gains none. Its misses answer a problem from the haystack
+  ("The secret password is: 1/6") or run to the 2,048-token cap.
+- The preset as shipped finds 6 of 6 at 100K and 134K and 3 of 6 at 169K and 203K: on this distracting haystack
+  Laguna's retrieval already thins above 134K with the upcast, and the fp8 dot moves that edge down.
+- The speed gain is cold prefill only (1.07 times at 7.4K, 1.7 times at 58.8K, 2.3 times at 198K). Cache-hit turns
+  take the split-KV route on this preset and decode does not change. Boot a of each arm paid first-use compiles in
+  its first cache-hit rows (the fp8 boot a median for 1 new token at 52K reads 0.33 s for that reason and is left
+  out of the range above).
+- **Disposition.** `laguna` keeps the bf16 upcast: the gate the other presets passed is an equal needle grid, and
+  here the fp8 dot costs retrieval from 134K. `SGLANG_EXTEND_FP8_QK=1 ./scripts/launch.sh laguna` runs it for a
+  workload bound by cold prefill below about 100K, where both grids are equal.
+
 ## All-reduce inputs above the staging buffer: upstream's piecewise loop and RCCL are equal on qwen38 (2026-12-15)
 
 Issue #42. On a PCIe-linked pair patch 129 keeps all-reduce inputs larger than the 16 MiB staging buffer on RCCL;

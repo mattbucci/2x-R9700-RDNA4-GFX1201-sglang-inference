@@ -1,0 +1,9 @@
+FAILED: ['vision', 'video']
+=== Capability validator — http://localhost:23334  model=/data/models/Laguna-XS.2-FP8 ===
+  [PASS] basic     finish=stop answer='\nparis.\n'
+  [PASS] tool_call finish=tool_calls name='get_weather' args='{"location": "Paris"}'
+  [PASS] thinking  reasoning_seen terminated answer_ok (338 tok, finish=stop)
+  [FAIL] vision    request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsupported content type \'image_url\'.","type":"BadRequestError","param":null,"code":400}'>
+  [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsupported content type \'video_url\'.","type":"BadRequestError","param":null,"code":400}'>
+--- 3/5 passed in 6.2s ---
+Saved to /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk1-b-cap.json

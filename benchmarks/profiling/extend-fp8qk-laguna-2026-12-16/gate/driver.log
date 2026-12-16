@@ -1,0 +1,37 @@
+[22:44:06] huge pages reserved: 0; host memory available 56 GiB
+[22:44:49] boot laguna-qk0-a: laguna  SGLANG_EXTEND_FP8_QK=0
+[22:46:15] UP laguna-qk0-a: pid 329565 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[22:46:15] laguna-qk0-a identity: server env SGLANG_EXTEND_FP8_QK=0 |  | 
+[22:46:22] laguna-qk0-a caps rc=1:   [FAIL] vision    request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|  [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|--- 3/5 passed in 5.8s ---|
+[22:51:44] laguna-qk0-a prefill rc=0:   "prefill_tok_per_s": 1398.4| }|]|wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk0-a-prefill.json|
+[22:52:34] laguna-qk0-a warm rc=0:     58000          64       52111      106.8          15.83         6.7|   115000           1      103141      157.8          16.86         9.4|   115000          64      103187      169.6          16.86        10.1||wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk0-a-warm.json|
+[22:53:05] laguna-qk0-a decode rc=0:   ctx~128: MEDIAN 70.465 tok/s  input_len~62  [69.89..70.51]  sample='|  ctx~8192: MEDIAN 68.738 tok/s  input_len~7403  [68.55..68.85]  sampl|  ctx~58000: MEDIAN 64.464 tok/s  input_len~52034  [63.81..64.58]  sam|
+[22:56:52] laguna-qk0-a needle rc=0:     32768 @ 0.1  found actual=33273 finish=stop out=8 6.4s|    32768 @ 0.5  found actual=33273 finish=stop out=13 6.4s|    32768 @ 0.9  found actual=33273 finish=stop out=8 6.4s|   131072 @ 0.1  found actual=134074 finish=stop out=13 69.4s|   131072 @ 0.5  found actual=134075 finish=stop out=13 69.3s|   131072 @ 0.9  found actual=134075 finish=stop out=13 69.3s|score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/laguna-qk0-fp8qk.json|
+[23:00:37] laguna-qk0-a reasoning probe rc=0:      32768    32907        OK        OK         OK  100%|    131072   131079        OK        OK         OK  100%|  overall: 100%|  wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk0-a-quality256k.json|
+[23:00:37] laguna-qk0-a server log: faults 0, tracebacks 0
+[23:01:19] boot laguna-qk1-a: laguna  SGLANG_EXTEND_FP8_QK=1
+[23:01:57] UP laguna-qk1-a: pid 338451 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[23:01:57] laguna-qk1-a identity: server env SGLANG_EXTEND_FP8_QK=1 |  | 
+[23:02:02] laguna-qk1-a caps rc=1:   [FAIL] vision    request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|  [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|--- 3/5 passed in 4.0s ---|
+[23:04:32] laguna-qk1-a prefill rc=0:   "prefill_tok_per_s": 3203.3| }|]|wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk1-a-prefill.json|
+[23:04:57] laguna-qk1-a warm rc=0:     58000          64       52111      109.4          15.77         6.9|   115000           1      103141      160.9          16.74         9.6|   115000          64      103187      164.2          16.74         9.8||wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk1-a-warm.json|
+[23:05:23] laguna-qk1-a decode rc=0:   ctx~128: MEDIAN 70.961 tok/s  input_len~62  [69.97..70.99]  sample='|  ctx~8192: MEDIAN 69.125 tok/s  input_len~7403  [69.08..69.18]  sampl|  ctx~58000: MEDIAN 64.890 tok/s  input_len~52034  [64.19..65.02]  sam|
+[23:07:16] laguna-qk1-a needle rc=0:     32768 @ 0.1  found actual=33273 finish=stop out=8 4.6s|    32768 @ 0.5  found actual=33273 finish=stop out=8 4.4s|    32768 @ 0.9  found actual=33273 finish=stop out=8 4.4s|   131072 @ 0.1  MISS  actual=134074 finish=stop out=119 34.3s  tail='qual 1, we have:\n\n|   131072 @ 0.5  found actual=134075 finish=stop out=13 32.5s|   131072 @ 0.9  found actual=134075 finish=stop out=13 32.5s|score 0.83 -> /data/r9700-rebase-v100/benchmarks/quality/laguna-qk1-fp8qk.json|
+[23:09:10] laguna-qk1-a reasoning probe rc=0:      32768    32907        OK        OK         OK  100%|    131072   131079        OK        OK         OK  100%|  overall: 100%|  wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk1-a-quality256k.json|
+[23:09:10] laguna-qk1-a server log: faults 0, tracebacks 0
+[23:09:55] boot laguna-qk1-b: laguna  SGLANG_EXTEND_FP8_QK=1
+[23:10:30] UP laguna-qk1-b: pid 342908 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[23:10:30] laguna-qk1-b identity: server env SGLANG_EXTEND_FP8_QK=1 |  | 
+[23:10:37] laguna-qk1-b caps rc=1:   [FAIL] vision    request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|  [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|--- 3/5 passed in 6.2s ---|
+[23:13:07] laguna-qk1-b prefill rc=0:   "prefill_tok_per_s": 3208.8| }|]|wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk1-b-prefill.json|
+[23:13:31] laguna-qk1-b warm rc=0:     58000          64       52111      104.2          15.79         6.6|   115000           1      103141      158.3          16.82         9.4|   115000          64      103187      155.4          16.82         9.2||wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk1-b-warm.json|
+[23:13:57] laguna-qk1-b decode rc=0:   ctx~128: MEDIAN 70.933 tok/s  input_len~62  [70.05..71.04]  sample='|  ctx~8192: MEDIAN 68.975 tok/s  input_len~7403  [68.87..69.06]  sampl|  ctx~58000: MEDIAN 64.843 tok/s  input_len~52034  [64.06..64.92]  sam|
+[23:13:57] laguna-qk1-b server log: faults 0, tracebacks 0
+[23:14:39] boot laguna-qk0-b: laguna  SGLANG_EXTEND_FP8_QK=0
+[23:15:14] UP laguna-qk0-b: pid 345688 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[23:15:14] laguna-qk0-b identity: server env SGLANG_EXTEND_FP8_QK=0 |  | 
+[23:15:21] laguna-qk0-b caps rc=1:   [FAIL] vision    request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|  [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|--- 3/5 passed in 6.4s ---|
+[23:20:44] laguna-qk0-b prefill rc=0:   "prefill_tok_per_s": 1395.2| }|]|wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk0-b-prefill.json|
+[23:21:30] laguna-qk0-b warm rc=0:     58000          64       52111      103.7          15.83         6.5|   115000           1      103141      157.6          16.84         9.4|   115000          64      103187      174.1          16.84        10.3||wrote /data/logs/fleet/issue25-laguna-fp8qk/laguna-qk0-b-warm.json|
+[23:22:00] laguna-qk0-b decode rc=0:   ctx~128: MEDIAN 70.741 tok/s  input_len~62  [69.76..70.78]  sample='|  ctx~8192: MEDIAN 68.850 tok/s  input_len~7403  [68.83..69.00]  sampl|  ctx~58000: MEDIAN 64.904 tok/s  input_len~52034  [64.18..64.99]  sam|
+[23:22:00] laguna-qk0-b server log: faults 0, tracebacks 0

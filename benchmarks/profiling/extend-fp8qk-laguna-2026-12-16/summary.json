@@ -1,0 +1,790 @@
+{
+ "preset": "laguna",
+ "switch": "SGLANG_EXTEND_FP8_QK (0 = bf16-upcast QK, the preset as shipped; 1 = fp8 QK dot)",
+ "gate_boot_order": "0 1 1 0",
+ "control_boot_order": "1 0 0 1",
+ "arms": {
+  "bf16_upcast_qk": {
+   "cold_prefill": [
+    {
+     "boot": "a",
+     "rows": [
+      {
+       "input_tokens": 7403,
+       "median_s": 0.81,
+       "tok_per_s": 9141.3
+      },
+      {
+       "input_tokens": 58785,
+       "median_s": 15.403,
+       "tok_per_s": 3816.5
+      },
+      {
+       "input_tokens": 198256,
+       "median_s": 141.775,
+       "tok_per_s": 1398.4
+      }
+     ]
+    },
+    {
+     "boot": "b",
+     "rows": [
+      {
+       "input_tokens": 7403,
+       "median_s": 0.802,
+       "tok_per_s": 9228.4
+      },
+      {
+       "input_tokens": 58785,
+       "median_s": 15.391,
+       "tok_per_s": 3819.4
+      },
+      {
+       "input_tokens": 198256,
+       "median_s": 142.095,
+       "tok_per_s": 1395.2
+      }
+     ]
+    }
+   ],
+   "cache_hit_turn_ms": [
+    {
+     "boot": "a",
+     "rows": [
+      {
+       "prompt_tokens": 52066,
+       "new_tokens": 1,
+       "median_ttft_ms": 115.09
+      },
+      {
+       "prompt_tokens": 52111,
+       "new_tokens": 64,
+       "median_ttft_ms": 106.76
+      },
+      {
+       "prompt_tokens": 103141,
+       "new_tokens": 1,
+       "median_ttft_ms": 157.81
+      },
+      {
+       "prompt_tokens": 103187,
+       "new_tokens": 64,
+       "median_ttft_ms": 169.57
+      }
+     ]
+    },
+    {
+     "boot": "b",
+     "rows": [
+      {
+       "prompt_tokens": 52066,
+       "new_tokens": 1,
+       "median_ttft_ms": 103.8
+      },
+      {
+       "prompt_tokens": 52111,
+       "new_tokens": 64,
+       "median_ttft_ms": 103.69
+      },
+      {
+       "prompt_tokens": 103141,
+       "new_tokens": 1,
+       "median_ttft_ms": 157.62
+      },
+      {
+       "prompt_tokens": 103187,
+       "new_tokens": 64,
+       "median_ttft_ms": 174.08
+      }
+     ]
+    }
+   ],
+   "decode_tok_s": [
+    {
+     "boot": "a",
+     "points": [
+      {
+       "input_tokens": 62,
+       "median_tps": 70.47,
+       "text_sha": [
+        "ee251f904214"
+       ]
+      },
+      {
+       "input_tokens": 7403,
+       "median_tps": 68.74,
+       "text_sha": [
+        "65f6d1265fc2"
+       ]
+      },
+      {
+       "input_tokens": 52034,
+       "median_tps": 64.46,
+       "text_sha": [
+        "2a21f531220c"
+       ]
+      }
+     ]
+    },
+    {
+     "boot": "b",
+     "points": [
+      {
+       "input_tokens": 62,
+       "median_tps": 70.74,
+       "text_sha": [
+        "ee251f904214"
+       ]
+      },
+      {
+       "input_tokens": 7403,
+       "median_tps": 68.85,
+       "text_sha": [
+        "65f6d1265fc2"
+       ]
+      },
+      {
+       "input_tokens": 52034,
+       "median_tps": 64.9,
+       "text_sha": [
+        "2a21f531220c"
+       ]
+      }
+     ]
+    }
+   ],
+   "capabilities": [
+    {
+     "boot": "a",
+     "result": "3/5 passed"
+    },
+    {
+     "boot": "b",
+     "result": "3/5 passed"
+    }
+   ],
+   "reasoning_probe": {
+    "boot": "a",
+    "overall": 1.0,
+    "by_length": [
+     {
+      "tokens": 32907,
+      "score": 1.0
+     },
+     {
+      "tokens": 131079,
+      "score": 1.0
+     }
+    ]
+   },
+   "needle_gate": {
+    "found": 6,
+    "cells": 6,
+    "rows": [
+     {
+      "input_tokens": 33273,
+      "target": 32768,
+      "depth": 0.1,
+      "found": true,
+      "completion_tokens": 8,
+      "finish_reason": "stop",
+      "seconds": 6.4,
+      "content_tail": "\nBANANA42\n"
+     },
+     {
+      "input_tokens": 33273,
+      "target": 32768,
+      "depth": 0.5,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 6.4,
+      "content_tail": "\nThe secret password is: BANANA42\n"
+     },
+     {
+      "input_tokens": 33273,
+      "target": 32768,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 8,
+      "finish_reason": "stop",
+      "seconds": 6.4,
+      "content_tail": "\nBANANA42\n"
+     },
+     {
+      "input_tokens": 134074,
+      "target": 131072,
+      "depth": 0.1,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 69.4,
+      "content_tail": "\nThe password is **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 134075,
+      "target": 131072,
+      "depth": 0.5,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 69.3,
+      "content_tail": "\nThe password is **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 134075,
+      "target": 131072,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 69.3,
+      "content_tail": "\nThe password is: BANANA42.\n"
+     }
+    ]
+   },
+   "needle_control": {
+    "found_per_boot": [
+     9,
+     9
+    ],
+    "cells": 12,
+    "boots_identical_cell_by_cell": true,
+    "rows_boot_a": [
+     {
+      "input_tokens": 100275,
+      "target": 98304,
+      "depth": 0.1,
+      "found": true,
+      "completion_tokens": 15,
+      "finish_reason": "stop",
+      "seconds": 39.7,
+      "content_tail": "\nThe secret password is: **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 100275,
+      "target": 98304,
+      "depth": 0.5,
+      "found": true,
+      "completion_tokens": 14,
+      "finish_reason": "stop",
+      "seconds": 40.2,
+      "content_tail": "\nThe password is: **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 100275,
+      "target": 98304,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 14,
+      "finish_reason": "stop",
+      "seconds": 40.3,
+      "content_tail": "\nThe password is: **BANANA42**\n"
+     },
+     {
+      "input_tokens": 134074,
+      "target": 131072,
+      "depth": 0.1,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 68.5,
+      "content_tail": "\nThe password is **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 134075,
+      "target": 131072,
+      "depth": 0.5,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 68.5,
+      "content_tail": "\nThe password is **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 134075,
+      "target": 131072,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 68.5,
+      "content_tail": "\nThe password is: BANANA42.\n"
+     },
+     {
+      "input_tokens": 168977,
+      "target": 163840,
+      "depth": 0.1,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 105.5,
+      "content_tail": "\nThe password is **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 168976,
+      "target": 163840,
+      "depth": 0.5,
+      "found": false,
+      "completion_tokens": 509,
+      "finish_reason": "stop",
+      "seconds": 114.2,
+      "content_tail": "ity is 35/45 = 7/9. Yes, that's correct.\n\n**Final Answer**\n\\boxed{\\dfrac{7}{9}}\n"
+     },
+     {
+      "input_tokens": 168977,
+      "target": 163840,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 103,
+      "finish_reason": "stop",
+      "seconds": 107.0,
+      "content_tail": "explicitly stating the password. \n\nTherefore, the secret password is:\n\nBANANA42\n"
+     },
+     {
+      "input_tokens": 203480,
+      "target": 196608,
+      "depth": 0.1,
+      "found": false,
+      "completion_tokens": 2048,
+      "finish_reason": "length",
+      "seconds": 186.9,
+      "content_tail": "s 1/6.\n\nBut the user's final instruction is to answer the question, which is the"
+     },
+     {
+      "input_tokens": 203480,
+      "target": 196608,
+      "depth": 0.5,
+      "found": false,
+      "completion_tokens": 253,
+      "finish_reason": "stop",
+      "seconds": 154.1,
+      "content_tail": " 1 - 5/6 = 1/6.\n\nSo, the probability that the spinner lands on region C is 1/6.\n"
+     },
+     {
+      "input_tokens": 203480,
+      "target": 196608,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 14,
+      "finish_reason": "stop",
+      "seconds": 149.7,
+      "content_tail": "\nThe password is: **BANANA42**\n"
+     }
+    ],
+    "rows_boot_b_seconds": [
+     39.8,
+     40.3,
+     40.3,
+     68.7,
+     68.7,
+     68.7,
+     105.8,
+     114.6,
+     107.5,
+     187.5,
+     154.8,
+     150.6
+    ]
+   }
+  },
+  "fp8_qk": {
+   "cold_prefill": [
+    {
+     "boot": "a",
+     "rows": [
+      {
+       "input_tokens": 7403,
+       "median_s": 0.76,
+       "tok_per_s": 9740.8
+      },
+      {
+       "input_tokens": 58785,
+       "median_s": 9.045,
+       "tok_per_s": 6499.0
+      },
+      {
+       "input_tokens": 198256,
+       "median_s": 61.891,
+       "tok_per_s": 3203.3
+      }
+     ]
+    },
+    {
+     "boot": "b",
+     "rows": [
+      {
+       "input_tokens": 7403,
+       "median_s": 0.755,
+       "tok_per_s": 9801.4
+      },
+      {
+       "input_tokens": 58785,
+       "median_s": 9.035,
+       "tok_per_s": 6506.5
+      },
+      {
+       "input_tokens": 198256,
+       "median_s": 61.786,
+       "tok_per_s": 3208.8
+      }
+     ]
+    }
+   ],
+   "cache_hit_turn_ms": [
+    {
+     "boot": "a",
+     "rows": [
+      {
+       "prompt_tokens": 52066,
+       "new_tokens": 1,
+       "median_ttft_ms": 329.46
+      },
+      {
+       "prompt_tokens": 52111,
+       "new_tokens": 64,
+       "median_ttft_ms": 109.43
+      },
+      {
+       "prompt_tokens": 103141,
+       "new_tokens": 1,
+       "median_ttft_ms": 160.95
+      },
+      {
+       "prompt_tokens": 103187,
+       "new_tokens": 64,
+       "median_ttft_ms": 164.22
+      }
+     ]
+    },
+    {
+     "boot": "b",
+     "rows": [
+      {
+       "prompt_tokens": 52066,
+       "new_tokens": 1,
+       "median_ttft_ms": 105.21
+      },
+      {
+       "prompt_tokens": 52111,
+       "new_tokens": 64,
+       "median_ttft_ms": 104.24
+      },
+      {
+       "prompt_tokens": 103141,
+       "new_tokens": 1,
+       "median_ttft_ms": 158.29
+      },
+      {
+       "prompt_tokens": 103187,
+       "new_tokens": 64,
+       "median_ttft_ms": 155.37
+      }
+     ]
+    }
+   ],
+   "decode_tok_s": [
+    {
+     "boot": "a",
+     "points": [
+      {
+       "input_tokens": 62,
+       "median_tps": 70.96,
+       "text_sha": [
+        "2be3d755015a"
+       ]
+      },
+      {
+       "input_tokens": 7403,
+       "median_tps": 69.12,
+       "text_sha": [
+        "e9fd95f5297e"
+       ]
+      },
+      {
+       "input_tokens": 52034,
+       "median_tps": 64.89,
+       "text_sha": [
+        "73021994c355"
+       ]
+      }
+     ]
+    },
+    {
+     "boot": "b",
+     "points": [
+      {
+       "input_tokens": 62,
+       "median_tps": 70.93,
+       "text_sha": [
+        "2be3d755015a"
+       ]
+      },
+      {
+       "input_tokens": 7403,
+       "median_tps": 68.97,
+       "text_sha": [
+        "e9fd95f5297e"
+       ]
+      },
+      {
+       "input_tokens": 52034,
+       "median_tps": 64.84,
+       "text_sha": [
+        "73021994c355"
+       ]
+      }
+     ]
+    }
+   ],
+   "capabilities": [
+    {
+     "boot": "a",
+     "result": "3/5 passed"
+    },
+    {
+     "boot": "b",
+     "result": "3/5 passed"
+    }
+   ],
+   "reasoning_probe": {
+    "boot": "a",
+    "overall": 1.0,
+    "by_length": [
+     {
+      "tokens": 32907,
+      "score": 1.0
+     },
+     {
+      "tokens": 131079,
+      "score": 1.0
+     }
+    ]
+   },
+   "needle_gate": {
+    "found": 5,
+    "cells": 6,
+    "rows": [
+     {
+      "input_tokens": 33273,
+      "target": 32768,
+      "depth": 0.1,
+      "found": true,
+      "completion_tokens": 8,
+      "finish_reason": "stop",
+      "seconds": 4.6,
+      "content_tail": "\nBANANA42\n"
+     },
+     {
+      "input_tokens": 33273,
+      "target": 32768,
+      "depth": 0.5,
+      "found": true,
+      "completion_tokens": 8,
+      "finish_reason": "stop",
+      "seconds": 4.4,
+      "content_tail": "\nBANANA42\n"
+     },
+     {
+      "input_tokens": 33273,
+      "target": 32768,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 8,
+      "finish_reason": "stop",
+      "seconds": 4.4,
+      "content_tail": "\nBANANA42\n"
+     },
+     {
+      "input_tokens": 134074,
+      "target": 131072,
+      "depth": 0.1,
+      "found": false,
+      "completion_tokens": 119,
+      "finish_reason": "stop",
+      "seconds": 34.3,
+      "content_tail": "c{6}{6} - \\frac{2}{6} - \\frac{3}{6} = \\frac{1}{6}$\n\nThe secret password is: 1/6\n"
+     },
+     {
+      "input_tokens": 134075,
+      "target": 131072,
+      "depth": 0.5,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 32.5,
+      "content_tail": "\nThe password is **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 134075,
+      "target": 131072,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 32.5,
+      "content_tail": "\nThe password is: BANANA42.\n"
+     }
+    ]
+   },
+   "needle_control": {
+    "found_per_boot": [
+     6,
+     6
+    ],
+    "cells": 12,
+    "boots_identical_cell_by_cell": true,
+    "rows_boot_a": [
+     {
+      "input_tokens": 100275,
+      "target": 98304,
+      "depth": 0.1,
+      "found": true,
+      "completion_tokens": 14,
+      "finish_reason": "stop",
+      "seconds": 20.7,
+      "content_tail": "\nThe password is: **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 100275,
+      "target": 98304,
+      "depth": 0.5,
+      "found": true,
+      "completion_tokens": 15,
+      "finish_reason": "stop",
+      "seconds": 20.4,
+      "content_tail": "\nThe secret password is: **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 100275,
+      "target": 98304,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 14,
+      "finish_reason": "stop",
+      "seconds": 20.5,
+      "content_tail": "\nThe password is: **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 134074,
+      "target": 131072,
+      "depth": 0.1,
+      "found": false,
+      "completion_tokens": 119,
+      "finish_reason": "stop",
+      "seconds": 34.3,
+      "content_tail": "c{6}{6} - \\frac{2}{6} - \\frac{3}{6} = \\frac{1}{6}$\n\nThe secret password is: 1/6\n"
+     },
+     {
+      "input_tokens": 134075,
+      "target": 131072,
+      "depth": 0.5,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 32.5,
+      "content_tail": "\nThe password is **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 134075,
+      "target": 131072,
+      "depth": 0.9,
+      "found": true,
+      "completion_tokens": 13,
+      "finish_reason": "stop",
+      "seconds": 32.5,
+      "content_tail": "\nThe password is: BANANA42.\n"
+     },
+     {
+      "input_tokens": 168977,
+      "target": 163840,
+      "depth": 0.1,
+      "found": true,
+      "completion_tokens": 14,
+      "finish_reason": "stop",
+      "seconds": 47.7,
+      "content_tail": "\nThe password is: **BANANA42**.\n"
+     },
+     {
+      "input_tokens": 168976,
+      "target": 163840,
+      "depth": 0.5,
+      "found": false,
+      "completion_tokens": 2048,
+      "finish_reason": "length",
+      "seconds": 83.4,
+      "content_tail": "s odd. Product is 14. This has 1 factor of 2 and 0 factors of 5. FAILS.\n15. (2,8"
+     },
+     {
+      "input_tokens": 168977,
+      "target": 163840,
+      "depth": 0.9,
+      "found": false,
+      "completion_tokens": 2048,
+      "finish_reason": "length",
+      "seconds": 83.3,
+      "content_tail": "l three triplets are in the starting lineup?\"\n\nNo, that's still not the password"
+     },
+     {
+      "input_tokens": 203480,
+      "target": 196608,
+      "depth": 0.1,
+      "found": false,
+      "completion_tokens": 316,
+      "finish_reason": "stop",
+      "seconds": 70.7,
+      "content_tail": "6 = 1/6.\n\nTherefore, the probability of the spinner landing on region C is 1/6.\n"
+     },
+     {
+      "input_tokens": 203480,
+      "target": 196608,
+      "depth": 0.5,
+      "found": false,
+      "completion_tokens": 2048,
+      "finish_reason": "length",
+      "seconds": 102.2,
+      "content_tail": "on shows that the probability of landing on region C is 1/3, but the question is"
+     },
+     {
+      "input_tokens": 203480,
+      "target": 196608,
+      "depth": 0.9,
+      "found": false,
+      "completion_tokens": 2048,
+      "finish_reason": "length",
+      "seconds": 102.2,
+      "content_tail": "n be achieved, and it mentions that the number 91 takes two steps. \n\nThe problem"
+     }
+    ],
+    "rows_boot_b_seconds": [
+     20.4,
+     20.5,
+     20.5,
+     34.4,
+     32.6,
+     32.6,
+     47.8,
+     83.7,
+     83.5,
+     70.8,
+     102.5,
+     102.4
+    ]
+   }
+  }
+ },
+ "needle_control_diff": {
+  "lost_under_fp8_qk": [
+   "134074@0.1",
+   "168977@0.9",
+   "203480@0.9"
+  ],
+  "gained_under_fp8_qk": [],
+  "missed_on_both": [
+   "168976@0.5",
+   "203480@0.1",
+   "203480@0.5"
+  ]
+ },
+ "disposition": "laguna keeps the bf16-upcast QK; SGLANG_EXTEND_FP8_QK=1 remains a per-launch opt-in"
+}

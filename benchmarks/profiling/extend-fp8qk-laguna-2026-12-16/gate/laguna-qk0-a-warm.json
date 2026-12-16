@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "label": "laguna-qk0-a",
+  "note": "",
+  "served_identity": {
+    "model_path": "/data/models/Laguna-XS.2-FP8",
+    "attention_backend": "triton",
+    "fp8_gemm_runner_backend": "triton",
+    "triton_attention_num_kv_splits": 64,
+    "kv_cache_dtype": "auto",
+    "tp_size": 2,
+    "context_length": 262144,
+    "disable_cuda_graph": false,
+    "enable_cache_report": false
+  },
+  "runs": 3,
+  "method": "streaming TTFT of a cache-hit request sending N new tokens as a new user turn after the primed turn (user, assistant reply, user); median of --runs, each run with a unique suffix",
+  "multi_turn": true,
+  "results": [
+    {
+      "requested_depth": 58000,
+      "prime": {
+        "prime_prompt_tokens": 52034,
+        "prime_seconds": 12.97,
+        "prime_completion_tokens": 16,
+        "multi_turn": true
+      },
+      "decode_reference": {
+        "actual_prompt_tokens": 52034,
+        "completion_tokens": 32,
+        "tpot_ms": 15.834,
+        "tok_per_sec": 63.155
+      },
+      "extend_rows": [
+        {
+          "requested_depth": 58000,
+          "suffix_tokens_requested": 1,
+          "actual_prompt_tokens": 52066,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            911.39,
+            115.09,
+            106.32
+          ],
+          "median_ttft_ms": 115.09,
+          "min_ttft_ms": 106.32,
+          "max_ttft_ms": 911.39,
+          "decode_tpot_ms": 15.834,
+          "extend_over_decode_ratio": 7.3
+        },
+        {
+          "requested_depth": 58000,
+          "suffix_tokens_requested": 64,
+          "actual_prompt_tokens": 52111,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            3676.48,
+            106.76,
+            102.96
+          ],
+          "median_ttft_ms": 106.76,
+          "min_ttft_ms": 102.96,
+          "max_ttft_ms": 3676.48,
+          "decode_tpot_ms": 15.834,
+          "extend_over_decode_ratio": 6.7
+        }
+      ]
+    },
+    {
+      "requested_depth": 115000,
+      "prime": {
+        "prime_prompt_tokens": 103109,
+        "prime_seconds": 29.86,
+        "prime_completion_tokens": 16,
+        "multi_turn": true
+      },
+      "decode_reference": {
+        "actual_prompt_tokens": 103109,
+        "completion_tokens": 32,
+        "tpot_ms": 16.862,
+        "tok_per_sec": 59.304
+      },
+      "extend_rows": [
+        {
+          "requested_depth": 115000,
+          "suffix_tokens_requested": 1,
+          "actual_prompt_tokens": 103141,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            160.01,
+            155.85,
+            157.81
+          ],
+          "median_ttft_ms": 157.81,
+          "min_ttft_ms": 155.85,
+          "max_ttft_ms": 160.01,
+          "decode_tpot_ms": 16.862,
+          "extend_over_decode_ratio": 9.4
+        },
+        {
+          "requested_depth": 115000,
+          "suffix_tokens_requested": 64,
+          "actual_prompt_tokens": 103187,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            167.89,
+            171.52,
+            169.57
+          ],
+          "median_ttft_ms": 169.57,
+          "min_ttft_ms": 167.89,
+          "max_ttft_ms": 171.52,
+          "decode_tpot_ms": 16.862,
+          "extend_over_decode_ratio": 10.1
+        }
+      ]
+    }
+  ]
+}

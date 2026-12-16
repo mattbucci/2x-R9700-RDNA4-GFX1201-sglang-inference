@@ -1,0 +1,40 @@
+{
+ "label": "laguna-qk0-a",
+ "model": "/data/models/Laguna-XS.2-FP8",
+ "port": 23334,
+ "runs": 2,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-15 22:51",
+ "rows": [
+  {
+   "context": 8192,
+   "input_len": 7403,
+   "runs_s": [
+    0.853,
+    0.766
+   ],
+   "median_s": 0.81,
+   "prefill_tok_per_s": 9141.3
+  },
+  {
+   "context": 65536,
+   "input_len": 58785,
+   "runs_s": [
+    15.344,
+    15.462
+   ],
+   "median_s": 15.403,
+   "prefill_tok_per_s": 3816.5
+  },
+  {
+   "context": 221184,
+   "input_len": 198256,
+   "runs_s": [
+    141.663,
+    141.887
+   ],
+   "median_s": 141.775,
+   "prefill_tok_per_s": 1398.4
+  }
+ ]
+}

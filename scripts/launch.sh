@@ -1034,6 +1034,9 @@ PYEOF
             # 371 -> 163 ms at 105K cached, 523 -> 241 ms at 158K (107); 16/64/128-token turns 307/307/335 ->
             # 146/158/187 ms at 94K and 471/473/496 -> 215/229/272 ms at 142K (110). EXTEND_SPLITKV_MAX=0 disables.
             export SGLANG_EXTEND_SPLITKV_MAX_TOKENS="${EXTEND_SPLITKV_MAX:-256}"
+            # The fp8 QK dot (patch 108) stays off here: cold prefill 142 -> 62 s at 198K, but the natural needle grid
+            # at 100K to 203K finds 6 of 12 against 9 of 12 with the bf16 upcast, the same on two boots per arm
+            # (issue #25). SGLANG_EXTEND_FP8_QK=1 in the environment runs it for a trial.
             CUDA_GRAPH=""
             REASONING="--reasoning-parser poolside_v1"
             TOOL_CALL_PARSER="poolside_v1"
