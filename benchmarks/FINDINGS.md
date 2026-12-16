@@ -4606,8 +4606,62 @@ events), six turns on 43K to 51K, thinking on. [Receipts](profiling/hol-probe-20
   not affected either.
 - On a sliding-window model level 3 changes one thing: it lifts the cap of one cached recurrent state per
   conversation path (`mamba_path_state_cap_of`); the window already makes level 2 checkpoint every prefill chunk.
-- **Disposition.** Open. The preset keeps level 2 until level 3 passes a gate on state slots, several concurrent
-  sessions and both boot orders (issue #33).
+
+**Level 3 at the preset's 4 request slots, boots in the order level 2, 3, 3, 2.**
+[Receipts](profiling/hol-probe-2026-12-16/path-states/).
+
+| | level 2 (boots 1 and 4) | level 3 (boots 2 and 3) |
+|---|---:|---:|
+| branch after 1,536 tokens at 51K, re-reads | 3 of 6 | 0 of 6 |
+| branch after a cut at 320 events at 51K, re-reads | 3 of 6 | 0 of 6 |
+| branch after 1,536 tokens at 188K, re-reads | 2 of 4 (97.9 s) | 0 of 4 (0.55 to 0.57 s) |
+| append after 1,536 tokens at 51K, re-reads | 0 of 6 | 0 of 6 |
+| one request at 27 / 8.8K / 62K / 211K input tokens, tok/s | 126.5 / 115.3 / 109.5 / 66.1 and 126.6 / 115.6 / 109.7 / 66.3 | 126.4 / 115.3 / 109.2 / 66.3 and 126.1 / 115.6 / 106.9 / 65.3 |
+| 1,536-token outputs at 8.8K / 62K, tok/s | 223.1 / 200.4 and 223.6 / 200.8 | 223.1 / 200.7 and 220.1 / 200.4 |
+| six concurrent sessions (344K tokens), summed session time | 1,544 s and 1,682 s | 1,585 s and 1,622 s |
+| six concurrent sessions, correct of 90 | 79 and 76 | 82 and 83 |
+| VRAM in use at the end, MiB per card | 28,651 and 28,645 | 28,651 and 28,653 |
+| cached states of 257 slots on a fifth boot per level: after a 188K session / a 51K session / six sessions / six more | 3 / 10 / 34 / 34 | 50 / 54 / 65 / 69 |
+
+- Greedy text hashes and verify counts are identical on all four boots at every depth, for 128-token and
+  1,536-token outputs. Capabilities 4 of 5 on every boot (the checkpoint refuses video), 0 faults.
+- The cap on states per path is the mechanism: `--mamba-max-states-per-path 2` re-reads like level 2 (1 of 6 after
+  256 tokens, 3 of 6 after 1,536), a cap of 8 gives 0 of 12. qwen4, which ships level 3, gives 0 of 12.
+- State slots are not the limit: 69 of 257 after twelve sessions that take the cache past the 517K token pool. The
+  two six-session runs on that boot read 1,681 s and 1,683 s at level 2 against 1,631 s and 1,670 s, 82 and 69
+  correct against 76 and 78. Wrong answers are another tool output's code or no answer inside 1,024 tokens, on both
+  levels.
+- Concurrency, three passes per boot of 1,024 tokens per request: 1 and 2 requests read the same (122.5 to 123.2 and
+  160.1 to 161.0 tok/s on thinking rows, one level-2 pass at 153.5). At 4 requests the speed follows the text the
+  batch wrote, which varies between passes on both levels while every prefill reports 0 cached tokens. The three
+  texts that both levels wrote read 239.3 to 241.6 against 239.6 to 241.5, 231.5 against 231.1 and 206.1 against
+  206.2 and 205.8 tok/s. Over all passes level 3 averaged 2 to 3 % lower at 4 requests through the texts that came
+  up; one level-3 boot wrote thinking texts no level-2 boot wrote, at 221 to 234 tok/s.
+
+**At the production flags level 3 has nothing to fix and costs session time.** 32 request slots, decode graphs to 32,
+LoopCD, `--strip-thinking-cache`, `--swa-full-tokens-ratio 0.25`, memory fraction 0.82 (303,074 pool tokens, 214
+state slots), boots in the order level 2, 3, 3, 2.
+[Receipts](profiling/hol-probe-2026-12-16/path-states/production-flags/).
+
+| | level 2 | level 3 |
+|---|---:|---:|
+| branch after 1,536 tokens at 51K, re-reads | 0 of 6 | 0 of 6 |
+| 32 concurrent requests, thinking / answer rows, tok/s | 642 / 639 and 642 / 649 | 644 / 650 and 642 / 648 |
+| twelve sessions (371K tokens against the 303K pool), summed session time | 5,526 s and 5,607 s | 5,840 s and 6,234 s |
+| prompt tokens served from cache | 85.6 % and 83.2 % | 83.3 % and 79.6 % |
+| turns after the first with nothing cached / partly cached | 12 / 1 and 15 / 0 | 2 / 14 and 6 / 16 |
+| correct of 156 | 150 and 141 | 143 and 144 |
+| cached states at the end, of 214 slots | 18 to 20 | 73 to 80 |
+| free device memory at the end, MiB per card | 1,002 and 1,006 | 1,008 and 1,018 |
+
+- Level 2 shows no re-read on the branch at these flags. The stripped thinking cache keeps only the prompt of a
+  thinking turn in the tree, so the long answer is never inserted behind the state; that flag was not isolated here.
+- Under pool pressure level 3 trades turns with nothing cached for partly cached turns that still read most of the
+  prompt (361K and 392K prompt tokens not cached on those turns). Summed session time is 8 % higher on average, 4 to
+  13 % by pairing, with two boots a side.
+- **Disposition.** `inkling2` takes `--hybrid-cache-checkpoints-level 3` at up to 4 request slots. Above 4 slots
+  SGLang's level 2 stays, so the production command line is unchanged. `EXTRA_ARGS` with the flag sets either level
+  at any slot count. Slot counts from 5 to 31 are not measured (issue #33).
 
 ## SWE-bench: the scorer failed the dataset's own patch on 26 of 300 instances; every v5 cell rescored (2026-12-16)
 

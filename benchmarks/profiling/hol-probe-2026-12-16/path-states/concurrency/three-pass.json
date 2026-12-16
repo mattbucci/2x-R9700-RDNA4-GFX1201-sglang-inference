@@ -1,0 +1,769 @@
+{
+ "what": "concurrent_decode.py 1,2,4 --tokens 1024 (temperature 0, ignore_eos), three passes per boot, thinking rows and answer rows (--reasoning-effort none); boots in the order level 2, 3, 3, 2. text = (reasoning chars, content chars) summed over the requests of a row: equal pairs mark the same generated text.",
+ "boots": {
+  "inkling2-l2-b1": {
+   "think": [
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 122.8,
+      "per_request": 122.8,
+      "tokens": 1024,
+      "seconds": 8.34,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.8,
+      "per_request": 80.4,
+      "tokens": 2048,
+      "seconds": 12.74,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 239.3,
+      "per_request": 59.8,
+      "tokens": 4096,
+      "seconds": 17.11,
+      "reasoning_chars": 11590,
+      "content_chars": 4061
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 122.6,
+      "per_request": 122.6,
+      "tokens": 1024,
+      "seconds": 8.35,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 153.5,
+      "per_request": 76.7,
+      "tokens": 2048,
+      "seconds": 13.34,
+      "reasoning_chars": 7187,
+      "content_chars": 0
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 241.6,
+      "per_request": 60.4,
+      "tokens": 4096,
+      "seconds": 16.96,
+      "reasoning_chars": 11590,
+      "content_chars": 4061
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 122.6,
+      "per_request": 122.6,
+      "tokens": 1024,
+      "seconds": 8.35,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.3,
+      "per_request": 80.2,
+      "tokens": 2048,
+      "seconds": 12.78,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 239.2,
+      "per_request": 59.8,
+      "tokens": 4096,
+      "seconds": 17.12,
+      "reasoning_chars": 11248,
+      "content_chars": 4416
+     }
+    ]
+   ],
+   "answer": [
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.4,
+      "per_request": 112.4,
+      "tokens": 1024,
+      "seconds": 9.11,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 168.0,
+      "per_request": 84.0,
+      "tokens": 2048,
+      "seconds": 12.19,
+      "reasoning_chars": 2233,
+      "content_chars": 5519
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 229.9,
+      "per_request": 57.5,
+      "tokens": 4096,
+      "seconds": 17.82,
+      "reasoning_chars": 3506,
+      "content_chars": 13479
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.3,
+      "per_request": 112.3,
+      "tokens": 1024,
+      "seconds": 9.12,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 167.8,
+      "per_request": 83.9,
+      "tokens": 2048,
+      "seconds": 12.2,
+      "reasoning_chars": 2233,
+      "content_chars": 5519
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 231.5,
+      "per_request": 57.9,
+      "tokens": 4096,
+      "seconds": 17.69,
+      "reasoning_chars": 4144,
+      "content_chars": 12989
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.4,
+      "per_request": 112.4,
+      "tokens": 1024,
+      "seconds": 9.11,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 165.6,
+      "per_request": 82.8,
+      "tokens": 2048,
+      "seconds": 12.36,
+      "reasoning_chars": 2218,
+      "content_chars": 5599
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 229.6,
+      "per_request": 57.4,
+      "tokens": 4096,
+      "seconds": 17.84,
+      "reasoning_chars": 3506,
+      "content_chars": 13479
+     }
+    ]
+   ]
+  },
+  "inkling2-l3-b2": {
+   "think": [
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 123.1,
+      "per_request": 123.1,
+      "tokens": 1024,
+      "seconds": 8.32,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 161.0,
+      "per_request": 80.5,
+      "tokens": 2048,
+      "seconds": 12.72,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 239.6,
+      "per_request": 59.9,
+      "tokens": 4096,
+      "seconds": 17.09,
+      "reasoning_chars": 11590,
+      "content_chars": 4061
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 122.8,
+      "per_request": 122.8,
+      "tokens": 1024,
+      "seconds": 8.34,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.4,
+      "per_request": 80.2,
+      "tokens": 2048,
+      "seconds": 12.77,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 241.5,
+      "per_request": 60.4,
+      "tokens": 4096,
+      "seconds": 16.96,
+      "reasoning_chars": 11590,
+      "content_chars": 4061
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 122.7,
+      "per_request": 122.7,
+      "tokens": 1024,
+      "seconds": 8.34,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.4,
+      "per_request": 80.2,
+      "tokens": 2048,
+      "seconds": 12.77,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 241.4,
+      "per_request": 60.4,
+      "tokens": 4096,
+      "seconds": 16.97,
+      "reasoning_chars": 11590,
+      "content_chars": 4061
+     }
+    ]
+   ],
+   "answer": [
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.7,
+      "per_request": 112.7,
+      "tokens": 1024,
+      "seconds": 9.09,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 168.0,
+      "per_request": 84.0,
+      "tokens": 2048,
+      "seconds": 12.19,
+      "reasoning_chars": 2233,
+      "content_chars": 5519
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 219.2,
+      "per_request": 54.8,
+      "tokens": 4096,
+      "seconds": 18.68,
+      "reasoning_chars": 4218,
+      "content_chars": 12294
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.5,
+      "per_request": 112.5,
+      "tokens": 1024,
+      "seconds": 9.1,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 165.6,
+      "per_request": 82.8,
+      "tokens": 2048,
+      "seconds": 12.37,
+      "reasoning_chars": 2218,
+      "content_chars": 5599
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 206.2,
+      "per_request": 51.5,
+      "tokens": 4096,
+      "seconds": 19.87,
+      "reasoning_chars": 4281,
+      "content_chars": 12164
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.6,
+      "per_request": 112.6,
+      "tokens": 1024,
+      "seconds": 9.1,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 167.9,
+      "per_request": 83.9,
+      "tokens": 2048,
+      "seconds": 12.2,
+      "reasoning_chars": 2233,
+      "content_chars": 5519
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 233.0,
+      "per_request": 58.2,
+      "tokens": 4096,
+      "seconds": 17.58,
+      "reasoning_chars": 3417,
+      "content_chars": 13374
+     }
+    ]
+   ]
+  },
+  "inkling2-l3-b3": {
+   "think": [
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 123.0,
+      "per_request": 123.0,
+      "tokens": 1024,
+      "seconds": 8.33,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.9,
+      "per_request": 80.5,
+      "tokens": 2048,
+      "seconds": 12.73,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 231.8,
+      "per_request": 58.0,
+      "tokens": 4096,
+      "seconds": 17.67,
+      "reasoning_chars": 11295,
+      "content_chars": 4516
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 122.6,
+      "per_request": 122.6,
+      "tokens": 1024,
+      "seconds": 8.35,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.3,
+      "per_request": 80.1,
+      "tokens": 2048,
+      "seconds": 12.78,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 233.7,
+      "per_request": 58.4,
+      "tokens": 4096,
+      "seconds": 17.53,
+      "reasoning_chars": 11295,
+      "content_chars": 4516
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 122.5,
+      "per_request": 122.5,
+      "tokens": 1024,
+      "seconds": 8.36,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.1,
+      "per_request": 80.1,
+      "tokens": 2048,
+      "seconds": 12.79,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 221.4,
+      "per_request": 55.4,
+      "tokens": 4096,
+      "seconds": 18.5,
+      "reasoning_chars": 9608,
+      "content_chars": 6447
+     }
+    ]
+   ],
+   "answer": [
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.6,
+      "per_request": 112.6,
+      "tokens": 1024,
+      "seconds": 9.1,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 167.8,
+      "per_request": 83.9,
+      "tokens": 2048,
+      "seconds": 12.2,
+      "reasoning_chars": 2233,
+      "content_chars": 5519
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 218.8,
+      "per_request": 54.7,
+      "tokens": 4096,
+      "seconds": 18.72,
+      "reasoning_chars": 4218,
+      "content_chars": 12294
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.5,
+      "per_request": 112.5,
+      "tokens": 1024,
+      "seconds": 9.1,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 165.4,
+      "per_request": 82.7,
+      "tokens": 2048,
+      "seconds": 12.38,
+      "reasoning_chars": 2218,
+      "content_chars": 5599
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 205.8,
+      "per_request": 51.5,
+      "tokens": 4096,
+      "seconds": 19.9,
+      "reasoning_chars": 4281,
+      "content_chars": 12164
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.5,
+      "per_request": 112.5,
+      "tokens": 1024,
+      "seconds": 9.1,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 167.7,
+      "per_request": 83.8,
+      "tokens": 2048,
+      "seconds": 12.21,
+      "reasoning_chars": 2233,
+      "content_chars": 5519
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 231.1,
+      "per_request": 57.8,
+      "tokens": 4096,
+      "seconds": 17.72,
+      "reasoning_chars": 4144,
+      "content_chars": 12989
+     }
+    ]
+   ]
+  },
+  "inkling2-l2-b4": {
+   "think": [
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 123.2,
+      "per_request": 123.2,
+      "tokens": 1024,
+      "seconds": 8.31,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.9,
+      "per_request": 80.5,
+      "tokens": 2048,
+      "seconds": 12.73,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 239.7,
+      "per_request": 59.9,
+      "tokens": 4096,
+      "seconds": 17.09,
+      "reasoning_chars": 11590,
+      "content_chars": 4061
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 122.7,
+      "per_request": 122.7,
+      "tokens": 1024,
+      "seconds": 8.35,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.5,
+      "per_request": 80.2,
+      "tokens": 2048,
+      "seconds": 12.76,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 241.5,
+      "per_request": 60.4,
+      "tokens": 4096,
+      "seconds": 16.96,
+      "reasoning_chars": 11590,
+      "content_chars": 4061
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 122.8,
+      "per_request": 122.8,
+      "tokens": 1024,
+      "seconds": 8.34,
+      "reasoning_chars": 2021,
+      "content_chars": 1525
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 160.4,
+      "per_request": 80.2,
+      "tokens": 2048,
+      "seconds": 12.76,
+      "reasoning_chars": 6382,
+      "content_chars": 815
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 241.9,
+      "per_request": 60.5,
+      "tokens": 4096,
+      "seconds": 16.93,
+      "reasoning_chars": 11438,
+      "content_chars": 4089
+     }
+    ]
+   ],
+   "answer": [
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.7,
+      "per_request": 112.7,
+      "tokens": 1024,
+      "seconds": 9.09,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 168.0,
+      "per_request": 84.0,
+      "tokens": 2048,
+      "seconds": 12.19,
+      "reasoning_chars": 2233,
+      "content_chars": 5519
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 227.5,
+      "per_request": 56.9,
+      "tokens": 4096,
+      "seconds": 18.01,
+      "reasoning_chars": 3649,
+      "content_chars": 14148
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.6,
+      "per_request": 112.6,
+      "tokens": 1024,
+      "seconds": 9.1,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 168.0,
+      "per_request": 84.0,
+      "tokens": 2048,
+      "seconds": 12.19,
+      "reasoning_chars": 2233,
+      "content_chars": 5519
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 227.3,
+      "per_request": 56.8,
+      "tokens": 4096,
+      "seconds": 18.02,
+      "reasoning_chars": 3649,
+      "content_chars": 14148
+     }
+    ],
+    [
+     {
+      "requests": 1,
+      "tok_per_s": 112.6,
+      "per_request": 112.6,
+      "tokens": 1024,
+      "seconds": 9.1,
+      "reasoning_chars": 1854,
+      "content_chars": 1755
+     },
+     {
+      "requests": 2,
+      "tok_per_s": 167.9,
+      "per_request": 83.9,
+      "tokens": 2048,
+      "seconds": 12.2,
+      "reasoning_chars": 2233,
+      "content_chars": 5519
+     },
+     {
+      "requests": 4,
+      "tok_per_s": 206.1,
+      "per_request": 51.5,
+      "tokens": 4096,
+      "seconds": 19.87,
+      "reasoning_chars": 4281,
+      "content_chars": 12164
+     }
+    ]
+   ]
+  }
+ },
+ "same_text_on_both_levels_at_4_requests": [
+  {
+   "rows": "answer",
+   "requests": 4,
+   "reasoning_chars": 4144,
+   "content_chars": 12989,
+   "level2_tok_per_s": [
+    231.5
+   ],
+   "level3_tok_per_s": [
+    231.1
+   ]
+  },
+  {
+   "rows": "answer",
+   "requests": 4,
+   "reasoning_chars": 4281,
+   "content_chars": 12164,
+   "level2_tok_per_s": [
+    206.1
+   ],
+   "level3_tok_per_s": [
+    206.2,
+    205.8
+   ]
+  },
+  {
+   "rows": "think",
+   "requests": 4,
+   "reasoning_chars": 11590,
+   "content_chars": 4061,
+   "level2_tok_per_s": [
+    239.3,
+    241.6,
+    239.7,
+    241.5
+   ],
+   "level3_tok_per_s": [
+    239.6,
+    241.5,
+    241.4
+   ]
+  }
+ ]
+}

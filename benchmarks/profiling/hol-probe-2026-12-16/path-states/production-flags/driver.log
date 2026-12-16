@@ -1,0 +1,53 @@
+[09:47:01] huge pages reserved: 0; host memory available 56 GiB
+[09:47:44] boot prod-l2-b1: inkling2  INKLING_LOOPCD=1 INKLING_LOOPCD_LAZY=0 _ENV_MAX_RUNNING=32 _ENV_MEM=0.82 EXTRA_ARGS=--cuda-graph-max-bs-decode 32 --enable-cache-report --strip-thinking-cache --swa-full-tokens-ratio 0.25
+[09:48:34] UP prod-l2-b1: pid 1084697 max_total_num_tokens=303074 queues GPU_MAX_HW_QUEUES=8
+[09:48:34] prod-l2-b1 command line: --mem-fraction-static 0.82 --max-running-requests 32 --strip-thinking-cache --swa-full-tokens-ratio 0.25 | pool max_total_num_tokens=303074 | state cache max_mamba_cache_size: 214
+[09:48:34] prod-l2-b1 pools (at boot): kv_available_tokens=303074.0 kv_evictable_tokens=0.0 swa_available_tokens=75768.0 swa_evictable_tokens=0.0 mamba_available_tokens=214.0 mamba_evictable_tokens=0.0 | free MiB per card: 2376 2376
+[09:48:39] prod-l2-b1 caps rc=1: --- 4/5 passed in 4.3s ---
+[09:49:51] prod-l2-b1 thinking rows rc=0: n=1:78.5 n=8:283.8 n=16:443.0 n=32:642.2
+[09:51:03] prod-l2-b1 answer rows rc=0: n=1:74.6 n=8:285.3 n=16:446.1 n=32:638.5
+[09:51:03] prod-l2-b1 pools (after concurrency): kv_available_tokens=302946.0 kv_evictable_tokens=128.0 swa_available_tokens=75640.0 swa_evictable_tokens=128.0 mamba_available_tokens=212.0 mamba_evictable_tokens=2.0 | free MiB per card: 2097 2097
+[09:59:39] prod-l2-b1 twelve sessions rc=0: SUMMARY {"label": "prod-l2-b1", "sessions": 12, "turns": 12, "wall_s": 516.0, "session_wall_s_sum": 5525.8, "errors": 0, "turns_done": 144, "ttft_s_sum": 481.4, "ttft_s_p50": 1.312, "ttft_s_p90": 11.075, "ttft_s_max": 37.383, "cold_turns": 25, "total_s_sum": 3433.0, "prompt_tokens": 3471697, "cached_tokens": 2970187, "cached_share": 0.8555, "final_prompt_tokens": 371061, "correct": 150, "asked": 156, "completion_tokens": 46702}
+[09:59:40] prod-l2-b1 pools (after twelve sessions): kv_available_tokens=1046.0 kv_evictable_tokens=302028.0 swa_available_tokens=688.0 swa_evictable_tokens=75080.0 mamba_available_tokens=196.0 mamba_evictable_tokens=18.0 | free MiB per card: 1002 1002
+[10:03:15] prod-l2-b1-48k probe rc=0
+[10:03:15] prod-l2-b1-48k | branch:1536: prefix 51388 tokens, cold 21.3 s | re-reads 0 of 6 (turns []) | first-token s [0.301, 0.305, 0.272, 0.275, 0.272, 0.275] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[10:03:15] prod-l2-b1-48k | append:1536: prefix 51388 tokens, cold 21.46 s | re-reads 0 of 6 (turns []) | first-token s [0.3, 0.771, 0.852, 0.869, 0.683, 0.751] | cached [51328, 51456, 52672, 54080, 55552, 56512]
+[10:03:16] prod-l2-b1 pools (after the 48K turns): kv_available_tokens=8653.0 kv_evictable_tokens=294421.0 swa_available_tokens=1478.0 swa_evictable_tokens=74290.0 mamba_available_tokens=194.0 mamba_evictable_tokens=20.0 | free MiB per card: 1002 1002
+[10:03:16] prod-l2-b1 server log: faults 0, tracebacks 0, out-of-memory lines 0
+[10:03:58] boot prod-l3-b2: inkling2  INKLING_LOOPCD=1 INKLING_LOOPCD_LAZY=0 _ENV_MAX_RUNNING=32 _ENV_MEM=0.82 EXTRA_ARGS=--cuda-graph-max-bs-decode 32 --enable-cache-report --strip-thinking-cache --swa-full-tokens-ratio 0.25 --hybrid-cache-checkpoints-level 3
+[10:04:48] UP prod-l3-b2: pid 1100870 max_total_num_tokens=303074 queues GPU_MAX_HW_QUEUES=8
+[10:04:48] prod-l3-b2 command line: --mem-fraction-static 0.82 --max-running-requests 32 --strip-thinking-cache --swa-full-tokens-ratio 0.25 --hybrid-cache-checkpoints-level 3 | pool max_total_num_tokens=303074 | state cache max_mamba_cache_size: 214
+[10:04:48] prod-l3-b2 pools (at boot): kv_available_tokens=303074.0 kv_evictable_tokens=0.0 swa_available_tokens=75768.0 swa_evictable_tokens=0.0 mamba_available_tokens=214.0 mamba_evictable_tokens=0.0 | free MiB per card: 2376 2376
+[10:04:54] prod-l3-b2 caps rc=1: --- 4/5 passed in 4.2s ---
+[10:06:05] prod-l3-b2 thinking rows rc=0: n=1:78.5 n=8:284.1 n=16:444.6 n=32:643.8
+[10:07:16] prod-l3-b2 answer rows rc=0: n=1:74.7 n=8:285.6 n=16:448.7 n=32:650.0
+[10:07:17] prod-l3-b2 pools (after concurrency): kv_available_tokens=302946.0 kv_evictable_tokens=128.0 swa_available_tokens=75640.0 swa_evictable_tokens=128.0 mamba_available_tokens=212.0 mamba_evictable_tokens=2.0 | free MiB per card: 2101 2101
+[10:15:50] prod-l3-b2 twelve sessions rc=0: SUMMARY {"label": "prod-l3-b2", "sessions": 12, "turns": 12, "wall_s": 513.8, "session_wall_s_sum": 5840.1, "errors": 0, "turns_done": 144, "ttft_s_sum": 617.3, "ttft_s_p50": 1.359, "ttft_s_p90": 9.831, "ttft_s_max": 49.452, "cold_turns": 26, "total_s_sum": 3752.6, "prompt_tokens": 3471994, "cached_tokens": 2892339, "cached_share": 0.833, "final_prompt_tokens": 371094, "correct": 143, "asked": 156, "completion_tokens": 46828}
+[10:15:51] prod-l3-b2 pools (after twelve sessions): kv_available_tokens=1956.0 kv_evictable_tokens=301118.0 swa_available_tokens=2481.0 swa_evictable_tokens=73287.0 mamba_available_tokens=141.0 mamba_evictable_tokens=73.0 | free MiB per card: 1008 1008
+[10:19:23] prod-l3-b2-48k probe rc=0
+[10:19:23] prod-l3-b2-48k | branch:1536: prefix 51388 tokens, cold 21.48 s | re-reads 0 of 6 (turns []) | first-token s [0.302, 0.306, 0.27, 0.269, 0.277, 0.268] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[10:19:23] prod-l3-b2-48k | append:1536: prefix 51388 tokens, cold 21.5 s | re-reads 0 of 6 (turns []) | first-token s [0.303, 0.72, 0.823, 0.857, 0.866, 0.551] | cached [51328, 51456, 52544, 53888, 55296, 56704]
+[10:19:23] prod-l3-b2 pools (after the 48K turns): kv_available_tokens=1719.0 kv_evictable_tokens=301355.0 swa_available_tokens=1796.0 swa_evictable_tokens=73972.0 mamba_available_tokens=134.0 mamba_evictable_tokens=80.0 | free MiB per card: 1008 1008
+[10:19:23] prod-l3-b2 server log: faults 0, tracebacks 0, out-of-memory lines 0
+[10:20:08] boot prod-l3-b3: inkling2  INKLING_LOOPCD=1 INKLING_LOOPCD_LAZY=0 _ENV_MAX_RUNNING=32 _ENV_MEM=0.82 EXTRA_ARGS=--cuda-graph-max-bs-decode 32 --enable-cache-report --strip-thinking-cache --swa-full-tokens-ratio 0.25 --hybrid-cache-checkpoints-level 3
+[10:20:58] UP prod-l3-b3: pid 1109611 max_total_num_tokens=303074 queues GPU_MAX_HW_QUEUES=8
+[10:20:58] prod-l3-b3 command line: --mem-fraction-static 0.82 --max-running-requests 32 --strip-thinking-cache --swa-full-tokens-ratio 0.25 --hybrid-cache-checkpoints-level 3 | pool max_total_num_tokens=303074 | state cache max_mamba_cache_size: 214
+[10:20:59] prod-l3-b3 pools (at boot): kv_available_tokens=303074.0 kv_evictable_tokens=0.0 swa_available_tokens=75768.0 swa_evictable_tokens=0.0 mamba_available_tokens=214.0 mamba_evictable_tokens=0.0 | free MiB per card: 2376 2376
+[10:21:04] prod-l3-b3 caps rc=1: --- 4/5 passed in 4.3s ---
+[10:22:15] prod-l3-b3 thinking rows rc=0: n=1:78.3 n=8:283.7 n=16:444.6 n=32:642.3
+[10:23:27] prod-l3-b3 answer rows rc=0: n=1:74.6 n=8:284.8 n=16:447.2 n=32:648.0
+[10:23:27] prod-l3-b3 pools (after concurrency): kv_available_tokens=302946.0 kv_evictable_tokens=128.0 swa_available_tokens=75640.0 swa_evictable_tokens=128.0 mamba_available_tokens=212.0 mamba_evictable_tokens=2.0 | free MiB per card: 2111 2111
+[10:32:37] prod-l3-b3 twelve sessions rc=0: SUMMARY {"label": "prod-l3-b3", "sessions": 12, "turns": 12, "wall_s": 549.5, "session_wall_s_sum": 6234.3, "errors": 0, "turns_done": 144, "ttft_s_sum": 1144.3, "ttft_s_p50": 1.483, "ttft_s_p90": 32.141, "ttft_s_max": 64.375, "cold_turns": 36, "total_s_sum": 4147.3, "prompt_tokens": 3471697, "cached_tokens": 2761668, "cached_share": 0.7955, "final_prompt_tokens": 371061, "correct": 144, "asked": 156, "completion_tokens": 44090}
+[10:32:37] prod-l3-b3 pools (after twelve sessions): kv_available_tokens=401.0 kv_evictable_tokens=302673.0 swa_available_tokens=1267.0 swa_evictable_tokens=74501.0 mamba_available_tokens=140.0 mamba_evictable_tokens=74.0 | free MiB per card: 1018 1018
+[10:32:37] prod-l3-b3 server log: faults 0, tracebacks 0, out-of-memory lines 0
+[10:33:23] boot prod-l2-b4: inkling2  INKLING_LOOPCD=1 INKLING_LOOPCD_LAZY=0 _ENV_MAX_RUNNING=32 _ENV_MEM=0.82 EXTRA_ARGS=--cuda-graph-max-bs-decode 32 --enable-cache-report --strip-thinking-cache --swa-full-tokens-ratio 0.25
+[10:34:13] UP prod-l2-b4: pid 1116731 max_total_num_tokens=303074 queues GPU_MAX_HW_QUEUES=8
+[10:34:13] prod-l2-b4 command line: --mem-fraction-static 0.82 --max-running-requests 32 --strip-thinking-cache --swa-full-tokens-ratio 0.25 | pool max_total_num_tokens=303074 | state cache max_mamba_cache_size: 214
+[10:34:13] prod-l2-b4 pools (at boot): kv_available_tokens=303074.0 kv_evictable_tokens=0.0 swa_available_tokens=75768.0 swa_evictable_tokens=0.0 mamba_available_tokens=214.0 mamba_evictable_tokens=0.0 | free MiB per card: 2376 2376
+[10:34:18] prod-l2-b4 caps rc=1: --- 4/5 passed in 4.3s ---
+[10:35:30] prod-l2-b4 thinking rows rc=0: n=1:78.3 n=8:284.3 n=16:443.7 n=32:642.0
+[10:36:41] prod-l2-b4 answer rows rc=0: n=1:74.6 n=8:285.1 n=16:449.4 n=32:649.4
+[10:36:42] prod-l2-b4 pools (after concurrency): kv_available_tokens=302946.0 kv_evictable_tokens=128.0 swa_available_tokens=75640.0 swa_evictable_tokens=128.0 mamba_available_tokens=212.0 mamba_evictable_tokens=2.0 | free MiB per card: 2101 2101
+[10:45:36] prod-l2-b4 twelve sessions rc=0: SUMMARY {"label": "prod-l2-b4", "sessions": 12, "turns": 12, "wall_s": 534.5, "session_wall_s_sum": 5606.8, "errors": 0, "turns_done": 144, "ttft_s_sum": 584.2, "ttft_s_p50": 1.285, "ttft_s_p90": 12.148, "ttft_s_max": 39.55, "cold_turns": 28, "total_s_sum": 3512.2, "prompt_tokens": 3471697, "cached_tokens": 2888669, "cached_share": 0.8321, "final_prompt_tokens": 371061, "correct": 141, "asked": 156, "completion_tokens": 45376}
+[10:45:36] prod-l2-b4 pools (after twelve sessions): kv_available_tokens=1077.0 kv_evictable_tokens=301997.0 swa_available_tokens=3509.0 swa_evictable_tokens=72259.0 mamba_available_tokens=196.0 mamba_evictable_tokens=18.0 | free MiB per card: 1006 1006
+[10:45:36] prod-l2-b4 server log: faults 0, tracebacks 0, out-of-memory lines 0

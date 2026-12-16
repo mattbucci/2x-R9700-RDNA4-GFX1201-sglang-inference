@@ -1,0 +1,92 @@
+[07:37:51] huge pages reserved: 0; host memory available 56 GiB
+[07:38:33] boot inkling2-cap2: inkling2  EXTRA_ARGS=--enable-cache-report --mamba-max-states-per-path 2
+[07:39:14] UP inkling2-cap2: pid 1011084 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[07:39:14] inkling2-cap2 command line: --max-running-requests 4 --enable-cache-report --mamba-max-states-per-path 2 --speculative-algorithm DSPARK | pool max_total_num_tokens=517656 | state cache max_mamba_cache_size: 257 | vram in use MiB: 27213 27213
+[07:42:46] inkling2-cap2 probe rc=0
+[07:42:46] inkling2-cap2 | branch:256: prefix 51383 tokens, cold 19.47 s | re-reads 1 of 6 (turns [2]) | first-token s [0.269, 19.175, 0.237, 0.234, 0.238, 0.242] | cached [51328, 0, 51392, 51392, 51392, 51392]
+[07:42:46] inkling2-cap2 | branch:1536: prefix 51384 tokens, cold 19.4 s | re-reads 3 of 6 (turns [2, 4, 6]) | first-token s [0.262, 19.343, 0.238, 19.342, 0.238, 19.333] | cached [51328, 0, 51392, 0, 51392, 0]
+[07:42:46] inkling2-cap2 pools (after the branch arms): no pool fields
+[07:42:46] inkling2-cap2 server log: prefill batches 90, faults 0, tracebacks 0
+[07:43:29] boot inkling2-cap8: inkling2  EXTRA_ARGS=--enable-cache-report --mamba-max-states-per-path 8
+[07:44:10] UP inkling2-cap8: pid 1015123 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[07:44:10] inkling2-cap8 command line: --max-running-requests 4 --enable-cache-report --mamba-max-states-per-path 8 --speculative-algorithm DSPARK | pool max_total_num_tokens=517656 | state cache max_mamba_cache_size: 257 | vram in use MiB: 27213 27213
+[07:46:21] inkling2-cap8 probe rc=0
+[07:46:21] inkling2-cap8 | branch:256: prefix 51383 tokens, cold 19.48 s | re-reads 0 of 6 (turns []) | first-token s [0.265, 0.265, 0.235, 0.235, 0.235, 0.234] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[07:46:21] inkling2-cap8 | branch:1536: prefix 51384 tokens, cold 19.32 s | re-reads 0 of 6 (turns []) | first-token s [0.264, 0.27, 0.246, 0.235, 0.237, 0.238] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[07:46:21] inkling2-cap8 pools (after the branch arms): no pool fields
+[07:46:21] inkling2-cap8 server log: prefill batches 42, faults 0, tracebacks 0
+[07:47:03] boot inkling2-l2-b1: inkling2  EXTRA_ARGS=--enable-cache-report
+[07:47:44] UP inkling2-l2-b1: pid 1017491 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[07:47:44] inkling2-l2-b1 command line: --max-running-requests 4 --enable-cache-report --speculative-algorithm DSPARK | pool max_total_num_tokens=517656 | state cache max_mamba_cache_size: 257 | vram in use MiB: 27213 27213
+[07:47:44] inkling2-l2-b1 pools (at boot): no pool fields
+[07:47:50] inkling2-l2-b1 caps rc=1:   [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Unsupported content part type: video","type":"|--- 4/5 passed in 5.1s ---|
+[07:50:01] inkling2-l2-b1 decode rc=0:   ctx~128: MEDIAN 126.489 tok/s  input_len~27  [126.23..126.80]  sampl|  ctx~8192: MEDIAN 115.311 tok/s  input_len~8789  [115.20..126.61]  sa|  ctx~58000: MEDIAN 109.453 tok/s  input_len~62064  [108.50..109.48]  |  ctx~197000: MEDIAN 66.140 tok/s  input_len~210743  [66.14..78.98]  s|
+[07:50:55] inkling2-l2-b1 decode over 1,536 tokens rc=0:   ctx~8192: MEDIAN 223.114 tok/s  input_len~8789  [217.59..228.93]  sa|  ctx~58000: MEDIAN 200.442 tok/s  input_len~62064  [200.29..200.59]  |
+[07:50:55] inkling2-l2-b1 pools (after decode): no pool fields
+[07:51:07] inkling2-l2-b1 concurrent rc=0: n=1:120.3 n=2:163.0 n=4:234.7
+[07:51:07] inkling2-l2-b1 vram in use after decode and concurrency MiB: 28644 28644
+[07:55:51] inkling2-l2-b1 six sessions rc=0: SUMMARY {"label": "inkling2-l2-b1", "sessions": 6, "turns": 14, "wall_s": 284.1, "session_wall_s_sum": 1544.4, "errors": 0, "turns_done": 84, "ttft_s_sum": 114.3, "ttft_s_p50": 0.788, "ttft_s_p90": 1.861, "ttft_s_max": 16.136, "cold_turns": 2, "total_s_sum": 422.2, "prompt_tokens": 4139908, "cached_tokens": 3993546, "cached_share": 0.9646, "final_prompt_tokens": 343996, "correct": 79, "asked": 90, "completion_tokens": 23880}
+[07:55:51] inkling2-l2-b1 pools (after six sessions): no pool fields
+[08:02:02] inkling2-l2-b1-48k probe rc=0
+[08:02:02] inkling2-l2-b1-48k | branch:1536: prefix 51390 tokens, cold 19.41 s | re-reads 3 of 6 (turns [2, 4, 6]) | first-token s [0.273, 19.363, 0.248, 19.35, 0.245, 19.36] | cached [51328, 0, 51392, 0, 51392, 0]
+[08:02:02] inkling2-l2-b1-48k | branch-abort:320: prefix 51391 tokens, cold 19.51 s | re-reads 3 of 6 (turns [2, 4, 6]) | first-token s [0.274, 19.38, 0.247, 19.365, 0.246, 19.364] | cached [None, None, None, None, None, None]
+[08:02:02] inkling2-l2-b1-48k | append:1536: prefix 51390 tokens, cold 19.36 s | re-reads 0 of 6 (turns []) | first-token s [0.273, 0.587, 0.65, 0.62, 0.635, 0.479] | cached [51328, 51456, 52352, 53440, 54400, 55424]
+[08:02:02] inkling2-l2-b1 pools (after the 48K branch arms): no pool fields
+[08:08:02] inkling2-l2-b1-176k probe rc=0
+[08:08:02] inkling2-l2-b1-176k | branch:1536: prefix 188303 tokens, cold 97.91 s | re-reads 2 of 4 (turns [2, 4]) | first-token s [0.573, 97.87, 0.578, 97.962] | cached [188288, 0, 188288, 0]
+[08:08:02] inkling2-l2-b1 pools (after the 176K branch arm): no pool fields
+[08:08:02] inkling2-l2-b1 vram in use at the end MiB: 28651 28651
+[08:08:02] inkling2-l2-b1 server log: prefill batches 521, faults 0, tracebacks 0
+[08:08:44] boot inkling2-l3-b2: inkling2  EXTRA_ARGS=--enable-cache-report --hybrid-cache-checkpoints-level 3
+[08:09:25] UP inkling2-l3-b2: pid 1027886 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[08:09:25] inkling2-l3-b2 command line: --max-running-requests 4 --enable-cache-report --hybrid-cache-checkpoints-level 3 --speculative-algorithm DSPARK | pool max_total_num_tokens=517656 | state cache max_mamba_cache_size: 257 | vram in use MiB: 27213 27213
+[08:09:25] inkling2-l3-b2 pools (at boot): no pool fields
+[08:09:31] inkling2-l3-b2 caps rc=1:   [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Unsupported content part type: video","type":"|--- 4/5 passed in 4.3s ---|
+[08:11:42] inkling2-l3-b2 decode rc=0:   ctx~128: MEDIAN 126.447 tok/s  input_len~27  [125.85..126.46]  sampl|  ctx~8192: MEDIAN 115.326 tok/s  input_len~8789  [114.86..126.73]  sa|  ctx~58000: MEDIAN 109.182 tok/s  input_len~62064  [108.64..109.61]  |  ctx~197000: MEDIAN 66.345 tok/s  input_len~210743  [66.27..79.12]  s|
+[08:12:14] inkling2-l3-b2 decode over 1,536 tokens rc=0:   ctx~8192: MEDIAN 223.078 tok/s  input_len~8789  [217.60..228.84]  sa|  ctx~58000: MEDIAN 200.672 tok/s  input_len~62064  [200.56..200.78]  |
+[08:12:14] inkling2-l3-b2 pools (after decode): no pool fields
+[08:12:26] inkling2-l3-b2 concurrent rc=0: n=1:120.0 n=2:162.9 n=4:225.0
+[08:12:26] inkling2-l3-b2 vram in use after decode and concurrency MiB: 28645 28645
+[08:17:10] inkling2-l3-b2 six sessions rc=0: SUMMARY {"label": "inkling2-l3-b2", "sessions": 6, "turns": 14, "wall_s": 284.0, "session_wall_s_sum": 1585.2, "errors": 0, "turns_done": 84, "ttft_s_sum": 144.0, "ttft_s_p50": 0.809, "ttft_s_p90": 1.971, "ttft_s_max": 15.516, "cold_turns": 4, "total_s_sum": 476.5, "prompt_tokens": 4139908, "cached_tokens": 3993386, "cached_share": 0.9646, "final_prompt_tokens": 343996, "correct": 82, "asked": 90, "completion_tokens": 27774}
+[08:17:10] inkling2-l3-b2 pools (after six sessions): no pool fields
+[08:21:21] inkling2-l3-b2-48k probe rc=0
+[08:21:21] inkling2-l3-b2-48k | branch:1536: prefix 51390 tokens, cold 19.31 s | re-reads 0 of 6 (turns []) | first-token s [0.271, 0.272, 0.243, 0.245, 0.243, 0.247] | cached [51328, 51328, 51392, 51392, 51392, 51392]
+[08:21:21] inkling2-l3-b2-48k | branch-abort:320: prefix 51391 tokens, cold 19.32 s | re-reads 0 of 6 (turns []) | first-token s [0.276, 0.276, 0.246, 0.246, 0.245, 0.244] | cached [None, None, None, None, None, None]
+[08:21:21] inkling2-l3-b2-48k | append:1536: prefix 51390 tokens, cold 19.33 s | re-reads 0 of 6 (turns []) | first-token s [0.272, 0.343, 0.651, 0.624, 0.67, 0.45] | cached [51328, 51456, 51776, 52864, 53888, 55040]
+[08:21:21] inkling2-l3-b2 pools (after the 48K branch arms): no pool fields
+[08:24:07] inkling2-l3-b2-176k probe rc=0
+[08:24:07] inkling2-l3-b2-176k | branch:1536: prefix 188303 tokens, cold 97.7 s | re-reads 0 of 4 (turns []) | first-token s [0.571, 0.553, 0.563, 0.554] | cached [188288, 188288, 188288, 188288]
+[08:24:07] inkling2-l3-b2 pools (after the 176K branch arm): no pool fields
+[08:24:07] inkling2-l3-b2 vram in use at the end MiB: 28651 28651
+[08:24:07] inkling2-l3-b2 server log: prefill batches 345, faults 0, tracebacks 0
+[08:24:49] boot inkling2-l3-b3: inkling2  EXTRA_ARGS=--enable-cache-report --hybrid-cache-checkpoints-level 3
+[08:25:31] UP inkling2-l3-b3: pid 1036000 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[08:25:31] inkling2-l3-b3 command line: --max-running-requests 4 --enable-cache-report --hybrid-cache-checkpoints-level 3 --speculative-algorithm DSPARK | pool max_total_num_tokens=517656 | state cache max_mamba_cache_size: 257 | vram in use MiB: 27213 27213
+[08:25:31] inkling2-l3-b3 pools (at boot): no pool fields
+[08:25:36] inkling2-l3-b3 caps rc=1:   [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Unsupported content part type: video","type":"|--- 4/5 passed in 4.5s ---|
+[08:27:47] inkling2-l3-b3 decode rc=0:   ctx~128: MEDIAN 126.148 tok/s  input_len~27  [125.88..126.25]  sampl|  ctx~8192: MEDIAN 115.558 tok/s  input_len~8789  [115.45..127.13]  sa|  ctx~58000: MEDIAN 106.866 tok/s  input_len~62064  [105.58..108.60]  |  ctx~197000: MEDIAN 65.309 tok/s  input_len~210743  [65.29..78.59]  s|
+[08:28:20] inkling2-l3-b3 decode over 1,536 tokens rc=0:   ctx~8192: MEDIAN 220.131 tok/s  input_len~8789  [212.60..228.22]  sa|  ctx~58000: MEDIAN 200.432 tok/s  input_len~62064  [200.41..200.46]  |
+[08:28:20] inkling2-l3-b3 pools (after decode): no pool fields
+[08:28:32] inkling2-l3-b3 concurrent rc=0: n=1:120.3 n=2:163.3 n=4:229.5
+[08:28:32] inkling2-l3-b3 vram in use after decode and concurrency MiB: 28645 28645
+[08:33:30] inkling2-l3-b3 six sessions rc=0: SUMMARY {"label": "inkling2-l3-b3", "sessions": 6, "turns": 14, "wall_s": 298.1, "session_wall_s_sum": 1621.6, "errors": 0, "turns_done": 84, "ttft_s_sum": 165.1, "ttft_s_p50": 0.733, "ttft_s_p90": 1.886, "ttft_s_max": 43.377, "cold_turns": 4, "total_s_sum": 481.5, "prompt_tokens": 4139908, "cached_tokens": 3953710, "cached_share": 0.955, "final_prompt_tokens": 343996, "correct": 83, "asked": 90, "completion_tokens": 25333}
+[08:33:30] inkling2-l3-b3 pools (after six sessions): no pool fields
+[08:33:30] inkling2-l3-b3 vram in use at the end MiB: 28653 28653
+[08:33:30] inkling2-l3-b3 server log: prefill batches 247, faults 0, tracebacks 0
+[08:34:16] boot inkling2-l2-b4: inkling2  EXTRA_ARGS=--enable-cache-report
+[08:34:57] UP inkling2-l2-b4: pid 1043152 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[08:34:57] inkling2-l2-b4 command line: --max-running-requests 4 --enable-cache-report --speculative-algorithm DSPARK | pool max_total_num_tokens=517656 | state cache max_mamba_cache_size: 257 | vram in use MiB: 27213 27213
+[08:34:57] inkling2-l2-b4 pools (at boot): no pool fields
+[08:35:02] inkling2-l2-b4 caps rc=1:   [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Unsupported content part type: video","type":"|--- 4/5 passed in 4.0s ---|
+[08:37:13] inkling2-l2-b4 decode rc=0:   ctx~128: MEDIAN 126.571 tok/s  input_len~27  [126.05..126.75]  sampl|  ctx~8192: MEDIAN 115.595 tok/s  input_len~8789  [115.24..127.22]  sa|  ctx~58000: MEDIAN 109.675 tok/s  input_len~62064  [108.67..109.84]  |  ctx~197000: MEDIAN 66.307 tok/s  input_len~210743  [66.27..79.03]  s|
+[08:38:06] inkling2-l2-b4 decode over 1,536 tokens rc=0:   ctx~8192: MEDIAN 223.610 tok/s  input_len~8789  [218.05..229.46]  sa|  ctx~58000: MEDIAN 200.844 tok/s  input_len~62064  [200.64..201.05]  |
+[08:38:06] inkling2-l2-b4 pools (after decode): no pool fields
+[08:38:18] inkling2-l2-b4 concurrent rc=0: n=1:120.3 n=2:163.3 n=4:235.0
+[08:38:18] inkling2-l2-b4 vram in use after decode and concurrency MiB: 28645 28645
+[08:43:21] inkling2-l2-b4 six sessions rc=0: SUMMARY {"label": "inkling2-l2-b4", "sessions": 6, "turns": 14, "wall_s": 303.1, "session_wall_s_sum": 1682.3, "errors": 0, "turns_done": 84, "ttft_s_sum": 154.9, "ttft_s_p50": 0.745, "ttft_s_p90": 1.856, "ttft_s_max": 42.918, "cold_turns": 4, "total_s_sum": 527.0, "prompt_tokens": 4139892, "cached_tokens": 3953582, "cached_share": 0.955, "final_prompt_tokens": 343992, "correct": 76, "asked": 90, "completion_tokens": 29743}
+[08:43:21] inkling2-l2-b4 pools (after six sessions): no pool fields
+[08:43:21] inkling2-l2-b4 vram in use at the end MiB: 28645 28645
+[08:43:21] inkling2-l2-b4 server log: prefill batches 262, faults 0, tracebacks 0
+[08:50:09] qwen4-shipped boot helper rc=0
+[08:50:09] qwen4-shipped | branch:1536: prefix 42868 tokens, cold 7.36 s | re-reads 0 of 6 (turns []) | first-token s [0.142, 0.137, 0.13, 0.129, 0.126, 0.127] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[08:50:09] qwen4-shipped | branch-abort:320: prefix 42869 tokens, cold 7.09 s | re-reads 0 of 6 (turns []) | first-token s [0.131, 0.13, 0.129, 0.133, 0.133, 0.128] | cached [None, None, None, None, None, None]

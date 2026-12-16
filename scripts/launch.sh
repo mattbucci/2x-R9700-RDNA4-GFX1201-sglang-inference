@@ -1250,6 +1250,16 @@ PYEOF
             WATCHDOG=1800
             EXTRA_ARGS="${EXTRA_ARGS:-} --enable-multimodal"
             [[ "${EXTRA_ARGS:-}" == *--cuda-graph-max-bs-decode* ]] || EXTRA_ARGS="$EXTRA_ARGS --cuda-graph-max-bs-decode 4"
+            # Level-3 checkpoints at up to 4 request slots: every recurrent-state checkpoint of a cached path is kept
+            # instead of the newest one. On SGLang's level 2 a turn that hit the cached state and then wrote a long
+            # answer lost that state for the next turn that branches before it: every second turn re-read its whole
+            # prefix (19 s at 51K, 98 s at 188K). Level 3: no re-read, same greedy text, decode speed and VRAM, 69 of
+            # 257 state slots at most. Above 4 slots level 2 stays: at 32 slots with the stripped thinking cache it
+            # shows no such re-read, and level 3 took 8 % more summed session time over twelve sessions.
+            # EXTRA_ARGS="--hybrid-cache-checkpoints-level N" sets either level at any slot count.
+            if (( MAX_RUNNING <= 4 )) && [[ "${EXTRA_ARGS:-}" != *--hybrid-cache-checkpoints-level* ]]; then
+                EXTRA_ARGS="$EXTRA_ARGS --hybrid-cache-checkpoints-level 3"
+            fi
             # Decode all-reduces (96 per token) on the in-graph one-stage custom all-reduce (patch 129):
             # 65.9 -> 67.2 tok/s, same output. ENABLE_CUSTOM_ALL_REDUCE=0 restores RCCL.
             if [[ "${ENABLE_CUSTOM_ALL_REDUCE:-1}" == "1" ]]; then

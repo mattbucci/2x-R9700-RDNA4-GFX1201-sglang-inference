@@ -1,0 +1,31 @@
+[08:50:22] huge pages reserved: 0; host memory available 56 GiB
+[08:51:04] boot inkling2-l2: inkling2  EXTRA_ARGS=--enable-cache-report
+[08:51:57] UP inkling2-l2: pid 1052729 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[08:51:57] inkling2-l2 command line: --max-running-requests 4 --enable-metrics --enable-cache-report | pool max_total_num_tokens=517656 | state cache max_mamba_cache_size: 257
+[08:51:57] inkling2-l2 pools (at boot): kv_available_tokens=517656.0 kv_evictable_tokens=0.0 swa_available_tokens=51765.0 swa_evictable_tokens=0.0 mamba_available_tokens=257.0 mamba_evictable_tokens=0.0 mamba_used_tokens=0.0
+[08:54:04] inkling2-l2-176k probe rc=0
+[08:54:04] inkling2-l2-176k | append:1536: prefix 188300 tokens, cold 97.32 s | re-reads 0 of 2 (turns []) | first-token s [0.556, 0.675] | cached [188288, 188352]
+[08:54:04] inkling2-l2 pools (after a 188K session with two long turns): kv_available_tokens=326140.0 kv_evictable_tokens=191516.0 swa_available_tokens=2119.0 swa_evictable_tokens=49646.0 mamba_available_tokens=254.0 mamba_evictable_tokens=3.0 mamba_used_tokens=0.0
+[08:55:25] inkling2-l2-48k probe rc=0
+[08:55:25] inkling2-l2-48k | append:1536: prefix 51387 tokens, cold 19.35 s | re-reads 0 of 6 (turns []) | first-token s [0.271, 0.466, 0.353, 0.673, 0.625, 0.784] | cached [51328, 51456, 52160, 52544, 53696, 54656]
+[08:55:25] inkling2-l2 pools (after a 51K session with six long turns): kv_available_tokens=261597.0 kv_evictable_tokens=256059.0 swa_available_tokens=974.0 swa_evictable_tokens=50791.0 mamba_available_tokens=247.0 mamba_evictable_tokens=10.0 mamba_used_tokens=0.0
+[09:00:21] inkling2-l2 six sessions seed 1 rc=0: SUMMARY {"label": "inkling2-l2-seed1", "sessions": 6, "turns": 14, "wall_s": 296.0, "session_wall_s_sum": 1681.2, "errors": 0, "turns_done": 84, "ttft_s_sum": 179.8, "ttft_s_p50": 0.805, "ttft_s_p90": 2.451, "ttft_s_max": 28.57, "cold_turns": 7, "total_s_sum": 525.7, "prompt_tokens": 4139908, "cached_tokens": 3953448, "cached_share": 0.955, "final_prompt_tokens": 343996, "correct": 82, "asked": 90, "completion_tokens": 24776}
+[09:00:21] inkling2-l2 pools (after six sessions seed 1): kv_available_tokens=200.0 kv_evictable_tokens=517456.0 swa_available_tokens=920.0 swa_evictable_tokens=50845.0 mamba_available_tokens=223.0 mamba_evictable_tokens=34.0 mamba_used_tokens=0.0
+[09:05:25] inkling2-l2 six sessions seed 2 rc=0: SUMMARY {"label": "inkling2-l2-seed2", "sessions": 6, "turns": 14, "wall_s": 303.7, "session_wall_s_sum": 1683.4, "errors": 0, "turns_done": 84, "ttft_s_sum": 139.9, "ttft_s_p50": 1.038, "ttft_s_p90": 2.205, "ttft_s_max": 15.258, "cold_turns": 5, "total_s_sum": 578.6, "prompt_tokens": 4140980, "cached_tokens": 3994508, "cached_share": 0.9646, "final_prompt_tokens": 344091, "correct": 69, "asked": 90, "completion_tokens": 32739}
+[09:05:25] inkling2-l2 pools (after six sessions seed 2): kv_available_tokens=1598.0 kv_evictable_tokens=516058.0 swa_available_tokens=641.0 swa_evictable_tokens=51124.0 mamba_available_tokens=223.0 mamba_evictable_tokens=34.0 mamba_used_tokens=0.0
+[09:05:25] inkling2-l2 server log: faults 0, tracebacks 0
+[09:06:11] boot inkling2-l3: inkling2  EXTRA_ARGS=--enable-cache-report --hybrid-cache-checkpoints-level 3
+[09:06:52] UP inkling2-l3: pid 1060955 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[09:06:52] inkling2-l3 command line: --max-running-requests 4 --enable-metrics --enable-cache-report --hybrid-cache-checkpoints-level 3 | pool max_total_num_tokens=517656 | state cache max_mamba_cache_size: 257
+[09:06:52] inkling2-l3 pools (at boot): kv_available_tokens=517656.0 kv_evictable_tokens=0.0 swa_available_tokens=51765.0 swa_evictable_tokens=0.0 mamba_available_tokens=257.0 mamba_evictable_tokens=0.0 mamba_used_tokens=0.0
+[09:08:57] inkling2-l3-176k probe rc=0
+[09:08:57] inkling2-l3-176k | append:1536: prefix 188300 tokens, cold 97.29 s | re-reads 0 of 2 (turns []) | first-token s [0.551, 0.867] | cached [188288, 188352]
+[09:08:57] inkling2-l3 pools (after a 188K session with two long turns): kv_available_tokens=325884.0 kv_evictable_tokens=191772.0 swa_available_tokens=1735.0 swa_evictable_tokens=50030.0 mamba_available_tokens=207.0 mamba_evictable_tokens=50.0 mamba_used_tokens=0.0
+[09:10:19] inkling2-l3-48k probe rc=0
+[09:10:19] inkling2-l3-48k | append:1536: prefix 51387 tokens, cold 19.34 s | re-reads 0 of 6 (turns []) | first-token s [0.27, 0.331, 0.598, 0.594, 0.348, 0.398] | cached [51328, 51456, 51776, 52736, 53632, 54016]
+[09:10:19] inkling2-l3 pools (after a 51K session with six long turns): kv_available_tokens=262737.0 kv_evictable_tokens=254919.0 swa_available_tokens=399.0 swa_evictable_tokens=51366.0 mamba_available_tokens=203.0 mamba_evictable_tokens=54.0 mamba_used_tokens=0.0
+[09:15:17] inkling2-l3 six sessions seed 1 rc=0: SUMMARY {"label": "inkling2-l3-seed1", "sessions": 6, "turns": 14, "wall_s": 298.5, "session_wall_s_sum": 1631.3, "errors": 0, "turns_done": 84, "ttft_s_sum": 136.5, "ttft_s_p50": 0.756, "ttft_s_p90": 2.261, "ttft_s_max": 28.724, "cold_turns": 3, "total_s_sum": 522.8, "prompt_tokens": 4139908, "cached_tokens": 3993446, "cached_share": 0.9646, "final_prompt_tokens": 343996, "correct": 76, "asked": 90, "completion_tokens": 30972}
+[09:15:17] inkling2-l3 pools (after six sessions seed 1): kv_available_tokens=1704.0 kv_evictable_tokens=515952.0 swa_available_tokens=59.0 swa_evictable_tokens=51706.0 mamba_available_tokens=192.0 mamba_evictable_tokens=65.0 mamba_used_tokens=0.0
+[09:20:23] inkling2-l3 six sessions seed 2 rc=0: SUMMARY {"label": "inkling2-l3-seed2", "sessions": 6, "turns": 14, "wall_s": 305.6, "session_wall_s_sum": 1670.4, "errors": 0, "turns_done": 84, "ttft_s_sum": 160.6, "ttft_s_p50": 1.144, "ttft_s_p90": 2.975, "ttft_s_max": 16.27, "cold_turns": 5, "total_s_sum": 566.3, "prompt_tokens": 4140980, "cached_tokens": 3993224, "cached_share": 0.9643, "final_prompt_tokens": 344091, "correct": 78, "asked": 90, "completion_tokens": 27855}
+[09:20:23] inkling2-l3 pools (after six sessions seed 2): kv_available_tokens=353.0 kv_evictable_tokens=517303.0 swa_available_tokens=761.0 swa_evictable_tokens=51004.0 mamba_available_tokens=188.0 mamba_evictable_tokens=69.0 mamba_used_tokens=0.0
+[09:20:23] inkling2-l3 server log: faults 0, tracebacks 0
