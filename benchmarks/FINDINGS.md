@@ -4562,9 +4562,32 @@ the order 1, 8, 8, 1 (`--cuda-graph-max-bs-decode`), each with `decode_ab` at fo
 - 16 requests read the same as 8 (384 tok/s): the preset has 8 slots.
 - **Disposition.** The `laguna` preset now captures graphs up to its slot count, 8 at most. An `EXTRA_ARGS`
   `--cuda-graph-max-bs-decode N` still wins. The prefill stall is unchanged by it (7.2 s for 36,820 tokens).
-- **Overlap schedule, one boot with graphs to 8:** +3.2 to +4.9 % at every concurrency level (73.5 / 133.6 / 234.6 /
-  395.8 tok/s at 1 / 2 / 4 / 8) and +3.3 % on a single stream behind 157,768 cached tokens. One boot is not a gate;
-  the preset keeps it off until the both-orders run.
+- **Overlap schedule: faster, and it changes the text of a cached request; the preset keeps it off.** Four boots
+  in the order off, on, on, off with graphs to 8 ([receipts](profiling/hol-probe-2026-12-16/laguna-overlap/)):
+
+  | | overlap off (preset) | overlap on |
+  |---|---:|---:|
+  | one request at 62 / 7.4K / 52K / 177K input tokens, tok/s | 68.4 / 67.1 / 63.1 / 53.2 and 71.1 / 69.1 / 64.9 / 56.3 | 73.6 / 71.4 / 66.9 / 57.8 and 74.4 / 72.1 / 67.5 / 58.0 |
+  | 2 / 4 / 8 requests, total tok/s | 125 / 218 / 375 and 128 / 226 / 384 | 132 / 231 / 392 and 133 / 232 / 393 |
+  | A's longest gap while a one-line request runs beside it, ms | 71 to 75 | 67 to 68 |
+  | VRAM in use after the probes, MiB per card | 29,212 to 29,214 | 29,210 |
+  | repeated greedy request, texts over the runs of one prompt | 1 at every depth | 2 at every depth |
+
+  - Against the better off boot overlap is +3 to +5 % at one request and +2 % at 8. The first off boot, straight
+    after a 32-slot job, read 4 to 5 % under the fourth.
+  - With overlap on, the first run of a prompt (20 new tokens on a 42-token cached prefix at the short depth,
+    nearly the whole prompt at the others) writes the preset's text, and every repeat (1 new token on the cached
+    prompt) writes another text, the same one on both boots. With overlap off all runs agree. The prefill batches
+    report the same new and cached token counts in both arms.
+  - `cache_hit_consistency.py`, six cells at 10K and 70K prompt tokens: an identical repeat matches the fresh text
+    to its end in 6 of 6 cells with overlap off and in 3 of 6 with it on (it leaves the fresh text after 78, 144
+    and 432 characters). The first token's logprob shift between hit and fresh is the same in both arms (0.56 to
+    3.0), so the difference appears during decode. A follow-up turn on cached history leaves the fresh text in 5
+    of 6 cells in both arms; that is the preset's baseline.
+  - Three levers do not carry it, each on a boot with overlap on: the serial extend kernel for the cached-turn
+    prefix walk (`EXTEND_SPLITKV_MAX=0`), no graphs (`DISABLE_CUDA_GRAPH=1`) and a bf16 KV cache
+    (`KV_DTYPE=bf16`) all show the same split between the first run and the repeats. The cause is not found.
+  - **Disposition.** Not adopted. `ENABLE_OVERLAP_SCHEDULE=1` still opts in.
 
 **north-mini decode graphs.** The preset had the same one-request graph. The same gate, four boots in the order 1,
 8, 8, 1. [Receipts](profiling/hol-probe-2026-12-16/north-mini-graphs/).

@@ -1,0 +1,23 @@
+[11:46:22] huge pages reserved: 0; host memory available 56 GiB
+[11:47:05] boot nemotron-omni-no_buffer: nemotron-omni  MAMBA_CACHE_STRATEGY=no_buffer EXTRA_ARGS=--enable-cache-report
+[11:48:34] UP nemotron-omni-no_buffer: pid 1192430 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[11:48:34] nemotron-omni-no_buffer command line: --max-running-requests 8 --disable-overlap-schedule --enable-cache-report --mamba-radix-cache-strategy no_buffer | pool max_total_num_tokens=3401577
+[11:54:00] nemotron-omni-no_buffer probe rc=0
+[11:54:00] nemotron-omni-no_buffer | append: prefix 43051 tokens, cold 4.45 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.056, 4.065, 4.088, 4.09, 4.108, 4.119] | cached [0, 0, 0, 0, 0, 0]
+[11:54:00] nemotron-omni-no_buffer | append:768: prefix 43055 tokens, cold 4.23 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.079, 4.086, 4.099, 4.126, 4.146, 4.161] | cached [0, 0, 0, 0, 0, 0]
+[11:54:00] nemotron-omni-no_buffer | append-abort: prefix 43053 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.087, 4.104, 4.103, 4.117, 4.124, 4.138] | cached [None, None, None, None, None, None]
+[11:54:00] nemotron-omni-no_buffer | branch: prefix 43051 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.087, 4.089, 4.094, 4.083, 4.09, 4.082] | cached [0, 0, 0, 0, 0, 0]
+[11:54:00] nemotron-omni-no_buffer | branch:768: prefix 43055 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.086, 4.093, 4.09, 4.096, 4.09, 4.089] | cached [0, 0, 0, 0, 0, 0]
+[11:54:00] nemotron-omni-no_buffer | repeat: prefix 43050 tokens, cold 4.25 s | re-reads 6 of 6 (turns [1, 2, 3, 4, 5, 6]) | first-token s [4.075, 4.044, 4.043, 4.045, 4.043, 4.045] | cached [0, 0, 0, 0, 0, 0]
+[11:54:00] nemotron-omni-no_buffer server log: prefill batches 466, faults 0, tracebacks 0
+[11:54:42] boot nemotron-omni-extra_buffer: nemotron-omni  MAMBA_CACHE_STRATEGY=extra_buffer EXTRA_ARGS=--enable-cache-report
+[11:55:20] UP nemotron-omni-extra_buffer: pid 1197922 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[11:55:20] nemotron-omni-extra_buffer command line: --max-running-requests 8 --disable-overlap-schedule --enable-cache-report --mamba-radix-cache-strategy extra_buffer | pool max_total_num_tokens=3401577
+[11:58:26] nemotron-omni-extra_buffer probe rc=0
+[11:58:26] nemotron-omni-extra_buffer | append: prefix 43052 tokens, cold 4.74 s | re-reads 0 of 6 (turns []) | first-token s [0.106, 1.091, 0.11, 0.112, 0.102, 0.112] | cached [43008, 43136, 43136, 43200, 43392, 43392]
+[11:58:26] nemotron-omni-extra_buffer | append:768: prefix 43056 tokens, cold 4.25 s | re-reads 0 of 6 (turns []) | first-token s [0.105, 0.117, 0.133, 0.126, 0.128, 0.139] | cached [43008, 43008, 43136, 43200, 43392, 43520]
+[11:58:26] nemotron-omni-extra_buffer | append-abort: prefix 43054 tokens, cold 4.27 s | re-reads 0 of 6 (turns []) | first-token s [0.106, 0.105, 0.105, 0.112, 0.112, 0.11] | cached [None, None, None, None, None, None]
+[11:58:26] nemotron-omni-extra_buffer | branch: prefix 43052 tokens, cold 4.26 s | re-reads 0 of 6 (turns []) | first-token s [0.105, 0.107, 0.11, 0.109, 0.112, 0.107] | cached [43008, 43008, 43008, 43008, 43008, 43008]
+[11:58:26] nemotron-omni-extra_buffer | branch:768: prefix 43056 tokens, cold 4.26 s | re-reads 0 of 6 (turns []) | first-token s [0.107, 0.109, 0.11, 0.109, 0.112, 0.11] | cached [43008, 43008, 43008, 43008, 43008, 43008]
+[11:58:26] nemotron-omni-extra_buffer | repeat: prefix 43051 tokens, cold 4.28 s | re-reads 0 of 6 (turns []) | first-token s [0.599, 0.071, 0.119, 0.064, 0.062, 0.062] | cached [43008, 43008, 43072, 43072, 43072, 43072]
+[11:58:26] nemotron-omni-extra_buffer server log: prefill batches 106, faults 0, tracebacks 0

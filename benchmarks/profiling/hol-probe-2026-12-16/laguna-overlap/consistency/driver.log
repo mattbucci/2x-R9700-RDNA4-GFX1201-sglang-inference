@@ -1,0 +1,27 @@
+[11:30:41] huge pages reserved: 0; host memory available 56 GiB
+[11:31:24] boot laguna-cons-off: laguna
+[11:32:35] UP laguna-cons-off: pid 1170053 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[11:32:35] laguna-cons-off flags [--max-running-requests 8 --disable-overlap-schedule --cuda-graph-max-bs-decode 8 ]
+[11:37:59] laguna-cons-off consistency rc=1 (rc 1 = some pair differs; read against the other arm)
+[11:37:59] laguna-cons-off | laguna-cons-off 8192 cell 0: prompt=10012 A hit-prefix 500/500 vs fresh-fresh 500 ok | B hit-prefix 86/362 vs fresh-fresh 362 WORSE secs=[3.6, 2.3, 1.5, 2.5] first-tok dlogp hit/fresh A=0.562 (floor 0.0) B=1.625 (floor 0.0)
+[11:37:59] laguna-cons-off | laguna-cons-off 8192 cell 1: prompt=9655 A hit-prefix 56/56 vs fresh-fresh 56 ok | B hit-prefix 31/388 vs fresh-fresh 388 WORSE secs=[1.5, 0.4, 1.4, 2.6] first-tok dlogp hit/fresh A=2.625 (floor 0.0) B=0.875 (floor 0.0)
+[11:37:59] laguna-cons-off | laguna-cons-off 8192 cell 2: prompt=10266 A hit-prefix 121/121 vs fresh-fresh 121 ok | B hit-prefix 50/124 vs fresh-fresh 124 WORSE secs=[1.6, 0.5, 0.5, 1.6] first-tok dlogp hit/fresh A=3.0 (floor 0.0) B=2.312 (floor 0.0)
+[11:37:59] laguna-cons-off | laguna-cons-off 58000 cell 0: prompt=69719 A hit-prefix 539/539 vs fresh-fresh 539 ok | B hit-prefix 38/465 vs fresh-fresh 465 WORSE secs=[23.6, 2.8, 2.7, 22.9] first-tok dlogp hit/fresh A=1.625 (floor 0.0) B=0.75 (floor 0.0)
+[11:37:59] laguna-cons-off | laguna-cons-off 58000 cell 1: prompt=70073 A hit-prefix 722/722 vs fresh-fresh 722 ok | B hit-prefix 20/650 vs fresh-fresh 650 WORSE secs=[24.1, 2.8, 2.8, 23.9] first-tok dlogp hit/fresh A=1.5 (floor 0.0) B=0.875 (floor 0.0)
+[11:37:59] laguna-cons-off | laguna-cons-off 58000 cell 2: prompt=71015 A hit-prefix 121/121 vs fresh-fresh 121 ok | B hit-prefix 123/123 vs fresh-fresh 123 ok secs=[22.3, 0.6, 0.6, 22.4] first-tok dlogp hit/fresh A=2.188 (floor 0.0) B=4.875 (floor 0.0)
+[11:37:59] laguna-cons-off | laguna-cons-off: 5 hit comparisons worse than the fresh-vs-fresh noise floor, of 12 -> laguna-cons-off-consistency.json
+[11:38:16] laguna-cons-off repeat runs rc=0:   ctx~128: MEDIAN 68.282 tok/s  input_len~62  [67.68..68.96]  sample='|  ctx~8192: MEDIAN 66.975 tok/s  input_len~7403  [66.48..67.18]  sampl|
+[11:38:16] laguna-cons-off server log: cache-hit prefills 20, faults 0, tracebacks 0
+[11:39:01] boot laguna-cons-on: laguna  ENABLE_OVERLAP_SCHEDULE=1
+[11:39:51] UP laguna-cons-on: pid 1186907 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[11:39:51] laguna-cons-on flags [--max-running-requests 8 --cuda-graph-max-bs-decode 8 ]
+[11:45:12] laguna-cons-on consistency rc=1 (rc 1 = some pair differs; read against the other arm)
+[11:45:12] laguna-cons-on | laguna-cons-on 8192 cell 0: prompt=10012 A hit-prefix 78/500 vs fresh-fresh 500 WORSE | B hit-prefix 134/362 vs fresh-fresh 362 WORSE secs=[3.2, 2.4, 1.4, 2.4] first-tok dlogp hit/fresh A=0.562 (floor 0.0) B=1.625 (floor 0.0)
+[11:45:12] laguna-cons-on | laguna-cons-on 8192 cell 1: prompt=9655 A hit-prefix 56/56 vs fresh-fresh 56 ok | B hit-prefix 78/388 vs fresh-fresh 388 WORSE secs=[1.4, 0.4, 2.4, 2.5] first-tok dlogp hit/fresh A=2.625 (floor 0.0) B=2.938 (floor 0.0)
+[11:45:12] laguna-cons-on | laguna-cons-on 8192 cell 2: prompt=10266 A hit-prefix 121/121 vs fresh-fresh 121 ok | B hit-prefix 50/124 vs fresh-fresh 124 WORSE secs=[1.6, 0.5, 0.5, 1.6] first-tok dlogp hit/fresh A=3.0 (floor 0.0) B=2.438 (floor 0.0)
+[11:45:12] laguna-cons-on | laguna-cons-on 58000 cell 0: prompt=69719 A hit-prefix 144/539 vs fresh-fresh 539 WORSE | B hit-prefix 38/465 vs fresh-fresh 465 WORSE secs=[23.2, 2.6, 2.6, 22.7] first-tok dlogp hit/fresh A=1.625 (floor 0.0) B=0.75 (floor 0.0)
+[11:45:12] laguna-cons-on | laguna-cons-on 58000 cell 1: prompt=70073 A hit-prefix 432/722 vs fresh-fresh 722 WORSE | B hit-prefix 20/650 vs fresh-fresh 650 WORSE secs=[23.8, 2.6, 2.6, 23.7] first-tok dlogp hit/fresh A=1.5 (floor 0.0) B=0.875 (floor 0.0)
+[11:45:12] laguna-cons-on | laguna-cons-on 58000 cell 2: prompt=71015 A hit-prefix 121/121 vs fresh-fresh 121 ok | B hit-prefix 123/123 vs fresh-fresh 123 ok secs=[22.2, 0.6, 0.6, 22.3] first-tok dlogp hit/fresh A=2.188 (floor 0.0) B=3.625 (floor 0.0)
+[11:45:12] laguna-cons-on | laguna-cons-on: 8 hit comparisons worse than the fresh-vs-fresh noise floor, of 12 -> laguna-cons-on-consistency.json
+[11:45:28] laguna-cons-on repeat runs rc=0:   ctx~128: MEDIAN 73.549 tok/s  input_len~62  [72.62..73.60]  sample='|  ctx~8192: MEDIAN 71.420 tok/s  input_len~7403  [71.32..71.47]  sampl|
+[11:45:28] laguna-cons-on server log: cache-hit prefills 20, faults 0, tracebacks 0

@@ -1,0 +1,19 @@
+[11:59:20] huge pages reserved: 0; host memory available 56 GiB
+[12:00:03] boot laguna-on-nosplit: laguna  ENABLE_OVERLAP_SCHEDULE=1 EXTEND_SPLITKV_MAX=0
+[12:01:14] UP laguna-on-nosplit: pid 1200905 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[12:01:14] laguna-on-nosplit flags [--kv-cache-dtype auto --cuda-graph-max-bs-decode 8 ] split-KV max tokens 0
+[12:01:29] laguna-on-nosplit repeat runs rc=0:   ctx~128: MEDIAN 73.749 tok/s  input_len~62  [73.38..73.81]  sample='|  ctx~8192: MEDIAN 71.595 tok/s  input_len~7403  [71.12..71.64]  sampl|
+[12:01:29] laguna-on-nosplit text hash by run: 62: 51433d d2f5db d2f5db d2f5db | 7403: a5fed2 fcc079 fcc079 fcc079
+[12:01:29] laguna-on-nosplit server log: faults 0, tracebacks 0
+[12:02:15] boot laguna-on-eager: laguna  ENABLE_OVERLAP_SCHEDULE=1 DISABLE_CUDA_GRAPH=1
+[12:02:59] UP laguna-on-eager: pid 1203374 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[12:02:59] laguna-on-eager flags [--kv-cache-dtype auto --cuda-graph-max-bs-decode 8 --disable-decode-cuda-graph ] split-KV max tokens 256
+[12:03:53] laguna-on-eager repeat runs rc=0:   ctx~128: MEDIAN 19.251 tok/s  input_len~62  [19.06..19.36]  sample='|  ctx~8192: MEDIAN 20.409 tok/s  input_len~7403  [19.94..20.61]  sampl|
+[12:03:53] laguna-on-eager text hash by run: 62: 51433d d2f5db d2f5db d2f5db | 7403: a5fed2 1f9ae2 1f9ae2 1f9ae2
+[12:03:53] laguna-on-eager server log: faults 0, tracebacks 0
+[12:04:38] boot laguna-on-bf16kv: laguna  ENABLE_OVERLAP_SCHEDULE=1 KV_DTYPE=bf16
+[12:05:16] UP laguna-on-bf16kv: pid 1207403 max_total_num_tokens=483356 queues GPU_MAX_HW_QUEUES=8
+[12:05:16] laguna-on-bf16kv flags [--kv-cache-dtype bf16 --cuda-graph-max-bs-decode 8 ] split-KV max tokens 256
+[12:05:32] laguna-on-bf16kv repeat runs rc=0:   ctx~128: MEDIAN 74.132 tok/s  input_len~62  [73.23..74.15]  sample='|  ctx~8192: MEDIAN 71.274 tok/s  input_len~7403  [71.25..71.29]  sampl|
+[12:05:32] laguna-on-bf16kv text hash by run: 62: 0d4b7d d3c4c9 d3c4c9 d3c4c9 | 7403: e9fd95 8442cc 8442cc 8442cc
+[12:05:32] laguna-on-bf16kv server log: faults 0, tracebacks 0

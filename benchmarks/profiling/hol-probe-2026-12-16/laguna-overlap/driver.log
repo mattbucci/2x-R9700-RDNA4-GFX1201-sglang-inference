@@ -1,0 +1,61 @@
+[10:46:31] huge pages reserved: 0; host memory available 56 GiB
+[10:47:13] boot laguna-overlap-off-b1: laguna
+[10:48:37] UP laguna-overlap-off-b1: pid 1124232 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[10:48:37] laguna-overlap-off-b1 pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --disable-overlap-schedule --cuda-graph-max-bs-decode 8 ] | vram in use MiB: 28633 28633
+[10:48:45] laguna-overlap-off-b1 caps rc=0: --- 3/3 passed in 7.8s ---|
+[10:51:07] laguna-overlap-off-b1 decode rc=0:   ctx~128: MEDIAN 68.381 tok/s  input_len~62  [67.51..69.40]  sample='|  ctx~8192: MEDIAN 67.080 tok/s  input_len~7403  [66.64..67.22]  sampl|  ctx~58000: MEDIAN 63.061 tok/s  input_len~52034  [62.58..63.22]  sam|  ctx~197000: MEDIAN 53.238 tok/s  input_len~176587  [52.85..53.34]  s|
+[10:51:40] laguna-overlap-off-b1 concurrent rc=0: n=1:68.1 n=2:124.9 n=4:217.8 n=8:375.2 n=16:376.5
+[10:52:10] laguna-overlap-off-b1 hol rc=0
+[10:52:10] laguna-overlap-off-b1 | primed 157768 prompt tokens in 2.7 s
+[10:52:10] laguna-overlap-off-b1 | A alone run 0: ttft 0.329 s, 54.76 events/s, gap median 17.9 ms max 68.2 ms
+[10:52:10] laguna-overlap-off-b1 | A alone run 1: ttft 0.327 s, 56.18 events/s, gap median 17.8 ms max 20.4 ms
+[10:52:10] laguna-overlap-off-b1 | A alone run 2: ttft 0.282 s, 55.23 events/s, gap median 17.8 ms max 41.3 ms
+[10:52:10] laguna-overlap-off-b1 | short run 0: B ttft 0.075 s alone, 0.075 s beside A | A while B ran: longest gap 74.9 ms, stall 0.141 s | A during B's decode: 52.42 events/s (alone 55.23)
+[10:52:10] laguna-overlap-off-b1 | short run 1: B ttft 0.073 s alone, 0.063 s beside A | A while B ran: longest gap 73.8 ms, stall 0.135 s | A during B's decode: 52.43 events/s (alone 55.23)
+[10:52:10] laguna-overlap-off-b1 | short run 2: B ttft 0.072 s alone, 0.066 s beside A | A while B ran: longest gap 73.2 ms, stall 0.14 s | A during B's decode: 52.24 events/s (alone 55.23)
+[10:52:10] laguna-overlap-off-b1 vram in use after the probes MiB: 29214 29214 | faults 0, tracebacks 0
+[10:52:56] boot laguna-overlap-on-b2: laguna  ENABLE_OVERLAP_SCHEDULE=1
+[10:54:04] UP laguna-overlap-on-b2: pid 1137603 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[10:54:04] laguna-overlap-on-b2 pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --cuda-graph-max-bs-decode 8 ] | vram in use MiB: 28590 28590
+[10:54:09] laguna-overlap-on-b2 caps rc=0: --- 3/3 passed in 4.4s ---|
+[10:56:29] laguna-overlap-on-b2 decode rc=0:   ctx~128: MEDIAN 73.606 tok/s  input_len~62  [73.54..73.85]  sample='|  ctx~8192: MEDIAN 71.361 tok/s  input_len~7403  [70.93..71.45]  sampl|  ctx~58000: MEDIAN 66.871 tok/s  input_len~52034  [66.13..66.92]  sam|  ctx~197000: MEDIAN 57.759 tok/s  input_len~176587  [57.18..57.78]  s|
+[10:57:00] laguna-overlap-on-b2 concurrent rc=0: n=1:72.3 n=2:131.9 n=4:230.5 n=8:391.9 n=16:394.0
+[10:58:59] laguna-overlap-on-b2 hol rc=0
+[10:58:59] laguna-overlap-on-b2 | primed 157768 prompt tokens in 92.4 s
+[10:58:59] laguna-overlap-on-b2 | A alone run 0: ttft 0.322 s, 58.78 events/s, gap median 17.0 ms max 17.4 ms
+[10:58:59] laguna-overlap-on-b2 | A alone run 1: ttft 0.239 s, 59.1 events/s, gap median 16.9 ms max 17.1 ms
+[10:58:59] laguna-overlap-on-b2 | A alone run 2: ttft 0.275 s, 59.12 events/s, gap median 16.9 ms max 17.5 ms
+[10:58:59] laguna-overlap-on-b2 | short run 0: B ttft 0.09 s alone, 0.087 s beside A | A while B ran: longest gap 67.8 ms, stall 0.135 s | A during B's decode: 54.98 events/s (alone 59.12)
+[10:58:59] laguna-overlap-on-b2 | short run 1: B ttft 0.088 s alone, 0.082 s beside A | A while B ran: longest gap 67.3 ms, stall 0.134 s | A during B's decode: 55.06 events/s (alone 59.12)
+[10:58:59] laguna-overlap-on-b2 | short run 2: B ttft 0.088 s alone, 0.087 s beside A | A while B ran: longest gap 68.4 ms, stall 0.135 s | A during B's decode: 54.98 events/s (alone 59.12)
+[10:58:59] laguna-overlap-on-b2 vram in use after the probes MiB: 29210 29210 | faults 0, tracebacks 0
+[10:59:41] boot laguna-overlap-on-b3: laguna  ENABLE_OVERLAP_SCHEDULE=1
+[11:00:19] UP laguna-overlap-on-b3: pid 1150394 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[11:00:19] laguna-overlap-on-b3 pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --cuda-graph-max-bs-decode 8 ] | vram in use MiB: 28590 28590
+[11:00:27] laguna-overlap-on-b3 caps rc=0: --- 3/3 passed in 6.3s ---|
+[11:02:46] laguna-overlap-on-b3 decode rc=0:   ctx~128: MEDIAN 74.416 tok/s  input_len~62  [74.22..74.43]  sample='|  ctx~8192: MEDIAN 72.116 tok/s  input_len~7403  [71.68..72.14]  sampl|  ctx~58000: MEDIAN 67.531 tok/s  input_len~52034  [66.80..67.58]  sam|  ctx~197000: MEDIAN 57.986 tok/s  input_len~176587  [57.44..57.99]  s|
+[11:03:17] laguna-overlap-on-b3 concurrent rc=0: n=1:72.7 n=2:132.6 n=4:232.2 n=8:393.3 n=16:394.9
+[11:05:15] laguna-overlap-on-b3 hol rc=0
+[11:05:15] laguna-overlap-on-b3 | primed 157768 prompt tokens in 92.2 s
+[11:05:15] laguna-overlap-on-b3 | A alone run 0: ttft 0.322 s, 58.9 events/s, gap median 16.9 ms max 17.6 ms
+[11:05:15] laguna-overlap-on-b3 | A alone run 1: ttft 0.241 s, 59.22 events/s, gap median 16.9 ms max 18.0 ms
+[11:05:15] laguna-overlap-on-b3 | A alone run 2: ttft 0.275 s, 59.23 events/s, gap median 16.9 ms max 18.9 ms
+[11:05:15] laguna-overlap-on-b3 | short run 0: B ttft 0.089 s alone, 0.078 s beside A | A while B ran: longest gap 67.4 ms, stall 0.131 s | A during B's decode: 55.19 events/s (alone 59.23)
+[11:05:15] laguna-overlap-on-b3 | short run 1: B ttft 0.087 s alone, 0.085 s beside A | A while B ran: longest gap 67.7 ms, stall 0.133 s | A during B's decode: 55.05 events/s (alone 59.23)
+[11:05:15] laguna-overlap-on-b3 | short run 2: B ttft 0.087 s alone, 0.082 s beside A | A while B ran: longest gap 67.9 ms, stall 0.131 s | A during B's decode: 55.11 events/s (alone 59.23)
+[11:05:15] laguna-overlap-on-b3 vram in use after the probes MiB: 29210 29210 | faults 0, tracebacks 0
+[11:06:01] boot laguna-overlap-off-b4: laguna
+[11:06:36] UP laguna-overlap-off-b4: pid 1153942 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[11:06:36] laguna-overlap-off-b4 pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --disable-overlap-schedule --cuda-graph-max-bs-decode 8 ] | vram in use MiB: 28633 28633
+[11:06:43] laguna-overlap-off-b4 caps rc=0: --- 3/3 passed in 6.1s ---|
+[11:09:04] laguna-overlap-off-b4 decode rc=0:   ctx~128: MEDIAN 71.061 tok/s  input_len~62  [70.94..71.11]  sample='|  ctx~8192: MEDIAN 69.076 tok/s  input_len~7403  [68.58..69.12]  sampl|  ctx~58000: MEDIAN 64.929 tok/s  input_len~52034  [64.36..65.17]  sam|  ctx~197000: MEDIAN 56.303 tok/s  input_len~176587  [55.79..56.32]  s|
+[11:09:36] laguna-overlap-off-b4 concurrent rc=0: n=1:70.3 n=2:127.6 n=4:225.9 n=8:383.8 n=16:384.5
+[11:10:05] laguna-overlap-off-b4 hol rc=0
+[11:10:05] laguna-overlap-off-b4 | primed 157768 prompt tokens in 2.7 s
+[11:10:05] laguna-overlap-off-b4 | A alone run 0: ttft 0.308 s, 56.01 events/s, gap median 17.5 ms max 63.3 ms
+[11:10:05] laguna-overlap-off-b4 | A alone run 1: ttft 0.285 s, 57.58 events/s, gap median 17.4 ms max 19.4 ms
+[11:10:05] laguna-overlap-off-b4 | A alone run 2: ttft 0.239 s, 57.59 events/s, gap median 17.3 ms max 19.5 ms
+[11:10:05] laguna-overlap-off-b4 | short run 0: B ttft 0.072 s alone, 0.067 s beside A | A while B ran: longest gap 72.2 ms, stall 0.142 s | A during B's decode: 53.28 events/s (alone 57.59)
+[11:10:05] laguna-overlap-off-b4 | short run 1: B ttft 0.071 s alone, 0.069 s beside A | A while B ran: longest gap 71.5 ms, stall 0.137 s | A during B's decode: 53.35 events/s (alone 57.59)
+[11:10:05] laguna-overlap-off-b4 | short run 2: B ttft 0.07 s alone, 0.058 s beside A | A while B ran: longest gap 70.8 ms, stall 0.136 s | A during B's decode: 53.42 events/s (alone 57.59)
+[11:10:05] laguna-overlap-off-b4 vram in use after the probes MiB: 29212 29212 | faults 0, tracebacks 0
