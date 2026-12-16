@@ -642,6 +642,35 @@ for the ids in `hub-images.txt`, retags them to the local names and aliases the 
 harness skips the build. Add an instance to `hub-images.txt` when its env build fails the same way;
 never `docker image prune` those tags without re-running the script.
 
+### Gold check: the scorer must resolve the dataset's own patch
+
+A scorer on which the gold patch fails measures its environment: no model patch can resolve that
+instance, and nothing in a cell's report says so. On 2026-12-16 that held for 24 of the 300 Lite
+instances on this rig, so every cell scored since early November had a ceiling of 276 (issue 74).
+`gold_check.py` is the receipt:
+
+```bash
+gold_check.py make /tmp/gold/gold.jsonl --all        # or ids, or --never-resolved evals/swebench/runs
+score_docker.py --predictions /tmp/gold/gold.jsonl --out /tmp/gold/scores.jsonl --run-id gold-check --fresh
+gold_check.py summary /tmp/gold/summary.json gold=/tmp/gold/docker-score
+```
+
+Run it after building or pulling eval images, after a harness upgrade, and whenever a repository's
+instances stop resolving in every cell. The two causes found, and their fixes:
+
+- **Local eval-image builds drift.** 19 instances (eight matplotlib, eight sphinx, `pylint-6506`,
+  `django-15789`, `sympy-13177`) ran in images built here on 2026-09-18 whose unpinned dependencies
+  had moved since the instances were validated. They are in `hub-images.txt` now;
+  `REPLACE_LOCAL=1 pull_hub_images.sh <ids>` swaps a local build for the Hub image and keeps the build
+  as `:local-build`.
+- **The psf/requests suites call httpbin.org.** The eval image's 2014 CA bundle no longer verifies
+  the public service's certificate, the service answers 429 under eight workers, and its redirects
+  have changed. `score_docker.py` starts a local httpbin (`local_httpbin.py`, image recipe in
+  `httpbin/`) for any prediction set that names a `psf__requests` instance and runs the harness
+  through `eval_container_shim.py`, which maps `httpbin.org` to that container and appends a
+  per-host CA to the testbed's bundle. Those score rows carry `"httpbin": "local"`. The six gold
+  patches resolve, twice out of twice; against the public service one of six did.
+
 Docker images require substantial storage (~600 GB for the 300 Lite instance images, 272 GB of
 sglang-rdna4 images and build cache on top). Docker 29 uses the containerd image store, so
 `daemon.json`'s `data-root` (`/data/docker`, containers and volumes) does **not** hold the images:

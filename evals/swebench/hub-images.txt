@@ -35,3 +35,29 @@ scikit-learn__scikit-learn-25747
 sympy__sympy-20590
 pylint-dev__pylint-7114
 scikit-learn__scikit-learn-25638
+# Local builds of 2026-09-18 on which the dataset's own patch failed (gold_check.py, issue 74): dependencies
+# drifted since the instances were validated (matplotlib image comparisons, every sphinx test, pylint's
+# checker registration, an html-parser change, a sympy assumption). With the Hub images the gold patch
+# resolves 17 of these 19. Two still fail there: matplotlib-23913 (a pass-to-pass test expects a warning
+# that is raised only when a legend placement takes over a second) and sympy-13177 (a fail-to-pass test
+# ends in a RecursionError). A host that still holds the local builds swaps them with
+# REPLACE_LOCAL=1 pull_hub_images.sh <ids>.
+django__django-15789
+matplotlib__matplotlib-23913
+matplotlib__matplotlib-23964
+matplotlib__matplotlib-23987
+matplotlib__matplotlib-24149
+matplotlib__matplotlib-24265
+matplotlib__matplotlib-24334
+matplotlib__matplotlib-24970
+matplotlib__matplotlib-25079
+pylint-dev__pylint-6506
+sphinx-doc__sphinx-7686
+sphinx-doc__sphinx-7738
+sphinx-doc__sphinx-7975
+sphinx-doc__sphinx-8273
+sphinx-doc__sphinx-8282
+sphinx-doc__sphinx-8435
+sphinx-doc__sphinx-8506
+sphinx-doc__sphinx-8595
+sympy__sympy-13177

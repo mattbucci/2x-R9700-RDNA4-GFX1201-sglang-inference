@@ -8,6 +8,10 @@ Authoritative + directly comparable to the 3090's docker numbers (host-side scor
 a few pp lower because it builds test envs from source). Agents still run host-side; only
 scoring is dockerized.
 
+The psf/requests instances are scored against a local httpbin behind the name httpbin.org (local_httpbin.py,
+eval_container_shim.py): against the public service the dataset's own patch fails five of the six. Their score rows
+carry "httpbin": "local"; if the local server cannot start they are scored against the public one and say so.
+
 Usage:
     score_docker.py --predictions <preds.jsonl> --out <scores.jsonl> --run-id <cell> [--max-workers N]
 """
@@ -16,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from patch_clean import clean_predictions  # noqa: E402
+import local_httpbin  # noqa: E402
 
 
 def parse_args():
@@ -27,6 +32,8 @@ def parse_args():
     p.add_argument("--dataset", default="princeton-nlp/SWE-bench_Lite")
     p.add_argument("--split", default="test")
     p.add_argument("--tmpdir", default="/data/dockerscore-tmp")
+    p.add_argument("--no-local-httpbin", action="store_true",
+                   help="score the psf/requests instances against the public httpbin.org (the stock harness)")
     p.add_argument("--fresh", action="store_true",
                    help="clear prior run_evaluation logs/report for this run_id before scoring "
                         "(force a true re-evaluation instead of reusing skipped instances)")
@@ -79,7 +86,20 @@ def main():
     # rebuilds are flaky (whole cells came back all-errored). Pruned at matrix end. The images
     # live in the containerd image store (root in /etc/containerd/config.toml → /data/containerd),
     # not under dockerd's data-root; score_cells.sh checks that disk before starting.
-    cmd = [sys.executable, "-m", "swebench.harness.run_evaluation",
+    # psf/requests instances: a local httpbin behind the name httpbin.org, through the container shim.
+    harness, httpbin, httpbin_mode = ["-m", "swebench.harness.run_evaluation"], None, None
+    if local_httpbin.needed(pred_ids):
+        httpbin_mode = "public"
+        if not a.no_local_httpbin:
+            try:
+                httpbin = local_httpbin.start(a.run_id, Path(a.tmpdir) / "httpbin-certs")
+                env.update(httpbin["env"])
+                harness = [str(Path(__file__).resolve().parent / "eval_container_shim.py")]
+                httpbin_mode = "local"
+                print(f"local httpbin [{a.run_id}]: {httpbin['name']} at {httpbin['ip']}")
+            except Exception as e:  # scoring goes on against the public service, and the rows say so
+                print(f"LOCAL HTTPBIN UNAVAILABLE [{a.run_id}]: {e}; psf/requests instances are scored against httpbin.org")
+    cmd = [sys.executable, *harness,
            "--dataset_name", a.dataset, "--split", a.split,
            "--predictions_path", str(preds.resolve()),
            "--run_id", a.run_id, "--max_workers", str(a.max_workers),
@@ -89,7 +109,11 @@ def main():
                                           # whole cell came back all-errored). Local build is reliable.
            "--cache_level", "instance",   # keep built images (~600GB on /data) → build once, reuse 30×
            "--instance_ids", *pred_ids]
-    subprocess.run(cmd, cwd=str(scoredir), env=env, check=False)
+    try:
+        subprocess.run(cmd, cwd=str(scoredir), env=env, check=False)
+    finally:
+        if httpbin:
+            local_httpbin.stop(httpbin["name"])
 
     reports = sorted(scoredir.glob(f"*.{a.run_id}.json"))
     if not reports:
@@ -101,12 +125,15 @@ def main():
     empty = set(rep.get("empty_patch_ids", []))
     with open(a.out, "w") as f:
         for iid in pred_ids:
-            f.write(json.dumps({
+            row = {
                 "instance_id": iid,
                 "resolved": iid in resolved,
                 "patch_applied": iid in completed,
                 "scorer": "docker",
-            }) + "\n")
+            }
+            if httpbin_mode and iid.startswith(local_httpbin.PREFIX):
+                row["httpbin"] = httpbin_mode
+            f.write(json.dumps(row) + "\n")
     print(f"docker score [{a.run_id}]: resolved={len(resolved)} applied={len(completed)} "
           f"empty={len(empty)} of {len(pred_ids)}")
 

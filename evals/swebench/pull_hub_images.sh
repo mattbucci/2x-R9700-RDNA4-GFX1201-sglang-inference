@@ -3,6 +3,8 @@
 # hub-images.txt (or the ids given as arguments), retag them to the local names the
 # harness uses with --namespace none, and alias their env-image tag so build_env_images
 # skips the (unbuildable) local build. Idempotent: existing local tags are left alone.
+# REPLACE_LOCAL=1 replaces a local build that gold_check.py showed broken: the build is kept
+# under the tag :local-build and the local name is pointed at the Hub image.
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SWEBENCH_PY="${SWEBENCH_PY:-/data/swebench-harness-env/bin/python}"
@@ -32,10 +34,17 @@ for line in "${envs[@]}"; do
   id="${line%% *}"; env="${line#* }"
   hub="swebench/sweb.eval.x86_64.${id//__/_1776_}:latest"
   local="sweb.eval.x86_64.${id}:latest"
-  if ! $DOCKER image inspect "$local" >/dev/null 2>&1; then
+  have_local=0; $DOCKER image inspect "$local" >/dev/null 2>&1 && have_local=1
+  if [ "$have_local" = 0 ] || [ "${REPLACE_LOCAL:-0}" = 1 ]; then
     ok=0
-    for try in 1 2 3; do $DOCKER pull -q "$hub" >/dev/null 2>&1 && { ok=1; break; }; log "$id: pull attempt $try failed"; sleep 60; done
-    if [ "$ok" = 1 ] && $DOCKER tag "$hub" "$local"; then log "$id: pulled -> $local"; else log "$id: FAILED"; fail=1; continue; fi
+    for try in 1 2 3; do $DOCKER pull -q "$hub" >/dev/null 2>&1 && { ok=1; break; }; log "$id: pull attempt $try failed"; sleep "${PULL_RETRY_SLEEP:-60}"; done
+    if [ "$ok" != 1 ]; then log "$id: FAILED"; fail=1; [ "$have_local" = 1 ] && log "$id: the local build stays in place"; continue; fi
+    if [ "$have_local" = 1 ] && [ "$($DOCKER image inspect -f '{{.Id}}' "$local")" != "$($DOCKER image inspect -f '{{.Id}}' "$hub")" ]; then
+      keep="${local%:latest}:local-build"
+      $DOCKER image inspect "$keep" >/dev/null 2>&1 || $DOCKER tag "$local" "$keep"
+      log "$id: local build kept as $keep"
+    fi
+    if $DOCKER tag "$hub" "$local"; then log "$id: pulled -> $local"; else log "$id: FAILED"; fail=1; continue; fi
   fi
   if ! $DOCKER image inspect "$env" >/dev/null 2>&1; then
     $DOCKER tag "$local" "$env" && log "env alias $env -> $local"
