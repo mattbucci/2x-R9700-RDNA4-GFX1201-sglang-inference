@@ -169,9 +169,8 @@ Superseded and no longer tuned: `coder-30b`, `coder-reap-25b`, `coder-next`, `co
 
 ### Runtime policy
 
-- Use CUDA/HIP graphs for dispatch-bound MoE and recurrent hybrid presets; keep compute-bound dense
-  presets eager unless an A/B shows a gain (qwen38 dense DeltaNet FP8 gains +26–33 % on M=1 decode with
-  identical outputs, so it runs graphs).
+- CUDA/HIP graphs are on wherever an A/B showed a gain with identical outputs, which is every current
+  preset; the AWQ builds of `qwen36-27b` and `qwen3vl-32b` were not measured and stay eager.
 - Use FP8 for native gfx1201 FP8 checkpoints and dense-thinking agentic workloads that lose quality
   under int4; use AWQ int4 for weight-bandwidth-bound single-user decode and for models that need the
   extra KV capacity. FP8 is the optimisation target on this rig; AWQ presets are maintained, not tuned.

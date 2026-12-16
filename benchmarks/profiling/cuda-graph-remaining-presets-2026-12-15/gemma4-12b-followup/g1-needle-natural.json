@@ -1,0 +1,69 @@
+{
+ "tag": "g1-needle-natural",
+ "timestamp": "2026-12-15 20:05",
+ "model": "models/gemma-4-12B-AWQ",
+ "port": 23334,
+ "haystack": "benchmarks/quality/haystack-platypus.txt",
+ "chars_per_token": 3.3,
+ "temperature": 0.0,
+ "flush": true,
+ "max_tokens": 2048,
+ "results": [
+  {
+   "found": true,
+   "actual_prompt_tokens": 67362,
+   "completion_tokens": 5,
+   "finish_reason": "stop",
+   "seconds": 67.6,
+   "content_tail": "BANANA42",
+   "reasoning_tail": "",
+   "context": 65536,
+   "depth": 0.5
+  },
+  {
+   "found": true,
+   "actual_prompt_tokens": 101743,
+   "completion_tokens": 11,
+   "finish_reason": "stop",
+   "seconds": 139.0,
+   "content_tail": "The secret password is: BANANA42.",
+   "reasoning_tail": "",
+   "context": 98304,
+   "depth": 0.5
+  },
+  {
+   "found": false,
+   "actual_prompt_tokens": 122597,
+   "completion_tokens": 11,
+   "finish_reason": "stop",
+   "seconds": 195.2,
+   "content_tail": "The secret password is 1000.",
+   "reasoning_tail": "",
+   "context": 118000,
+   "depth": 0.5
+  },
+  {
+   "found": false,
+   "actual_prompt_tokens": 129135,
+   "completion_tokens": 2048,
+   "finish_reason": "length",
+   "seconds": 251.5,
+   "content_tail": "ins from a team of 11 people is 165.\n\nThe number of ways to put 5 balls in 2 boxes is 6.\n\nThe number of ways to choose 3 captains from a team of 11 people is 16",
+   "reasoning_tail": "",
+   "context": 124000,
+   "depth": 0.5
+  },
+  {
+   "found": false,
+   "actual_prompt_tokens": 133130,
+   "completion_tokens": 2048,
+   "finish_reason": "length",
+   "seconds": 264.3,
+   "content_tail": "lls in 2 boxes is 6.\n\nThe number of ways to put 4 balls in 3 boxes is 15.\n\nThe number of ways to put 5 balls in 2 boxes is 6.\n\nThe number of ways to put 4 balls",
+   "reasoning_tail": "",
+   "context": 128000,
+   "depth": 0.5
+  }
+ ],
+ "score": 0.4
+}

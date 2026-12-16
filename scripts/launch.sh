@@ -365,6 +365,11 @@ PYEOF
             CTX=262144; MEM=0.92; MAX_RUNNING=8; CHUNKED=1024
             EXTRA_ARGS="${EXTRA_ARGS:-} --swa-full-tokens-ratio 0.0625"  # Gemma hybrid-SWA KV floor (see gemma4-31b)
             WARMUP="--skip-server-warmup"; WATCHDOG=1800
+            # CUDA graphs on (issue #53): one request 33.5 / 33.2 / 33.0 -> 65.5 / 62.5 / 61.2 tok/s at 26 / 7.4K / 29K input
+            # tokens and 33.3 -> 50.9 at 257K, 2 / 4 / 8 requests 40 / 80 / 157 -> 42 / 84 / 164; greedy text and the
+            # needle grid identical to eager, caps 5/5. Graphs for batch sizes 1, 2, 4, 8 take 0.98 GB per card.
+            # DISABLE_CUDA_GRAPH=1 turns them off.
+            CUDA_GRAPH=""
             OVERLAP=""
             ;;
         gemma4-31b-autoround)

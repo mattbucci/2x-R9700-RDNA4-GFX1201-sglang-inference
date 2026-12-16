@@ -1,0 +1,22 @@
+[19:46:07] huge pages reserved: 0; host memory available 56 GiB
+[19:46:49] boot g1: gemma4-12b  FORCE_CUDA_GRAPH=1
+[19:47:30] UP g1: pid 216668 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[19:48:16] g1 pass 1 rc=0: n=1:65.0 n=2:42.2 n=4:81.1 n=8:163.2 
+[19:49:01] g1 pass 2 rc=0: n=1:65.0 n=2:42.4 n=4:83.8 n=8:163.9 
+[19:49:45] g1 pass 3 rc=0: n=1:64.9 n=2:42.4 n=4:83.7 n=8:163.5 
+[19:49:45] g1 state: serving-time compiles 0; Capture target decode CUDA graph end. bs=[1, 2, 4, 8], elapsed=2.76 s, mem usage=0.98 GB, avail mem=1.99 GB.; faults 0, tracebacks 0
+[20:05:03] g1-needle-natural rc=0: found 2/5  67362@0.5:ok/5t/67.6s 101743@0.5:ok/11t/139.0s 122597@0.5:MISS/11t/195.2s 129135@0.5:MISS/2048t/251.5s 133130@0.5:MISS/2048t/264.3s
+[20:08:45] g1-needle-filler rc=0: found 1/1  131090@0.5:ok/5t/221.4s
+[20:08:45] g1 after needles: serving-time compiles 0
+[20:09:27] boot e2: gemma4-12b  DISABLE_CUDA_GRAPH=1
+[20:09:53] UP e2: pid 238007 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[20:10:48] e2 pass 1 rc=0: n=1:33.3 n=2:40.3 n=4:79.8 n=8:156.4 
+[20:11:42] e2 pass 2 rc=0: n=1:32.9 n=2:40.5 n=4:80.1 n=8:156.8 
+[20:12:36] e2 pass 3 rc=0: n=1:32.7 n=2:40.4 n=4:80.0 n=8:156.9 
+[20:12:36] e2 state: serving-time compiles 0; ; faults 0, tracebacks 0
+[20:13:18] boot g3: gemma4-12b  FORCE_CUDA_GRAPH=1
+[20:13:47] UP g3: pid 240734 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[20:14:32] g3 pass 1 rc=0: n=1:65.1 n=2:42.1 n=4:83.3 n=8:163.3 
+[20:15:17] g3 pass 2 rc=0: n=1:65.1 n=2:42.3 n=4:83.6 n=8:163.8 
+[20:16:02] g3 pass 3 rc=0: n=1:65.1 n=2:42.3 n=4:83.7 n=8:163.6 
+[20:16:02] g3 state: serving-time compiles 0; Capture target decode CUDA graph end. bs=[1, 2, 4, 8], elapsed=2.63 s, mem usage=0.98 GB, avail mem=1.99 GB.; faults 0, tracebacks 0

@@ -4479,6 +4479,37 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## CUDA graphs on the last three eager presets: +96 % on gemma4-12b, +36 % on qwen3vl-32b FP8, +9 % on qwen36-27b FP8 at one request (2026-12-15)
+
+Issue #53. Per preset three boots in the order graph, eager, graph, each with the capability probes, `decode_ab`
+(thinking off, `ignore_eos`, 3 runs of 128 tokens) and one 2,000-token greedy generation. Then a natural-haystack
+needle grid under graphs (greedy, cold cache per cell) with an eager control, and concurrency passes.
+`qwen36-27b` and `qwen3vl-32b` ran their FP8 builds; the AWQ builds are no longer on this host.
+[Receipts](profiling/cuda-graph-remaining-presets-2026-12-15/).
+
+| preset | input tokens | eager tok/s | graphs tok/s | 2 / 4 / 8 requests, eager | graphs | needle under graphs |
+|---|---|---:|---:|---:|---:|---|
+| `gemma4-12b` AWQ | 26 / 7.4K / 29K | 33.5 / 33.2 / 33.0 | 65.5 / 62.5 / 61.2 | 40 / 80 / 157 | 42 / 84 / 164 | 6 of 10, the eager boot misses the same 4 cells with the same text (issue #73) |
+| `qwen3vl-32b` FP8 | 20 / 7.3K / 21K | 15.2 / 15.3 / 15.2 | 20.6 / 19.9 / 19.3 | 30 / 60 / 119 | 40 / 78 / 147 | 6 of 6 through 25K |
+| `qwen36-27b` FP8 | 24 / 7.3K / 29K / 176K | 15.6 / 15.5 / 15.5 / 14.8 | 17.0 / 16.8 / 16.7 / 15.6 | serves one request | | 9 of 9 through 170K |
+
+- Greedy text is identical to eager at every depth and over the 2,000-token generation on all three presets.
+  Capabilities are equal between the arms (the `qwen3vl-32b` thinking probe fails on both: the preset has no
+  reasoning parser by design). 0 GPU faults.
+- At 257K input tokens `gemma4-12b` decodes at 50.9 tok/s under graphs against 33.3 eager (the server's
+  throughput line during the deepest needle cell).
+- The graphs take 0.98 GB per card on `gemma4-12b` (batch sizes 1, 2, 4, 8), 0.33 GB on `qwen3vl-32b` and
+  0.34 GB on `qwen36-27b`. The token pools are unchanged.
+- A first-use kernel compile is not a graph cost. The first 4-request pass on `gemma4-12b` under graphs read
+  24 tok/s because a Triton attention kernel took 24 s to compile during it, and the eager boot ran second with
+  the kernel on disk. Three more boots (graph, eager, graph, three passes each) had no serving-time compile and
+  give the concurrency columns above.
+- On `gemma4-12b` two overlapping requests are slower than the same two in turn on both arms (42 tok/s total
+  against 65 for one request): the AWQ path has no fast kernel above one row.
+- **Disposition.** Graphs are the default on `gemma4-12b` and on the FP8 builds of `qwen36-27b` and
+  `qwen3vl-32b`; `DISABLE_CUDA_GRAPH=1` turns them off. The AWQ builds of the last two were not measured and
+  stay eager. No current preset launches eager any more.
+
 ## Flint: decode graphs up to 8 requests cost 44 MiB and about 1 % at one request, and give 2.5 to 3.1 times at 2 to 8 (2026-12-15)
 
 Issue #43. The `flint` preset captured a decode graph for one request only, so any second request moved the whole
