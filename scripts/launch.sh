@@ -355,7 +355,8 @@ PYEOF
             # ctx via --swa-full-tokens-ratio 0.0625, so it reaches full 256K comfortably.
             # gfx1201 native e4m3 FP8 KV (no e5m2 needed, unlike the 3090's triton-forced path).
             MODEL="${MODEL:-$MODELS_DIR/gemma-4-12B-AWQ}"
-            QUANT="awq"
+            # G4_12B_QUANT= (empty) serves an unquantized checkpoint (MODEL=.../gemma-4-12B-it-BF16), as on gemma4-31b.
+            QUANT="${G4_12B_QUANT-awq}"
             DTYPE="bfloat16"
             ATTN_BACKEND="${ATTN_BACKEND:-triton}"   # torch_native fallback caps ~32-64K
             REASONING="--reasoning-parser gemma4"
@@ -808,6 +809,8 @@ PYEOF
             # and Qwen3.6-35B-A3B, NOT pure Dense), Qwen3_5 arch class.
             # Native AWQ converted from CT (6x faster than CT path, same recipe
             # as qwen36-moe).  Thinking + vision default; no audio.
+            # A host that holds only the FP8 build serves it; the AWQ build stays the default where it is on disk.
+            [[ -z "$MODEL" && ! -d "$MODELS_DIR/Qwen3.6-27B-AWQ-native-thinking-vision" && -d "$MODELS_DIR/Qwen3.6-27B-FP8" ]] && MODEL="$MODELS_DIR/Qwen3.6-27B-FP8"
             MODEL="${MODEL:-$MODELS_DIR/Qwen3.6-27B-AWQ-native-thinking-vision}"
             if [[ -f "$MODEL/config.json" ]] && \
                grep -q '"quant_method": *"compressed-tensors"' "$MODEL/config.json" 2>/dev/null; then
@@ -870,6 +873,8 @@ PYEOF
             # thestack_code, drop_images=True). 27h calib + max_shard_size="2GB"
             # save fix (2026-05-04 OOM lessons applied). Vision tower BF16 in
             # ignore list. Thinking + vision; no audio.
+            # A host that holds only the FP8 build serves it; the AWQ build stays the default where it is on disk.
+            [[ -z "$MODEL" && ! -d "$MODELS_DIR/Qwen3-VL-32B-AWQ-balanced" && -d "$MODELS_DIR/Qwen3-VL-32B-FP8" ]] && MODEL="$MODELS_DIR/Qwen3-VL-32B-FP8"
             MODEL="${MODEL:-$MODELS_DIR/Qwen3-VL-32B-AWQ-balanced}"
             QUANT="awq"
             DTYPE="bfloat16"
