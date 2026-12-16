@@ -8,7 +8,9 @@ N-token prompt, the size of another agent's first turn). Per interferer the prob
   A alone      first-token time, the gap between stream events (median, p99, max), events per second
   B alone      first-token time and total time
   A with B     the same for A, split into the windows before B arrives, during B's prefill (B sent until B's first
-               token), during B's decode and after B; `stall_s` is the time A's gaps exceed its own median in a window
+               token), during B's decode and after B; `stall_s` is the time A's gaps exceed its own median in a window.
+               A gap is counted in the window it ends in, so a stream that stops for B's whole prefill shows its stall
+               in the decode window; `during_b` (B sent until B done) holds the longest gap whichever part caused it
   B with A     first-token time and total time beside A
 
 A stream event is one SSE delta with text (content or reasoning); a server that flushes several tokens per event
@@ -192,12 +194,13 @@ def main():
                          "before_b": gap_stats(s.times, None, b.sent, typical),
                          "b_prefill": gap_stats(s.times, b.sent, b_first, typical),
                          "b_decode": gap_stats(s.times, b_first, b.done, typical),
+                         "during_b": gap_stats(s.times, b.sent, b.done, typical),
                          "after_b": gap_stats(s.times, b.done, None, typical)}}
             rows.append(row)
-            p = row["a"]["b_prefill"]
+            p = row["a"]["during_b"]
             print(f"{kind} run {run}: B ttft {b_alone['ttft_s']} s alone, {row['b_with_a']['ttft_s']} s beside A | "
-                  f"A during B's prefill: {p.get('events')} events, max gap {p.get('gap_ms_max')} ms, "
-                  f"stall {p.get('stall_s')} s | A during B's decode: {row['a']['b_decode'].get('events_per_s')} events/s "
+                  f"A while B ran: longest gap {p.get('gap_ms_max')} ms, stall {p.get('stall_s')} s | "
+                  f"A during B's decode: {row['a']['b_decode'].get('events_per_s')} events/s "
                   f"(alone {alone[-1].get('events_per_s')})", flush=True)
         out["interferers"][kind] = rows
     with open(a.out, "w") as f:

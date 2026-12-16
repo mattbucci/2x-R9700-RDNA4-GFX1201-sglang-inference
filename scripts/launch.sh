@@ -1032,7 +1032,12 @@ PYEOF
                 bf16|bfloat16|fp16|float16) laguna_swa_ratio=0.02 ;;
             esac
             EXTRA_ARGS="${EXTRA_ARGS:-} --swa-full-tokens-ratio ${SWA_FULL_TOKENS_RATIO:-$laguna_swa_ratio}"
-            [[ "${EXTRA_ARGS:-}" == *--cuda-graph-max-bs-decode* ]] || EXTRA_ARGS="$EXTRA_ARGS --cuda-graph-max-bs-decode 1"
+            # Decode graphs up to the slot count, 8 at most (issue #33). Against the one-request graph: pool unchanged,
+            # VRAM +39 MiB per card, 2 / 4 / 8 requests 41 / 82 / 165 -> 128 / 226 / 383 tok/s (without a graph two
+            # overlapping requests decode at 20.6 tok/s each), one request 70.8 / 69.0 / 64.9 / 56.1 -> 70.8 / 68.6 / 64.7 /
+            # 56.1 tok/s at 62 / 7.4K / 52K / 177K input tokens, greedy text identical over four boots.
+            # An EXTRA_ARGS --cuda-graph-max-bs-decode N wins.
+            [[ "${EXTRA_ARGS:-}" == *--cuda-graph-max-bs-decode* ]] || EXTRA_ARGS="$EXTRA_ARGS --cuda-graph-max-bs-decode $(( MAX_RUNNING < 8 ? MAX_RUNNING : 8 ))"
             # R97-J arm A (patch 107, 2026-10-31; widened by patch 110, 2026-11-01): a cache-hit turn whose new
             # suffix is <= 256 tokens (template included) runs its full-attention prefix walk through the
             # split-KV verify kernel in 64-row chunks instead of the serial extend kernel: 1-token turn

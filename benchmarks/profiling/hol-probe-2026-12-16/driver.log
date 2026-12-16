@@ -1,0 +1,37 @@
+[04:39:56] huge pages reserved: 0; host memory available 56 GiB
+[04:40:38] boot laguna-hol: laguna  
+[04:42:01] UP laguna-hol: pid 891227 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[04:42:01] laguna-hol command line: --max-running-requests 8 --chunked-prefill-size 4096 --num-continuous-decode-steps 8 --cuda-graph-max-bs-decode 1 
+[04:45:34] laguna-hol probe rc=0
+[04:45:34] laguna-hol | primed 157768 prompt tokens in 91.9 s
+[04:45:34] laguna-hol | A alone run 0: ttft 0.309 s, 57.28 events/s, gap median 17.4 ms max 18.9 ms
+[04:45:34] laguna-hol | A alone run 1: ttft 0.268 s, 57.59 events/s, gap median 17.3 ms max 21.6 ms
+[04:45:34] laguna-hol | A alone run 2: ttft 0.268 s, 57.68 events/s, gap median 17.3 ms max 18.1 ms
+[04:45:34] laguna-hol | short run 0: B ttft 0.069 s alone, 0.064 s beside A | A during B's prefill: 1 events, max gap 17.7 ms, stall 0.0 s | A during B's decode: 19.75 events/s (alone 57.68)
+[04:45:34] laguna-hol | short run 1: B ttft 0.07 s alone, 0.065 s beside A | A during B's prefill: 1 events, max gap 17.3 ms, stall 0.0 s | A during B's decode: 19.72 events/s (alone 57.68)
+[04:45:34] laguna-hol | short run 2: B ttft 0.069 s alone, 0.066 s beside A | A during B's prefill: 1 events, max gap 17.3 ms, stall 0.0 s | A during B's decode: 19.87 events/s (alone 57.68)
+[04:45:34] laguna-hol | cold-8192 run 0: B ttft 0.792 s alone, 0.796 s beside A | A during B's prefill: 2 events, max gap 17.4 ms, stall 0.0 s | A during B's decode: 20.18 events/s (alone 57.68)
+[04:45:34] laguna-hol | cold-8192 run 1: B ttft 0.783 s alone, 0.78 s beside A | A during B's prefill: 1 events, max gap 17.7 ms, stall 0.0 s | A during B's decode: 19.63 events/s (alone 57.68)
+[04:45:34] laguna-hol | cold-8192 run 2: B ttft 0.785 s alone, 0.782 s beside A | A during B's prefill: 1 events, max gap 17.4 ms, stall 0.0 s | A during B's decode: 19.82 events/s (alone 57.68)
+[04:45:34] laguna-hol | cold-41000 run 0: B ttft 7.215 s alone, 7.218 s beside A | A during B's prefill: 3 events, max gap 17.8 ms, stall 0.001 s | A during B's decode: 18.16 events/s (alone 57.68)
+[04:45:34] laguna-hol | cold-41000 run 1: B ttft 7.224 s alone, 7.235 s beside A | A during B's prefill: 3 events, max gap 17.9 ms, stall 0.001 s | A during B's decode: 19.62 events/s (alone 57.68)
+[04:45:34] laguna-hol | cold-41000 run 2: B ttft 7.229 s alone, 7.239 s beside A | A during B's prefill: 3 events, max gap 18.7 ms, stall 0.003 s | A during B's decode: 18.62 events/s (alone 57.68)
+[04:45:34] laguna-hol server log: faults 0, tracebacks 0
+[04:46:19] boot inkling2-hol: inkling2  
+[04:47:13] UP inkling2-hol: pid 895600 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[04:47:13] inkling2-hol command line: --max-running-requests 4 --chunked-prefill-size 4096 --num-continuous-decode-steps 8 --cuda-graph-max-bs-decode 4 --speculative-algorithm DSPARK 
+[05:01:49] inkling2-hol probe rc=0
+[05:01:49] inkling2-hol | primed 188281 prompt tokens in 97.3 s
+[05:01:49] inkling2-hol | A alone run 0: ttft 0.585 s, 26.14 events/s, gap median 38.4 ms max 50.4 ms
+[05:01:49] inkling2-hol | A alone run 1: ttft 97.499 s, 26.14 events/s, gap median 38.4 ms max 40.4 ms
+[05:01:49] inkling2-hol | A alone run 2: ttft 0.54 s, 26.19 events/s, gap median 38.1 ms max 40.3 ms
+[05:01:49] inkling2-hol | short run 0: B ttft 0.199 s alone, 0.178 s beside A | A during B's prefill: 2 events, max gap 143.6 ms, stall 0.106 s | A during B's decode: 21.11 events/s (alone 26.19)
+[05:01:49] inkling2-hol | short run 1: B ttft 0.183 s alone, 0.171 s beside A | A during B's prefill: 2 events, max gap 136.7 ms, stall 0.099 s | A during B's decode: 21.25 events/s (alone 26.19)
+[05:01:49] inkling2-hol | short run 2: B ttft 0.178 s alone, 0.17 s beside A | A during B's prefill: 2 events, max gap 137.7 ms, stall 0.099 s | A during B's decode: 21.18 events/s (alone 26.19)
+[05:01:49] inkling2-hol | cold-8192 run 0: B ttft 3.04 s alone, 3.041 s beside A | A during B's prefill: 1 events, max gap 39.2 ms, stall 0.001 s | A during B's decode: 21.86 events/s (alone 26.19)
+[05:01:49] inkling2-hol | cold-8192 run 1: B ttft 3.034 s alone, 3.03 s beside A | A during B's prefill: 1 events, max gap 38.4 ms, stall 0.0 s | A during B's decode: 21.83 events/s (alone 26.19)
+[05:01:49] inkling2-hol | cold-8192 run 2: B ttft 3.031 s alone, 3.026 s beside A | A during B's prefill: 1 events, max gap 38.7 ms, stall 0.0 s | A during B's decode: 22.21 events/s (alone 26.19)
+[05:01:49] inkling2-hol | cold-41000 run 0: B ttft 16.187 s alone, 16.215 s beside A | A during B's prefill: 2 events, max gap 39.1 ms, stall 0.001 s | A during B's decode: 20.93 events/s (alone 26.19)
+[05:01:49] inkling2-hol | cold-41000 run 1: B ttft 16.194 s alone, 16.206 s beside A | A during B's prefill: 2 events, max gap 39.5 ms, stall 0.001 s | A during B's decode: 20.95 events/s (alone 26.19)
+[05:01:49] inkling2-hol | cold-41000 run 2: B ttft 16.18 s alone, 16.211 s beside A | A during B's prefill: 2 events, max gap 38.4 ms, stall 0.0 s | A during B's decode: 20.93 events/s (alone 26.19)
+[05:01:49] inkling2-hol server log: faults 0, tracebacks 0

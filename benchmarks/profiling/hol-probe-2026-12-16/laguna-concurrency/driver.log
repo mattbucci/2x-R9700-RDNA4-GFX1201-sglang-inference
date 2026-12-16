@@ -1,0 +1,79 @@
+[05:59:46] huge pages reserved: 0; host memory available 56 GiB
+[06:00:28] boot laguna-g1-b1: laguna  
+[06:01:52] UP laguna-g1-b1: pid 942474 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[06:01:52] laguna-g1-b1 pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --disable-overlap-schedule --cuda-graph-max-bs-decode 1 ] | vram in use MiB: 28594 28594 
+[06:01:59] laguna-g1-b1 caps rc=1:   [FAIL] vision    request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|  [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|--- 3/5 passed in 6.3s ---|
+[06:04:19] laguna-g1-b1 decode rc=0:   ctx~128: MEDIAN 70.810 tok/s  input_len~62  [70.57..70.88]  sample='|  ctx~8192: MEDIAN 68.991 tok/s  input_len~7403  [68.40..69.00]  sampl|  ctx~58000: MEDIAN 64.804 tok/s  input_len~52034  [64.24..64.85]  sam|  ctx~197000: MEDIAN 56.121 tok/s  input_len~176587  [55.77..56.26]  s|
+[06:05:29] laguna-g1-b1 concurrent rc=0: n=1:70.3 n=2:41.1 n=4:82.2 n=8:164.2 n=16:164.0 
+[06:05:29] laguna-g1-b1 vram in use after the probes MiB: 29081 29081 | faults 0, tracebacks 0
+[06:06:11] boot laguna-g8-b2: laguna  EXTRA_ARGS=--cuda-graph-max-bs-decode 8
+[06:06:47] UP laguna-g8-b2: pid 946579 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[06:06:47] laguna-g8-b2 pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --disable-overlap-schedule --cuda-graph-max-bs-decode 8 ] | vram in use MiB: 28633 28633 
+[06:06:52] laguna-g8-b2 caps rc=1:   [FAIL] vision    request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|  [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|--- 3/5 passed in 4.4s ---|
+[06:09:12] laguna-g8-b2 decode rc=0:   ctx~128: MEDIAN 70.769 tok/s  input_len~62  [70.62..70.88]  sample='|  ctx~8192: MEDIAN 68.658 tok/s  input_len~7403  [68.14..68.73]  sampl|  ctx~58000: MEDIAN 64.639 tok/s  input_len~52034  [63.98..64.77]  sam|  ctx~197000: MEDIAN 56.084 tok/s  input_len~176587  [55.48..56.16]  s|
+[06:09:44] laguna-g8-b2 concurrent rc=0: n=1:70.1 n=2:128.2 n=4:225.4 n=8:383.0 n=16:384.9 
+[06:11:27] laguna-g8-b2 hol rc=0
+[06:11:27] laguna-g8-b2 | short run 0: B ttft 0.071 s alone, 0.067 s beside A | A while B ran: longest gap 71.0 ms, stall 0.137 s | A during B's decode: 53.44 events/s (alone 57.3)
+[06:11:27] laguna-g8-b2 | short run 1: B ttft 0.07 s alone, 0.06 s beside A | A while B ran: longest gap 70.8 ms, stall 0.134 s | A during B's decode: 53.47 events/s (alone 57.3)
+[06:11:27] laguna-g8-b2 | short run 2: B ttft 0.069 s alone, 0.067 s beside A | A while B ran: longest gap 70.5 ms, stall 0.134 s | A during B's decode: 53.44 events/s (alone 57.3)
+[06:11:27] laguna-g8-b2 | cold-8192 run 0: B ttft 0.789 s alone, 0.776 s beside A | A while B ran: longest gap 787.7 ms, stall 0.919 s | A during B's decode: 50.49 events/s (alone 57.3)
+[06:11:27] laguna-g8-b2 | cold-8192 run 1: B ttft 0.786 s alone, 0.782 s beside A | A while B ran: longest gap 787.4 ms, stall 0.917 s | A during B's decode: 50.55 events/s (alone 57.3)
+[06:11:27] laguna-g8-b2 | cold-8192 run 2: B ttft 0.786 s alone, 0.784 s beside A | A while B ran: longest gap 789.3 ms, stall 0.922 s | A during B's decode: 50.45 events/s (alone 57.3)
+[06:11:27] laguna-g8-b2 | cold-41000 run 0: B ttft 7.214 s alone, 7.232 s beside A | A while B ran: longest gap 7202.4 ms, stall 7.349 s | A during B's decode: 49.96 events/s (alone 57.3)
+[06:11:27] laguna-g8-b2 | cold-41000 run 1: B ttft 7.221 s alone, 7.222 s beside A | A while B ran: longest gap 7198.0 ms, stall 7.343 s | A during B's decode: 49.99 events/s (alone 57.3)
+[06:11:27] laguna-g8-b2 | cold-41000 run 2: B ttft 7.227 s alone, 7.247 s beside A | A while B ran: longest gap 7216.4 ms, stall 7.362 s | A during B's decode: 49.99 events/s (alone 57.3)
+[06:11:27] laguna-g8-b2 vram in use after the probes MiB: 29212 29212 | faults 0, tracebacks 0
+[06:12:09] boot laguna-g8-b3: laguna  EXTRA_ARGS=--cuda-graph-max-bs-decode 8
+[06:12:44] UP laguna-g8-b3: pid 950080 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[06:12:44] laguna-g8-b3 pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --disable-overlap-schedule --cuda-graph-max-bs-decode 8 ] | vram in use MiB: 28633 28633 
+[06:12:53] laguna-g8-b3 caps rc=1:   [FAIL] vision    request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|  [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|--- 3/5 passed in 7.6s ---|
+[06:15:13] laguna-g8-b3 decode rc=0:   ctx~128: MEDIAN 70.811 tok/s  input_len~62  [70.26..70.92]  sample='|  ctx~8192: MEDIAN 68.632 tok/s  input_len~7403  [68.23..68.71]  sampl|  ctx~58000: MEDIAN 64.758 tok/s  input_len~52034  [64.05..64.77]  sam|  ctx~197000: MEDIAN 56.072 tok/s  input_len~176587  [55.62..56.09]  s|
+[06:15:45] laguna-g8-b3 concurrent rc=0: n=1:70.0 n=2:127.9 n=4:226.2 n=8:383.6 n=16:384.8 
+[06:17:27] laguna-g8-b3 hol rc=0
+[06:17:27] laguna-g8-b3 | short run 0: B ttft 0.069 s alone, 0.062 s beside A | A while B ran: longest gap 71.5 ms, stall 0.137 s | A during B's decode: 53.42 events/s (alone 57.36)
+[06:17:27] laguna-g8-b3 | short run 1: B ttft 0.069 s alone, 0.059 s beside A | A while B ran: longest gap 70.4 ms, stall 0.133 s | A during B's decode: 53.51 events/s (alone 57.36)
+[06:17:27] laguna-g8-b3 | short run 2: B ttft 0.069 s alone, 0.061 s beside A | A while B ran: longest gap 70.7 ms, stall 0.139 s | A during B's decode: 53.3 events/s (alone 57.36)
+[06:17:28] laguna-g8-b3 | cold-8192 run 0: B ttft 0.787 s alone, 0.788 s beside A | A while B ran: longest gap 791.0 ms, stall 0.921 s | A during B's decode: 50.52 events/s (alone 57.36)
+[06:17:28] laguna-g8-b3 | cold-8192 run 1: B ttft 0.784 s alone, 0.786 s beside A | A while B ran: longest gap 789.9 ms, stall 0.92 s | A during B's decode: 50.54 events/s (alone 57.36)
+[06:17:28] laguna-g8-b3 | cold-8192 run 2: B ttft 0.787 s alone, 0.782 s beside A | A while B ran: longest gap 788.1 ms, stall 0.92 s | A during B's decode: 50.51 events/s (alone 57.36)
+[06:17:28] laguna-g8-b3 | cold-41000 run 0: B ttft 7.215 s alone, 7.227 s beside A | A while B ran: longest gap 7198.3 ms, stall 7.343 s | A during B's decode: 49.99 events/s (alone 57.36)
+[06:17:28] laguna-g8-b3 | cold-41000 run 1: B ttft 7.22 s alone, 7.238 s beside A | A while B ran: longest gap 7211.8 ms, stall 7.359 s | A during B's decode: 49.93 events/s (alone 57.36)
+[06:17:28] laguna-g8-b3 | cold-41000 run 2: B ttft 7.23 s alone, 7.235 s beside A | A while B ran: longest gap 7205.4 ms, stall 7.35 s | A during B's decode: 49.99 events/s (alone 57.36)
+[06:17:28] laguna-g8-b3 vram in use after the probes MiB: 29212 29212 | faults 0, tracebacks 0
+[06:18:13] boot laguna-g1-b4: laguna  
+[06:18:48] UP laguna-g1-b4: pid 953562 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[06:18:48] laguna-g1-b4 pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --disable-overlap-schedule --cuda-graph-max-bs-decode 1 ] | vram in use MiB: 28594 28594 
+[06:18:55] laguna-g1-b4 caps rc=1:   [FAIL] vision    request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|  [FAIL] video     request failed: <HTTPError 400: 'Bad Request: {"object":"error","message":"Model only supports text input; received unsup|--- 3/5 passed in 5.8s ---|
+[06:21:15] laguna-g1-b4 decode rc=0:   ctx~128: MEDIAN 70.886 tok/s  input_len~62  [70.53..70.91]  sample='|  ctx~8192: MEDIAN 69.028 tok/s  input_len~7403  [68.45..69.10]  sampl|  ctx~58000: MEDIAN 64.925 tok/s  input_len~52034  [64.12..64.96]  sam|  ctx~197000: MEDIAN 56.149 tok/s  input_len~176587  [55.71..56.21]  s|
+[06:22:24] laguna-g1-b4 concurrent rc=0: n=1:70.2 n=2:41.3 n=4:82.6 n=8:165.1 n=16:165.5 
+[06:22:24] laguna-g1-b4 vram in use after the probes MiB: 29081 29081 | faults 0, tracebacks 0
+[06:23:06] boot laguna-g8-overlap: laguna  EXTRA_ARGS=--cuda-graph-max-bs-decode 8 ENABLE_OVERLAP_SCHEDULE=1
+[06:23:41] UP laguna-g8-overlap: pid 956386 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[06:23:41] laguna-g8-overlap pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --cuda-graph-max-bs-decode 8 ] | vram in use MiB: 28590 28590 
+[06:24:12] laguna-g8-overlap concurrent rc=0: n=1:73.5 n=2:133.6 n=4:234.6 n=8:395.8 n=16:397.0 
+[06:27:22] laguna-g8-overlap hol rc=0
+[06:27:22] laguna-g8-overlap | short run 0: B ttft 0.088 s alone, 0.083 s beside A | A while B ran: longest gap 66.4 ms, stall 0.132 s | A during B's decode: 55.01 events/s (alone 59.2)
+[06:27:22] laguna-g8-overlap | short run 1: B ttft 0.086 s alone, 0.078 s beside A | A while B ran: longest gap 67.6 ms, stall 0.133 s | A during B's decode: 55.04 events/s (alone 59.2)
+[06:27:22] laguna-g8-overlap | short run 2: B ttft 0.087 s alone, 0.083 s beside A | A while B ran: longest gap 66.9 ms, stall 0.133 s | A during B's decode: 55.04 events/s (alone 59.2)
+[06:27:22] laguna-g8-overlap | cold-8192 run 0: B ttft 0.793 s alone, 0.792 s beside A | A while B ran: longest gap 727.1 ms, stall 0.904 s | A during B's decode: 52.09 events/s (alone 59.2)
+[06:27:22] laguna-g8-overlap | cold-8192 run 1: B ttft 0.791 s alone, 0.784 s beside A | A while B ran: longest gap 718.5 ms, stall 0.9 s | A during B's decode: 52.06 events/s (alone 59.2)
+[06:27:22] laguna-g8-overlap | cold-8192 run 2: B ttft 0.79 s alone, 0.786 s beside A | A while B ran: longest gap 724.6 ms, stall 0.901 s | A during B's decode: 52.1 events/s (alone 59.2)
+[06:27:22] laguna-g8-overlap | cold-41000 run 0: B ttft 7.139 s alone, 7.165 s beside A | A while B ran: longest gap 7061.8 ms, stall 7.259 s | A during B's decode: 51.44 events/s (alone 59.2)
+[06:27:22] laguna-g8-overlap | cold-41000 run 1: B ttft 7.147 s alone, 7.157 s beside A | A while B ran: longest gap 7060.5 ms, stall 7.254 s | A during B's decode: 51.44 events/s (alone 59.2)
+[06:27:22] laguna-g8-overlap | cold-41000 run 2: B ttft 7.146 s alone, 7.168 s beside A | A while B ran: longest gap 7072.5 ms, stall 7.263 s | A during B's decode: 51.53 events/s (alone 59.2)
+[06:27:22] laguna-g8-overlap vram in use after the probes MiB: 29147 29147 | faults 0, tracebacks 0
+[06:28:04] boot laguna-g8-mixed: laguna  EXTRA_ARGS=--cuda-graph-max-bs-decode 8 --enable-mixed-chunk
+[06:28:39] UP laguna-g8-mixed: pid 959322 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[06:28:39] laguna-g8-mixed pool: max_total_num_tokens=994870 | flags [--max-running-requests 8 --disable-overlap-schedule --cuda-graph-max-bs-decode 8 --enable-mixed-chunk ] | vram in use MiB: 28633 28633 
+[06:29:11] laguna-g8-mixed concurrent rc=0: n=1:70.2 n=2:130.1 n=4:226.1 n=8:382.4 n=16:381.1 
+[06:32:38] laguna-g8-mixed hol rc=0
+[06:32:38] laguna-g8-mixed | short run 0: B ttft 3.226 s alone, 0.335 s beside A | A while B ran: longest gap 324.1 ms, stall 0.385 s | A during B's decode: 52.44 events/s (alone 57.28)
+[06:32:38] laguna-g8-mixed | short run 1: B ttft 0.338 s alone, 0.329 s beside A | A while B ran: longest gap 318.8 ms, stall 0.375 s | A during B's decode: 52.65 events/s (alone 57.28)
+[06:32:38] laguna-g8-mixed | short run 2: B ttft 0.337 s alone, 0.333 s beside A | A while B ran: longest gap 318.9 ms, stall 0.377 s | A during B's decode: 52.57 events/s (alone 57.28)
+[06:32:38] laguna-g8-mixed | cold-8192 run 0: B ttft 1.087 s alone, 1.382 s beside A | A while B ran: longest gap 705.9 ms, stall 1.476 s | A during B's decode: 49.71 events/s (alone 57.28)
+[06:32:38] laguna-g8-mixed | cold-8192 run 1: B ttft 1.075 s alone, 1.37 s beside A | A while B ran: longest gap 689.1 ms, stall 1.46 s | A during B's decode: 49.76 events/s (alone 57.28)
+[06:32:38] laguna-g8-mixed | cold-8192 run 2: B ttft 1.079 s alone, 1.366 s beside A | A while B ran: longest gap 690.4 ms, stall 1.457 s | A during B's decode: 49.82 events/s (alone 57.28)
+[06:32:38] laguna-g8-mixed | cold-41000 run 0: B ttft 7.209 s alone, 9.992 s beside A | A while B ran: longest gap 1500.0 ms, stall 9.936 s | A during B's decode: 49.27 events/s (alone 57.28)
+[06:32:38] laguna-g8-mixed | cold-41000 run 1: B ttft 7.227 s alone, 9.974 s beside A | A while B ran: longest gap 1499.5 ms, stall 9.923 s | A during B's decode: 49.3 events/s (alone 57.28)
+[06:32:38] laguna-g8-mixed | cold-41000 run 2: B ttft 7.239 s alone, 9.976 s beside A | A while B ran: longest gap 1504.7 ms, stall 9.942 s | A during B's decode: 49.09 events/s (alone 57.28)
+[06:32:38] laguna-g8-mixed vram in use after the probes MiB: 29148 29148 | faults 0, tracebacks 0

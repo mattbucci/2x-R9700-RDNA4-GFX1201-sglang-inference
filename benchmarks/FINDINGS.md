@@ -4479,6 +4479,73 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Head-of-line blocking: a second request's prefill stops a long user's stream for its whole length; laguna decode graphs up to 8 (2026-12-16)
+
+Issue #33 (R97-O). `scripts/bench/hol_probe.py`: client A streams a turn on a cached prefix, client B arrives after
+A's 48th stream event; B is a one-line chat request or a cold prompt. Three runs per case, greedy, presets as
+shipped. Receipts: [`profiling/hol-probe-2026-12-16/`](profiling/hol-probe-2026-12-16/).
+
+| preset | A's cached prefix | B | B's first token, alone / beside A | A's longest gap | A while both decode (alone) |
+|---|---:|---|---:|---:|---:|
+| laguna | 157,768 | 71 tokens | 0.07 / 0.07 s | 0.10 to 0.11 s | 19.8 events/s (57.6) |
+| laguna | 157,768 | cold 7,420 | 0.79 / 0.78 s | 0.82 s | 19.6 to 20.2 |
+| laguna | 157,768 | cold 36,818 | 7.22 / 7.24 s | 7.23 to 7.24 s | 18.2 to 19.6 |
+| inkling2 | 188,281 | 39 tokens | 0.18 / 0.17 s | 0.14 s | 21.2 events/s (26.2) |
+| inkling2 | 188,281 | cold 8,806 | 3.03 / 3.03 s | 2.99 to 3.00 s | 21.8 to 22.2 |
+| inkling2 | 188,281 | cold 43,898 | 16.19 / 16.21 s | 16.13 to 16.14 s | 20.9 |
+
+- **A's stream stops for B's whole prefill and for nothing else.** The scheduler runs a waiting prefill ahead of
+  decode, chunk after chunk. B loses nothing: its first token arrives at the same time alone and beside A.
+- **The experiment's hypothesis does not hold.** The stall follows the size of the other request's prompt, not A's
+  own prefix walk; a one-line request costs A a tenth of a second. A's own cache-hit turn starts in 0.25 to 0.31 s
+  at 157,768 cached tokens on laguna.
+- **`--enable-mixed-chunk` is not a fix** (laguna, decode graphs to 8). A keeps moving through a 36,820-token
+  prefill at 1.1 to 1.2 events/s (longest gap 1.5 s against 7.2 s), but its stall adds up to 9.9 s against 7.3 s, B's
+  first token moves from 7.2 to 10.0 s, and a one-line request alone waits 0.34 s for its first token against
+  0.07 s. Concurrent decode is unchanged. Rejected.
+
+**laguna decode graphs.** The preset captured a decode graph for one request only, the shape flint had. Four boots in
+the order 1, 8, 8, 1 (`--cuda-graph-max-bs-decode`), each with `decode_ab` at four depths (thinking off,
+`ignore_eos`, 3 runs) and one `concurrent_decode` pass.
+
+| | graph for 1 request | graphs to 8 |
+|---|---:|---:|
+| pool, tokens | 994,870 | 994,870 |
+| VRAM in use at boot, MiB per card | 28,594 | 28,633 |
+| one request at 62 / 7.4K / 52K / 177K input tokens, tok/s | 70.8 / 69.0 / 64.9 / 56.1 | 70.8 / 68.6 / 64.7 / 56.1 |
+| 2 / 4 / 8 requests, total tok/s | 41 / 82 / 165 | 128 / 226 / 383 |
+| A while a one-line request decodes beside it, events/s | 19.8 of 57.6 | 53.4 of 57.3 |
+
+- Two overlapping requests on the one-request graph decode at 20.6 tok/s each: 41 tok/s together against 70 for one.
+- One request reads 0.1 to 0.5 % lower with graphs to 8, the same sign in both boot orders.
+- Greedy text is identical across all four boots at every depth (one hash per depth over 12 runs). Capabilities are
+  equal: 3 of 5, the image and video probes are refused by a text-only model.
+- 16 requests read the same as 8 (384 tok/s): the preset has 8 slots.
+- **Disposition.** The `laguna` preset now captures graphs up to its slot count, 8 at most. An `EXTRA_ARGS`
+  `--cuda-graph-max-bs-decode N` still wins. The prefill stall is unchanged by it (7.2 s for 36,820 tokens).
+- **Overlap schedule, one boot with graphs to 8:** +3.2 to +4.9 % at every concurrency level (73.5 / 133.6 / 234.6 /
+  395.8 tok/s at 1 / 2 / 4 / 8) and +3.3 % on a single stream behind 157,768 cached tokens. One boot is not a gate;
+  the preset keeps it off until the both-orders run.
+
+**Turns that branch or are cut off.** inkling2 re-read its whole 188,281-token prefix on 6 of A's 12 turns in the
+probe above (97.5 s to the first token against 0.54 s); laguna hit the cache on 12 of 12. Each of those turns
+replaced the last user message of the same cached conversation after a turn the client had cut off.
+`scripts/bench/branch_turn_probe.py` runs sessions whose turns append, branch or repeat, each completed (48 tokens)
+or cut off after 16 stream events, six turns on a first message of 43K to 51K tokens:
+
+| boot | re-reads, five arms of six turns | first token on a cached turn |
+|---|---:|---:|
+| inkling2 as shipped | 0 of 30 | 0.13 to 0.28 s |
+| inkling2, two recurrent-state checkpoints per path | 0 of 30 | 0.13 to 0.27 s |
+| inkling2, `--hybrid-cache-checkpoints-level 3` | 0 of 30 | 0.13 to 0.28 s |
+| qwen38 as shipped | 0 of 30 | 0.07 to 0.23 s |
+| laguna as shipped | 0 of 30 | 0.09 to 0.14 s |
+| qwen4 as shipped | 0 of 30 | 0.09 to 0.15 s |
+
+- Neither a branch nor a client cut-off costs the prefix at this depth and output length, on any preset, and the
+  checkpoint settings make no difference. The 188K re-reads followed turns of about 1,200 generated tokens; their
+  cause is tracked in issue #33.
+
 ## SWE-bench: the scorer failed the dataset's own patch on 26 of 300 instances; every v5 cell rescored (2026-12-16)
 
 Issue #74, raised from the M4 rig for two psf/requests instances. Scoring the dataset's gold patch through
