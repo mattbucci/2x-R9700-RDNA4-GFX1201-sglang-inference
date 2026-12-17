@@ -4020,6 +4020,10 @@ Disposition: LoopCD stays opt-in and is not a quality lever on this benchmark. I
 agentic sessions, the setting is `SGLANG_RDNA4_INKLING_LOOPCD_GUIDE_THINKING=1` at strength 0.5, at 3 fewer
 resolved of 96 (not significant).
 
+Rescored after the scorer repair of issue #74 (2026-12-16): stock 66, hidden 64, hidden with guided thinking 65,
+logits with guided thinking 62 of 96 (4 fewer than stock, p 0.42); no arm differs from stock (p 0.22 to 1.0). The
+table above keeps the counts as scored at the time.
+
 ## Paged experts on ROCm: a 37 GB MoE on one 32 GB card (patch 155, 2026-12-03)
 
 Upstream paged experts (`--enable-paged-experts`, LMSYS blog 2026-12-02) keeps K routed experts per layer on the
@@ -4827,8 +4831,34 @@ verdicts moved from unresolved to resolved and none the other way:
   image, which has the version installed. `pylint-6506` did fail here, but inside the locally built image rather
   than through pip's editable install, and its gold patch resolves on the Hub image.
 - Earlier sections of this file and the dated receipts quote the counts as they were scored at the time. The
-  hard-set cells of the Qwen4 tuning (68 instances) contain none of the 26 and are unchanged. The 47 subset cells
-  of the LoopCD and pair work hold one to five of them each, equally in every arm.
+  hard-set cells of the Qwen4 tuning (68 instances) contain none of the 26 and are unchanged.
+
+### The 47 subset cells of the LoopCD and pair work, rescored
+
+Each holds one to five of the 26 instances, the same ones in every arm of a comparison. Rescoring each cell's own
+patches for those instances (113 verdicts) moved 47 to resolved in 40 cells and none the other way
+([summary](quality/swebench-gold-check-2026-12-16/5-subsets-rescore-summary.json),
+[Inkling pairs](quality/swebench-gold-check-2026-12-16/5-loopcd-paired-vs-stock.json),
+[Qwen4 pairs](quality/swebench-gold-check-2026-12-16/5-qwen4-36-pairs.json)). Gained / lost and the exact McNemar
+p are against the comparison's reference cell.
+
+| Comparison | As scored at the time | Rescored |
+|---|---|---|
+| Inkling 2 LoopCD, 96 paired instances: stock | 60 | 66 |
+| the same: hidden 0.25 | 57 (3 / 6, p 0.51) | 64 (5 / 7, p 0.77) |
+| the same: hidden 0.25, guided thinking | 60 (4 / 4, p 1.0) | 65 (5 / 6, p 1.0) |
+| the same: logits 0.5, guided thinking | 57 (4 / 7, p 0.55) | 62 (5 / 9, p 0.42) |
+| the same: logits 0.5 on 48 instances, stock 32 and 35 | 28 (1 / 5, p 0.22) | 31 (1 / 5, p 0.22) |
+| Qwen3.8 looped decode, 36 paired instances: stock / T=2 / T=3 with LoopCD | 23 / 21 / 21 (p 0.69, 0.63) | 24 / 22 / 22 (p 0.69, 0.63) |
+| Qwen4, 36 instances: MTP draft against no draft | 24 against 15 (9 / 0, p 0.004) | 25 against 16 (9 / 0, p 0.004) |
+| Qwen4: thinking off with the draft against no draft | 20 against 15 (5 / 0, p 0.06) | 21 against 16 (5 / 0, p 0.06) |
+| Qwen4: thinking against thinking off, both with the draft | 24 against 20 (4 / 0, p 0.13) | 25 against 21 (4 / 0, p 0.13) |
+| Qwen4: 2 passes against stock | 15 against 15 (4 / 4) | 15 against 16 (4 / 5) |
+| Qwen4: SGLang's cache split against 32 state slots | 18 against 21 (0 / 3, p 0.25) | 19 against 22 (0 / 3, p 0.25) |
+
+No comparison made in this file changes sign or crosses p 0.05. Among all 66 pairs of the twelve 36-instance Qwen4
+cells no pair changes sign; one pair that no section compares (2 passes without the draft against a cache cell
+with it) moves from p 0.07 to 0.04. The README's LoopCD sentence now reads 62 against 66.
 
 ## Qwen3.6 request slots, and `qwen36-27b` FP8 could not hold its own context: memory fraction 0.85 (2026-12-16)
 

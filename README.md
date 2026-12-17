@@ -22,7 +22,7 @@ in [experiments/](experiments/README.md).
   request (77.0 and 49.1 without the draft), 792 tok/s total at 32 concurrent requests (drafting stops from 5),
   65.0 % on SWE-bench Lite at 6.9 min per session, 24/24 on the wide fan-out eval. LoopCD contrastive decoding is
   an option (`INKLING_LOOPCD=1`, 0.85× decode, thinking rows guided): on 96 paired SWE-bench Lite instances it
-  resolved 57 against 60 without it (not significant) in 0.66× the session time, with 30 % less thinking per
+  resolved 62 against 66 without it (not significant) in 0.66× the session time, with 30 % less thinking per
   turn and 35 % fewer turns
   ([findings](benchmarks/FINDINGS.md), [#52](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/52)).
 - **Laguna XS.2 FP8 is the fastest preset without a draft at depth**: 74.0 tok/s at 62 input tokens and 55.1 at
