@@ -4483,6 +4483,38 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen4 thinking off: inside a tool-call cycle the FP8 build repeats as often as the M4's 4-bit build (2026-12-16)
+
+Issue #72. With thinking off the M4 rig's lane cycles in 7 of 26 sessions on `mlx-community/Qwen4-35B-A3B-4bit`
+against 1 of 26 here on FP8 (paired on the instance, exact McNemar p 0.07). Their probe (`probe_cycle_break.py`
+in the M4 repository) rebuilds the request oh-my-pi sent at a turn inside the cycle of six of their sessions and
+samples the next turn 8 times in four forms. Run here on the `qwen4` preset as shipped (FP8, MTP draft at 2 steps,
+4 request slots), with omp's own fields: a top-level `enable_thinking: false` and no sampling fields, so the
+generation config decodes (temperature 1.0, top-p 0.95, top-k 20), as in the lane.
+Receipts: [`quality/qwen4-cycle-probe-2026-12-16/`](quality/qwen4-cycle-probe-2026-12-16/).
+
+Next turn of 48 samples (six sessions, eight each): the cycle's call again / another call / no call.
+
+| Form of the conversation | FP8, cut 3 laps in | FP8, cut 12 laps in | M4 4-bit, 3 laps in: the cycle's call again |
+|---|:-:|:-:|:-:|
+| as sent | 44 / 4 / 0 | 46 / 2 / 0 | 44 |
+| an interrupt appended after the last tool result | 7 / 34 / 7 | 14 / 28 / 6 | 7 |
+| the cycle's first lap, then the interrupt | 7 / 35 / 6 | 6 / 33 / 9 | not reported |
+| the first lap only | 31 / 15 / 2 | 34 / 13 / 1 | 29 |
+
+- **The conversation carries the loop, not the build.** As sent, FP8 makes the cycle's call again in 44 of 48 samples,
+  the count the 4-bit build shows on the same six conversations, and in 46 of 48 twelve laps in.
+- **The entry rate is the same too.** With only the first lap in the context FP8 starts the second lap in 31 and 34
+  of 48 samples (4-bit: 29). What differs between the rigs is therefore upstream of the first lap, how often a
+  session writes one, or it is the spread of 26 sessions (p 0.07).
+- **An appended interrupt changes the next turn** in 41 of 48 samples three laps in and 34 of 48 twelve laps in.
+  The M4's live cell found that it buys one turn while the repeated laps stay in the context.
+- The thinking-off gate read 0 reasoning characters on the served model, all 192 samples of each run were
+  classified, 0 GPU faults. The M4's summary splits "another call" into a near-copy of the cycle's call and a
+  different step; that split needs their newer tool, and the receipts carry every sampled call for it.
+- **Disposition.** Nothing to change in the FP8 build or the preset. Thinking stays on in the published cell: the
+  longest cycle in 736 thinking sessions here is 4 turns.
+
 ## nemotron-omni re-read its whole prompt on every turn on v1.0.0; `no_buffer` at checkpoint level 3 restores the chunk-boundary hits (2026-12-16)
 
 Issue #69. `scripts/bench/branch_turn_probe.py` on the preset as shipped (`--mamba-radix-cache-strategy no_buffer`,
