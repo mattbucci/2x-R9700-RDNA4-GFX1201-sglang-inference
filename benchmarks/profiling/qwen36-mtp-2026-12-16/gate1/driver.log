@@ -1,0 +1,93 @@
+[16:50:18] huge pages reserved: 0; host memory available 56 GiB
+[16:51:00] boot qwen36-27b-mtp2: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3
+[16:52:29] UP qwen36-27b-mtp2: pid 1464886 max_total_num_tokens=48307 queues GPU_MAX_HW_QUEUES=8
+[16:52:29] qwen36-27b-mtp2 pool: max_total_num_tokens=48307 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags [--speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 ]
+[16:53:05] qwen36-27b-mtp2 caps rc=0: --- 5/5 passed in 34.9s ---|
+[16:53:39] qwen36-27b-mtp2 decode rc=0:   ctx~128: MEDIAN 32.323 tok/s  input_len~24  [32.30..32.33]  sample='|  ctx~8192: MEDIAN 33.003 tok/s  input_len~7331  [32.93..33.57]  sampl|  ctx~58000: MEDIAN 0.000 tok/s  input_len~1  [0.00..0.00]  sample=''|  ctx~120000: MEDIAN 0.000 tok/s  input_len~1  [0.00..0.00]  sample=''|
+[16:54:31] qwen36-27b-mtp2 long generation rc=0: 2000 tokens in 52 s (38.4 tok/s), finish length, unique 4-gram ratio 0.979, longest repeated line run 2, non-ASCII share 0.0011
+[16:57:10] qwen36-27b-mtp2 accept probe rc=0: POOLED qwen36-27b-mtp2: 5400 tokens over 2117 verifies, accept length 2.551 (18 cases)
+[16:57:10] qwen36-27b-mtp2 server log: accept len mean 2.59 over 91 lines; cuda graph True 91, False 53; serving-time compiles 0; faults 0, tracebacks 0
+[16:57:52] boot qwen36-27b-plain: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8
+[16:58:21] UP qwen36-27b-plain: pid 1468758 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[16:58:21] qwen36-27b-plain pool: max_total_num_tokens=279787 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags []
+[17:00:09] qwen36-27b-plain caps rc=0: --- 5/5 passed in 106.5s ---|
+[17:03:14] qwen36-27b-plain decode rc=0:   ctx~128: MEDIAN 17.018 tok/s  input_len~24  [17.02..17.02]  sample='|  ctx~8192: MEDIAN 16.861 tok/s  input_len~7331  [16.85..16.86]  sampl|  ctx~58000: MEDIAN 16.511 tok/s  input_len~51761  [16.51..16.51]  sam|  ctx~120000: MEDIAN 16.117 tok/s  input_len~107067  [16.10..16.12]  s|
+[17:05:12] qwen36-27b-plain long generation rc=0: 2000 tokens in 118 s (17.0 tok/s), finish length, unique 4-gram ratio 0.977, longest repeated line run 2, non-ASCII share 0.0012
+[17:05:12] qwen36-27b-plain server log: accept len mean none; cuda graph True 133, False 78; serving-time compiles 0; faults 0, tracebacks 0
+[17:05:54] boot qwen36-27b-mtp1: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--speculative-algorithm NEXTN --speculative-num-steps 1 --speculative-eagle-topk 1 --speculative-num-draft-tokens 2
+[17:06:23] UP qwen36-27b-mtp1: pid 1472714 max_total_num_tokens=67099 queues GPU_MAX_HW_QUEUES=8
+[17:06:23] qwen36-27b-mtp1 pool: max_total_num_tokens=67099 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags [--speculative-algorithm NEXTN --speculative-num-steps 1 --speculative-eagle-topk 1 --speculative-num-draft-tokens 2 ]
+[17:07:26] qwen36-27b-mtp1 caps rc=0: --- 5/5 passed in 62.0s ---|
+[17:08:54] qwen36-27b-mtp1 decode rc=0:   ctx~128: MEDIAN 26.608 tok/s  input_len~24  [26.61..26.62]  sample='|  ctx~8192: MEDIAN 26.683 tok/s  input_len~7331  [26.33..26.74]  sampl|  ctx~58000: MEDIAN 22.735 tok/s  input_len~51761  [21.78..22.74]  sam|  ctx~120000: MEDIAN 0.000 tok/s  input_len~1  [0.00..0.00]  sample=''|
+[17:10:03] qwen36-27b-mtp1 long generation rc=0: 2000 tokens in 69 s (29.0 tok/s), finish length, unique 4-gram ratio 0.976, longest repeated line run 2, non-ASCII share 0.0009
+[17:13:20] qwen36-27b-mtp1 accept probe rc=0: POOLED qwen36-27b-mtp1: 5400 tokens over 2857 verifies, accept length 1.890 (18 cases)
+[17:13:20] qwen36-27b-mtp1 server log: accept len mean 1.89 over 136 lines; cuda graph True 136, False 74; serving-time compiles 0; faults 0, tracebacks 0
+[17:14:03] boot qwen36-27b-mtp3: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4
+[17:14:35] UP qwen36-27b-mtp3: pid 1476672 max_total_num_tokens=29515 queues GPU_MAX_HW_QUEUES=8
+[17:14:35] qwen36-27b-mtp3 pool: max_total_num_tokens=29515 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags [--speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4 ]
+[17:15:06] qwen36-27b-mtp3 caps rc=0: --- 5/5 passed in 30.1s ---|
+[17:15:36] qwen36-27b-mtp3 decode rc=0:   ctx~128: MEDIAN 38.466 tok/s  input_len~24  [38.46..38.48]  sample='|  ctx~8192: MEDIAN 37.211 tok/s  input_len~7331  [37.21..38.95]  sampl|  ctx~58000: MEDIAN 0.000 tok/s  input_len~1  [0.00..0.00]  sample=''|  ctx~120000: MEDIAN 0.000 tok/s  input_len~1  [0.00..0.00]  sample=''|
+[17:16:23] qwen36-27b-mtp3 long generation rc=0: 2000 tokens in 47 s (42.8 tok/s), finish length, unique 4-gram ratio 0.975, longest repeated line run 1, non-ASCII share 0.001
+[17:18:46] qwen36-27b-mtp3 accept probe rc=0: POOLED qwen36-27b-mtp3: 5400 tokens over 1758 verifies, accept length 3.072 (18 cases)
+[17:18:46] qwen36-27b-mtp3 server log: accept len mean 3.15 over 76 lines; cuda graph True 76, False 53; serving-time compiles 0; faults 0, tracebacks 0
+[17:19:28] boot qwen36-27b-plainb: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8
+[17:19:57] UP qwen36-27b-plainb: pid 1479832 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[17:19:58] qwen36-27b-plainb pool: max_total_num_tokens=279787 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags []
+[17:21:27] qwen36-27b-plainb caps rc=0: --- 5/5 passed in 88.7s ---|
+[17:24:32] qwen36-27b-plainb decode rc=0:   ctx~128: MEDIAN 17.015 tok/s  input_len~24  [17.01..17.02]  sample='|  ctx~8192: MEDIAN 16.859 tok/s  input_len~7331  [16.85..16.86]  sampl|  ctx~58000: MEDIAN 16.520 tok/s  input_len~51761  [16.51..16.52]  sam|  ctx~120000: MEDIAN 16.121 tok/s  input_len~107067  [16.11..16.13]  s|
+[17:26:30] qwen36-27b-plainb long generation rc=0: 2000 tokens in 118 s (17.0 tok/s), finish length, unique 4-gram ratio 0.977, longest repeated line run 2, non-ASCII share 0.0012
+[17:26:30] qwen36-27b-plainb server log: accept len mean none; cuda graph True 125, False 78; serving-time compiles 0; faults 0, tracebacks 0
+[17:27:16] boot qwen36-27b-mtp2b: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3
+[17:27:45] UP qwen36-27b-mtp2b: pid 1483571 max_total_num_tokens=48307 queues GPU_MAX_HW_QUEUES=8
+[17:27:45] qwen36-27b-mtp2b pool: max_total_num_tokens=48307 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags [--speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 ]
+[17:28:29] qwen36-27b-mtp2b caps rc=0: --- 5/5 passed in 43.4s ---|
+[17:29:03] qwen36-27b-mtp2b decode rc=0:   ctx~128: MEDIAN 32.300 tok/s  input_len~24  [32.30..32.31]  sample='|  ctx~8192: MEDIAN 33.611 tok/s  input_len~7331  [32.90..34.19]  sampl|  ctx~58000: MEDIAN 0.000 tok/s  input_len~1  [0.00..0.00]  sample=''|  ctx~120000: MEDIAN 0.000 tok/s  input_len~1  [0.00..0.00]  sample=''|
+[17:29:55] qwen36-27b-mtp2b long generation rc=0: 2000 tokens in 52 s (38.4 tok/s), finish length, unique 4-gram ratio 0.979, longest repeated line run 2, non-ASCII share 0.0011
+[17:32:34] qwen36-27b-mtp2b accept probe rc=0: POOLED qwen36-27b-mtp2b: 5400 tokens over 2112 verifies, accept length 2.557 (18 cases)
+[17:32:34] qwen36-27b-mtp2b server log: accept len mean 2.60 over 94 lines; cuda graph True 94, False 53; serving-time compiles 0; faults 0, tracebacks 0
+[17:33:16] boot qwen36-moe-mtp2: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3
+[17:34:48] UP qwen36-moe-mtp2: pid 1486918 max_total_num_tokens=1130886 queues GPU_MAX_HW_QUEUES=8
+[17:34:48] qwen36-moe-mtp2 pool: max_total_num_tokens=1130886 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags [--speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 ]
+[17:35:10] qwen36-moe-mtp2 caps rc=0: --- 5/5 passed in 21.0s ---|
+[17:36:09] qwen36-moe-mtp2 decode rc=0:   ctx~128: MEDIAN 75.696 tok/s  input_len~24  [75.59..75.72]  sample='|  ctx~8192: MEDIAN 70.228 tok/s  input_len~7331  [59.33..71.09]  sampl|  ctx~58000: MEDIAN 54.238 tok/s  input_len~51761  [52.00..55.20]  sam|  ctx~120000: MEDIAN 42.231 tok/s  input_len~107067  [41.75..44.65]  s|
+[17:36:33] qwen36-moe-mtp2 long generation rc=0: 2000 tokens in 25 s (81.5 tok/s), finish length, unique 4-gram ratio 0.969, longest repeated line run 2, non-ASCII share 0.0007
+[17:37:46] qwen36-moe-mtp2 accept probe rc=0: POOLED qwen36-moe-mtp2: 5400 tokens over 2147 verifies, accept length 2.515 (18 cases)
+[17:37:46] qwen36-moe-mtp2 server log: accept len mean 2.54 over 103 lines; cuda graph True 103, False 100; serving-time compiles 0; faults 0, tracebacks 0
+[17:38:28] boot qwen36-moe-plain: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8
+[17:39:13] UP qwen36-moe-plain: pid 1490154 max_total_num_tokens=1538527 queues GPU_MAX_HW_QUEUES=8
+[17:39:13] qwen36-moe-plain pool: max_total_num_tokens=1538527 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags []
+[17:39:53] qwen36-moe-plain caps rc=0: --- 5/5 passed in 39.3s ---|
+[17:41:02] qwen36-moe-plain decode rc=0:   ctx~128: MEDIAN 40.004 tok/s  input_len~24  [40.00..40.01]  sample='|  ctx~8192: MEDIAN 39.506 tok/s  input_len~7331  [39.49..39.53]  sampl|  ctx~58000: MEDIAN 38.550 tok/s  input_len~51761  [38.35..38.56]  sam|  ctx~120000: MEDIAN 37.418 tok/s  input_len~107067  [37.20..37.45]  s|
+[17:41:52] qwen36-moe-plain long generation rc=0: 2000 tokens in 50 s (39.8 tok/s), finish length, unique 4-gram ratio 0.962, longest repeated line run 2, non-ASCII share 0.0004
+[17:41:52] qwen36-moe-plain server log: accept len mean none; cuda graph True 125, False 34; serving-time compiles 0; faults 0, tracebacks 0
+[17:42:34] boot qwen36-moe-mtp1: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--speculative-algorithm NEXTN --speculative-num-steps 1 --speculative-eagle-topk 1 --speculative-num-draft-tokens 2
+[17:43:07] UP qwen36-moe-mtp1: pid 1492546 max_total_num_tokens=1156038 queues GPU_MAX_HW_QUEUES=8
+[17:43:07] qwen36-moe-mtp1 pool: max_total_num_tokens=1156038 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags [--speculative-algorithm NEXTN --speculative-num-steps 1 --speculative-eagle-topk 1 --speculative-num-draft-tokens 2 ]
+[17:43:35] qwen36-moe-mtp1 caps rc=0: --- 5/5 passed in 27.7s ---|
+[17:44:38] qwen36-moe-mtp1 decode rc=0:   ctx~128: MEDIAN 65.097 tok/s  input_len~24  [65.06..65.13]  sample='|  ctx~8192: MEDIAN 57.856 tok/s  input_len~7331  [57.79..58.56]  sampl|  ctx~58000: MEDIAN 45.645 tok/s  input_len~51761  [42.72..45.82]  sam|  ctx~120000: MEDIAN 34.306 tok/s  input_len~107067  [32.76..34.62]  s|
+[17:45:09] qwen36-moe-mtp1 long generation rc=0: 2000 tokens in 30 s (65.7 tok/s), finish length, unique 4-gram ratio 0.964, longest repeated line run 2, non-ASCII share 0.0122
+[17:46:36] qwen36-moe-mtp1 accept probe rc=0: POOLED qwen36-moe-mtp1: 5400 tokens over 2882 verifies, accept length 1.874 (18 cases)
+[17:46:36] qwen36-moe-mtp1 server log: accept len mean 1.88 over 141 lines; cuda graph True 141, False 100; serving-time compiles 0; faults 0, tracebacks 0
+[17:47:18] boot qwen36-moe-mtp3: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4
+[17:47:50] UP qwen36-moe-mtp3: pid 1495144 max_total_num_tokens=1105734 queues GPU_MAX_HW_QUEUES=8
+[17:47:50] qwen36-moe-mtp3 pool: max_total_num_tokens=1105734 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags [--speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4 ]
+[17:48:09] qwen36-moe-mtp3 caps rc=0: --- 5/5 passed in 17.7s ---|
+[17:49:05] qwen36-moe-mtp3 decode rc=0:   ctx~128: MEDIAN 84.290 tok/s  input_len~24  [84.22..84.32]  sample='|  ctx~8192: MEDIAN 69.288 tok/s  input_len~7331  [67.94..81.31]  sampl|  ctx~58000: MEDIAN 59.853 tok/s  input_len~51761  [56.13..59.89]  sam|  ctx~120000: MEDIAN 46.266 tok/s  input_len~107067  [45.73..47.23]  s|
+[17:49:25] qwen36-moe-mtp3 long generation rc=0: 2000 tokens in 21 s (96.8 tok/s), finish length, unique 4-gram ratio 0.913, longest repeated line run 3, non-ASCII share 0.0006
+[17:50:32] qwen36-moe-mtp3 accept probe rc=0: POOLED qwen36-moe-mtp3: 5400 tokens over 1805 verifies, accept length 2.992 (18 cases)
+[17:50:32] qwen36-moe-mtp3 server log: accept len mean 3.09 over 85 lines; cuda graph True 85, False 100; serving-time compiles 0; faults 0, tracebacks 0
+[17:51:17] boot qwen36-moe-plainb: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8
+[17:51:46] UP qwen36-moe-plainb: pid 1497707 max_total_num_tokens=1538527 queues GPU_MAX_HW_QUEUES=8
+[17:51:46] qwen36-moe-plainb pool: max_total_num_tokens=1538527 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags []
+[17:52:30] qwen36-moe-plainb caps rc=0: --- 5/5 passed in 43.2s ---|
+[17:53:39] qwen36-moe-plainb decode rc=0:   ctx~128: MEDIAN 39.998 tok/s  input_len~24  [39.99..40.01]  sample='|  ctx~8192: MEDIAN 39.577 tok/s  input_len~7331  [39.55..39.59]  sampl|  ctx~58000: MEDIAN 38.519 tok/s  input_len~51761  [38.30..38.57]  sam|  ctx~120000: MEDIAN 37.394 tok/s  input_len~107067  [37.16..37.43]  s|
+[17:54:30] qwen36-moe-plainb long generation rc=0: 2000 tokens in 50 s (39.8 tok/s), finish length, unique 4-gram ratio 0.962, longest repeated line run 2, non-ASCII share 0.0004
+[17:54:30] qwen36-moe-plainb server log: accept len mean none; cuda graph True 129, False 34; serving-time compiles 0; faults 0, tracebacks 0
+[17:55:12] boot qwen36-moe-mtp2b: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3
+[17:55:44] UP qwen36-moe-mtp2b: pid 1500049 max_total_num_tokens=1130886 queues GPU_MAX_HW_QUEUES=8
+[17:55:44] qwen36-moe-mtp2b pool: max_total_num_tokens=1130886 | max_running_requests is capped to 1 by the mamba state cache (max_mamba_cache_size=8, 5 state slots per request) | spec flags [--speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 ]
+[17:56:03] qwen36-moe-mtp2b caps rc=0: --- 5/5 passed in 17.6s ---|
+[17:57:00] qwen36-moe-mtp2b decode rc=0:   ctx~128: MEDIAN 75.532 tok/s  input_len~24  [75.51..75.58]  sample='|  ctx~8192: MEDIAN 67.722 tok/s  input_len~7331  [59.31..70.99]  sampl|  ctx~58000: MEDIAN 54.278 tok/s  input_len~51761  [54.21..56.07]  sam|  ctx~120000: MEDIAN 42.185 tok/s  input_len~107067  [41.77..44.63]  s|
+[17:57:25] qwen36-moe-mtp2b long generation rc=0: 2000 tokens in 25 s (81.4 tok/s), finish length, unique 4-gram ratio 0.969, longest repeated line run 2, non-ASCII share 0.0007
+[17:58:37] qwen36-moe-mtp2b accept probe rc=0: POOLED qwen36-moe-mtp2b: 5400 tokens over 2130 verifies, accept length 2.535 (18 cases)
+[17:58:37] qwen36-moe-mtp2b server log: accept len mean 2.56 over 101 lines; cuda graph True 101, False 100; serving-time compiles 0; faults 0, tracebacks 0
