@@ -1,0 +1,54 @@
+[18:18:30] huge pages reserved: 0; host memory available 56 GiB
+[18:19:12] boot qwen36-moe-n1-a: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8
+[18:20:36] UP qwen36-moe-n1-a: pid 1513595 max_total_num_tokens=1538527 queues GPU_MAX_HW_QUEUES=8
+[18:20:36] qwen36-moe-n1-a pool 1538527 tokens | --max-running-requests 8 --max-mamba-cache-size 8 | max_running_requests is capped to 1 by the mamba state cache
+[18:21:16] qwen36-moe-n1-a caps rc=0: --- 5/5 passed in 39.5s ---|
+[18:21:57] qwen36-moe-n1-a decode rc=0:   ctx~128: MEDIAN 39.997 tok/s  input_len~24  [39.99..40.00]  sample='|  ctx~8192: MEDIAN 39.563 tok/s  input_len~7331  [39.50..39.57]  sampl|  ctx~58000: MEDIAN 38.565 tok/s  input_len~51761  [38.37..38.59]  sam|
+[18:21:57] qwen36-moe-n1-a flush: http 200
+[18:22:46] qwen36-moe-n1-a smoke rc=0: {"label": "qwen36-moe-n1-a-smoke", "time_scale": 1.0, "wall_s": 48.9, "sessions": 3, "session_s_sum": 108.1, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 107.7, "ttft_s_sum": 80.6, "ttft_p50": 4.129, "ttft_p90": 9.739, "ttft_max": 11.883, "d
+[18:22:46] qwen36-moe-n1-a flush: http 200
+[19:02:03] qwen36-moe-n1-a replay rc=0: {"label": "qwen36-moe-n1-a-off", "time_scale": 1.0, "wall_s": 2356.3, "sessions": 6, "session_s_sum": 5442.2, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 4567.4, "ttft_s_sum": 2600.1, "ttft_p50": 4.936, "ttft_p90": 10.852, "ttft_max": 24.741, "deep_turns": 485, "cold_turns": 268, "cold_wait_s": 2290.8, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 3283
+[19:02:03] qwen36-moe-n1-a server log: faults 0, tracebacks 0
+[19:02:48] boot qwen36-moe-n3-a: qwen36-moe --max-running 3 MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--max-mamba-cache-size 17
+[19:03:23] UP qwen36-moe-n3-a: pid 1533324 max_total_num_tokens=1425343 queues GPU_MAX_HW_QUEUES=8
+[19:03:23] qwen36-moe-n3-a pool 1425343 tokens | --max-running-requests 3 --max-mamba-cache-size 8 --max-mamba-cache-size 17 | no cap line
+[19:04:07] qwen36-moe-n3-a caps rc=0: --- 5/5 passed in 42.9s ---|
+[19:04:48] qwen36-moe-n3-a decode rc=0:   ctx~128: MEDIAN 39.995 tok/s  input_len~24  [39.96..40.02]  sample='|  ctx~8192: MEDIAN 39.542 tok/s  input_len~7331  [39.53..39.57]  sampl|  ctx~58000: MEDIAN 38.628 tok/s  input_len~51761  [38.42..38.65]  sam|
+[19:04:48] qwen36-moe-n3-a flush: http 200
+[19:05:21] qwen36-moe-n3-a smoke rc=0: {"label": "qwen36-moe-n3-a-smoke", "time_scale": 1.0, "wall_s": 32.8, "sessions": 3, "session_s_sum": 48.9, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 48.5, "ttft_s_sum": 14.3, "ttft_p50": 0.264, "ttft_p90": 4.063, "ttft_max": 4.105, "deep
+[19:05:21] qwen36-moe-n3-a flush: http 200
+[19:33:01] qwen36-moe-n3-a replay rc=0: {"label": "qwen36-moe-n3-a-off", "time_scale": 1.0, "wall_s": 1659.6, "sessions": 6, "session_s_sum": 3248.4, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 2373.5, "ttft_s_sum": 145.0, "ttft_p50": 0.219, "ttft_p90": 0.404, "ttft_max": 4.433, "deep_turns": 485, "cold_turns": 1, "cold_wait_s": 4.4, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 32831102, "c
+[19:33:01] qwen36-moe-n3-a server log: faults 0, tracebacks 0
+[19:33:43] boot qwen36-moe-n3-b: qwen36-moe --max-running 3 MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--max-mamba-cache-size 17
+[19:34:15] UP qwen36-moe-n3-b: pid 1545969 max_total_num_tokens=1425343 queues GPU_MAX_HW_QUEUES=8
+[19:34:15] qwen36-moe-n3-b pool 1425343 tokens | --max-running-requests 3 --max-mamba-cache-size 8 --max-mamba-cache-size 17 | no cap line
+[19:34:15] qwen36-moe-n3-b flush: http 200
+[19:34:48] qwen36-moe-n3-b smoke rc=0: {"label": "qwen36-moe-n3-b-smoke", "time_scale": 1.0, "wall_s": 32.4, "sessions": 3, "session_s_sum": 47.6, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 47.3, "ttft_s_sum": 13.1, "ttft_p50": 0.264, "ttft_p90": 3.679, "ttft_max": 3.688, "deep
+[19:34:48] qwen36-moe-n3-b flush: http 200
+[19:55:17] qwen36-moe-n3-b replay rc=1: {"label": "qwen36-moe-n3-b-off", "time_scale": 1.0, "wall_s": 1229.7, "sessions": 6, "session_s_sum": 3140.9, "turns": 510, "errors": 461, "id_mismatches": 0, "size_mismatches": 0, "output_short": 2, "request_s_sum": 1586.7, "ttft_s_sum": 25.2, "ttft_p50": 0.228, "ttft_p90": 1.352, "ttft_max": 3.586, "deep_turns": 31, "cold_turns": 0, "cold_wait_s": 0, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 888303, "cache
+[19:55:17] qwen36-moe-n3-b server log: faults 2, tracebacks 0
+[19:56:00] boot qwen36-moe-n1-b: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8
+[19:56:47] UP qwen36-moe-n1-b: pid 1555069 max_total_num_tokens=1538527 queues GPU_MAX_HW_QUEUES=8
+[19:56:47] qwen36-moe-n1-b pool 1538527 tokens | --max-running-requests 8 --max-mamba-cache-size 8 | max_running_requests is capped to 1 by the mamba state cache
+[19:56:47] qwen36-moe-n1-b flush: http 200
+[19:57:27] qwen36-moe-n1-b smoke rc=0: {"label": "qwen36-moe-n1-b-smoke", "time_scale": 1.0, "wall_s": 40.1, "sessions": 3, "session_s_sum": 88.8, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 88.4, "ttft_s_sum": 62.9, "ttft_p50": 3.887, "ttft_p90": 5.398, "ttft_max": 7.52, "deep_
+[19:57:27] qwen36-moe-n1-b flush: http 200
+[20:34:48] qwen36-moe-n1-b replay rc=0: {"label": "qwen36-moe-n1-b-off", "time_scale": 1.0, "wall_s": 2240.6, "sessions": 6, "session_s_sum": 5184.5, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 4309.6, "ttft_s_sum": 2452.9, "ttft_p50": 4.636, "ttft_p90": 10.41, "ttft_max": 23.325, "deep_turns": 485, "cold_turns": 264, "cold_wait_s": 2151.3, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 32831
+[20:34:48] qwen36-moe-n1-b server log: faults 0, tracebacks 0
+[21:08:35] huge pages reserved: 0; host memory available 56 GiB
+[21:09:17] boot qwen36-moe-n3-c: qwen36-moe --max-running 3 MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--max-mamba-cache-size 17
+[21:10:49] UP qwen36-moe-n3-c: pid 1589523 max_total_num_tokens=1425343 queues GPU_MAX_HW_QUEUES=8
+[21:10:49] qwen36-moe-n3-c pool 1425343 tokens | --max-running-requests 3 --max-mamba-cache-size 8 --max-mamba-cache-size 17 | no cap line
+[21:10:49] qwen36-moe-n3-c flush: http 200
+[21:11:21] qwen36-moe-n3-c smoke rc=0: {"label": "qwen36-moe-n3-c-smoke", "time_scale": 1.0, "wall_s": 31.8, "sessions": 3, "session_s_sum": 46.7, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 46.3, "ttft_s_sum": 13.3, "ttft_p50": 0.254, "ttft_p90": 3.723, "ttft_max": 3.811, "deep
+[21:11:21] qwen36-moe-n3-c flush: http 200
+[21:37:56] qwen36-moe-n3-c replay rc=0: {"label": "qwen36-moe-n3-c-off", "time_scale": 1.0, "wall_s": 1595.3, "sessions": 6, "session_s_sum": 3144.8, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 2269.8, "ttft_s_sum": 143.9, "ttft_p50": 0.214, "ttft_p90": 0.405, "ttft_max": 4.433, "deep_turns": 485, "cold_turns": 1, "cold_wait_s": 4.4, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 32831102, "c
+[21:37:56] qwen36-moe-n3-c server log: faults 0, tracebacks 0
+[21:38:39] boot qwen36-moe-n3-d: qwen36-moe --max-running 3 MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--max-mamba-cache-size 17
+[21:39:32] UP qwen36-moe-n3-d: pid 1601760 max_total_num_tokens=1425343 queues GPU_MAX_HW_QUEUES=8
+[21:39:32] qwen36-moe-n3-d pool 1425343 tokens | --max-running-requests 3 --max-mamba-cache-size 8 --max-mamba-cache-size 17 | no cap line
+[21:39:32] qwen36-moe-n3-d flush: http 200
+[21:40:04] qwen36-moe-n3-d smoke rc=0: {"label": "qwen36-moe-n3-d-smoke", "time_scale": 1.0, "wall_s": 31.6, "sessions": 3, "session_s_sum": 46.1, "turns": 15, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 45.7, "ttft_s_sum": 13.0, "ttft_p50": 0.254, "ttft_p90": 3.66, "ttft_max": 3.67, "deep_t
+[21:40:04] qwen36-moe-n3-d flush: http 200
+[22:06:25] qwen36-moe-n3-d replay rc=0: {"label": "qwen36-moe-n3-d-off", "time_scale": 1.0, "wall_s": 1581.5, "sessions": 6, "session_s_sum": 3119.5, "turns": 510, "errors": 0, "id_mismatches": 0, "size_mismatches": 0, "output_short": 0, "request_s_sum": 2244.6, "ttft_s_sum": 149.4, "ttft_p50": 0.213, "ttft_p90": 0.411, "ttft_max": 4.5, "deep_turns": 485, "cold_turns": 2, "cold_wait_s": 9.0, "rereads": 0, "reread_tokens": 0, "prompt_tokens": 32831102, "cac
+[22:06:25] qwen36-moe-n3-d server log: faults 0, tracebacks 0

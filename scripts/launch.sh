@@ -1199,9 +1199,10 @@ PYEOF
             # boots, the one-request graph included; 0 of 99 with 4 and 0 of 66 with 1, same fast-state speed).
             export GPU_MAX_HW_QUEUES="${GPU_MAX_HW_QUEUES:-4}"
             # ROCm runtime host memory from GTT instead of userptr: the kernel migrates the runtime's ~1 GiB of shared
-            # anonymous memory (compaction), and every move evicts the compute queues; a failed eviction is a GPU reset
-            # (issue #64). 0 = no registered host memory: 0 queue evictions in 6 boots against 19 to 176 in 6 boots
-            # with the default, same decode speed, +2 GiB GTT on the first card.
+            # anonymous memory (compaction), and every move evicts the compute queues (issue #64; the GPU resets
+            # filed there turned out to follow a silent stall, which this setting is not shown to prevent). 0 = no
+            # registered host memory: 0 queue evictions in 6 boots against 19 to 176 in 6 boots with the default,
+            # same decode speed, +2 GiB GTT on the first card.
             export HSA_USERPTR_FOR_PAGED_MEM="${HSA_USERPTR_FOR_PAGED_MEM:-0}"
             # Split-K packed sparse decode (patch 166, 64-token slices): at TP=2 the chunk-prefill kernel runs one CTA per
             # QSA layer for one request; 79.6 -> 17.4 us a layer at 2048 selected tokens, -0.2 ms a decode step at 8K / 64K.
@@ -1434,6 +1435,16 @@ fi
 if [[ "$PRESET" == "qwen38" ]] && (( MAX_RUNNING >= 2 && MAX_RUNNING <= 4 )); then
     [[ "${EXTRA_ARGS:-}" == *--max-mamba-cache-size* ]] || MAMBA_CACHE="--max-mamba-cache-size $((5 * MAX_RUNNING + 2))"
     [[ -n "${_Q38_GRAPH_BS_PRESET:-}" ]] && EXTRA_ARGS="${EXTRA_ARGS/--cuda-graph-max-bs-decode 1/--cuda-graph-max-bs-decode $MAX_RUNNING}"
+fi
+# qwen36-moe at 2 to 4 request slots (issue #69): the same state-slot rule. The preset's default declares 8 request
+# slots on 8 state slots, which the server caps to one running request, and so did --max-running 3 without this.
+# FP8 build, six recorded agent sessions replayed three at a time from an empty cache: summed session time 5,442 and
+# 5,185 s as shipped against 3,248 / 3,145 / 3,120 s at 3 slots and 17 state slots, median first-token wait 4.9 and
+# 4.6 s against 0.21 to 0.22 s, 98.9 % of prompt tokens from the cache in both, one request 40.0 / 39.5 / 38.6 tok/s
+# at 24 / 7.3K / 52K input tokens in both. Token pool 1,488,223 / 1,425,343 / 1,362,463 at 2 / 3 / 4 slots (1,538,527
+# as shipped). A fourth three-slot boot lost its replay to a GPU stall of the kind tracked in issue #64.
+if [[ "$PRESET" == "qwen36-moe" ]] && (( MAX_RUNNING >= 2 && MAX_RUNNING <= 4 )); then
+    [[ "${EXTRA_ARGS:-}" == *--max-mamba-cache-size* ]] || MAMBA_CACHE="--max-mamba-cache-size $((5 * MAX_RUNNING + 2))"
 fi
 
 # --- Spec-decode (--spec): validated SHORT/MID-ctx (≤64K) speculative lane -----

@@ -4483,6 +4483,36 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## `qwen36-moe` at three request slots: six replayed sessions finish in 3,120 to 3,248 s against 5,185 and 5,442 (2026-12-16)
+
+Issue #69. FP8 build; the six recorded agent sessions (510 turns, 32.8M prompt tokens) replayed three at a time from
+an empty cache. "As shipped" declares 8 request slots on 8 state slots, which the server caps to one running request;
+the other arm is `--max-running 3` with 17 state slots. Six boots.
+[Receipts](profiling/qwen36-moe-sessions-2026-12-16/).
+
+| arm | boot | wall | summed session time | first token: median / p90 / max | deep turns waiting 4 s or more | from cache | token pool |
+|---|---|---:|---:|---|---:|---:|---:|
+| as shipped | 1 | 2,356 s | 5,442 s | 4.94 / 10.85 / 24.7 s | 268 of 485 | 98.9 % | 1,538,527 |
+| as shipped | 4 | 2,241 s | 5,185 s | 4.64 / 10.41 / 23.3 s | 264 of 485 | 98.9 % | 1,538,527 |
+| three slots | 2 | 1,660 s | 3,248 s | 0.22 / 0.40 / 4.4 s | 1 of 485 | 98.9 % | 1,425,343 |
+| three slots | 5 | 1,595 s | 3,145 s | 0.21 / 0.41 / 4.4 s | 1 of 485 | 98.9 % | 1,425,343 |
+| three slots | 6 | 1,582 s | 3,120 s | 0.21 / 0.41 / 4.5 s | 2 of 485 | 98.9 % | 1,425,343 |
+
+- **The shipped preset loses its time in the queue, not in the cache.** Both arms serve 98.9 % of prompt tokens from
+  the cache with 0 whole-prompt re-reads; with one running request more than half of the deep turns wait 4 s or more
+  behind another session.
+- One request costs nothing: 40.0 / 39.5 / 38.6 tok/s at 24 / 7.3K / 52K input tokens at three slots against
+  40.0 / 39.6 / 38.6 as shipped. Capabilities 5/5 on both. 0 request errors on the five boots.
+- **Boot 3 (three slots) is not a result.** Two minutes into its replay the server stalled, with no kernel message
+  until its own all-reduce timeout 10 minutes later, then a `REMOVE_QUEUE` timeout on the second card and two resets;
+  461 of 510 turns failed. The two repeat boots ran the same replay clean, one of them through 12 queue evictions and
+  the other with none. The stall is recorded under issue #64 ([receipt](validation/gpu-stall-2026-12-16.json)).
+
+**Disposition.** `--max-running 2` to `4` on `qwen36-moe` now sets five state slots per request slot plus two
+(`tests/test_qwen36_moe_state_slots.sh`); before, the option was capped to one running request like the default. The
+preset default stays as shipped: whether it takes three slots is an owner decision, as on `qwen38`. Not measured:
+two or four slots on the replay, the AWQ build, more than six sessions.
+
 ## Qwen4 thinking off: inside a tool-call cycle the FP8 build repeats as often as the M4's 4-bit build (2026-12-16)
 
 Issue #72. With thinking off the M4 rig's lane cycles in 7 of 26 sessions on `mlx-community/Qwen4-35B-A3B-4bit`
