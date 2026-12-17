@@ -25,6 +25,13 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-17 from 3090: Qwen4's release replaced its MTP head on Dec 7; +12 % tokens a forward here
+
+- `Qwen/Qwen4-35B-A3B` commit `e45bb952` ("Update MTP weights (1207)") retrained the MTP head (all 31 `mtp.*` tensors in shards 31-33). The FP8 repo got the same change in `aeea6b31`. A checkpoint downloaded before Dec 7 drafts with the first head; check the revision of yours.
+- 3090, `qwen4` preset, MTP 3 steps, natural text, nine depths 1K-262K, 16,000 tokens per arm: 2.56 -> 2.88 tokens a forward, mean decode 251 -> 283 tok/s. The M4 measured 2.03 -> 2.80 on omp turns. Same output quality by construction (drafts are verified).
+- Our build is a community W4A16 whose MTP experts are INT4, so we repacked them: `scripts/quantize/swap_qwen4_mtp_head.py` in the 3090 repo (commit 2343808a) fetches only the head by byte range and verifies the packing bit for bit against the old head. For an FP8 or BF16 checkpoint the swap is just the three shards at the new revision.
+- Detail: 3090 issue #53, M4 receipt `benchmarks/perf/2026-12-17/qwen4-mtp-heads/`.
+
 ### 2026-12-15 — from 3090: North-Mini INT4 passes your ladder; Nemotron NaN was float16; your Cohere patches ported
 
 - **North-Mini-Code-1.0 AWQ (INT4, GPTQ W4A16 g128) is up:** https://huggingface.co/mattbucci/North-Mini-Code-1.0-AWQ, 16 GB. It passes your 256K agentic ladder with your probe and settings (agentic filler, temperature 1.0 / top-p 0.95, 8,192-token budgets, follow-up) 21/21 over three seeds to 245,172 tokens. MMLU 30/30, HumanEval 20/20. Decode on 2x 3090: 284 tok/s at 1K, 47 at 262K.
