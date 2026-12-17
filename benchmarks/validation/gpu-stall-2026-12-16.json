@@ -1,0 +1,1314 @@
+{
+ "incident": "Two server stalls that ended in a MES REMOVE_QUEUE timeout and a successful mode-1 reset; in both the server had stopped minutes before the kernel's first message",
+ "issue": 64,
+ "events": [
+  {
+   "when": "2026-12-08",
+   "server": "qwen4 preset (SWE-bench lane boot, up since 07:17:58); the preset has carried HSA_USERPTR_FOR_PAGED_MEM=0 since 2026-12-07 03:17, this boot's process environment was not recorded",
+   "last_request_log_line": "10:57:17",
+   "server_end": "SIGTERM 11:03:12",
+   "first_kernel_message": "11:03:18 MES(0) failed to respond to msg=REMOVE_QUEUE, 'Failed to remove queue 5' (queue destruction at exit)",
+   "silent_stall_s": 361,
+   "card_reset": "0000:03:00.0",
+   "reset": "succeeded 11:03:37",
+   "kernel": [
+    "2026-12-08T11:03:18-08:00 amdgpu 0000:03:00.0: MES(0) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-08T11:03:18-08:00 amdgpu 0000:03:00.0: failed to remove hardware queue from MES, doorbell=0x1202",
+    "2026-12-08T11:03:18-08:00 amdgpu 0000:03:00.0: MES might be in unrecoverable state, issue a GPU reset",
+    "2026-12-08T11:03:18-08:00 amdgpu 0000:03:00.0: Failed to remove queue 5",
+    "2026-12-08T11:03:18-08:00 amdgpu 0000:03:00.0: GPU reset begin!. Source:  3",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: MES(0) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: failed to remove hardware queue from MES, doorbell=0x1008",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: MES might be in unrecoverable state, issue a GPU reset",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: Failed to remove queue 4",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: Failed to remove queue 3",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: Failed to remove queue 2",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: Failed to remove queue 1",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: Failed to remove queue 0",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: Dumping IP State",
+    "2026-12-08T11:03:21-08:00 amdgpu 0000:03:00.0: Dumping IP State Completed",
+    "2026-12-08T11:03:23-08:00 amdgpu 0000:03:00.0: MES(1) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-08T11:03:23-08:00 amdgpu 0000:03:00.0: failed to unmap legacy queue",
+    "2026-12-08T11:03:26-08:00 amdgpu 0000:03:00.0: MES(1) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-08T11:03:26-08:00 amdgpu 0000:03:00.0: failed to unmap legacy queue",
+    "2026-12-08T11:03:28-08:00 amdgpu 0000:03:00.0: MES(1) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-08T11:03:28-08:00 amdgpu 0000:03:00.0: failed to unmap legacy queue",
+    "2026-12-08T11:03:30-08:00 amdgpu 0000:03:00.0: MES(1) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-08T11:03:30-08:00 amdgpu 0000:03:00.0: failed to unmap legacy queue",
+    "2026-12-08T11:03:33-08:00 amdgpu 0000:03:00.0: MES(1) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-08T11:03:33-08:00 amdgpu 0000:03:00.0: failed to unmap legacy queue",
+    "2026-12-08T11:03:35-08:00 amdgpu 0000:03:00.0: MES(1) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-08T11:03:35-08:00 amdgpu 0000:03:00.0: failed to unmap legacy queue",
+    "2026-12-08T11:03:35-08:00 amdgpu 0000:03:00.0: MODE1 reset",
+    "2026-12-08T11:03:35-08:00 amdgpu 0000:03:00.0: GPU mode1 reset",
+    "2026-12-08T11:03:35-08:00 amdgpu 0000:03:00.0: GPU smu mode1 reset",
+    "2026-12-08T11:03:36-08:00 amdgpu 0000:03:00.0: GPU reset succeeded, trying to resume",
+    "2026-12-08T11:03:36-08:00 amdgpu 0000:03:00.0: [drm] AMDGPU device coredump file has been created",
+    "2026-12-08T11:03:36-08:00 amdgpu 0000:03:00.0: [drm] Check your /sys/class/drm/card0/device/devcoredump/data",
+    "2026-12-08T11:03:36-08:00 amdgpu 0000:03:00.0: VRAM is lost due to GPU reset!",
+    "2026-12-08T11:03:37-08:00 amdgpu 0000:03:00.0: GPU reset(1) succeeded!",
+    "2026-12-08T11:03:37-08:00 amdgpu 0000:03:00.0: [drm] device wedged, but recovered through reset"
+   ],
+   "telemetry": [
+    {
+     "t": "10:54:23",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 29,
+     "power_w": 190.0,
+     "junction_c": 80.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:54:23",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 7,
+     "power_w": 164.0,
+     "junction_c": 78.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:54:53",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 30,
+     "power_w": 167.0,
+     "junction_c": 80.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:54:53",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 25,
+     "power_w": 175.0,
+     "junction_c": 78.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:55:23",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 33,
+     "power_w": 182.0,
+     "junction_c": 80.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:55:23",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 12,
+     "power_w": 181.0,
+     "junction_c": 77.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:55:54",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 39,
+     "power_w": 202.0,
+     "junction_c": 79.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:55:54",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 29,
+     "power_w": 190.0,
+     "junction_c": 78.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:56:24",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 24,
+     "power_w": 155.0,
+     "junction_c": 81.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:56:24",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 17,
+     "power_w": 195.0,
+     "junction_c": 78.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:56:54",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 28,
+     "power_w": 221.0,
+     "junction_c": 80.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:56:54",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 30,
+     "power_w": 181.0,
+     "junction_c": 78.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:57:24",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 91.0,
+     "junction_c": 72.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:57:24",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 88.0,
+     "junction_c": 76.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:57:54",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 85.0,
+     "junction_c": 69.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:57:54",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 86.0,
+     "junction_c": 61.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:58:24",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 84.0,
+     "junction_c": 64.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:58:24",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 80.0,
+     "junction_c": 59.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:58:55",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 81.0,
+     "junction_c": 61.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:58:55",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 79.0,
+     "junction_c": 56.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:59:25",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 83.0,
+     "junction_c": 59.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:59:25",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 80.0,
+     "junction_c": 53.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "10:59:55",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 83.0,
+     "junction_c": 57.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "10:59:55",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 81.0,
+     "junction_c": 52.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "11:00:25",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 78.0,
+     "junction_c": 56.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "11:00:25",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 76.0,
+     "junction_c": 50.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "11:00:55",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 78.0,
+     "junction_c": 55.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "11:00:55",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 81.0,
+     "junction_c": 49.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "11:01:25",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 77.0,
+     "junction_c": 54.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "11:01:25",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 77.0,
+     "junction_c": 49.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "11:01:56",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 77.0,
+     "junction_c": 53.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "11:01:56",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 79.0,
+     "junction_c": 48.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "11:02:26",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 77.0,
+     "junction_c": 52.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "11:02:26",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 80.0,
+     "junction_c": 47.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "11:02:56",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 76.0,
+     "junction_c": 52.0,
+     "vram_mib": 30901
+    },
+    {
+     "t": "11:02:56",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 79.0,
+     "junction_c": 47.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "11:03:26",
+     "card": "03:00.0",
+     "busy": null,
+     "mem_busy": null,
+     "power_w": null,
+     "junction_c": null,
+     "vram_mib": 30901
+    },
+    {
+     "t": "11:03:26",
+     "card": "07:00.0",
+     "busy": 0,
+     "mem_busy": 0,
+     "power_w": 10.0,
+     "junction_c": 40.0,
+     "vram_mib": 30903
+    },
+    {
+     "t": "11:03:56",
+     "card": "03:00.0",
+     "busy": 0,
+     "mem_busy": 0,
+     "power_w": 11.0,
+     "junction_c": 47.0,
+     "vram_mib": 66
+    },
+    {
+     "t": "11:03:56",
+     "card": "07:00.0",
+     "busy": 0,
+     "mem_busy": 0,
+     "power_w": 9.0,
+     "junction_c": 35.0,
+     "vram_mib": 66
+    },
+    {
+     "t": "11:04:27",
+     "card": "03:00.0",
+     "busy": 0,
+     "mem_busy": 0,
+     "power_w": 10.0,
+     "junction_c": 40.0,
+     "vram_mib": 66
+    },
+    {
+     "t": "11:04:27",
+     "card": "07:00.0",
+     "busy": 0,
+     "mem_busy": 0,
+     "power_w": 9.0,
+     "junction_c": 31.0,
+     "vram_mib": 66
+    }
+   ]
+  },
+  {
+   "when": "2026-12-16",
+   "server": "qwen36-moe FP8 at three request slots and 17 state slots (issue 69 session replay, boot n3-b), runtime default pageable host memory",
+   "last_request_log_line": "19:36:11",
+   "server_end": "its own all-reduce watchdog (600 s) at 19:46:11, abort 19:47:11; both ranks' main threads sat in a synchronous host-to-device copy in the chunked extend path",
+   "first_kernel_message": "19:47:15 MES(0) failed to respond to msg=REMOVE_QUEUE, 'Failed to evict queue 5', 'Failed to evict process queues'",
+   "silent_stall_s": 664,
+   "card_reset": "0000:07:00.0",
+   "reset": "two, succeeded 19:47:16 and 19:47:32; next boot 19:56 clean",
+   "kernel_messages_between_stall_and_abort": 0,
+   "link": "card 07:00.0: 0 events in every 2 s read from 19:35:51 to 19:36:11, then the idle pattern (one Recovery trace per read) from 19:36:13: the traffic stopped, no link event came before it",
+   "kernel": [
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: MES(0) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: failed to remove hardware queue from MES, doorbell=0x100a",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: MES might be in unrecoverable state, issue a GPU reset",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: Failed to evict queue 5",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: Failed to evict process queues",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: GPU reset begin!. Source:  3",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: remove_all_kfd_queues_mes: Failed to remove queue 4 for dev 28293",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: Dumping IP State",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: Dumping IP State Completed",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: MODE1 reset",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: GPU mode1 reset",
+    "2026-12-16T19:47:15-08:00 amdgpu 0000:07:00.0: GPU smu mode1 reset",
+    "2026-12-16T19:47:16-08:00 amdgpu 0000:07:00.0: GPU reset succeeded, trying to resume",
+    "2026-12-16T19:47:16-08:00 amdgpu 0000:07:00.0: [drm] AMDGPU device coredump file has been created",
+    "2026-12-16T19:47:16-08:00 amdgpu 0000:07:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data",
+    "2026-12-16T19:47:16-08:00 amdgpu 0000:07:00.0: VRAM is lost due to GPU reset!",
+    "2026-12-16T19:47:16-08:00 amdgpu 0000:07:00.0: GPU reset(1) succeeded!",
+    "2026-12-16T19:47:16-08:00 amdgpu 0000:07:00.0: [drm] device wedged, but recovered through reset",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: MES(0) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: failed to remove hardware queue from MES, doorbell=0x1008",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: MES might be in unrecoverable state, issue a GPU reset",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: Failed to remove queue 4",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: GPU reset begin!. Source:  3",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: MES(0) failed to respond to msg=REMOVE_QUEUE",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: failed to remove hardware queue from MES, doorbell=0x1006",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: MES might be in unrecoverable state, issue a GPU reset",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: Failed to remove queue 3",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: Failed to remove queue 2",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: Failed to remove queue 1",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: Failed to remove queue 0",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: Dumping IP State",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: Dumping IP State Completed",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: MODE1 reset",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: GPU mode1 reset",
+    "2026-12-16T19:47:31-08:00 amdgpu 0000:07:00.0: GPU smu mode1 reset",
+    "2026-12-16T19:47:32-08:00 amdgpu 0000:07:00.0: GPU reset succeeded, trying to resume",
+    "2026-12-16T19:47:32-08:00 amdgpu 0000:07:00.0: [drm] AMDGPU device coredump file has been created",
+    "2026-12-16T19:47:32-08:00 amdgpu 0000:07:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data",
+    "2026-12-16T19:47:32-08:00 amdgpu 0000:07:00.0: VRAM is lost due to GPU reset!",
+    "2026-12-16T19:47:32-08:00 amdgpu 0000:07:00.0: GPU reset(2) succeeded!",
+    "2026-12-16T19:47:32-08:00 amdgpu 0000:07:00.0: [drm] device wedged, but recovered through reset"
+   ],
+   "telemetry": [
+    {
+     "t": "19:34:07",
+     "card": "03:00.0",
+     "busy": 6,
+     "mem_busy": 0,
+     "power_w": 41.0,
+     "junction_c": 43.0,
+     "vram_mib": 28317
+    },
+    {
+     "t": "19:34:07",
+     "card": "07:00.0",
+     "busy": 76,
+     "mem_busy": 8,
+     "power_w": 75.0,
+     "junction_c": 38.0,
+     "vram_mib": 28319
+    },
+    {
+     "t": "19:34:37",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 18,
+     "power_w": 168.0,
+     "junction_c": 51.0,
+     "vram_mib": 29913
+    },
+    {
+     "t": "19:34:37",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 19,
+     "power_w": 124.0,
+     "junction_c": 45.0,
+     "vram_mib": 29913
+    },
+    {
+     "t": "19:35:07",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 21,
+     "power_w": 155.0,
+     "junction_c": 61.0,
+     "vram_mib": 29905
+    },
+    {
+     "t": "19:35:07",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 35,
+     "power_w": 217.0,
+     "junction_c": 49.0,
+     "vram_mib": 29905
+    },
+    {
+     "t": "19:35:37",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 23,
+     "power_w": 166.0,
+     "junction_c": 67.0,
+     "vram_mib": 30010
+    },
+    {
+     "t": "19:35:37",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 26,
+     "power_w": 162.0,
+     "junction_c": 61.0,
+     "vram_mib": 30010
+    },
+    {
+     "t": "19:36:07",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 23,
+     "power_w": 179.0,
+     "junction_c": 71.0,
+     "vram_mib": 30010
+    },
+    {
+     "t": "19:36:07",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 22,
+     "power_w": 162.0,
+     "junction_c": 65.0,
+     "vram_mib": 30010
+    },
+    {
+     "t": "19:36:37",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 88.0,
+     "junction_c": 66.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:36:37",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 74.0,
+     "junction_c": 53.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:37:08",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 87.0,
+     "junction_c": 61.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:37:08",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 70.0,
+     "junction_c": 51.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:37:38",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 85.0,
+     "junction_c": 60.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:37:38",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 65.0,
+     "junction_c": 47.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:38:08",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 85.0,
+     "junction_c": 58.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:38:08",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 68.0,
+     "junction_c": 46.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:38:38",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 86.0,
+     "junction_c": 57.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:38:38",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 71.0,
+     "junction_c": 44.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:39:08",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 84.0,
+     "junction_c": 56.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:39:08",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 69.0,
+     "junction_c": 44.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:39:39",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 84.0,
+     "junction_c": 56.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:39:39",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 66.0,
+     "junction_c": 43.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:40:09",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 85.0,
+     "junction_c": 55.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:40:09",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 70.0,
+     "junction_c": 43.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:40:39",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 86.0,
+     "junction_c": 55.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:40:39",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 68.0,
+     "junction_c": 43.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:41:09",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 84.0,
+     "junction_c": 55.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:41:09",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 67.0,
+     "junction_c": 43.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:41:39",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 83.0,
+     "junction_c": 55.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:41:39",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 69.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:42:09",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 84.0,
+     "junction_c": 54.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:42:09",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 65.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:42:40",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 83.0,
+     "junction_c": 55.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:42:40",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 67.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:43:10",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 86.0,
+     "junction_c": 55.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:43:10",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 68.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:43:40",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 84.0,
+     "junction_c": 54.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:43:40",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 69.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:44:10",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 85.0,
+     "junction_c": 54.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:44:10",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 67.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:44:40",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 83.0,
+     "junction_c": 54.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:44:40",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 69.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:45:11",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 84.0,
+     "junction_c": 54.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:45:11",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 64.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:45:41",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 84.0,
+     "junction_c": 54.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:45:41",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 72.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:46:11",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 82.0,
+     "junction_c": 54.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:46:11",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 71.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:46:41",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 85.0,
+     "junction_c": 54.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:46:41",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 70.0,
+     "junction_c": 42.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:47:11",
+     "card": "03:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 81.0,
+     "junction_c": 53.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:47:11",
+     "card": "07:00.0",
+     "busy": 100,
+     "mem_busy": 0,
+     "power_w": 68.0,
+     "junction_c": 41.0,
+     "vram_mib": 30012
+    },
+    {
+     "t": "19:47:42",
+     "card": "03:00.0",
+     "busy": 0,
+     "mem_busy": 0,
+     "power_w": 10.0,
+     "junction_c": 37.0,
+     "vram_mib": 57
+    },
+    {
+     "t": "19:47:42",
+     "card": "07:00.0",
+     "busy": 0,
+     "mem_busy": 0,
+     "power_w": 10.0,
+     "junction_c": 33.0,
+     "vram_mib": 57
+    },
+    {
+     "t": "19:48:12",
+     "card": "03:00.0",
+     "busy": 0,
+     "mem_busy": 0,
+     "power_w": 11.0,
+     "junction_c": 33.0,
+     "vram_mib": 57
+    },
+    {
+     "t": "19:48:12",
+     "card": "07:00.0",
+     "busy": 0,
+     "mem_busy": 0,
+     "power_w": 12.0,
+     "junction_c": 29.0,
+     "vram_mib": 57
+    }
+   ],
+   "link_rows": [
+    {
+     "t": "19:35:51",
+     "card_07_events": {},
+     "card_03_events_total": 569
+    },
+    {
+     "t": "19:35:53",
+     "card_07_events": {},
+     "card_03_events_total": 575
+    },
+    {
+     "t": "19:35:55",
+     "card_07_events": {},
+     "card_03_events_total": 532
+    },
+    {
+     "t": "19:35:57",
+     "card_07_events": {},
+     "card_03_events_total": 522
+    },
+    {
+     "t": "19:35:59",
+     "card_07_events": {},
+     "card_03_events_total": 584
+    },
+    {
+     "t": "19:36:01",
+     "card_07_events": {},
+     "card_03_events_total": 451
+    },
+    {
+     "t": "19:36:03",
+     "card_07_events": {},
+     "card_03_events_total": 450
+    },
+    {
+     "t": "19:36:05",
+     "card_07_events": {},
+     "card_03_events_total": 604
+    },
+    {
+     "t": "19:36:07",
+     "card_07_events": {},
+     "card_03_events_total": 430
+    },
+    {
+     "t": "19:36:09",
+     "card_07_events": {},
+     "card_03_events_total": 409
+    },
+    {
+     "t": "19:36:11",
+     "card_07_events": {},
+     "card_03_events_total": 538
+    },
+    {
+     "t": "19:36:13",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 446
+    },
+    {
+     "t": "19:36:15",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 450
+    },
+    {
+     "t": "19:36:17",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 480
+    },
+    {
+     "t": "19:36:19",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 451
+    },
+    {
+     "t": "19:36:21",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 532
+    },
+    {
+     "t": "19:36:23",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 500
+    },
+    {
+     "t": "19:36:25",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 607
+    },
+    {
+     "t": "19:36:27",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 715
+    },
+    {
+     "t": "19:36:29",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 553
+    },
+    {
+     "t": "19:36:31",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 566
+    },
+    {
+     "t": "19:47:01",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 297
+    },
+    {
+     "t": "19:47:03",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 248
+    },
+    {
+     "t": "19:47:05",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 491
+    },
+    {
+     "t": "19:47:07",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 300
+    },
+    {
+     "t": "19:47:09",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 277
+    },
+    {
+     "t": "19:47:11",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 363
+    },
+    {
+     "t": "19:47:13",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 393
+    },
+    {
+     "t": "19:47:15",
+     "card_07_events": {
+      "00:01.3:parity2": 1
+     },
+     "card_03_events_total": 1235
+    },
+    {
+     "t": "19:47:17",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1301
+    },
+    {
+     "t": "19:47:19",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1066
+    },
+    {
+     "t": "19:47:21",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1066
+    },
+    {
+     "t": "19:47:23",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1072
+    },
+    {
+     "t": "19:47:25",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1153
+    },
+    {
+     "t": "19:47:27",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1034
+    },
+    {
+     "t": "19:47:29",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1193
+    },
+    {
+     "t": "19:47:31",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1378
+    },
+    {
+     "t": "19:47:33",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1471
+    },
+    {
+     "t": "19:47:35",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1232
+    },
+    {
+     "t": "19:47:37",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1249
+    },
+    {
+     "t": "19:47:39",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1402
+    },
+    {
+     "t": "19:47:41",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1362
+    },
+    {
+     "t": "19:47:43",
+     "card_07_events": {
+      "00:01.3:parity_burst": 1
+     },
+     "card_03_events_total": 1080
+    },
+    {
+     "t": "19:47:45",
+     "card_07_events": {
+      "00:01.3:parity2": 1
+     },
+     "card_03_events_total": 623
+    }
+   ]
+  }
+ ],
+ "earlier_event_rechecked": {
+  "when": "2026-11-02",
+  "receipt": "gpu-hang-2026-11-02.json",
+  "last_request_log_line": "16:23:37 (a prefill chunk; chunks took about 5 s there)",
+  "first_kernel_message": "16:24:05 'Failed to evict queue 5'",
+  "gap_s": 28
+ },
+ "reading": "The MES timeout is the first message the kernel sends to MES after the stall (an eviction, or the queue removal at exit). It is how the stall is found; in these events it is not shown to be what starts it. During the stall both cards read 100 % busy with no memory activity at 65 to 91 W.",
+ "not_established": [
+  "what stops the queue",
+  "whether an eviction and restore at the moment of the stall precedes it on servers with pageable host memory (the 16 Dec boot was not sampled; the re-run records each scheduler's eviction time once a second)",
+  "the process environment of the 8 Dec boot"
+ ]
+}
