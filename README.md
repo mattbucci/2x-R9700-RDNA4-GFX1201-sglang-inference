@@ -72,7 +72,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Qwen3.8-27B | official FP8 dense + DeltaNet (VL + video) | 35.6 (24) | **29.9 (197K)** |
 | Qwen3-VL-32B | AWQ dense + vision | 23.4 (20) | 16.5 (27K) |
 | Gemma 4 31B | AWQ dense + SWA | 37.0 (25) | 31.1 (110K) |
-| Gemma 4 12B | AWQ omni + SWA | 38.6 (25) | 10.9 (198K) |
+| Gemma 4 12B | AWQ omni + SWA | 65.5 (26) | 53.2 (198K) |
 
 Gemma 4 26B-A4B caps near 16–30K in its current SWA configuration. Rows for the superseded presets are in [benchmarks/](benchmarks/README.md).
 

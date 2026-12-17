@@ -2,50 +2,50 @@
   "model": "Gemma 4 12B AWQ (omni)",
   "engine": "SGLang",
   "hardware": "2x R9700 TP=2",
-  "timestamp": "v0.5.15+patches",
+  "timestamp": "v1.0.0+patches",
   "note": "fleet rebench, streaming-TPOT 3-run median, current tree",
   "context_sweep": [
     {
       "context": 128,
-      "input_len": 25,
-      "tpot_ms": 27.53,
-      "tok_per_sec": 36.329,
-      "actual_input_tokens": 25,
-      "ttft_ms": null
+      "input_len": 26,
+      "actual_input_tokens": 26,
+      "tpot_ms": 15.27,
+      "tok_per_sec": 65.497,
+      "ttft_ms": 38.2
     },
     {
       "context": 8192,
-      "input_len": 7366,
-      "tpot_ms": 27.64,
-      "tok_per_sec": 36.181,
-      "actual_input_tokens": 7366,
-      "ttft_ms": null
+      "input_len": 7367,
+      "actual_input_tokens": 7367,
+      "tpot_ms": 16.16,
+      "tok_per_sec": 61.899,
+      "ttft_ms": 128.8
     },
     {
       "context": 65536,
-      "input_len": 58748,
-      "tpot_ms": 32.39,
-      "tok_per_sec": 30.875,
-      "actual_input_tokens": 58748,
-      "ttft_ms": null
+      "input_len": 58749,
+      "actual_input_tokens": 58749,
+      "tpot_ms": 16.72,
+      "tok_per_sec": 59.794,
+      "ttft_ms": 533.8
     },
     {
       "context": 221184,
-      "input_len": 198219,
-      "tpot_ms": 27.75,
-      "tok_per_sec": 36.031,
-      "actual_input_tokens": 198219,
-      "ttft_ms": null
+      "input_len": 198220,
+      "actual_input_tokens": 198220,
+      "tpot_ms": 18.81,
+      "tok_per_sec": 53.176,
+      "ttft_ms": 1733.5
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 33.2,
-      "tpot_ms": 30.12,
+      "throughput": 65.497,
+      "tpot_ms": 15.27,
       "ttft_ms": 0
     }
   ],
-  "method": "streaming-TPOT median (decode_ab, 3-run)",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 3-run)",
   "output_tokens": 80
 }
