@@ -4483,6 +4483,34 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen4 omp adapter, merged: 54 of 68 on the hard set against 44 for the base at the same effort (2026-12-17)
+
+Issue #76. `harness-hub/Qwen4-35B-A3B-omp-adapted-xhigh-preview`, a rank-32 LoRA on the attention projections of the
+ten full-attention layers. The FP8 checkpoint keeps those 40 matrices in bf16, byte-identical to the upstream base,
+so the adapter was merged into them directly (`W + 2 B A`, rounded to bf16) with no requantization.
+[Receipts](quality/qwen4-omp-lora-2026-12-17/).
+
+| cell (68 hard instances, omp, 4 sessions, MTP at 2 steps, server default effort `xhigh`) | resolved | at the wall | empty patches | median session | output tokens / session | turns / session |
+|---|---:|---:|---:|---:|---:|---:|
+| base | 44 | 16 | 8 | 1,110 s | 63,800 | 48 |
+| merged adapter | 54 | 3 | 0 | 566 s | 28,942 | 38 |
+
+- Paired: 15 instances resolved only by the adapter build, 5 only by the base (sign test p 0.041). Of the 16
+  sessions the base ended at the wall, the adapter build resolved all 16.
+- Output per session is 0.45x and decode speed is the same (61.8 against 61.5 tok/s per request second), so the
+  gain is shorter sessions, which the wall then stops cutting off.
+- Effort alone is not it: the base at `xhigh` against the earlier base cell at `high` reads 44 against 39 (14 / 9
+  discordant, p 0.41; that pair also spans the context-overflow patch).
+- **A replay of single recorded turns did not predict this.** On 24 stalled turns taken from base sessions the two
+  builds ran to the output limit equally often (17 and 20 of 72) and thought equally long. The difference shows
+  only over whole sessions.
+- The merge rounds a small delta (0.07 to 0.17 % of the weight norm, about one bf16 step; cosine of the stored
+  delta with the exact one 0.61 to 0.86). The behaviour survived it.
+
+**Disposition.** Not a preset yet. The hard set is 68 instances chosen because the base fails them; the other 232
+are queued for both builds at the same settings to give a 300-instance pair, and one pair of cells does not rank
+arms on this model. Not measured: the adapter at effort `high`, a runtime LoRA with the unrounded delta, a repeat.
+
 ## Qwen3.6 MTP draft: doubles `qwen36-27b`, and on `qwen36-moe` wins to about 107K to 176K and loses past that (2026-12-17)
 
 Issue #51. FP8 builds, the checkpoint's own MTP head through upstream NEXTN, no source change. One request, greedy,
