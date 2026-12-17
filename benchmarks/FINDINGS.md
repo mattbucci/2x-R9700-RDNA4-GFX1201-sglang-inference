@@ -5125,7 +5125,47 @@ request count; it is slow under 0.85 of the best rate any boot reached at that c
   one of its two 8-queue boots sat 2.5 % low at every request count; two boots per arm do not settle that.
 - 0 GPU faults and 0 tracebacks in 24 boots.
 - **Disposition.** The fleet default stays at 8 and `qwen4` keeps 4. Not run: 3 queues (issue #65 counts one
-  runtime queue on top of the configured number), and the production Inkling 2 configuration at 32 slots.
+  runtime queue on top of the configured number).
+
+### The production Inkling 2 command line: equal at 8 and 4 queues (2026-12-16)
+
+32 request slots, decode graphs to 32, LoopCD, stripped thinking cache, sliding-window pool ratio 0.25, memory
+fraction 0.82. Eight boots in the order 8 4 4 8 4 8 8 4, three passes of `concurrent_decode` at 1, 8, 16 and 32
+requests ([receipts](profiling/inkling2-prod-hw-queues-2026-12-16/)).
+
+| | 8 queues | 4 queues |
+|---|---:|---:|
+| slow cells (under 0.85 of the best rate at that count) | 0 of 48 | 0 of 48 |
+| median tok/s at 1 / 8 / 16 / 32 requests | 84.4 / 282.0 / 451.9 / 659.5 | 84.5 / 283.4 / 452.9 / 658.4 |
+| one request across the four boots | 84.2 to 84.8 | 84.3 to 84.8 |
+
+- The table is the job's second run, on a quiet host. The first run overlapped launcher dry runs, git and GitHub
+  posts on the host CPU during boots 1 to 4: those boots read 82.1 to 83.3 tok/s at one request on both arms against
+  84.3 to 84.8 on boots 6 to 8, and the run's one slow cell (8 queues, boot 4, third pass, 8 requests: 225.9 tok/s,
+  36 ms a step against 29) fell in that window. Both runs are in the receipts. A throughput A/B on this host needs
+  an idle CPU: 2 % is larger than most differences this file reports.
+- 0 GPU faults in 16 boots. The 2.5 % low boot of the fleet job did not repeat.
+
+### Custom all-reduce on Qwen4 at 4 queues: no slow boot, verify cycle 0.4 to 0.5 % shorter, not adopted (2026-12-16)
+
+The one-stage custom all-reduce was rejected on `qwen4` because 5 of 11 boots decoded at about 37 ms a step. That
+was at 8 queues. Eight boots of the preset (4 queues, MTP at 2 steps) in the order c r r c c r r c
+([receipts](profiling/qwen4-custom-ar-4-queues-2026-12-16/)):
+
+| | custom all-reduce | RCCL |
+|---|---:|---:|
+| boots in the slow state | 0 of 4 | 0 of 4 |
+| fast-check step, median per boot, ms | 24.69 to 24.75 | 24.78 to 24.81 |
+| verify cycle at 35 / 7.3K / 52K input tokens, median of 12 runs, ms | 24.50 / 24.83 / 24.96 | 24.62 / 24.93 / 25.08 |
+| median tok/s at 1 / 2 / 4 / 8 requests, 8 cells each | 88.9 / 153.1 / 257.1 / 377.6 | 91.0 / 150.2 / 258.6 / 377.4 |
+
+- The slow boots belonged to the queue count, not to the all-reduce. Four boots per arm do not exclude a rare
+  slow boot.
+- The cycle is 0.10 to 0.12 ms shorter on every run (the ranges of the two arms do not overlap at any depth).
+  Single-request tok/s with the draft follows the text, which differs on every run of both arms (accepted tokens
+  per cycle 1.94 to 2.21), and concurrent throughput is equal within the spread between passes.
+- **Disposition.** Not adopted: 0.4 to 0.5 % does not pay for a second all-reduce path in the preset. `qwen4` stays
+  on RCCL; `ENABLE_CUSTOM_ALL_REDUCE=1` still opts in.
 
 ## SWE-bench patch capture: a binary-file stub made the Docker scorer reverse the source change and report the patch applied (2026-12-15)
 

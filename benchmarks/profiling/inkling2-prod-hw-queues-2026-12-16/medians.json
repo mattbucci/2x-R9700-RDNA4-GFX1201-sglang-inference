@@ -1,0 +1,197 @@
+{
+ "what": "GPU_MAX_HW_QUEUES 8 against 4 on the production Inkling 2 command line (32 slots, graphs to 32, LoopCD, stripped thinking cache, SWA ratio 0.25, memory fraction 0.82); eight boots per run in the order 8 4 4 8 4 8 8 4, three passes of concurrent_decode at 1, 8, 16 and 32 requests. Run 1 overlapped host CPU work (launcher dry runs, git) during boots 1 to 4; run 2 is the same job on a quiet host.",
+ "runs": {
+  "run1-host-busy": {
+   "q8": {
+    "1": {
+     "cells": 12,
+     "median": 83.8,
+     "min": 82.1,
+     "max": 84.8
+    },
+    "8": {
+     "cells": 12,
+     "median": 280.8,
+     "min": 225.9,
+     "max": 285.1
+    },
+    "16": {
+     "cells": 12,
+     "median": 450.9,
+     "min": 439.0,
+     "max": 454.4
+    },
+    "32": {
+     "cells": 12,
+     "median": 656.6,
+     "min": 645.5,
+     "max": 661.4
+    }
+   },
+   "q4": {
+    "1": {
+     "cells": 12,
+     "median": 82.9,
+     "min": 82.3,
+     "max": 84.6
+    },
+    "8": {
+     "cells": 12,
+     "median": 279.4,
+     "min": 276.1,
+     "max": 285.0
+    },
+    "16": {
+     "cells": 12,
+     "median": 447.1,
+     "min": 440.8,
+     "max": 453.1
+    },
+    "32": {
+     "cells": 12,
+     "median": 650.5,
+     "min": 645.3,
+     "max": 660.2
+    }
+   },
+   "one_request_by_boot": {
+    "b1": [
+     82.6,
+     82.7,
+     82.8
+    ],
+    "b2": [
+     82.8,
+     82.3,
+     82.6
+    ],
+    "b3": [
+     82.9,
+     82.4,
+     82.3
+    ],
+    "b4": [
+     83.3,
+     82.5,
+     82.1
+    ],
+    "b5": [
+     82.9,
+     84.5,
+     84.3
+    ],
+    "b6": [
+     84.7,
+     84.5,
+     84.3
+    ],
+    "b7": [
+     84.8,
+     84.4,
+     84.4
+    ],
+    "b8": [
+     84.6,
+     84.3,
+     84.4
+    ]
+   }
+  },
+  "run2-quiet-host": {
+   "q8": {
+    "1": {
+     "cells": 12,
+     "median": 84.4,
+     "min": 84.2,
+     "max": 84.8
+    },
+    "8": {
+     "cells": 12,
+     "median": 282.0,
+     "min": 272.5,
+     "max": 285.0
+    },
+    "16": {
+     "cells": 12,
+     "median": 451.9,
+     "min": 446.3,
+     "max": 452.9
+    },
+    "32": {
+     "cells": 12,
+     "median": 659.5,
+     "min": 657.1,
+     "max": 662.1
+    }
+   },
+   "q4": {
+    "1": {
+     "cells": 12,
+     "median": 84.5,
+     "min": 84.3,
+     "max": 84.8
+    },
+    "8": {
+     "cells": 12,
+     "median": 283.4,
+     "min": 280.1,
+     "max": 285.0
+    },
+    "16": {
+     "cells": 12,
+     "median": 452.9,
+     "min": 444.9,
+     "max": 454.2
+    },
+    "32": {
+     "cells": 12,
+     "median": 658.4,
+     "min": 655.2,
+     "max": 661.8
+    }
+   },
+   "one_request_by_boot": {
+    "b1": [
+     84.8,
+     84.6,
+     84.4
+    ],
+    "b2": [
+     84.7,
+     84.6,
+     84.4
+    ],
+    "b3": [
+     84.8,
+     84.6,
+     84.4
+    ],
+    "b4": [
+     84.6,
+     84.4,
+     84.2
+    ],
+    "b5": [
+     84.7,
+     84.3,
+     84.4
+    ],
+    "b6": [
+     84.7,
+     84.4,
+     84.3
+    ],
+    "b7": [
+     84.8,
+     84.3,
+     84.4
+    ],
+    "b8": [
+     84.6,
+     84.4,
+     84.3
+    ]
+   }
+  }
+ }
+}

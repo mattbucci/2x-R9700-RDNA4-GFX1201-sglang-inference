@@ -1164,9 +1164,11 @@ PYEOF
             # (wide projections alone: 56.2). lm_head stays on hipBLASLt (the GEMV there read 25 tok/s in the stock graph;
             # SGLANG_RDNA4_BF16_GEMV_LM_HEAD=1 opts in). SGLANG_RDNA4_BF16_GEMV=0 restores hipBLASLt everywhere.
             export SGLANG_RDNA4_BF16_GEMV="${SGLANG_RDNA4_BF16_GEMV:-1}"
-            # RCCL, not the custom all-reduce: with the one-stage custom kernel 5 of 11 boots decoded at ~37 ms per step
-            # instead of ~16 (both cards 100 % busy at 12 % memory activity, clocks normal) and the fast boots read no
-            # better than RCCL (55.8 vs 56.2 tok/s). ENABLE_CUSTOM_ALL_REDUCE=1 opts back in.
+            # RCCL, not the custom all-reduce. With the one-stage custom kernel 5 of 11 boots decoded at ~37 ms per step
+            # instead of ~16; that was the slow graph state of 8 hardware queues (issue #62), not the all-reduce. At
+            # this preset's 4 queues, eight boots in both orders: 0 of 4 slow on each arm, verify cycle 24.50 / 24.83 /
+            # 24.96 ms against RCCL's 24.62 / 24.93 / 25.08 at 35 / 7.3K / 52K input tokens (0.4 to 0.5 %), 1 to 8
+            # requests equal. Too small for a second all-reduce path. ENABLE_CUSTOM_ALL_REDUCE=1 opts back in.
             if [[ "${ENABLE_CUSTOM_ALL_REDUCE:-0}" == "1" ]]; then
                 CUSTOM_AR=""
                 export SGLANG_USE_1STAGE_ALLREDUCE="${SGLANG_USE_1STAGE_ALLREDUCE:-1}"
