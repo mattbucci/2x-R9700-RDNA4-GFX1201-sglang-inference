@@ -4584,7 +4584,24 @@ first run's states. 0 request errors, 0 faults and 0 tracebacks on the four boot
 (`tests/test_nemotron_checkpoint_level.sh`). `MAMBA_CACHE_STRATEGY=extra_buffer` keeps SGLang's level and stays
 opt-in; an `EXTRA_ARGS` level wins. Not measured: more than six concurrent sessions, or concurrent sessions past
 58K tokens each. The other recurrent-state presets run `extra_buffer` (0 of 30 re-reads on this model) or already
-set level 3 (`qwen4`, `inkling2` at up to 4 slots); the turn probe was not run on the `extra_buffer` presets here.
+set level 3 (`qwen4`, `inkling2` at up to 4 slots).
+
+### The same probe on the other recurrent-state presets: 0 re-reads in 120 turns
+
+One boot each of the presets as shipped, the same five turn shapes (append, append after 768 output tokens, branch,
+branch after 768 tokens, repeat), six turns a shape on a 43K-token first message.
+[Receipts](profiling/extra-buffer-turns-2026-12-16/).
+
+| preset | build served | strategy | whole-prompt re-reads | first token on a turn | cold read of the prompt |
+|---|---|---|---:|---:|---:|
+| `qwen38` | FP8 | `extra_buffer` | 0 of 30 | 0.10 to 0.60 s | 16.3 to 16.6 s |
+| `qwen36-27b` | FP8 | `extra_buffer` | 0 of 30 | 0.13 to 0.28 s | 28.6 to 28.7 s |
+| `qwen36-moe` | AWQ | `extra_buffer` | 0 of 30 | 0.07 to 0.17 s | 8.0 to 8.4 s |
+| `qwen4` | FP8 | `extra_buffer`, level 3 | 0 of 30 | 0.07 to 0.22 s | 7.1 to 7.3 s |
+
+Every turn was served at least 42,816 of its prefix tokens from the cache. 0 faults, 0 tracebacks. `qwen36-moe`
+booted its default build on this host, the AWQ one; its FP8 build runs the same probe in the MTP gate of issue #51.
+The v1.0.0 cache regression was `nemotron-omni`'s alone.
 
 ## Inkling at production flags runs with 0.3 GiB of device memory free or less; memory fraction 0.82 leaves 1 GiB at equal throughput (2026-12-16)
 

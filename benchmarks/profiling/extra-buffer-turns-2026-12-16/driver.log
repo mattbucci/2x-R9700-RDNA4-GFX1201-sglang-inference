@@ -1,0 +1,45 @@
+[20:35:45] huge pages reserved: 0; host memory available 56 GiB
+[20:36:28] boot qwen38-turns: qwen38  EXTRA_ARGS=--enable-cache-report
+[20:37:33] UP qwen38-turns: pid 1571127 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[20:37:33] qwen38-turns command line: --max-running-requests 1 --max-mamba-cache-size 8 --mamba-radix-cache-strategy extra_buffer | state cache max_mamba_cache_size: 8
+[20:41:35] qwen38-turns-48k probe rc=0
+[20:41:35] qwen38-turns-48k | append: prefix 42897 tokens, cold 16.6 s | re-reads 0 of 6 (turns []) | first-token s [0.186, 0.221, 0.237, 0.174, 0.23, 0.227] | cached [42880, 42880, 42944, 43136, 43136, 43200]
+[20:41:35] qwen38-turns-48k | append:768: prefix 42901 tokens, cold 16.5 s | re-reads 0 of 6 (turns []) | first-token s [0.179, 0.231, 0.402, 0.408, 0.352, 0.601] | cached [42880, 42880, 42944, 43072, 43648, 43776]
+[20:41:35] qwen38-turns-48k | branch: prefix 42898 tokens, cold 16.3 s | re-reads 0 of 6 (turns []) | first-token s [0.174, 0.18, 0.178, 0.181, 0.179, 0.179] | cached [42880, 42880, 42880, 42880, 42880, 42880]
+[20:41:35] qwen38-turns-48k | branch:768: prefix 42902 tokens, cold 16.4 s | re-reads 0 of 6 (turns []) | first-token s [0.175, 0.175, 0.177, 0.181, 0.185, 0.18] | cached [42880, 42880, 42880, 42880, 42880, 42880]
+[20:41:35] qwen38-turns-48k | repeat: prefix 42897 tokens, cold 16.29 s | re-reads 0 of 6 (turns []) | first-token s [0.172, 0.137, 0.116, 0.107, 0.105, 0.104] | cached [42880, 42880, 42944, 42944, 42944, 42944]
+[20:41:35] qwen38-turns pools (after the 48K turns): kv_available_tokens=211850.0 kv_evictable_tokens=173731.0 mamba_available_tokens=0.0 mamba_evictable_tokens=4.0 | vram in use MiB: 30866 30637
+[20:41:35] qwen38-turns server log: faults 0, tracebacks 0
+[20:42:17] boot qwen36-27b-turns: qwen36-27b  EXTRA_ARGS=--enable-cache-report
+[20:43:37] UP qwen36-27b-turns: pid 1575411 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[20:43:37] qwen36-27b-turns command line: --max-running-requests 8 --max-mamba-cache-size 8 --mamba-radix-cache-strategy extra_buffer | state cache max_mamba_cache_size: 8
+[20:56:29] qwen36-27b-turns-48k probe rc=0
+[20:56:29] qwen36-27b-turns-48k | append: prefix 42859 tokens, cold 28.57 s | re-reads 0 of 6 (turns []) | first-token s [0.238, 0.246, 0.214, 0.222, 0.232, 0.198] | cached [42816, 42880, 43008, 43072, 43136, 43264]
+[20:56:29] qwen36-27b-turns-48k | append:768: prefix 42863 tokens, cold 28.71 s | re-reads 0 of 6 (turns []) | first-token s [0.236, 0.284, 0.257, 0.274, 0.278, 0.26] | cached [42816, 42816, 42944, 43008, 43072, 43200]
+[20:56:29] qwen36-27b-turns-48k | branch: prefix 42860 tokens, cold 28.61 s | re-reads 0 of 6 (turns []) | first-token s [0.219, 0.223, 0.222, 0.225, 0.235, 0.225] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[20:56:29] qwen36-27b-turns-48k | branch:768: prefix 42864 tokens, cold 28.61 s | re-reads 0 of 6 (turns []) | first-token s [0.23, 0.24, 0.236, 0.247, 0.235, 0.236] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[20:56:29] qwen36-27b-turns-48k | repeat: prefix 42859 tokens, cold 28.62 s | re-reads 0 of 6 (turns []) | first-token s [0.226, 0.133, 0.132, 0.132, 0.132, 0.132] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[20:56:29] qwen36-27b-turns pools (after the 48K turns): kv_available_tokens=63393.0 kv_evictable_tokens=216394.0 mamba_available_tokens=3.0 mamba_evictable_tokens=5.0 | vram in use MiB: 29857 29628
+[20:56:29] qwen36-27b-turns server log: faults 0, tracebacks 0
+[20:57:14] boot qwen36-moe-turns: qwen36-moe  EXTRA_ARGS=--enable-cache-report
+[20:58:35] UP qwen36-moe-turns: pid 1582952 max_total_num_tokens=3330118 queues GPU_MAX_HW_QUEUES=8
+[20:58:35] qwen36-moe-turns command line: --max-running-requests 8 --max-mamba-cache-size 8 --mamba-radix-cache-strategy extra_buffer | state cache max_mamba_cache_size: 8
+[21:02:04] qwen36-moe-turns-48k probe rc=0
+[21:02:04] qwen36-moe-turns-48k | append: prefix 42857 tokens, cold 8.4 s | re-reads 0 of 6 (turns []) | first-token s [0.162, 0.156, 0.139, 0.137, 0.135, 0.165] | cached [42816, 42880, 43008, 43072, 43136, 43136]
+[21:02:04] qwen36-moe-turns-48k | append:768: prefix 42861 tokens, cold 7.95 s | re-reads 0 of 6 (turns []) | first-token s [0.141, 0.173, 0.174, 0.159, 0.166, 0.174] | cached [42816, 42816, 42880, 43008, 43072, 43136]
+[21:02:04] qwen36-moe-turns-48k | branch: prefix 42858 tokens, cold 8.01 s | re-reads 0 of 6 (turns []) | first-token s [0.138, 0.14, 0.143, 0.139, 0.139, 0.14] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[21:02:04] qwen36-moe-turns-48k | branch:768: prefix 42862 tokens, cold 8.0 s | re-reads 0 of 6 (turns []) | first-token s [0.15, 0.148, 0.15, 0.147, 0.149, 0.152] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[21:02:04] qwen36-moe-turns-48k | repeat: prefix 42857 tokens, cold 8.01 s | re-reads 0 of 6 (turns []) | first-token s [0.142, 0.072, 0.07, 0.07, 0.07, 0.071] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[21:02:04] qwen36-moe-turns pools (after the 48K turns): kv_available_tokens=3.11374e+06 kv_evictable_tokens=216378.0 mamba_available_tokens=3.0 mamba_evictable_tokens=5.0 | vram in use MiB: 30024 30024
+[21:02:04] qwen36-moe-turns server log: faults 0, tracebacks 0
+[21:02:46] boot qwen4-turns: qwen4  EXTRA_ARGS=--enable-cache-report
+[21:04:45] UP qwen4-turns: pid 1585873 max_total_num_tokens=382208 queues GPU_MAX_HW_QUEUES=4
+[21:04:45] qwen4-turns command line: --max-running-requests 8 --max-mamba-cache-size 42 --mamba-radix-cache-strategy extra_buffer --hybrid-cache-checkpoints-level 3 | state cache max_mamba_cache_size: 42
+[21:07:40] qwen4-turns-48k probe rc=0
+[21:07:40] qwen4-turns-48k | append: prefix 42866 tokens, cold 7.33 s | re-reads 0 of 6 (turns []) | first-token s [0.144, 0.138, 0.127, 0.142, 0.145, 0.136] | cached [42816, 42944, 43008, 43072, 43136, 43264]
+[21:07:40] qwen4-turns-48k | append:768: prefix 42870 tokens, cold 7.09 s | re-reads 0 of 6 (turns []) | first-token s [0.133, 0.194, 0.208, 0.208, 0.215, 0.207] | cached [42816, 42944, 43648, 44416, 45184, 46016]
+[21:07:40] qwen4-turns-48k | branch: prefix 42867 tokens, cold 7.11 s | re-reads 0 of 6 (turns []) | first-token s [0.133, 0.127, 0.131, 0.141, 0.134, 0.134] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[21:07:40] qwen4-turns-48k | branch:768: prefix 42871 tokens, cold 7.11 s | re-reads 0 of 6 (turns []) | first-token s [0.125, 0.13, 0.131, 0.129, 0.13, 0.129] | cached [42816, 42816, 42880, 42880, 42880, 42880]
+[21:07:40] qwen4-turns-48k | repeat: prefix 42866 tokens, cold 7.06 s | re-reads 0 of 6 (turns []) | first-token s [0.125, 0.089, 0.074, 0.072, 0.074, 0.074] | cached [42816, 42944, 42944, 42944, 42944, 42944]
+[21:07:40] qwen4-turns pools (after the 48K turns): kv_available_tokens=160576.0 kv_evictable_tokens=221632.0 mamba_available_tokens=3.0 mamba_evictable_tokens=39.0 | vram in use MiB: 29860 29860
+[21:07:40] qwen4-turns server log: faults 0, tracebacks 0
