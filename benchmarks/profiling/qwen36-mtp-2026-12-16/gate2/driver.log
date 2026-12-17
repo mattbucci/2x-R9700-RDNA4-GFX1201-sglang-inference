@@ -1,0 +1,127 @@
+[22:07:20] huge pages reserved: 0; host memory available 56 GiB
+[22:08:02] boot moe-mtp3-b1: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--enable-cache-report --speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4
+[22:08:37] UP moe-mtp3-b1: pid 1613674 max_total_num_tokens=1105734 queues GPU_MAX_HW_QUEUES=8
+[22:08:37] moe-mtp3-b1 pool: max_total_num_tokens=1105734 | chunked_prefill_size=2048 | available_gpu_mem=4.48 GB | flags [--mem-fraction-static 0.85 --speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4 --mamba-radix-cache-strategy extra_buffer ]
+[22:12:28] moe-mtp3-b1 decode rc=0:   ctx~197000: MEDIAN 39.368 tok/s  input_len~175753  [38.92..41.20]  s|  ctx~250000: MEDIAN 34.650 tok/s  input_len~223031  [28.37..36.31]  s|
+[22:12:28] moe-mtp3-b1 free device memory (after decode): 0000:03:00.0: 3886 MiB free of 32624: ok 0000:07:00.0: 3886 MiB free of 32624: ok  rc=0
+[22:16:05] moe-mtp3-b1-48k probe rc=0
+[22:16:05] moe-mtp3-b1-48k | append: prefix 42856 tokens, cold 8.27 s | re-reads 0 of 6 (turns []) | first-token s [0.148, 0.15, 0.146, 0.143, 0.151, 0.172] | cached [42816, 42880, 43008, 43072, 43136, 43136]
+[22:16:05] moe-mtp3-b1-48k | append:768: prefix 42860 tokens, cold 8.25 s | re-reads 0 of 6 (turns []) | first-token s [0.145, 0.178, 0.22, 0.17, 0.278, 0.277] | cached [42816, 42816, 42880, 43008, 43136, 43200]
+[22:16:05] moe-mtp3-b1-48k | branch: prefix 42857 tokens, cold 8.26 s | re-reads 0 of 6 (turns []) | first-token s [0.139, 0.158, 0.148, 0.147, 0.147, 0.144] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[22:16:05] moe-mtp3-b1-48k | branch:768: prefix 42861 tokens, cold 8.26 s | re-reads 0 of 6 (turns []) | first-token s [0.149, 0.15, 0.145, 0.151, 0.151, 0.144] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[22:16:05] moe-mtp3-b1-48k | repeat: prefix 42856 tokens, cold 8.27 s | re-reads 0 of 6 (turns []) | first-token s [0.142, 0.091, 0.094, 0.09, 0.091, 0.092] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[22:24:12] moe-mtp3-b1 needle rc=0: found 11/12  8473@0.1:ok/411t/5.5s 8473@0.5:ok/321t/4.7s 8473@0.9:ok/544t/7.1s 60487@0.1:MISS/2048t/37.5s 60487@0.5:ok/337t/17.4s 60487@0.9:ok/265t/16.5s 138066@0.1:ok/209t/45.7s 138067@0.5:ok/366t/48.7s 138067@0.9:ok/150t/45.0s 210153@0.1:ok/155t/84.9s 210153@0.5:ok/300t/88.4s 210153@0.9:ok/164t/85.2s
+[22:24:12] moe-mtp3-b1 free device memory (after the needle grid): 0000:03:00.0: 3682 MiB free of 32624: ok 0000:07:00.0: 3688 MiB free of 32624: ok  rc=0
+[22:31:13] moe-mtp3-b1 quality collect rc=0: moe-mtp3-b1 arc/none: 164 rows, 329 tokens, 24.4 s, correct 158, no label 0, length finishes 0, reasoning chars 0|moe-mtp3-b1 humaneval/none: 164 rows, 42578 tokens, 396.5 s, length finishes 0, reasoning chars 0|
+[22:31:13] moe-mtp3-b1 server log: accept len mean 3.59 over 413 lines; serving-time compiles 0; faults 0, tracebacks 0
+[22:31:58] boot moe-plain-b2: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--enable-cache-report
+[22:33:04] UP moe-plain-b2: pid 1632323 max_total_num_tokens=1538527 queues GPU_MAX_HW_QUEUES=8
+[22:33:04] moe-plain-b2 pool: max_total_num_tokens=1538527 | chunked_prefill_size=8192 | available_gpu_mem=4.37 GB | flags [--mem-fraction-static 0.85 --mamba-radix-cache-strategy extra_buffer ]
+[22:36:44] moe-plain-b2 decode rc=0:   ctx~197000: MEDIAN 38.318 tok/s  input_len~175753  [37.94..38.35]  s|  ctx~250000: MEDIAN 37.585 tok/s  input_len~223031  [37.16..37.84]  s|
+[22:36:45] moe-plain-b2 free device memory (after decode): 0000:03:00.0: 2706 MiB free of 32624: ok 0000:07:00.0: 2706 MiB free of 32624: ok  rc=0
+[22:42:06] moe-plain-b2-48k probe rc=0
+[22:42:06] moe-plain-b2-48k | append: prefix 42855 tokens, cold 8.19 s | re-reads 0 of 6 (turns []) | first-token s [0.143, 0.146, 0.152, 0.145, 0.142, 0.155] | cached [42816, 42880, 43008, 43072, 43136, 43136]
+[22:42:06] moe-plain-b2-48k | append:768: prefix 42859 tokens, cold 8.17 s | re-reads 0 of 6 (turns []) | first-token s [0.135, 0.178, 0.214, 0.224, 0.213, 0.167] | cached [42816, 42816, 42880, 43008, 43136, 43264]
+[22:42:06] moe-plain-b2-48k | branch: prefix 42856 tokens, cold 8.2 s | re-reads 0 of 6 (turns []) | first-token s [0.131, 0.135, 0.134, 0.137, 0.137, 0.135] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[22:42:06] moe-plain-b2-48k | branch:768: prefix 42860 tokens, cold 8.18 s | re-reads 0 of 6 (turns []) | first-token s [0.143, 0.149, 0.143, 0.135, 0.133, 0.137] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[22:42:06] moe-plain-b2-48k | repeat: prefix 42855 tokens, cold 8.2 s | re-reads 0 of 6 (turns []) | first-token s [0.135, 0.087, 0.084, 0.085, 0.087, 0.089] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[22:50:54] moe-plain-b2 needle rc=0: found 11/12  8473@0.1:ok/430t/11.4s 8473@0.5:ok/230t/6.7s 8473@0.9:ok/330t/9.0s 60487@0.1:MISS/2048t/63.0s 60487@0.5:ok/394t/22.0s 60487@0.9:ok/415t/22.6s 138066@0.1:ok/226t/45.4s 138067@0.5:ok/243t/45.9s 138067@0.9:ok/364t/48.9s 210153@0.1:ok/365t/86.6s 210153@0.5:ok/316t/85.4s 210153@0.9:ok/124t/80.3s
+[22:50:54] moe-plain-b2 free device memory (after the needle grid): 0000:03:00.0: 2506 MiB free of 32624: ok 0000:07:00.0: 2506 MiB free of 32624: ok  rc=0
+[23:07:40] moe-plain-b2 quality collect rc=0: moe-plain-b2 arc/none: 164 rows, 329 tokens, 20.5 s, correct 158, no label 0, length finishes 0, reasoning chars 0|moe-plain-b2 humaneval/none: 164 rows, 41276 tokens, 985.9 s, length finishes 0, reasoning chars 0|
+[23:07:40] moe-plain-b2 server log: accept len mean none; serving-time compiles 0; faults 0, tracebacks 0
+[23:08:26] boot moe-mtp2-b3: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--enable-cache-report --speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3
+[23:09:16] UP moe-mtp2-b3: pid 1647370 max_total_num_tokens=1130886 queues GPU_MAX_HW_QUEUES=8
+[23:09:16] moe-mtp2-b3 pool: max_total_num_tokens=1130886 | chunked_prefill_size=2048 | available_gpu_mem=4.46 GB | flags [--mem-fraction-static 0.85 --speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 --mamba-radix-cache-strategy extra_buffer ]
+[23:13:10] moe-mtp2-b3 decode rc=0:   ctx~197000: MEDIAN 35.240 tok/s  input_len~175753  [34.94..35.31]  s|  ctx~250000: MEDIAN 29.259 tok/s  input_len~223031  [27.98..29.62]  s|
+[23:13:10] moe-mtp2-b3 free device memory (after decode): 0000:03:00.0: 3854 MiB free of 32624: ok 0000:07:00.0: 3854 MiB free of 32624: ok  rc=0
+[23:17:02] moe-mtp2-b3-48k probe rc=0
+[23:17:02] moe-mtp2-b3-48k | append: prefix 42856 tokens, cold 8.3 s | re-reads 0 of 6 (turns []) | first-token s [0.149, 0.152, 0.153, 0.146, 0.163, 0.176] | cached [42816, 42880, 43008, 43072, 43136, 43136]
+[23:17:02] moe-mtp2-b3-48k | append:768: prefix 42860 tokens, cold 8.28 s | re-reads 0 of 6 (turns []) | first-token s [0.142, 0.181, 0.221, 0.176, 0.166, 0.166] | cached [42816, 42816, 42880, 43008, 43136, 43200]
+[23:17:02] moe-mtp2-b3-48k | branch: prefix 42857 tokens, cold 8.32 s | re-reads 0 of 6 (turns []) | first-token s [0.147, 0.141, 0.147, 0.146, 0.142, 0.147] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[23:17:02] moe-mtp2-b3-48k | branch:768: prefix 42861 tokens, cold 8.28 s | re-reads 0 of 6 (turns []) | first-token s [0.148, 0.151, 0.143, 0.143, 0.151, 0.144] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[23:17:02] moe-mtp2-b3-48k | repeat: prefix 42856 tokens, cold 8.29 s | re-reads 0 of 6 (turns []) | first-token s [0.143, 0.09, 0.092, 0.089, 0.09, 0.088] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[23:25:04] moe-mtp2-b3 needle rc=0: found 12/12  8473@0.1:ok/160t/3.5s 8473@0.5:ok/382t/5.9s 8473@0.9:ok/497t/7.0s 60487@0.1:ok/356t/18.6s 60487@0.5:ok/243t/16.8s 60487@0.9:ok/345t/18.6s 138066@0.1:ok/213t/46.5s 138067@0.5:ok/220t/46.8s 138067@0.9:ok/270t/47.8s 210153@0.1:ok/240t/88.2s 210153@0.5:ok/298t/89.9s 210153@0.9:ok/369t/92.0s
+[23:25:04] moe-mtp2-b3 free device memory (after the needle grid): 0000:03:00.0: 3652 MiB free of 32624: ok 0000:07:00.0: 3652 MiB free of 32624: ok  rc=0
+[23:33:14] moe-mtp2-b3 quality collect rc=0: moe-mtp2-b3 arc/none: 164 rows, 329 tokens, 23.5 s, correct 158, no label 0, length finishes 0, reasoning chars 0|moe-mtp2-b3 humaneval/none: 164 rows, 42079 tokens, 465.9 s, length finishes 0, reasoning chars 0|
+[23:33:14] moe-mtp2-b3 server log: accept len mean 2.83 over 506 lines; serving-time compiles 0; faults 0, tracebacks 0
+[23:33:56] boot moe-mtp2-b4: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--enable-cache-report --speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3
+[23:34:31] UP moe-mtp2-b4: pid 1658517 max_total_num_tokens=1130886 queues GPU_MAX_HW_QUEUES=8
+[23:34:31] moe-mtp2-b4 pool: max_total_num_tokens=1130886 | chunked_prefill_size=2048 | available_gpu_mem=4.46 GB | flags [--mem-fraction-static 0.85 --speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 --mamba-radix-cache-strategy extra_buffer ]
+[23:38:26] moe-mtp2-b4 decode rc=0:   ctx~197000: MEDIAN 35.271 tok/s  input_len~175753  [34.85..35.28]  s|  ctx~250000: MEDIAN 27.980 tok/s  input_len~223031  [27.77..29.17]  s|
+[23:38:26] moe-mtp2-b4 free device memory (after decode): 0000:03:00.0: 3854 MiB free of 32624: ok 0000:07:00.0: 3854 MiB free of 32624: ok  rc=0
+[23:42:20] moe-mtp2-b4-48k probe rc=0
+[23:42:20] moe-mtp2-b4-48k | append: prefix 42856 tokens, cold 8.29 s | re-reads 0 of 6 (turns []) | first-token s [0.152, 0.153, 0.147, 0.143, 0.15, 0.168] | cached [42816, 42880, 43008, 43072, 43136, 43136]
+[23:42:20] moe-mtp2-b4-48k | append:768: prefix 42860 tokens, cold 8.35 s | re-reads 0 of 6 (turns []) | first-token s [0.143, 0.226, 0.239, 0.164, 0.226, 0.182] | cached [42816, 42816, 42880, 43072, 43136, 43264]
+[23:42:20] moe-mtp2-b4-48k | branch: prefix 42857 tokens, cold 8.27 s | re-reads 0 of 6 (turns []) | first-token s [0.137, 0.145, 0.142, 0.146, 0.142, 0.142] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[23:42:20] moe-mtp2-b4-48k | branch:768: prefix 42861 tokens, cold 8.27 s | re-reads 0 of 6 (turns []) | first-token s [0.145, 0.16, 0.144, 0.144, 0.152, 0.146] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[23:42:20] moe-mtp2-b4-48k | repeat: prefix 42856 tokens, cold 8.29 s | re-reads 0 of 6 (turns []) | first-token s [0.142, 0.09, 0.09, 0.089, 0.089, 0.089] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[23:50:21] moe-mtp2-b4 needle rc=0: found 12/12  8473@0.1:ok/160t/3.3s 8473@0.5:ok/382t/5.9s 8473@0.9:ok/497t/7.0s 60487@0.1:ok/356t/18.6s 60487@0.5:ok/243t/16.8s 60487@0.9:ok/345t/18.6s 138066@0.1:ok/213t/46.4s 138067@0.5:ok/220t/46.7s 138067@0.9:ok/270t/47.8s 210153@0.1:ok/240t/88.0s 210153@0.5:ok/298t/89.7s 210153@0.9:ok/369t/91.8s
+[23:50:21] moe-mtp2-b4 free device memory (after the needle grid): 0000:03:00.0: 3650 MiB free of 32624: ok 0000:07:00.0: 3650 MiB free of 32624: ok  rc=0
+[23:50:21] moe-mtp2-b4 server log: accept len mean 2.62 over 134 lines; serving-time compiles 0; faults 0, tracebacks 0
+[23:51:03] boot moe-plain-b5: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--enable-cache-report
+[23:51:35] UP moe-plain-b5: pid 1666312 max_total_num_tokens=1538527 queues GPU_MAX_HW_QUEUES=8
+[23:51:35] moe-plain-b5 pool: max_total_num_tokens=1538527 | chunked_prefill_size=8192 | available_gpu_mem=4.37 GB | flags [--mem-fraction-static 0.85 --mamba-radix-cache-strategy extra_buffer ]
+[23:55:16] moe-plain-b5 decode rc=0:   ctx~197000: MEDIAN 38.341 tok/s  input_len~175753  [38.33..38.62]  s|  ctx~250000: MEDIAN 37.813 tok/s  input_len~223031  [37.78..37.97]  s|
+[23:55:16] moe-plain-b5 free device memory (after decode): 0000:03:00.0: 2706 MiB free of 32624: ok 0000:07:00.0: 2706 MiB free of 32624: ok  rc=0
+[00:00:37] moe-plain-b5-48k probe rc=0
+[00:00:37] moe-plain-b5-48k | append: prefix 42855 tokens, cold 8.18 s | re-reads 0 of 6 (turns []) | first-token s [0.144, 0.147, 0.147, 0.141, 0.144, 0.149] | cached [42816, 42880, 43008, 43072, 43136, 43136]
+[00:00:37] moe-plain-b5-48k | append:768: prefix 42859 tokens, cold 8.15 s | re-reads 0 of 6 (turns []) | first-token s [0.133, 0.159, 0.158, 0.15, 0.158, 0.164] | cached [42816, 42816, 42880, 43008, 43072, 43136]
+[00:00:37] moe-plain-b5-48k | branch: prefix 42856 tokens, cold 8.18 s | re-reads 0 of 6 (turns []) | first-token s [0.137, 0.139, 0.14, 0.139, 0.149, 0.133] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[00:00:37] moe-plain-b5-48k | branch:768: prefix 42860 tokens, cold 8.18 s | re-reads 0 of 6 (turns []) | first-token s [0.133, 0.139, 0.139, 0.134, 0.134, 0.137] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[00:00:37] moe-plain-b5-48k | repeat: prefix 42855 tokens, cold 8.21 s | re-reads 0 of 6 (turns []) | first-token s [0.134, 0.083, 0.082, 0.082, 0.083, 0.082] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[00:09:25] moe-plain-b5 needle rc=0: found 11/12  8473@0.1:ok/430t/11.6s 8473@0.5:ok/230t/6.8s 8473@0.9:ok/330t/9.2s 60487@0.1:MISS/2048t/63.2s 60487@0.5:ok/394t/22.0s 60487@0.9:ok/415t/22.5s 138066@0.1:ok/226t/45.4s 138067@0.5:ok/243t/45.8s 138067@0.9:ok/364t/48.8s 210153@0.1:ok/365t/86.6s 210153@0.5:ok/316t/85.3s 210153@0.9:ok/124t/80.2s
+[00:09:25] moe-plain-b5 free device memory (after the needle grid): 0000:03:00.0: 2506 MiB free of 32624: ok 0000:07:00.0: 2506 MiB free of 32624: ok  rc=0
+[00:09:25] moe-plain-b5 server log: accept len mean none; serving-time compiles 0; faults 0, tracebacks 0
+[00:10:07] boot moe-mtp3-b6: qwen36-moe  MODEL=models/Qwen3.6-35B-A3B-FP8 EXTRA_ARGS=--enable-cache-report --speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4
+[00:10:39] UP moe-mtp3-b6: pid 1674660 max_total_num_tokens=1105734 queues GPU_MAX_HW_QUEUES=8
+[00:10:39] moe-mtp3-b6 pool: max_total_num_tokens=1105734 | chunked_prefill_size=2048 | available_gpu_mem=4.48 GB | flags [--mem-fraction-static 0.85 --speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4 --mamba-radix-cache-strategy extra_buffer ]
+[00:14:30] moe-mtp3-b6 decode rc=0:   ctx~197000: MEDIAN 39.300 tok/s  input_len~175753  [38.87..41.12]  s|  ctx~250000: MEDIAN 36.274 tok/s  input_len~223031  [28.32..36.31]  s|
+[00:14:30] moe-mtp3-b6 free device memory (after decode): 0000:03:00.0: 3888 MiB free of 32624: ok 0000:07:00.0: 3888 MiB free of 32624: ok  rc=0
+[00:18:04] moe-mtp3-b6-48k probe rc=0
+[00:18:04] moe-mtp3-b6-48k | append: prefix 42856 tokens, cold 8.27 s | re-reads 0 of 6 (turns []) | first-token s [0.148, 0.149, 0.152, 0.144, 0.148, 0.167] | cached [42816, 42880, 43008, 43072, 43136, 43136]
+[00:18:04] moe-mtp3-b6-48k | append:768: prefix 42860 tokens, cold 8.32 s | re-reads 0 of 6 (turns []) | first-token s [0.145, 0.164, 0.17, 0.155, 0.167, 0.164] | cached [42816, 42816, 42880, 43008, 43072, 43136]
+[00:18:04] moe-mtp3-b6-48k | branch: prefix 42857 tokens, cold 8.3 s | re-reads 0 of 6 (turns []) | first-token s [0.148, 0.146, 0.146, 0.143, 0.142, 0.146] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[00:18:04] moe-mtp3-b6-48k | branch:768: prefix 42861 tokens, cold 8.25 s | re-reads 0 of 6 (turns []) | first-token s [0.148, 0.151, 0.143, 0.151, 0.153, 0.142] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[00:18:04] moe-mtp3-b6-48k | repeat: prefix 42856 tokens, cold 8.27 s | re-reads 0 of 6 (turns []) | first-token s [0.139, 0.09, 0.089, 0.088, 0.096, 0.09] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[00:26:10] moe-mtp3-b6 needle rc=0: found 11/12  8473@0.1:ok/411t/5.6s 8473@0.5:ok/321t/4.7s 8473@0.9:ok/544t/7.1s 60487@0.1:MISS/2048t/37.6s 60487@0.5:ok/337t/17.3s 60487@0.9:ok/265t/16.5s 138066@0.1:ok/209t/45.6s 138067@0.5:ok/366t/48.6s 138067@0.9:ok/150t/44.9s 210153@0.1:ok/155t/84.9s 210153@0.5:ok/246t/87.1s 210153@0.9:ok/164t/85.2s
+[00:26:10] moe-mtp3-b6 free device memory (after the needle grid): 0000:03:00.0: 3692 MiB free of 32624: ok 0000:07:00.0: 3692 MiB free of 32624: ok  rc=0
+[00:26:10] moe-mtp3-b6 server log: accept len mean 3.26 over 119 lines; serving-time compiles 0; faults 0, tracebacks 0
+[00:26:56] boot 27b-mtp2-b1: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--enable-cache-report --speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 --mem-fraction-static 0.91
+[00:28:19] UP 27b-mtp2-b1: pid 1682402 max_total_num_tokens=171725 queues GPU_MAX_HW_QUEUES=8
+[00:28:19] 27b-mtp2-b1 pool: max_total_num_tokens=171725 | chunked_prefill_size=2048 | available_gpu_mem=3.40 GB | flags [--mem-fraction-static 0.85 --speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 --mem-fraction-static 0.91 --mamba-radix-cache-strategy extra_buffer ]
+[00:30:47] 27b-mtp2-b1 decode rc=0:   ctx~128: MEDIAN 32.956 tok/s  input_len~24  [32.38..32.97]  sample='|  ctx~8192: MEDIAN 33.569 tok/s  input_len~7331  [33.54..34.22]  sampl|  ctx~58000: MEDIAN 27.336 tok/s  input_len~51761  [27.32..27.34]  sam|  ctx~120000: MEDIAN 25.538 tok/s  input_len~107067  [25.12..25.65]  s|
+[00:30:47] 27b-mtp2-b1 free device memory (after decode): 0000:03:00.0: 1875 MiB free of 32624: ok 0000:07:00.0: 2104 MiB free of 32624: ok  rc=0
+[00:38:55] 27b-mtp2-b1-48k probe rc=0
+[00:38:55] 27b-mtp2-b1-48k | append: prefix 42858 tokens, cold 28.83 s | re-reads 0 of 6 (turns []) | first-token s [0.266, 0.257, 0.223, 0.227, 0.24, 0.219] | cached [42816, 42880, 43008, 43072, 43136, 43264]
+[00:38:55] 27b-mtp2-b1-48k | append:768: prefix 42862 tokens, cold 28.93 s | re-reads 0 of 6 (turns []) | first-token s [0.269, 0.38, 0.378, 0.308, 0.387, 0.391] | cached [42816, 42816, 42944, 43072, 43200, 43264]
+[00:38:55] 27b-mtp2-b1-48k | branch: prefix 42859 tokens, cold 28.85 s | re-reads 0 of 6 (turns []) | first-token s [0.267, 0.238, 0.232, 0.232, 0.232, 0.236] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[00:38:55] 27b-mtp2-b1-48k | branch:768: prefix 42863 tokens, cold 28.87 s | re-reads 0 of 6 (turns []) | first-token s [0.273, 0.243, 0.243, 0.245, 0.245, 0.238] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[00:38:55] 27b-mtp2-b1-48k | repeat: prefix 42858 tokens, cold 28.85 s | re-reads 0 of 6 (turns []) | first-token s [0.265, 0.139, 0.139, 0.139, 0.138, 0.137] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[00:38:55] 27b-mtp2-b1 server log: accept len mean 2.66 over 110 lines; serving-time compiles 0; faults 0, tracebacks 0
+[00:39:37] boot 27b-plain-b2: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--enable-cache-report
+[00:40:55] UP 27b-plain-b2: pid 1688446 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[00:40:55] 27b-plain-b2 pool: max_total_num_tokens=279787 | chunked_prefill_size=2048 | available_gpu_mem=4.41 GB | flags [--mem-fraction-static 0.85 --mamba-radix-cache-strategy extra_buffer ]
+[00:43:57] 27b-plain-b2 decode rc=0:   ctx~128: MEDIAN 17.433 tok/s  input_len~24  [17.43..17.43]  sample='|  ctx~8192: MEDIAN 17.275 tok/s  input_len~7331  [17.27..17.28]  sampl|  ctx~58000: MEDIAN 16.914 tok/s  input_len~51761  [16.90..16.91]  sam|  ctx~120000: MEDIAN 16.497 tok/s  input_len~107067  [16.48..16.50]  s|
+[00:43:57] 27b-plain-b2 free device memory (after decode): 0000:03:00.0: 2870 MiB free of 32624: ok 0000:07:00.0: 3099 MiB free of 32624: ok  rc=0
+[00:56:50] 27b-plain-b2-48k probe rc=0
+[00:56:50] 27b-plain-b2-48k | append: prefix 42857 tokens, cold 28.59 s | re-reads 0 of 6 (turns []) | first-token s [0.216, 0.245, 0.214, 0.217, 0.224, 0.275] | cached [42816, 42880, 43008, 43072, 43136, 43136]
+[00:56:50] 27b-plain-b2-48k | append:768: prefix 42861 tokens, cold 28.62 s | re-reads 0 of 6 (turns []) | first-token s [0.227, 0.279, 0.313, 0.275, 0.288, 0.262] | cached [42816, 42816, 42880, 43008, 43072, 43200]
+[00:56:50] 27b-plain-b2-48k | branch: prefix 42858 tokens, cold 28.6 s | re-reads 0 of 6 (turns []) | first-token s [0.219, 0.222, 0.225, 0.229, 0.225, 0.226] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[00:56:50] 27b-plain-b2-48k | branch:768: prefix 42862 tokens, cold 28.63 s | re-reads 0 of 6 (turns []) | first-token s [0.226, 0.229, 0.233, 0.23, 0.23, 0.232] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[00:56:50] 27b-plain-b2-48k | repeat: prefix 42857 tokens, cold 28.61 s | re-reads 0 of 6 (turns []) | first-token s [0.217, 0.134, 0.131, 0.133, 0.132, 0.132] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[00:56:50] 27b-plain-b2 server log: accept len mean none; serving-time compiles 0; faults 0, tracebacks 0
+[00:57:32] boot 27b-mtp2-b3: qwen36-27b  MODEL=models/Qwen3.6-27B-FP8 EXTRA_ARGS=--enable-cache-report --speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 --mem-fraction-static 0.91
+[00:58:49] UP 27b-mtp2-b3: pid 1696178 max_total_num_tokens=171725 queues GPU_MAX_HW_QUEUES=8
+[00:58:49] 27b-mtp2-b3 pool: max_total_num_tokens=171725 | chunked_prefill_size=2048 | available_gpu_mem=3.40 GB | flags [--mem-fraction-static 0.85 --speculative-algorithm NEXTN --speculative-num-steps 2 --speculative-eagle-topk 1 --speculative-num-draft-tokens 3 --mem-fraction-static 0.91 --mamba-radix-cache-strategy extra_buffer ]
+[01:01:18] 27b-mtp2-b3 decode rc=0:   ctx~128: MEDIAN 32.875 tok/s  input_len~24  [32.86..32.88]  sample='|  ctx~8192: MEDIAN 34.824 tok/s  input_len~7331  [33.50..35.53]  sampl|  ctx~58000: MEDIAN 27.286 tok/s  input_len~51761  [27.11..27.30]  sam|  ctx~120000: MEDIAN 25.071 tok/s  input_len~107067  [24.99..25.09]  s|
+[01:01:18] 27b-mtp2-b3 free device memory (after decode): 0000:03:00.0: 1866 MiB free of 32624: ok 0000:07:00.0: 2096 MiB free of 32624: ok  rc=0
+[01:09:27] 27b-mtp2-b3-48k probe rc=0
+[01:09:27] 27b-mtp2-b3-48k | append: prefix 42858 tokens, cold 28.82 s | re-reads 0 of 6 (turns []) | first-token s [0.265, 0.254, 0.235, 0.23, 0.249, 0.221] | cached [42816, 42880, 43008, 43072, 43136, 43264]
+[01:09:27] 27b-mtp2-b3-48k | append:768: prefix 42862 tokens, cold 28.98 s | re-reads 0 of 6 (turns []) | first-token s [0.272, 0.296, 0.271, 0.281, 0.317, 0.384] | cached [42816, 42816, 42944, 43008, 43072, 43136]
+[01:09:27] 27b-mtp2-b3-48k | branch: prefix 42859 tokens, cold 28.84 s | re-reads 0 of 6 (turns []) | first-token s [0.266, 0.231, 0.233, 0.23, 0.232, 0.233] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[01:09:27] 27b-mtp2-b3-48k | branch:768: prefix 42863 tokens, cold 28.87 s | re-reads 0 of 6 (turns []) | first-token s [0.272, 0.245, 0.244, 0.241, 0.242, 0.242] | cached [42816, 42816, 42816, 42816, 42816, 42816]
+[01:09:27] 27b-mtp2-b3-48k | repeat: prefix 42858 tokens, cold 28.83 s | re-reads 0 of 6 (turns []) | first-token s [0.265, 0.139, 0.139, 0.137, 0.139, 0.137] | cached [42816, 42880, 42880, 42880, 42880, 42880]
+[01:09:27] 27b-mtp2-b3 server log: accept len mean 2.65 over 110 lines; serving-time compiles 0; faults 0, tracebacks 0
+[01:10:13] quality score rc=0: moe-mtp2-b3 humaneval/none: passed 158 of 164|moe-mtp3-b1 humaneval/none: passed 157 of 164|moe-plain-b2 humaneval/none: passed 157 of 164|
+[01:10:13] quality plain vs mtp2-b3 rc=0:     0,|    0|   ]|  }| }|}|
+[01:10:13] quality plain vs mtp3-b1 rc=0:     0,|    0|   ]|  }| }|}|

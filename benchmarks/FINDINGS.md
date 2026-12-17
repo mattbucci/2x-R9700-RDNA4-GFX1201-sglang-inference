@@ -4483,6 +4483,43 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen3.6 MTP draft: doubles `qwen36-27b`, and on `qwen36-moe` wins to about 107K to 176K and loses past that (2026-12-17)
+
+Issue #51. FP8 builds, the checkpoint's own MTP head through upstream NEXTN, no source change. One request, greedy,
+tok/s by input tokens; medians of two boots where two ran.
+Receipts: [gate 1](profiling/qwen36-mtp-2026-12-16/gate1/), [gate 2](profiling/qwen36-mtp-2026-12-16/gate2/).
+
+| `qwen36-moe` | 24 | 7.3K | 52K | 107K | 176K | 223K | pool, tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| plain | 40.0 | 39.5 | 38.5 | 37.4 | 38.3 | 37.7 | 1,538,527 |
+| 2 steps | 75.6 | 69.0 | 54.3 | 42.2 | 35.3 | 28.6 | 1,130,886 |
+| 3 steps | 84.3 | 69.3 | 59.9 | 46.3 | 39.3 | 35.5 | 1,105,734 |
+
+| `qwen36-27b` | 24 | 7.3K | 52K | 107K | pool, tokens | memory fraction |
+|---|---:|---:|---:|---:|---:|---:|
+| plain | 17.4 | 17.3 | 16.9 | 16.5 | 279,787 | 0.85 |
+| 2 steps | 32.9 | 34.2 | 27.3 | 25.3 | 171,725 | 0.91 |
+
+- **`qwen36-moe`: the gain shrinks with depth and turns into a loss.** The verify pass re-reads the context for
+  every drafted token, so 2 steps is 1.9x at 24 tokens, 1.13x at 107K and 0.76x at 223K; 3 steps holds a little
+  longer (1.03x at 176K, 0.94x at 223K, with single runs down to 28 tok/s). The preset's target is one user at
+  256K, so its default stays plain.
+- **`qwen36-27b`: 1.5x to 2x at every depth it can reach,** but the draft's weights are charged to the pool budget:
+  at the preset's fraction 2 steps leave a 48,307-token pool, so the draft mode runs at 0.91 with a 171,725-token
+  pool and 1.9 GiB free per card after decode. That is a smaller context than the preset serves today.
+- Quality on `qwen36-moe` (plain / 2 steps / 3 steps): HumanEval 157 / 158 / 157 of 164, ARC 158 of 164 on all
+  three, needle grid to 210K 11 / 12 / 11 of 12 (the same cell misses on plain and 3 steps, and repeats on a second
+  boot). Not run on `qwen36-27b` with the draft.
+- Turn cache: 0 whole-prompt re-reads in 30 turns on each of the nine boots, draft or plain. That also covers the
+  FP8 `qwen36-moe` row the turn-shape probe of issue #69 was missing.
+- 0 faults, 0 tracebacks, 0 serving-time compiles on the nine boots.
+
+**Disposition.** Opt-in on both presets: `QWEN36_MTP_STEPS=1|2|3` with the FP8 build
+(`tests/test_qwen36_mtp_optin.sh`); on `qwen36-27b` it also sets fraction 0.91 and a 163,840-token context. Defaults
+unchanged. Whether `qwen36-27b` trades its context for the draft by default is an owner decision. Not measured:
+agentic quality with the draft on either preset, the draft at several sessions, `qwen36-27b` at 1 or 3 steps past
+7.3K.
+
 ## `qwen36-moe` at three request slots: six replayed sessions finish in 3,120 to 3,248 s against 5,185 and 5,442 (2026-12-16)
 
 Issue #69. FP8 build; the six recorded agent sessions (510 turns, 32.8M prompt tokens) replayed three at a time from

@@ -469,6 +469,18 @@ PYEOF
             # pool unchanged. MAMBA_CACHE_STRATEGY=no_buffer restores the old behaviour.
             EXTRA_ARGS="${EXTRA_ARGS:-} --mamba-radix-cache-strategy ${MAMBA_CACHE_STRATEGY:-extra_buffer}"
             [[ "${MAMBA_CACHE_STRATEGY:-extra_buffer}" == "no_buffer" ]] && EXTRA_ARGS="$EXTRA_ARGS --disable-overlap-schedule"
+            # QWEN36_MTP_STEPS=1|2|3 (issue #51, FP8 build only, off by default): draft with the checkpoint's own MTP head
+            # through upstream NEXTN, no source change. One request, tok/s at 24 / 7.3K / 52K / 107K / 176K / 223K input
+            # tokens: plain 40.0 / 39.5 / 38.5 / 37.4 / 38.3 / 37.7, 2 steps 75.6 / 69 / 54.3 / 42.2 / 35.3 / 28.6,
+            # 3 steps 84.3 / 69.3 / 59.9 / 46.3 / 39.3 / 35.5. The draft wins to about 107K (2 steps) or 176K (3 steps)
+            # and loses past that, which is why the single-user 256K default stays plain. HumanEval 157 / 158 / 157 of
+            # 164 and ARC 158 of 164 on every arm, needle grid to 210K 11 / 12 / 11 of 12, turn cache 0 re-reads on
+            # every arm, pool 1.54M -> 1.13M / 1.11M tokens.
+            if [[ -n "${QWEN36_MTP_STEPS:-}" && "${QWEN36_MTP_STEPS}" != "0" ]]; then
+                case "$QWEN36_MTP_STEPS" in 1|2|3) ;; *) echo "ERROR: QWEN36_MTP_STEPS must be 1, 2 or 3" >&2; exit 2 ;; esac
+                [[ "$QUANT" == "compressed-tensors" ]] || { echo "ERROR: QWEN36_MTP_STEPS needs the FP8 build (MODEL=.../Qwen3.6-35B-A3B-FP8)" >&2; exit 2; }
+                EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps $QWEN36_MTP_STEPS --speculative-eagle-topk 1 --speculative-num-draft-tokens $((QWEN36_MTP_STEPS + 1))"
+            fi
             # Patch 110 (2026-11-01): cache-hit extends of <= 256 new tokens through the split-KV verify kernel in
             # 64-row chunks. Warmed agentic turns 1 / 64 / 256 new tokens 412 / 331 / 286 -> 79 / 108 / 151 ms at 52K
             # and 755 / 583 / 450 -> 72 / 105 / 164 ms at 104K cached; needle across a turn 6/6, caps 5/5.
@@ -862,6 +874,18 @@ PYEOF
             # MAMBA_CACHE_STRATEGY=no_buffer restores the old behaviour.
             EXTRA_ARGS="${EXTRA_ARGS:-} --mamba-radix-cache-strategy ${MAMBA_CACHE_STRATEGY:-extra_buffer}"
             [[ "${MAMBA_CACHE_STRATEGY:-extra_buffer}" == "no_buffer" ]] && EXTRA_ARGS="$EXTRA_ARGS --disable-overlap-schedule"
+            # QWEN36_MTP_STEPS=1|2|3 (issue #51, FP8 build only, off by default): draft with the checkpoint's own MTP head.
+            # The draft's weights are charged to the pool budget and released after sizing, so at this preset's
+            # fraction 2 steps leave a 48,307-token pool; the draft mode therefore runs at 0.91 (pool 171,725 tokens,
+            # 1.9 GiB free per card after decode) and declares a 163,840-token context. One request at 24 / 7.3K / 52K /
+            # 107K input tokens: 17.4 / 17.3 / 16.9 / 16.5 tok/s plain against 32.9 / 34.2 / 27.3 / 25.3 at 2 steps;
+            # turn cache 0 re-reads on both. No quality run on this preset yet.
+            if [[ -n "${QWEN36_MTP_STEPS:-}" && "${QWEN36_MTP_STEPS}" != "0" ]]; then
+                case "$QWEN36_MTP_STEPS" in 1|2|3) ;; *) echo "ERROR: QWEN36_MTP_STEPS must be 1, 2 or 3" >&2; exit 2 ;; esac
+                [[ "$QUANT" == "compressed-tensors" ]] || { echo "ERROR: QWEN36_MTP_STEPS needs the FP8 build (MODEL=.../Qwen3.6-27B-FP8)" >&2; exit 2; }
+                EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps $QWEN36_MTP_STEPS --speculative-eagle-topk 1 --speculative-num-draft-tokens $((QWEN36_MTP_STEPS + 1))"
+                MEM=0.91; CTX=163840
+            fi
             # Patch 110 (2026-11-01): cache-hit extends of <= 256 new tokens through the split-KV verify kernel in
             # 64-row chunks (bf16-upcast QK here, matching the extend kernel). Warmed agentic turns 1 / 64 / 256 new
             # tokens 668 / 548 / 596 -> 273 / 329 / 442 ms at 52K and 1,223 / 843 / 867 -> 259 / 340 / 472 ms at 104K
