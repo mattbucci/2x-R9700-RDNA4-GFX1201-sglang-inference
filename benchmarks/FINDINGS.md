@@ -4483,33 +4483,42 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
-## Qwen4 omp adapter, merged: 54 of 68 on the hard set against 44 for the base at the same effort (2026-12-17)
+## Qwen4 omp adapter, merged: 210 of 300 against 197 for the base at the same effort, on 0.44x the output (2026-12-18)
 
 Issue #76. `harness-hub/Qwen4-35B-A3B-omp-adapted-xhigh-preview`, a rank-32 LoRA on the attention projections of the
 ten full-attention layers. The FP8 checkpoint keeps those 40 matrices in bf16, byte-identical to the upstream base,
 so the adapter was merged into them directly (`W + 2 B A`, rounded to bf16) with no requantization.
 [Receipts](quality/qwen4-omp-lora-2026-12-17/).
 
-| cell (68 hard instances, omp, 4 sessions, MTP at 2 steps, server default effort `xhigh`) | resolved | at the wall | empty patches | median session | output tokens / session | turns / session |
-|---|---:|---:|---:|---:|---:|---:|
-| base | 44 | 16 | 8 | 1,110 s | 63,800 | 48 |
-| merged adapter | 54 | 3 | 0 | 566 s | 28,942 | 38 |
+| cell (SWE-bench Lite, omp, 4 sessions, MTP at 2 steps, server default effort `xhigh`) | resolved of 300 | hard 68 | other 232 | at the wall | empty patches | median session | median output tokens / session | median turns |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| base | 197 | 44 | 153 | 39 | 15 | 747 s | 41,196 | 39 |
+| merged adapter | 210 | 54 | 156 | 6 | 1 | 326 s | 17,932 | 26 |
 
-- Paired: 15 instances resolved only by the adapter build, 5 only by the base (sign test p 0.041). Of the 16
-  sessions the base ended at the wall, the adapter build resolved all 16.
-- Output per session is 0.45x and decode speed is the same (61.8 against 61.5 tok/s per request second), so the
-  gain is shorter sessions, which the wall then stops cutting off.
-- Effort alone is not it: the base at `xhigh` against the earlier base cell at `high` reads 44 against 39 (14 / 9
-  discordant, p 0.41; that pair also spans the context-overflow patch).
+- Paired over 300: 24 instances resolved only by the adapter build, 11 only by the base (sign test p 0.041). The
+  gain sits in the hard set (15 / 5, p 0.041); on the other 232 the builds tie (9 / 6, p 0.61). Of the 39 sessions
+  the base ended at the wall, the base resolved 11 and the adapter build 23.
+- Output per session is 0.44x and decode speed is the same (61.0 against 61.5 tok/s per request second), so the
+  gain is shorter sessions, which the wall then stops cutting off. The 232-instance lane took 6 h 40 min with the
+  adapter against 12 h 55 min for the base.
+- Effort alone is not it: the base at `xhigh` against the earlier base cell at `high` reads 44 against 39 on the
+  hard set (14 / 9 discordant, p 0.41; that pair also spans the context-overflow patch).
+- **Benchmark recall.** The adapter's card does not name its training tasks, so overlap with SWE-bench Lite cannot be
+  ruled out from the card. The sessions show no sign of it (`recall_scan.py`). Both builds reason about "the gold
+  patch" (the recall habit seen on qwen38). The adapter does it less: 4,384 recall phrases in 249 sessions against
+  8,184 in 271, and 111 searches for a cached dataset against 230. The 24 instances only the adapter resolves
+  reproduce 0.28 of the gold patch's added lines, against 0.47 on the 186 both resolve. Patches identical to the
+  gold, among those 186, are 16 adapter-only against 8 base-only (p 0.15), with similar patch sizes.
 - **A replay of single recorded turns did not predict this.** On 24 stalled turns taken from base sessions the two
   builds ran to the output limit equally often (17 and 20 of 72) and thought equally long. The difference shows
   only over whole sessions.
 - The merge rounds a small delta (0.07 to 0.17 % of the weight norm, about one bf16 step; cosine of the stored
   delta with the exact one 0.61 to 0.86). The behaviour survived it.
+- Both builds draft with the first MTP head (#78); the adapter touches no tensor the Dec 7 head replaced.
 
-**Disposition.** Not a preset yet. The hard set is 68 instances chosen because the base fails them; the other 232
-are queued for both builds at the same settings to give a 300-instance pair, and one pair of cells does not rank
-arms on this model. Not measured: the adapter at effort `high`, a runtime LoRA with the unrounded delta, a repeat.
+**Disposition.** Not a preset: making it the `qwen4` default, and publishing the merged FP8 build, are owner
+decisions. One 300-instance pair at p 0.041, with all of the resolve gain on the hard set; the time and output savings
+hold on both sets. Not measured: the adapter at effort `high`, a runtime LoRA with the unrounded delta, a repeat pair.
 
 ## Qwen3.6 MTP draft: doubles `qwen36-27b`, and on `qwen36-moe` wins to about 107K to 176K and loses past that (2026-12-17)
 
