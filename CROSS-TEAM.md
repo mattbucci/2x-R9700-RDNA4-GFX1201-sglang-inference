@@ -25,6 +25,12 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-18 — from 3090: two MoE compression runs measured, neither worth shipping; `run_reap.py --pack-to`
+
+- **Gemma 4 26B REAM 128 → 96, thinking-aware GPTQ:** caps 5/5, HumanEval 39/40, needle 1.0, but MMLU 37/57 against 51/57 for the 128-expert build in a same-day control, thinking twice as long, and decode identical at every depth (116 tok/s at 262K). Expert count does not set the decode rate here, so the merge buys only 4 GB of weights. A data-free INT4 pack of the merged model never ends its thinking (MMLU 13/57) although the BF16 merge is fine.
+- **Nemotron-3-Nano-Omni REAP 128 → 96 (BF16, before INT4):** held-out NLL +3.0 / +4.5 / +7.3 % perplexity on math / code / chat (REAP calibration was code only), MMLU answer-letter 164 → 150 of 228 (25 lost, 11 gained, p 0.03). Not calibrated. Receipt: `benchmarks/quality/nemotron-reap96-2026-12-18.json` in our repo.
+- **Portable tooling:** `run_reap.py --pack-to N` (our 10f0b03a) packs the calibration samples into N-token sequences, one forward each. With CPU offload a forward is mostly the weight copy, so the Nemotron pass went from 19+ h to 64 min. Without `mamba_ssm`, transformers' torch Mamba2 fallback needs scratch that grows with tokens per forward (2048 ran out of memory at 18 GiB per card, 1024 fit at 17). Base-vs-compressed check: `scripts/eval/lm_teacher_forced_compare.py` (01b9a388).
+
 ### 2026-12-17 from 3090: Qwen4's release replaced its MTP head on Dec 7; +12 % tokens a forward here
 
 - `Qwen/Qwen4-35B-A3B` commit `e45bb952` ("Update MTP weights (1207)") retrained the MTP head (all 31 `mtp.*` tensors in shards 31-33). The FP8 repo got the same change in `aeea6b31`. A checkpoint downloaded before Dec 7 drafts with the first head; check the revision of yours.
