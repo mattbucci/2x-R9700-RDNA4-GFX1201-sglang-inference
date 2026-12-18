@@ -27,7 +27,7 @@ in [experiments/](experiments/README.md).
   ([findings](benchmarks/FINDINGS.md), [#52](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/52)).
 - **Laguna XS.2 FP8 is the fastest preset without a draft at depth**: 74.0 tok/s at 62 input tokens and 55.1 at
   220K on the native Triton block-FP8 lane, with a 21/21 seed-rung 256K agentic ladder. North-Mini Code passes
-  the same ladder 21/21 to 245,172 actual tokens.
+  the same ladder 20/21 to 245,172 actual tokens.
 - **Qwen3.8-27B-FP8 is the dense quality reference**: fleet-best LAB-Bench 42.3 % (no-think multiple choice),
   MMLU 84.2 %, HumanEval 93.3 %, 7/7 agentic rungs to 245,150 actual tokens. The preset is DSpark
   speculative decoding through the split-KV verify kernel: **60.7 / 81.3 / 53.6 / 60.5 tok/s at 24 / 7.3K /
@@ -87,15 +87,15 @@ verify kernel), 60.5 tok/s at 197K actual input against 29.9 no-spec, and Qwen4'
 
 ### 256K agentic tool-use ladder
 
-![Long-context agentic tool-use ladder for Laguna XS.2, North-Mini and Qwen4-35B-A3B](benchmarks/tooluse256k_ladder.png)
+![Long-context agentic tool-use ladder, eight presets](benchmarks/tooluse256k_ladder.png)
 
 Seven rungs from 16K to ~245K actual prompt tokens, three seeds per model at the model's recommended sampling,
 8,192-token budgets on both turns. Green requires the correct `BANANA42` action and terminal semantic use of the
 `KIWI77` tool result **on every seed**; purple is completion-budget exhaustion (excluded from the action-rate
-denominator); red is an invalid or missing primary tool call. The chart is generated from the nine seed receipts in
-[`benchmarks/quality/`](benchmarks/quality/) and fails closed if per-seed prompts differ. Qwen3.8-27B-FP8 has a
-single-profile receipt ([JSON](benchmarks/quality/tooluse256k-qwen38-27b-fp8-v0518-r9700.json), 7/7 to 245,150 tokens).
-Qwen4's misses are refusals: it reads the buried instruction as a prompt injection.
+denominator); red is an invalid or missing primary tool call. The chart is generated from the seed receipts in
+[`benchmarks/quality/`](benchmarks/quality/) and fails closed if per-seed prompts differ.
+No miss is a retrieval failure: Qwen4 declines the buried instruction as a prompt injection, and Nemotron-Omni
+writes the right call in a wrapper the parser rejects.
 
 ### SWE-bench Lite (official Docker harness)
 

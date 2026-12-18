@@ -49,8 +49,8 @@ def _success_result(approx_tokens, actual_tokens=None):
     }
 
 
-LAGUNA = "laguna-sampled"
-NORTH = "north-mini-post095"
+LAGUNA = "laguna-v100-sampled"
+NORTH = "north-mini-v100-sampled"
 
 
 def _default_results():
@@ -470,7 +470,8 @@ class TooluseChartTest(unittest.TestCase):
         )
         aggregated = charts.aggregate_tooluse_seeds(north)
         self.assertEqual(
-            [rung["outcome"] for rung in aggregated], ["agentic_success"] * 7
+            [rung["outcome"] for rung in aggregated],
+            ["agentic_success"] * 3 + ["primary_failure"] + ["agentic_success"] * 3
         )
         self.assertEqual(
             charts.tooluse_ceiling_text(aggregated),

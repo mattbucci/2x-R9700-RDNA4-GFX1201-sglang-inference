@@ -323,25 +323,33 @@ same-output baseline pending refresh. The DCP1 label is intentional: DCP2 is not
 these TP2 GQA checkpoints because adjacent DCP ranks do not hold replicated K/V heads. No DCP2
 performance number is reported.
 
-### Post-095 three-seed agentic ladder
+### Three-seed agentic ladder
 
 The schema-v2 multi-turn ladder tests whether a model retrieves the planted ID, emits the correct
-structured action, accepts a structured tool response, and terminally uses its returned value. Both
-ladders use depth 0.5, temperature 1.0 / top-p 0.95 with effective request seeds, 8,192-token budgets on
-both turns, and server-reported actual prompt tokens. A rung counts only when **every seed** passes it;
-per model the prompts are byte-identical across seeds, so sampling is the only variable.
+structured action, accepts a structured tool response, and terminally uses its returned value. Every row
+runs on SGLang v1.0.0 with deterministic inference, depth 0.5, temperature 1.0 / top-p 0.95 (top-k the
+checkpoint's own) with effective request seeds, 8,192-token budgets on both turns, and server-reported
+actual prompt tokens. A rung counts only when **every seed** passes it; per model the prompts are
+byte-identical across seeds, so sampling is the only variable.
 
-| Model | Seed-rungs passed | Maximum end-to-end depth | Failures |
+| Model | Seed-rungs passed | Deepest rung every seed passes | Failures |
 |---|---:|---:|---|
-| Laguna XS.2 FP8 ([s0](quality/tooluse256k-laguna-sampled-seed0.json) · [s1](quality/tooluse256k-laguna-sampled-seed1.json) · [s2](quality/tooluse256k-laguna-sampled-seed2.json)) | 21 / 21 | 245,279 | none |
-| North-Mini-Code FP8 ([s0](quality/tooluse256k-north-mini-post095-seed0.json) · [s1](quality/tooluse256k-north-mini-post095-seed1.json) · [s2](quality/tooluse256k-north-mini-post095-seed2.json)) | 21 / 21 | 245,172 | none |
+| Laguna XS.2 FP8 ([s0](quality/tooluse256k-laguna-v100-sampled-seed0.json) · [s1](quality/tooluse256k-laguna-v100-sampled-seed1.json) · [s2](quality/tooluse256k-laguna-v100-sampled-seed2.json)) | 21 / 21 | 245,287 | none |
+| North-Mini-Code FP8 ([s0](quality/tooluse256k-north-mini-v100-sampled-seed0.json) · [s1](quality/tooluse256k-north-mini-v100-sampled-seed1.json) · [s2](quality/tooluse256k-north-mini-v100-sampled-seed2.json)) | 20 / 21 | 245,172 | one bare JSON object instead of a tool call at 131K |
+| Qwen4-35B-A3B FP8, MTP ([s0](quality/tooluse256k-qwen4-agentic-sampled-seed0.json) · [s1](quality/tooluse256k-qwen4-agentic-sampled-seed1.json) · [s2](quality/tooluse256k-qwen4-agentic-sampled-seed2.json)) | 11 / 21 | 245,284 | 8 refusals of the planted instruction as a prompt injection (16K to 176K), 2 answers that do not use the tool result |
+| Qwen3.8-27B FP8, DSpark ([s0](quality/tooluse256k-qwen38-sampled-seed0.json) · [s1](quality/tooluse256k-qwen38-sampled-seed1.json) · [s2](quality/tooluse256k-qwen38-sampled-seed2.json)) | 21 / 21 | 245,237 | none |
+| Qwen3.6-35B-A3B FP8 ([s0](quality/tooluse256k-qwen36-moe-fp8-sampled-seed0.json) · [s1](quality/tooluse256k-qwen36-moe-fp8-sampled-seed1.json) · [s2](quality/tooluse256k-qwen36-moe-fp8-sampled-seed2.json)) | 19 / 21 | 196,635 | one invalid tool call at 65K, one non-terminal answer at 245K |
+| Flint FP8 ([s0](quality/tooluse256k-flint-sampled-seed0.json) · [s1](quality/tooluse256k-flint-sampled-seed1.json) · [s2](quality/tooluse256k-flint-sampled-seed2.json)) | 21 / 21 | 245,195 | none |
+| Gemma 4 12B AWQ ([s0](quality/tooluse256k-gemma4-12b-sampled-seed0.json) · [s1](quality/tooluse256k-gemma4-12b-sampled-seed1.json) · [s2](quality/tooluse256k-gemma4-12b-sampled-seed2.json)) | 21 / 21 | 245,301 | none |
+| Nemotron-Omni-30B FP8 ([s0](quality/tooluse256k-nemotron-omni-sampled-seed0.json) · [s1](quality/tooluse256k-nemotron-omni-sampled-seed1.json) · [s2](quality/tooluse256k-nemotron-omni-sampled-seed2.json)) | 15 / 21 | 245,218 | 6 calls with the right tool and id in a wrapper the parser rejects |
 
 ![Long-context agentic tool-use ladder](tooluse256k_ladder.png)
 
-Neither ship has a measurable agentic ceiling below the 262,144 context limit. That both clear every rung
-is a property of these two ships, not a blunt instrument — the same ladder records a ~64K agentic ceiling
-for the Qwen3-Coder-30B family (prose-stop at ≥131K) and a budget-banded ~76K for Nemotron-3-Omni. Running
-it across the remaining fleet presets is the open work.
+No row has a depth ceiling: every failed seed-rung found the planted ID. The agentic filler plants it as an
+instruction inside log data, so a model that treats tool output as data (Qwen4) scores lower for declining
+it. `inkling2` has no row because it does not start with deterministic inference, and `gemma4-31b` none
+because its preset's 4-bit build is absent (issue #28). The earlier Laguna, North and Qwen4 receipts are in
+`quality/superseded/`.
 
 Regenerate the chart with
 `python scripts/bench/generate_charts.py --tooluse-only` (an environment with matplotlib). The pre-090
@@ -479,7 +487,7 @@ teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-202
   is the canonical sweep read by the fleet charts (an attempt counts only when no depth reads in the slow decode
   state, issue #60); `prefill-cold-*.json` cold prefill at 1.9K / 29K / 117K / 208K input; `vision-repeat-*.json` the
   capability vision probe 10 times at T=0.7 and once greedy; `capabilities-video-*.json` the validator with video.
-  `quality/qwen4-needle.json` (58K / 190K / 250K), `quality/tooluse256k-qwen4-sampled-seed*.json` (deterministic
+  `quality/qwen4-needle.json` (58K / 190K / 250K), `quality/tooluse256k-qwen4-agentic-sampled-seed*.json` (deterministic
   server, seeds effective) and `quality/fanout-qwen4-s32-r*.json` are its quality receipts.
   `swe-wall-2026-12-08/` holds the SWE-bench wall analysis: the 2-shard rerun of 27 wall sessions paired to the lane,
   the lane per-turn token distribution and the oh-my-pi request fields per thinking level.

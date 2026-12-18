@@ -154,12 +154,19 @@ def tooluse_row(tag_prefix, label, order, context_length=262144, seeds=None, sam
 
 
 TOOLUSE_LADDER_ROWS = {
-    "laguna-sampled": tooluse_row("laguna-sampled", "Laguna XS.2 FP8 (MoE)", 0),
-    "north-mini-post095": tooluse_row("north-mini-post095", "North-Mini-Code FP8 (cohere2_moe)", 1),
-    # Qwen4's generation_config samples with top-k 20. Its seeds ran on the repeated filler.
-    "qwen4-sampled": tooluse_row("qwen4-sampled", "Qwen4-35B-A3B FP8 (MoE + DeltaNet + QSA)", 2,
-                                 sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20},
-                                 filler_profile="repeated"),
+    # Every row: SGLang v1.0.0, deterministic inference, agentic filler, three seeds. top-k is the checkpoint's own.
+    "laguna-v100-sampled": tooluse_row("laguna-v100-sampled", "Laguna XS.2 FP8 (MoE)", 0),
+    "north-mini-v100-sampled": tooluse_row("north-mini-v100-sampled", "North-Mini-Code FP8 (cohere2_moe)", 1),
+    # Qwen4's failed rungs found the instruction and declined it as an injection (issue #28).
+    "qwen4-agentic-sampled": tooluse_row("qwen4-agentic-sampled", "Qwen4-35B-A3B FP8 (MoE + DeltaNet + QSA)", 2,
+                                         sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20}),
+    "qwen38-sampled": tooluse_row("qwen38-sampled", "Qwen3.8-27B FP8 + DSpark (Dense DeltaNet VL)", 3, sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20}),
+    "qwen36-moe-fp8-sampled": tooluse_row("qwen36-moe-fp8-sampled", "Qwen3.6-35B-A3B FP8 (MoE + DeltaNet)", 4,
+                                          sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20}),
+    "flint-sampled": tooluse_row("flint-sampled", "Flint FP8 (MoE + hybrid SWA + sinks)", 5, sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20}),
+    "gemma4-12b-sampled": tooluse_row("gemma4-12b-sampled", "Gemma 4 12B AWQ (omni)", 6, sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 64}),
+    # nemotron-omni's failed rungs carry the right tool and id in a wrapper the parser rejects (issue #28).
+    "nemotron-omni-sampled": tooluse_row("nemotron-omni-sampled", "Nemotron-Omni-30B FP8 (Mamba2)", 7),
 }
 
 TOOLUSE_RESULT_STYLES = {
