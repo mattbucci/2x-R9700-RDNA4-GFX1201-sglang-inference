@@ -165,8 +165,11 @@ TOOLUSE_LADDER_ROWS = {
                                           sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20}),
     "flint-sampled": tooluse_row("flint-sampled", "Flint FP8 (MoE + hybrid SWA + sinks)", 5, sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 20}),
     "gemma4-12b-sampled": tooluse_row("gemma4-12b-sampled", "Gemma 4 12B AWQ (omni)", 6, sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 64}),
+    # The FP8 build serves 131,072 tokens, so its row stops at the 114K rung.
+    "gemma4-31b-fp8-sampled": tooluse_row("gemma4-31b-fp8-sampled", "Gemma 4 31B FP8 (Dense)", 7, context_length=131072,
+                                          sampling={"temperature": 1.0, "top_p": 0.95, "top_k": 64}),
     # nemotron-omni's failed rungs carry the right tool and id in a wrapper the parser rejects (issue #28).
-    "nemotron-omni-sampled": tooluse_row("nemotron-omni-sampled", "Nemotron-Omni-30B FP8 (Mamba2)", 7),
+    "nemotron-omni-sampled": tooluse_row("nemotron-omni-sampled", "Nemotron-Omni-30B FP8 (Mamba2)", 8),
 }
 
 TOOLUSE_RESULT_STYLES = {
@@ -654,7 +657,11 @@ def make_tooluse_ladder_chart(receipt_glob=TOOLUSE_RECEIPT_GLOB, out_path=TOOLUS
     ax.set_xscale("log", base=2)
     ax.set_xlim(x_min, x_max)
     # one shared log axis; ticks are the union of every row's scored rungs so ragged rows read on the same scale
-    ticks = sorted({int(L) for ladder in ladders for L in ladder.get("scored_lengths", TOOLUSE_SCORED_LENGTHS)})
+    ticks = []
+    for L in sorted({int(L) for ladder in ladders for L in ladder.get("scored_lengths", TOOLUSE_SCORED_LENGTHS)}, reverse=True):
+        if not ticks or ticks[-1] / L >= 1.08:  # a rung within 8 % of a larger tick shares its label (114K next to 116K)
+            ticks.append(L)
+    ticks.sort()
     ax.xaxis.set_major_locator(ticker.FixedLocator(ticks))
     ax.xaxis.set_major_formatter(ticker.FuncFormatter(fmt_actual_tokens))
     ax.tick_params(axis="x", rotation=35)

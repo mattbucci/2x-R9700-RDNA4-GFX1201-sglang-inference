@@ -87,9 +87,9 @@ verify kernel), 60.5 tok/s at 197K actual input against 29.9 no-spec, and Qwen4'
 
 ### 256K agentic tool-use ladder
 
-![Long-context agentic tool-use ladder, eight presets](benchmarks/tooluse256k_ladder.png)
+![Long-context agentic tool-use ladder, nine presets](benchmarks/tooluse256k_ladder.png)
 
-Seven rungs from 16K to ~245K actual prompt tokens, three seeds per model at the model's recommended sampling,
+Seven rungs from 16K to ~245K actual prompt tokens (three, to 114K, on the 131K Gemma 4 31B build), three seeds per model at the model's recommended sampling,
 8,192-token budgets on both turns. Green requires the correct `BANANA42` action and terminal semantic use of the
 `KIWI77` tool result **on every seed**; purple is completion-budget exhaustion (excluded from the action-rate
 denominator); red is an invalid or missing primary tool call. The chart is generated from the seed receipts in

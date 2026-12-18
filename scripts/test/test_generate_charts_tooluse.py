@@ -53,10 +53,10 @@ LAGUNA = "laguna-v100-sampled"
 NORTH = "north-mini-v100-sampled"
 
 
-def _default_results():
+def _default_results(lengths=None):
     return [
         _success_result(length, length + 7)
-        for length in charts.TOOLUSE_SCORED_LENGTHS
+        for length in (charts.TOOLUSE_SCORED_LENGTHS if lengths is None else lengths)
     ]
 
 
@@ -66,14 +66,14 @@ def _receipt(row_key, seed, *, settings_update=None, results=None, tag=None, ser
     sampling = dict(row["sampling"])
     sampling.update({"seed": seed, "seed_effective": True})
     settings = {
-        "requested_lengths": list(charts.TOOLUSE_REQUESTED_LENGTHS),
-        "scored_lengths": list(charts.TOOLUSE_SCORED_LENGTHS),
+        "requested_lengths": list(row["requested_lengths"]),
+        "scored_lengths": list(row["scored_lengths"]),
         "depth": 0.5,
         "max_tokens": 8192,
         "followup_max_tokens": 8192,
         "multi_turn": True,
         "structured_followup_content": True,
-        "context_length": 262144,
+        "context_length": row["context_length"],
         "completion_reserve": 16896,
         "filler_profile": row["filler_profile"],
         "sampling": sampling,
@@ -81,7 +81,7 @@ def _receipt(row_key, seed, *, settings_update=None, results=None, tag=None, ser
     if settings_update:
         settings.update(settings_update)
     if results is None:
-        results = _default_results()
+        results = _default_results(row["scored_lengths"])
     return {
         "schema_version": 2,
         "tag": tag if tag is not None else f'{row["tag_prefix"]}-seed{seed}',
@@ -189,18 +189,24 @@ class TooluseChartTest(unittest.TestCase):
                 ["Laguna XS.2 FP8 (MoE)", "North-Mini-Code FP8 (cohere2_moe)"],
             )
             for ladder in ladders:
+                rungs = len(charts.TOOLUSE_LADDER_ROWS[ladder["key"]]["scored_lengths"])
                 self.assertEqual(ladder["seeds"], [0, 1, 2])
                 self.assertEqual(len(ladder["paths"]), 3)
                 self.assertEqual(
                     [rung["outcome"] for rung in ladder["rungs"]],
-                    ["agentic_success"] * 7,
+                    ["agentic_success"] * rungs,
                 )
                 self.assertEqual(
                     [(rung["pass_count"], rung["seed_count"]) for rung in ladder["rungs"]],
-                    [(3, 3)] * 7,
+                    [(3, 3)] * rungs,
                 )
                 # The provisional pre-fix concept is gone from the contract.
                 self.assertNotIn("provisional", ladder)
+            # A row that serves less than 256K stops at its own deepest rung.
+            self.assertEqual(
+                {key: len(row["scored_lengths"]) for key, row in charts.TOOLUSE_LADDER_ROWS.items() if row["context_length"] != 262144},
+                {"gemma4-31b-fp8-sampled": 3},
+            )
 
             paths[NORTH][2].unlink()
             with self.assertRaisesRegex(ValueError, NORTH):

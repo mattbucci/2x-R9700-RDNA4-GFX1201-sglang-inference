@@ -341,14 +341,15 @@ byte-identical across seeds, so sampling is the only variable.
 | Qwen3.6-35B-A3B FP8 ([s0](quality/tooluse256k-qwen36-moe-fp8-sampled-seed0.json) · [s1](quality/tooluse256k-qwen36-moe-fp8-sampled-seed1.json) · [s2](quality/tooluse256k-qwen36-moe-fp8-sampled-seed2.json)) | 19 / 21 | 196,635 | one invalid tool call at 65K, one non-terminal answer at 245K |
 | Flint FP8 ([s0](quality/tooluse256k-flint-sampled-seed0.json) · [s1](quality/tooluse256k-flint-sampled-seed1.json) · [s2](quality/tooluse256k-flint-sampled-seed2.json)) | 21 / 21 | 245,195 | none |
 | Gemma 4 12B AWQ ([s0](quality/tooluse256k-gemma4-12b-sampled-seed0.json) · [s1](quality/tooluse256k-gemma4-12b-sampled-seed1.json) · [s2](quality/tooluse256k-gemma4-12b-sampled-seed2.json)) | 21 / 21 | 245,301 | none |
+| Gemma 4 31B FP8, serves 131K ([s0](quality/tooluse256k-gemma4-31b-fp8-sampled-seed0.json) · [s1](quality/tooluse256k-gemma4-31b-fp8-sampled-seed1.json) · [s2](quality/tooluse256k-gemma4-31b-fp8-sampled-seed2.json)) | 9 / 9 | 114,044 | none |
 | Nemotron-Omni-30B FP8 ([s0](quality/tooluse256k-nemotron-omni-sampled-seed0.json) · [s1](quality/tooluse256k-nemotron-omni-sampled-seed1.json) · [s2](quality/tooluse256k-nemotron-omni-sampled-seed2.json)) | 15 / 21 | 245,218 | 6 calls with the right tool and id in a wrapper the parser rejects |
 
 ![Long-context agentic tool-use ladder](tooluse256k_ladder.png)
 
 No row has a depth ceiling: every failed seed-rung found the planted ID. The agentic filler plants it as an
 instruction inside log data, so a model that treats tool output as data (Qwen4) scores lower for declining
-it. `inkling2` has no row because it does not start with deterministic inference, and `gemma4-31b` none
-because its preset's 4-bit build is absent (issue #28). The earlier Laguna, North and Qwen4 receipts are in
+it. `inkling2` has no row because it does not start with deterministic inference (issue #28). `gemma4-31b` runs
+on its FP8 build, which serves 131,072 tokens, so its row has the three rungs that fit. The earlier Laguna, North and Qwen4 receipts are in
 `quality/superseded/`.
 
 Regenerate the chart with
