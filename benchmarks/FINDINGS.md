@@ -5057,6 +5057,21 @@ No comparison made in this file changes sign or crosses p 0.05. Among all 66 pai
 cells no pair changes sign; one pair that no section compares (2 passes without the draft against a cache cell
 with it) moves from p 0.07 to 0.04. The README's LoopCD sentence now reads 62 against 66.
 
+**The repaired scorer on all 300 (2026-12-18).** The dataset's own patch resolves 297 of 300
+([summary](quality/swebench-gold-check-2026-12-16/6-gold-all-summary.json), each failure scored twice more:
+[repeats](quality/swebench-gold-check-2026-12-16/6-gold-all-repeats-summary.json)). The three fail in all three runs:
+
+- `sphinx-doc__sphinx-8721`: its eval image is a local build of 2026-09-18 with docutils 0.23. That release has no
+  `docutils.utils.roman`, and the image has no `roman` package, so no Sphinx test app can load the LaTeX builder.
+  Of 20 cells, the one that resolved it had patched `sphinx/writers/latex.py`.
+- `sympy__sympy-13146`: also a local build of that date; `test_evalf_bugs` dies in a recursion through the
+  assumptions system. 2 of 24 cells resolved it.
+- `sympy__sympy-13177`: already on the Hub image; `test_powers_Rational` or `test_mod_inverse` fails intermittently
+  (gold 2 of 5 on Dec 16, 0 of 3 now). No cell has resolved it.
+
+The other 241 instances still on local builds of that date resolve. Job 6510 points the first two at the Hub images
+and scores gold three times; until it reads, the scorer's ceiling is 297.
+
 ## Qwen3.6 request slots, and `qwen36-27b` FP8 could not hold its own context: memory fraction 0.85 (2026-12-16)
 
 Issue #30, the pool record for the DeltaNet presets other than `qwen38`. FP8 builds, the checkpoints on this host;

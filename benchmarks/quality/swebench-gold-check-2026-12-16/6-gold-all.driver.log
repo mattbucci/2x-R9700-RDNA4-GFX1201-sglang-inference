@@ -1,0 +1,19 @@
+[16:57:17] harness at a03b544, uncommitted under evals/swebench: 0; --cpu-limit matplotlib__matplotlib-23913=0.5; disk: 637G free on /data
+[16:57:19] gold: wrote 300 of 300 gold patches to gold-all.jsonl
+[17:12:51] all: local httpbin [gold-all]: swe-httpbin-gold-all at 172.17.0.2 cpu limits [gold-all]: {"matplotlib__matplotlib-23913": 0.5}  | docker score [gold-all]: resolved=297 applied=300 empty=0 of 300
+all: resolved 297 of 300
+   sphinx-doc__sphinx-8721 UNRESOLVED F2P 0/1 P2P 0/3 cert 0 429 0 | fails: test_viewcode_epub_default, test_viewcode_epub_enabled, test_linkcode, test_local_source_files
+   sympy__sympy-13146 UNRESOLVED F2P 0/1 P2P 34/34 cert 0 429 0 | fails: test_evalf_bugs
+   sympy__sympy-13177 UNRESOLVED F2P 2/2 P2P 75/76 cert 0 429 0 | fails: test_powers_Rational
+[17:15:07] repeat 1 of the failures: docker score [gold-all-rep1]: resolved=0 applied=3 empty=0 of 3
+[17:17:20] repeat 2 of the failures: docker score [gold-all-rep2]: resolved=0 applied=3 empty=0 of 3
+rep1: resolved 0 of 3
+   sphinx-doc__sphinx-8721 UNRESOLVED F2P 0/1 P2P 0/3 cert 0 429 0 | fails: test_viewcode_epub_default, test_viewcode_epub_enabled, test_linkcode, test_local_source_files
+   sympy__sympy-13146 UNRESOLVED F2P 0/1 P2P 34/34 cert 0 429 0 | fails: test_evalf_bugs
+   sympy__sympy-13177 UNRESOLVED F2P 2/2 P2P 75/76 cert 0 429 0 | fails: test_powers_Rational
+rep2: resolved 0 of 3
+   sphinx-doc__sphinx-8721 UNRESOLVED F2P 0/1 P2P 0/3 cert 0 429 0 | fails: test_viewcode_epub_default, test_viewcode_epub_enabled, test_linkcode, test_local_source_files
+   sympy__sympy-13146 UNRESOLVED F2P 0/1 P2P 34/34 cert 0 429 0 | fails: test_evalf_bugs
+   sympy__sympy-13177 UNRESOLVED F2P 2/2 P2P 75/76 cert 0 429 0 | fails: test_powers_Rational
+[17:17:20] resolved in neither repeat nor the pass: sphinx-doc__sphinx-8721 sympy__sympy-13146 sympy__sympy-13177
+[17:17:20] containers left: 0; disk: 629G free
