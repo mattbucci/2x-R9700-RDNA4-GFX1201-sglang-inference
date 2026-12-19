@@ -1,0 +1,34 @@
+{
+  "gemma-4-12B-AWQ": {
+    "tag": "gemma-4-12B-AWQ",
+    "model": "models/gemma-4-12B-AWQ",
+    "timestamp": "2026-12-19 13:09",
+    "elapsed_sec": 14.3,
+    "checks": {
+      "basic": {
+        "passed": true,
+        "message": "finish=stop answer='paris'"
+      },
+      "tool_call": {
+        "passed": true,
+        "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+        "passed": true,
+        "message": "reasoning_seen terminated answer_ok (722 tok, finish=stop)"
+      },
+      "vision": {
+        "passed": true,
+        "message": "saw=['red', 'circle', 'round']  response='a red circle with a black outline is shown against a white background.'"
+      },
+      "video": {
+        "passed": true,
+        "message": "saw=['circle', 'red']  response='the image is a static, low-resolution graphic of a red circle with a dotted outline on a white background.'"
+      }
+    },
+    "summary": {
+      "passed": 5,
+      "total": 5
+    }
+  }
+}

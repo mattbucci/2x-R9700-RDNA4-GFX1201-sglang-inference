@@ -1,0 +1,27 @@
+{
+ "model": "models/gemma-4-12B-AWQ",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 33794,
+   "completion_tokens": 27,
+   "finish_reason": "stop",
+   "seconds": 18.7,
+   "sha256": "67a78d75c349daadda2ad83dbdbcc6578fcc293a5979ae3f1b188fa078a6d106",
+   "reply": "\n<<content>>\nThe text does not mention any animals. It consists of a series of solved math problems and does not contain any information about animals.",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 136157,
+   "completion_tokens": 297,
+   "finish_reason": "stop",
+   "seconds": 191.8,
+   "sha256": "b01ee995b6376b997b04d30aa4ac2c61d6941fff595795f574d956e48751c946",
+   "reply": "\n<<content>>\nThe question asks for the number of ways to arrange the letters of the word **MADAM**.\n\nTo solve this, we use the formula for permutations of a multiset. The word **MADAM** consists of 5 letters in total:\n- **M**: 2 times\n- **A**: 2 times\n- **D**: 1 time\n\nThe total number of permutations of $n$ objects where some are identical is given by:\n$$\\frac{n!}{k_1! \\cdot k_2! \\cdot \\dots \\cdot k_m!}$$\nwhere $n$ is the total number of objects and $k_1, k_2, \\dots$ are the counts of each identical object.\n\nFor the word **MADAM**:\n- $n = 5$\n- $k_1 = 2$ (for the two M's)\n- $k_2 = 2$ (for the two A's)\n- $k_3 = 1$ (for the one D)\n\nPlugging these into the formula:\n$$\\frac{5!}{2! \\cdot 2! \\cdot 1!} = \\frac{120}{2 \\cdot 2 \\cdot 1} = \\frac{120}{4} = 30$$\n\nThere are 30 different ways to arrange the letters of the word MADAM.",
+   "cell": "131072"
+  }
+ ]
+}

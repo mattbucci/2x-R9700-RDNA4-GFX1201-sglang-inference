@@ -362,7 +362,9 @@ PYEOF
             REASONING="--reasoning-parser gemma4"
             TOOL_CALL_PARSER="gemma4"
             CHAT_TEMPLATE="--chat-template $SCRIPT_DIR/gemma4_chat_template.jinja"
-            CTX=262144; MEM=0.92; MAX_RUNNING=8; CHUNKED=1024
+            # Chunk 8192 (issue #18, six boots): cold prefill 44.8 -> 40.6 s at 58.7K tokens and 309 -> 295 s at 176K, a
+            # turn of 8,192 new tokens behind 176K 15.1 -> 14.6 s; decode, the KV pool and capabilities unchanged.
+            CTX=262144; MEM=0.92; MAX_RUNNING=8; CHUNKED=8192
             EXTRA_ARGS="${EXTRA_ARGS:-} --swa-full-tokens-ratio 0.0625"  # Gemma hybrid-SWA KV floor (see gemma4-31b)
             WARMUP="--skip-server-warmup"; WATCHDOG=1800
             # CUDA graphs on (issue #53): one request 33.5 / 33.2 / 33.0 -> 65.5 / 62.5 / 61.2 tok/s at 26 / 7.4K / 29K input

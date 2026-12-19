@@ -5811,6 +5811,15 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   Gemma 4 12B: cold prefill 52.9 -> 44.9 s at 58,749 tokens and 383 -> 310 s at 176,198; an 8,192-token turn
   behind 192K 18.7 -> 15.2 s, 2,048 tokens 5.97 -> 5.10 s. Qwen3.6-27B: cold prefill unchanged (173.5 s at
   175,403 tokens); 64-token turns behind 192K 439 -> 424 ms, longer turns within 1 %.
+- **Gemma 4 12B prefill chunk 1024 -> 8192.** The preset had prefilled in 1,024-token chunks since the bring-up,
+  with no recorded reason. Arms 1024 / 4096 / 8192, six boots in both orders
+  ([receipts](profiling/extend-fp8-cast-2026-12-19/chunk-serving/)): cold prefill 44.9 / 44.6 -> 40.5 / 40.7 s at
+  58,749 tokens and 310 / 307 -> 294 / 295 s at 176,198 (4096 in between); a turn of 2,048 / 8,192 new tokens behind
+  176K 5.06 / 15.1 -> 4.99 / 14.6 s; decode at 128 tokens, the KV pool (1,812,543 tokens) and capabilities
+  unchanged, no faults. The greedy 32K reply is byte-identical on all six boots. At 131K each chunk size gives its
+  own reply, the same on both of its boots, since the chunk boundaries move the prefix splits. All three answer a
+  word-arrangement problem from the corpus instead of the question, so the drift is not a quality difference.
+  Adopted in the preset (`--chunked-prefill` overrides it).
 - **Decode split cap 128 on nemotron-omni** (one KV head per rank, so 64 splits are 64 programs on 64 CUs; kernel
   0.74-0.81x at 174-246K, [bench](profiling/extend-fp8-cast-2026-12-19/kernel/decode-splits-6613.json), slower for
   every two-KV-head shape). Serving, four boots both orders

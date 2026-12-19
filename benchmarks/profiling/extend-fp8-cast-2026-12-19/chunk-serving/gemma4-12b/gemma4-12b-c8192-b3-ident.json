@@ -1,0 +1,27 @@
+{
+ "model": "models/gemma-4-12B-AWQ",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 33794,
+   "completion_tokens": 27,
+   "finish_reason": "stop",
+   "seconds": 17.3,
+   "sha256": "67a78d75c349daadda2ad83dbdbcc6578fcc293a5979ae3f1b188fa078a6d106",
+   "reply": "\n<<content>>\nThe text does not mention any animals. It consists of a series of solved math problems and does not contain any information about animals.",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 136157,
+   "completion_tokens": 284,
+   "finish_reason": "stop",
+   "seconds": 186.4,
+   "sha256": "6344b9c80006848a5cdd0bcddcbad8b50b489bb995b31703e67a1e739a09b6ac",
+   "reply": "\n<<content>>\nThe question asks for the number of ways to arrange the letters of the word **MADAM**.\n\nTo solve this, we use the formula for permutations of a multiset. The word **MADAM** consists of 5 letters:\n- **M** appears 2 times.\n- **A** appears 2 times.\n- **D** appears 1 time.\n\nThe total number of letters is $n = 5$. The number of ways to arrange these letters without any restrictions is $5! = 120$.\n\nHowever, because some letters are identical, we must divide by the number of ways to arrange the identical letters among themselves.\n- For the two **M**s, there are $2! = 2$ ways to arrange them.\n- For the two **A**s, there are $2! = 2$ ways to arrange them.\n- For the single **D**, there is $1! = 1$ way to arrange it.\n\nThe number of distinct arrangements is:\n$$\\frac{5!}{2! \\cdot 2! \\cdot 1!} = \\frac{120}{2 \\cdot 2 \\cdot 1} = \\frac{120}{4} = 30$$\n\nThere are 30 different ways to arrange the letters of the word MADAM.",
+   "cell": "131072"
+  }
+ ]
+}

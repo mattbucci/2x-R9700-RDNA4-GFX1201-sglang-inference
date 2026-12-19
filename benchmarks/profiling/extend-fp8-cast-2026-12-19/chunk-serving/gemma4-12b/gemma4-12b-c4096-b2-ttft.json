@@ -1,0 +1,28 @@
+{
+ "label": "gemma4-12b-c4096-b2",
+ "model": "models/gemma-4-12B-AWQ",
+ "port": 23334,
+ "runs": 1,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-19 13:30",
+ "rows": [
+  {
+   "context": 65536,
+   "input_len": 58749,
+   "runs_s": [
+    42.365
+   ],
+   "median_s": 42.365,
+   "prefill_tok_per_s": 1386.7
+  },
+  {
+   "context": 196608,
+   "input_len": 176198,
+   "runs_s": [
+    301.969
+   ],
+   "median_s": 301.969,
+   "prefill_tok_per_s": 583.5
+  }
+ ]
+}
