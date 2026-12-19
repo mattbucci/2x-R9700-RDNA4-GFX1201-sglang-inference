@@ -1,0 +1,26 @@
+{
+ "model": "models/Qwen3.6-27B-FP8",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "cells": [
+  {
+   "prompt_tokens": 34227,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 44.1,
+   "sha256": "65b883d091e0c2ad500fe0c4cf27e6dc834162a7b5b7cb89f3601ed25522dabd",
+   "reply": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - The user provides a long text containing many math problems and solutions.\n   - The final prompt asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n   - I need to scan the entire text for mentions of animals, count the words spent on each, identify the one with the most words, and find the last fact mentioned about it.\n   - The response must be exactly three sentences.\n\n2.  **Scan Text for Animals:**\n   I'll read through the text specifically looking for animal names.\n   - \"Gooddog Obedience School, dogs can learn to do three tricks: sit, stay, and roll over.\" -> dogs\n   - \"Marius is entering a wildlife photo contest, and wishes to arrange his seven snow leopards of different heights in a row.\" -> snow leopards\n   - Any others? Let's check carefully.\n   - \"board game spinner\" - no\n   - \"math club\" - no\n   - \"marbles\" - no\n   - \"balls\" - no\n   - \"pirate\" - no\n   - \"Cubs\", \"Red Sox\" - teams, not animals\n   - \"knights\" - no\n   - \"frisbee league\" - no\n   - \"buffet line\" - no\n   - \"socks\" - no\n   - \"books\" - no\n   - \"grid\" - no\n   - \"coins\" - no\n   - \"train\" - no\n   - \"traffic light\" - no\n   - \"spinners\" - no\n   - \"coin tosses\" - no\n   - \"volleyball\n<<content>>\n",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 138186,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 147.2,
+   "sha256": "1effddc3a0470f7d63267dfc59cbf820c01e062a8166dababe7ca76c9d1b5431",
+   "reply": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - The user provided a very long text containing many math problems and solutions.\n   - The final prompt is: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n   - I need to scan the entire text to find mentions of animals, count the words spent on each, identify the one with the most words, and then find the last fact given about that animal in the text.\n   - The response must be exactly three sentences.\n\n2.  **Scan Text for Animals:**\n   I'll quickly skim through the text looking for animal names.\n   - \"dogs\" (Gooddog Obedience School problem)\n   - \"snow leopards\" (Marius arranging leopards)\n   - \"frogs\" (green, red, blue frogs)\n   - \"ant\" (ant moves on lattice, ant on octahedron)\n   - \"fish\" (biologist calculating fish in lake)\n   - \"puppies, kittens, hamsters\" (pet store problem)\n   - \"chickens, dogs, cats\" (Happy Valley Kennel)\n   - \"jellybeans\" (not animal)\n   - \"marbles\" (not animal)\n   - \"coins\" (not animal)\n   - \"dice\" (not animal)\n   - \"cards\" (not animal)\n   - \"spiders\" (Spiderman comics - not real animal)\n   - \"garfield\" (comic - cat)\n   - \"archie\" (comic)\n   - \"spiderman\" (comic)\n   - \"martians, venusians, earthlings\" (not animals)\n<<content>>\n",
+   "cell": "131072"
+  }
+ ]
+}

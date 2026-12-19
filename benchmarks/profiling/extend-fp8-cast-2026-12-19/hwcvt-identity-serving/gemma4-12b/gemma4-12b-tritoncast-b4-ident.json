@@ -1,0 +1,27 @@
+{
+ "model": "models/gemma-4-12B-AWQ",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 33794,
+   "completion_tokens": 27,
+   "finish_reason": "stop",
+   "seconds": 22.3,
+   "sha256": "67a78d75c349daadda2ad83dbdbcc6578fcc293a5979ae3f1b188fa078a6d106",
+   "reply": "\n<<content>>\nThe text does not mention any animals. It consists of a series of solved math problems and does not contain any information about animals.",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 136157,
+   "completion_tokens": 298,
+   "finish_reason": "stop",
+   "seconds": 242.5,
+   "sha256": "0520cfb85e6402157440bd98a6c1f67c7db9243fcdbce557525de2b1232995b1",
+   "reply": "\n<<content>>\nThe question asks for the number of ways to arrange the letters of the word **TARTAR**.\n\nTo solve this, we use the formula for permutations of a multiset. The word **TARTAR** consists of 6 letters:\n- **T**: 2 occurrences\n- **A**: 2 occurrences\n- **R**: 2 occurrences\n\nThe total number of letters is $n = 6$. The number of ways to arrange $n$ objects where some are identical is given by the formula:\n$$\\frac{n!}{k_1! \\cdot k_2! \\cdot k_3! \\dots}$$\nwhere $k_1, k_2, \\dots$ are the counts of each identical letter.\n\nPlugging in our values:\n- $n = 6$\n- $k_1 = 2$ (for the two T's)\n- $k_2 = 2$ (for the two A's)\n- $k_3 = 2$ (for the two R's)\n\nThe calculation is:\n$$\\frac{6!}{2! \\cdot 2! \\cdot 2!} = \\frac{720}{2 \\cdot 2 \\cdot 2} = \\frac{720}{8} = 90$$\n\nThere are 90 different ways to arrange the letters of the word TARTAR.",
+   "cell": "131072"
+  }
+ ]
+}

@@ -12,7 +12,10 @@ default 40 leaves one or two lines per 80-token request). Lines are binned by '#
 depths. A window that spans a request start also contains idle or prefill time: the trimmed mean keeps windows
 within 1.5 x the median.
 
-  dspark_cycle_times.py --arm NAME=server.log[,decode_ab.json] ... [--out receipt.json]
+  dspark_cycle_times.py --arm NAME=server.log[,decode_ab.json] ... [--out receipt.json] [--bins NAME:LO:HI,...]
+
+The default bins are qwen38's canonical depths; another tokenizer lands elsewhere, so pass its own (`--bins auto`
+takes [input_len, input_len + 2000) from the first arm's decode_ab.json).
 """
 import argparse
 import json
@@ -23,8 +26,8 @@ BINS = [("24", 1, 2000), ("7.3K", 7000, 8000), ("58K", 58000, 59500), ("197K", 1
 PAT = re.compile(r"Decode batch.*#full token: (\d+).*accept len: ([0-9.]+).*gen throughput \(token/s\): ([0-9.]+)")
 
 
-def parse(path):
-    out = {b[0]: [] for b in BINS}
+def parse(path, bins=BINS):
+    out = {b[0]: [] for b in bins}
     for line in open(path, errors="replace"):
         if not re.search(r" TP0[] ]", line):  # v1.0.0 logs "TP0 PID<n>]"
             continue
@@ -34,7 +37,7 @@ def parse(path):
         n, a, g = int(m.group(1)), float(m.group(2)), float(m.group(3))
         if a <= 0 or g <= 0:
             continue
-        for name, lo, hi in BINS:
+        for name, lo, hi in bins:
             if lo <= n < hi:
                 out[name].append((a, 1000.0 * a / g))
     return out
@@ -56,13 +59,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", action="append", required=True, help="NAME=server.log[,decode_ab.json]")
     ap.add_argument("--out", default="")
+    ap.add_argument("--bins", default="", help="NAME:LO:HI,... or auto (from the first arm's decode_ab.json)")
     a = ap.parse_args()
-    res = {"method": "cycle_ms = 1000 * accept_len / gen_throughput per rank-0 'Decode batch' line, binned by "
+    bins = BINS
+    if a.bins == "auto":
+        first = a.arm[0].split("=", 1)[1].split(",")
+        assert len(first) > 1, "--bins auto needs NAME=server.log,decode_ab.json on the first arm"
+        bins = [(str(p["input_len"]), p["input_len"], p["input_len"] + 2000) for p in json.load(open(first[1]))["points"]]
+    elif a.bins:
+        bins = [(n, int(lo), int(hi)) for n, lo, hi in (b.split(":") for b in a.bins.split(","))]
+    res = {"bins": bins, "method": "cycle_ms = 1000 * accept_len / gen_throughput per rank-0 'Decode batch' line, binned by "
                      "#full token; trimmed mean over windows within 1.5 x the median", "arms": {}}
     for spec in a.arm:
         name, rest = spec.split("=", 1)
         parts = rest.split(",")
-        arm = {"depths": {k: summarise(v) for k, v in parse(parts[0]).items()}}
+        arm = {"depths": {k: summarise(v) for k, v in parse(parts[0], bins).items()}}
         m = re.search(r"'decode_log_interval': (\d+)", open(parts[0], errors="replace").read(400000))
         arm["decode_log_interval"] = int(m.group(1)) if m else None
         if len(parts) > 1:

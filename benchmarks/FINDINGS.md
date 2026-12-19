@@ -5797,6 +5797,12 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   52.8 -> 52.0 / 51.9 ms at the same accept length 3.54 (decode 69.9 -> 71.1 tok/s), equal at 24 and 7.3K tokens;
   flint's 16- to 256-token turns within the boot spread; greedy replies at 32K and 131K byte-identical on all
   eight boots. Adopted, default on for gfx120x (`SGLANG_SPLITKV_HWCVT=0` turns it off).
+- **Patches 172 and 173 on the other fp8-cache Triton presets.** Both switches off against both on, four boots per
+  preset in both orders ([receipts](profiling/extend-fp8-cast-2026-12-19/hwcvt-identity-serving/)). Greedy replies at
+  32K and 131K byte-identical on all eight boots, capabilities 5 of 5 everywhere, decode within 0.3 %.
+  Gemma 4 12B: cold prefill 52.9 -> 44.9 s at 58,749 tokens and 383 -> 310 s at 176,198; an 8,192-token turn
+  behind 192K 18.7 -> 15.2 s, 2,048 tokens 5.97 -> 5.10 s. Qwen3.6-27B: cold prefill unchanged (173.5 s at
+  175,403 tokens); 64-token turns behind 192K 439 -> 424 ms, longer turns within 1 %.
 - **Decode split cap 128 on nemotron-omni** (one KV head per rank, so 64 splits are 64 programs on 64 CUs; kernel
   0.74-0.81x at 174-246K, [bench](profiling/extend-fp8-cast-2026-12-19/kernel/decode-splits-6613.json), slower for
   every two-KV-head shape). Serving, four boots both orders

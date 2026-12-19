@@ -1,0 +1,30 @@
+{
+ "label": "qwen36-27b-tritoncast-b4",
+ "model": "models/Qwen3.6-27B-FP8",
+ "port": 23334,
+ "runs": 2,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-19 10:16",
+ "rows": [
+  {
+   "context": 65536,
+   "input_len": 58483,
+   "runs_s": [
+    40.198,
+    40.124
+   ],
+   "median_s": 40.161,
+   "prefill_tok_per_s": 1456.2
+  },
+  {
+   "context": 196608,
+   "input_len": 175403,
+   "runs_s": [
+    173.526,
+    173.371
+   ],
+   "median_s": 173.448,
+   "prefill_tok_per_s": 1011.3
+  }
+ ]
+}

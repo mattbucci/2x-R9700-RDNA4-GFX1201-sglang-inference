@@ -10,6 +10,10 @@ next to a control-vs-control pair from two boots: greedy text can drift across b
 
     python scripts/eval/deep_greedy_identity.py --port 23334 --lengths 32768,131072 --out arm.json
     python scripts/eval/deep_greedy_identity.py --compare control-b1.json treat-b2.json treat-b3.json control-b4.json
+
+`--concurrent` flushes once and sends every cell at the same time, so the cells decode (and speculate) as one
+batch of different lengths: the check for a change to per-request index tables. Batch composition follows arrival
+timing, so read it against a control pair too.
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ import hashlib
 import json
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -32,8 +37,9 @@ def served_model(port):
     return r.json()["data"][0]["id"]
 
 
-def cell(port, model, text, max_tokens, think_off):
-    requests.post(f"http://127.0.0.1:{port}/flush_cache", timeout=60)
+def cell(port, model, text, max_tokens, think_off, flush=True):
+    if flush:
+        requests.post(f"http://127.0.0.1:{port}/flush_cache", timeout=60)
     body = {"model": model, "messages": [{"role": "user", "content": text}], "max_tokens": max_tokens,
             "temperature": 0}
     if think_off:
@@ -83,12 +89,29 @@ def main():
     ap.add_argument("--corpus", default=CORPUS)
     ap.add_argument("--out")
     ap.add_argument("--compare", nargs="+")
+    ap.add_argument("--concurrent", action="store_true", help="send every cell at once after one flush")
     a = ap.parse_args()
     if a.compare:
         sys.exit(compare(a.compare))
     corpus = open(a.corpus, encoding="utf-8").read()
     model = served_model(a.port)
-    out = {"model": model, "max_tokens": a.max_tokens, "think_off": a.think_off, "corpus": a.corpus, "cells": []}
+    out = {"model": model, "max_tokens": a.max_tokens, "think_off": a.think_off, "corpus": a.corpus,
+           "concurrent": a.concurrent, "cells": []}
+    if a.concurrent:
+        lengths = [int(x) for x in a.lengths.split(",")]
+        requests.post(f"http://127.0.0.1:{a.port}/flush_cache", timeout=60)
+        with ThreadPoolExecutor(len(lengths)) as pool:
+            cells = list(pool.map(lambda n: cell(a.port, model, corpus[: int(n * a.chars_per_token)] + QUESTION,
+                                                 a.max_tokens, a.think_off, flush=False), lengths))
+        for n, c in zip(lengths, cells):
+            c["cell"] = f"{n}"
+            out["cells"].append(c)
+            print(f"{n}: {c['prompt_tokens']} prompt tokens, {c['completion_tokens']} out, {c['finish_reason']}, "
+                  f"{c['seconds']} s, {c['sha256'][:10]}", flush=True)
+        if a.out:
+            with open(a.out, "w") as f:
+                json.dump(out, f, indent=1)
+        return
     for n in (int(x) for x in a.lengths.split(",")):
         text = corpus[: int(n * a.chars_per_token)] + QUESTION
         c = cell(a.port, model, text, a.max_tokens, a.think_off)

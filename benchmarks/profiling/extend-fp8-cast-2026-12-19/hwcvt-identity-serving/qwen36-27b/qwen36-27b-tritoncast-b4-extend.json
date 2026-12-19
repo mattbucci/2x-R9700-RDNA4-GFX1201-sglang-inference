@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "label": "qwen36-27b-tritoncast-b4",
+  "note": "",
+  "served_identity": {
+    "model_path": "models/Qwen3.6-27B-FP8",
+    "attention_backend": "triton",
+    "fp8_gemm_runner_backend": "auto",
+    "triton_attention_num_kv_splits": 64,
+    "kv_cache_dtype": "fp8_e4m3",
+    "tp_size": 2,
+    "context_length": 262144,
+    "disable_cuda_graph": false,
+    "enable_cache_report": false
+  },
+  "runs": 3,
+  "method": "streaming TTFT of a cache-hit request appending N new tokens to a primed prefix; median of --runs, each run with a unique suffix",
+  "multi_turn": false,
+  "results": [
+    {
+      "requested_depth": 65536,
+      "prime": {
+        "prime_prompt_tokens": 58481,
+        "prime_seconds": 40.17,
+        "prime_completion_tokens": 1,
+        "multi_turn": false
+      },
+      "decode_reference": {
+        "actual_prompt_tokens": 58481,
+        "completion_tokens": 32,
+        "tpot_ms": 59.52,
+        "tok_per_sec": 16.801
+      },
+      "extend_rows": [
+        {
+          "requested_depth": 65536,
+          "suffix_tokens_requested": 64,
+          "actual_prompt_tokens": 58531,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            262.86,
+            248.65,
+            249.93
+          ],
+          "median_ttft_ms": 249.93,
+          "min_ttft_ms": 248.65,
+          "max_ttft_ms": 262.86,
+          "decode_tpot_ms": 59.52,
+          "extend_over_decode_ratio": 4.2
+        },
+        {
+          "requested_depth": 65536,
+          "suffix_tokens_requested": 256,
+          "actual_prompt_tokens": 58647,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            330.09,
+            328.24,
+            329.79
+          ],
+          "median_ttft_ms": 329.79,
+          "min_ttft_ms": 328.24,
+          "max_ttft_ms": 330.09,
+          "decode_tpot_ms": 59.52,
+          "extend_over_decode_ratio": 5.5
+        },
+        {
+          "requested_depth": 65536,
+          "suffix_tokens_requested": 2048,
+          "actual_prompt_tokens": 59729,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            1213.96,
+            1212.0,
+            1219.83
+          ],
+          "median_ttft_ms": 1213.96,
+          "min_ttft_ms": 1212.0,
+          "max_ttft_ms": 1219.83,
+          "decode_tpot_ms": 59.52,
+          "extend_over_decode_ratio": 20.4
+        },
+        {
+          "requested_depth": 65536,
+          "suffix_tokens_requested": 8192,
+          "actual_prompt_tokens": 63434,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            4500.72,
+            4488.14,
+            4493.84
+          ],
+          "median_ttft_ms": 4493.84,
+          "min_ttft_ms": 4488.14,
+          "max_ttft_ms": 4500.72,
+          "decode_tpot_ms": 59.52,
+          "extend_over_decode_ratio": 75.5
+        }
+      ]
+    },
+    {
+      "requested_depth": 196608,
+      "prime": {
+        "prime_prompt_tokens": 175401,
+        "prime_seconds": 133.93,
+        "prime_completion_tokens": 1,
+        "multi_turn": false
+      },
+      "decode_reference": {
+        "actual_prompt_tokens": 175401,
+        "completion_tokens": 32,
+        "tpot_ms": 62.83,
+        "tok_per_sec": 15.916
+      },
+      "extend_rows": [
+        {
+          "requested_depth": 196608,
+          "suffix_tokens_requested": 64,
+          "actual_prompt_tokens": 175451,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            439.83,
+            424.85,
+            446.02
+          ],
+          "median_ttft_ms": 439.83,
+          "min_ttft_ms": 424.85,
+          "max_ttft_ms": 446.02,
+          "decode_tpot_ms": 62.83,
+          "extend_over_decode_ratio": 7.0
+        },
+        {
+          "requested_depth": 196608,
+          "suffix_tokens_requested": 256,
+          "actual_prompt_tokens": 175567,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            592.41,
+            599.07,
+            611.08
+          ],
+          "median_ttft_ms": 599.07,
+          "min_ttft_ms": 592.41,
+          "max_ttft_ms": 611.08,
+          "decode_tpot_ms": 62.83,
+          "extend_over_decode_ratio": 9.5
+        },
+        {
+          "requested_depth": 196608,
+          "suffix_tokens_requested": 2048,
+          "actual_prompt_tokens": 176650,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            2143.44,
+            2150.78,
+            2147.8
+          ],
+          "median_ttft_ms": 2147.8,
+          "min_ttft_ms": 2143.44,
+          "max_ttft_ms": 2150.78,
+          "decode_tpot_ms": 62.83,
+          "extend_over_decode_ratio": 34.2
+        },
+        {
+          "requested_depth": 196608,
+          "suffix_tokens_requested": 8192,
+          "actual_prompt_tokens": 180356,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            7804.6,
+            7797.29,
+            7796.84
+          ],
+          "median_ttft_ms": 7797.29,
+          "min_ttft_ms": 7796.84,
+          "max_ttft_ms": 7804.6,
+          "decode_tpot_ms": 62.83,
+          "extend_over_decode_ratio": 124.1
+        }
+      ]
+    }
+  ]
+}

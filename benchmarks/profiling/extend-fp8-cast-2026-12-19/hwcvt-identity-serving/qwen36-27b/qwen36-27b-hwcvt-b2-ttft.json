@@ -1,0 +1,30 @@
+{
+ "label": "qwen36-27b-hwcvt-b2",
+ "model": "models/Qwen3.6-27B-FP8",
+ "port": 23334,
+ "runs": 2,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-19 09:43",
+ "rows": [
+  {
+   "context": 65536,
+   "input_len": 58483,
+   "runs_s": [
+    40.206,
+    40.148
+   ],
+   "median_s": 40.177,
+   "prefill_tok_per_s": 1455.6
+  },
+  {
+   "context": 196608,
+   "input_len": 175403,
+   "runs_s": [
+    173.726,
+    173.507
+   ],
+   "median_s": 173.616,
+   "prefill_tok_per_s": 1010.3
+  }
+ ]
+}
