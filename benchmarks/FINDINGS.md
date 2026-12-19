@@ -4575,9 +4575,11 @@ so the adapter was merged into them directly (`W + 2 B A`, rounded to bf16) with
 - Both builds draft with the first MTP head (#78); the adapter touches no tensor the Dec 7 head replaced, and a
   re-merge on the Dec 7 shards differs from this build in the `mtp.*` tensors only.
 
-**Disposition.** Not a preset: making it the `qwen4` default, and publishing the merged FP8 build, are owner
-decisions. One 300-instance pair at p 0.041, with all of the resolve gain on the hard set; the time and output savings
-hold on both sets. Not measured: the adapter at effort `high`, a runtime LoRA with the unrounded delta, a repeat pair.
+**Disposition.** Not adopted and not published (owner decision): adapters and fine-tunes like this are trained here
+from scratch, and a third-party one is a comparison input only. The result is the evidence for training our own,
+starting with Qwen4 and Inkling-2-Mini (#80). One 300-instance pair at p 0.041, with all of the resolve gain on the
+hard set; the time and output savings hold on both sets. Not measured: the adapter at effort `high`, a runtime LoRA
+with the unrounded delta, a repeat pair.
 
 ## Qwen3.6 MTP draft: doubles `qwen36-27b`, and on `qwen36-moe` wins to about 107K to 176K and loses past that (2026-12-17)
 
