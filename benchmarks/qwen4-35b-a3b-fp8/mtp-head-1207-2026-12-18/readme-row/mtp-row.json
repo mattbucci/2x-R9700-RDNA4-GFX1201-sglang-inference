@@ -1,0 +1,248 @@
+{
+  "label": "Qwen4-35B-A3B FP8 + MTP draft (Dec 7 head)",
+  "tag": "v1.0.0+patches",
+  "note": "canonical sweep settings, Dec 7 MTP head, preset as shipped",
+  "port": 23334,
+  "maxtok": 80,
+  "runs": 5,
+  "sampling": null,
+  "ignore_eos": false,
+  "points": [
+    {
+      "context": 128,
+      "input_len": 34,
+      "runs_tps": [
+        99.25,
+        101.72,
+        105.6,
+        99.29,
+        106.05
+      ],
+      "median_tps": 101.725,
+      "min_tps": 99.254,
+      "max_tps": 106.052,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        33,
+        32,
+        31,
+        33,
+        31
+      ],
+      "runs_decode_s": [
+        0.7959,
+        0.7766,
+        0.7481,
+        0.7956,
+        0.7449
+      ],
+      "runs_text_sha": [
+        "631d90a4987f",
+        "616f03175ab7",
+        "82c78aaedbe9",
+        "f34ab78dfa17",
+        "2890985bae6a"
+      ],
+      "runs_pieces": [
+        34,
+        33,
+        32,
+        34,
+        32
+      ],
+      "runs_median_gap_ms": [
+        24.57,
+        24.38,
+        24.21,
+        24.19,
+        24.15
+      ],
+      "median_tpot_ms": 9.83,
+      "sample": "The user wants a long, detailed essay about GPU memory hiera",
+      "median_ttft_ms": 103.9
+    },
+    {
+      "context": 8192,
+      "input_len": 7341,
+      "runs_tps": [
+        98.3,
+        97.9,
+        89.87,
+        101.37,
+        92.66
+      ],
+      "median_tps": 97.897,
+      "min_tps": 89.87,
+      "max_tps": 101.365,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        33,
+        33,
+        36,
+        32,
+        35
+      ],
+      "runs_decode_s": [
+        0.8036,
+        0.807,
+        0.8791,
+        0.7794,
+        0.8526
+      ],
+      "runs_text_sha": [
+        "5ffce6d3c88a",
+        "26362bc65b7c",
+        "0d46262e30de",
+        "132ba64a178d",
+        "8c69b70a59cb"
+      ],
+      "runs_pieces": [
+        34,
+        34,
+        37,
+        33,
+        36
+      ],
+      "runs_median_gap_ms": [
+        24.55,
+        24.54,
+        24.5,
+        24.47,
+        24.44
+      ],
+      "median_tpot_ms": 10.21,
+      "sample": "The user wants a short paragraph summarizing the repeated se",
+      "median_ttft_ms": 106.3
+    },
+    {
+      "context": 65536,
+      "input_len": 58493,
+      "runs_tps": [
+        100.27,
+        97.68,
+        97.64,
+        87.11,
+        100.74
+      ],
+      "median_tps": 97.685,
+      "min_tps": 87.11,
+      "max_tps": 100.743,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        32,
+        33,
+        33,
+        37,
+        32
+      ],
+      "runs_decode_s": [
+        0.7879,
+        0.8087,
+        0.8091,
+        0.9069,
+        0.7842
+      ],
+      "runs_text_sha": [
+        "f47e750aab47",
+        "0c0c908e4430",
+        "0c0c908e4430",
+        "235178206fc7",
+        "b9bfc189936f"
+      ],
+      "runs_pieces": [
+        33,
+        34,
+        34,
+        38,
+        34
+      ],
+      "runs_median_gap_ms": [
+        24.64,
+        24.6,
+        24.61,
+        24.58,
+        24.63
+      ],
+      "median_tpot_ms": 10.24,
+      "sample": "The user pasted a huge amount of repeated text and asks to s",
+      "median_ttft_ms": 89.1
+    },
+    {
+      "context": 221184,
+      "input_len": 197336,
+      "runs_tps": [
+        84.97,
+        95.89,
+        93.22,
+        96.19,
+        93.58
+      ],
+      "median_tps": 93.582,
+      "min_tps": 84.967,
+      "max_tps": 96.187,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        37,
+        33,
+        34,
+        33,
+        34
+      ],
+      "runs_decode_s": [
+        0.9298,
+        0.8238,
+        0.8475,
+        0.8213,
+        0.8442
+      ],
+      "runs_text_sha": [
+        "f6147be9e6dc",
+        "28d203485450",
+        "d177a670e260",
+        "57ccca46f2c4",
+        "968478a3bf35"
+      ],
+      "runs_pieces": [
+        38,
+        34,
+        35,
+        34,
+        35
+      ],
+      "runs_median_gap_ms": [
+        25.12,
+        25.02,
+        24.95,
+        24.95,
+        24.95
+      ],
+      "median_tpot_ms": 10.69,
+      "sample": "The user pasted a huge amount of repeated text and asks to s",
+      "median_ttft_ms": 106.9
+    }
+  ]
+}

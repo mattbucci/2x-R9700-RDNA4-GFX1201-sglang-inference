@@ -4542,6 +4542,12 @@ length per request comes from the server's verify count (`turn_accept.py`).
   capabilities 4/4, 128-token decode 93.6 tok/s. On the 40 turns it accepts 2.55 tokens a cycle sampled (2.60
   greedy), against 2.36 for the old-head boot (37 of 40 turns higher) and 2.53 for the new-head boot of the A/B
   (20 / 19). Receipts: `mtp-head-1207-2026-12-18/preset-gate/`.
+- **README row re-measured** with the canonical sweep settings (decode_ab, 5 runs, 80 tokens, the preset as
+  shipped): 101.7 / 97.9 / 97.7 / 93.6 tok/s at 34 / 7.3K / 58K / 197K input tokens, against 84.9 / 85.9 / 83.1 /
+  82.8 for the first head on Dec 10. The no-draft control the same day and tree reads 68.8 / 67.9 / 67.3 / 65.9, so
+  the draft is 1.48x at short input and 1.42x at 197K. The gain over Dec 10 is the head plus every tree and preset
+  change since (the 4-queue default among them); this pair does not split them. Receipts:
+  `mtp-head-1207-2026-12-18/readme-row/`.
 
 **Disposition.** Adopted (#78): the `qwen4` preset drafts with the Dec 7 head at 2 steps; 3 steps gains nothing
 measurable under load or at depth. Qwen4 cells measured before Dec 19 ran on the first head. Not measured: the new
