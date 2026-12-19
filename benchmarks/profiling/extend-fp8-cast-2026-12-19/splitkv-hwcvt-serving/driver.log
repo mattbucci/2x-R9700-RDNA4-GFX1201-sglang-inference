@@ -1,0 +1,57 @@
+[07:32:31] huge pages reserved: 0; host memory available 56 GiB
+[07:32:55] unit rc=0: PASS splitkv-d256-r8          bit-identical|PASS splitkv-d256-r8-upk      bit-identical|PASS splitkv-d128-r64         bit-identical|PASS splitkv-d128-r64-upk     bit-identical|PASS splitkv-d128-r16-sinks   bit-identical|PASS splitkv-d256-r64-1kv     bit-identical|PASS gqa-d256-r8              bit-identical|PASS gqa-d256-r8-upk          bit-identical|PASS gqa-d256-r16             bit-identical|0 failures|
+[07:33:38] boot qwen38-hw0-b1: qwen38  SGLANG_SPLITKV_HWCVT=0 EXTRA_ARGS=--decode-log-interval 4
+[07:34:49] UP qwen38-hw0-b1: pid 554063 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[07:34:49] qwen38-hw0-b1 environ: SGLANG_RDNA4_VERIFY_GQA=1 SGLANG_SPLITKV_HWCVT=0 PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_EXTEND_SPLITKV_MAX_TOKENS=256
+[07:36:15] qwen38-hw0-b1 identity rc=0: 32768: 34269 prompt tokens, 384 out, length, 17.7 s, 32c9bcddd1|131072: 138228 prompt tokens, 384 out, length, 68.1 s, 69bd8f1c60|
+[07:40:15] qwen38-hw0-b1 decode rc=0:   ctx~128: MEDIAN 60.164 tok/s  input_len~64  [60.15..60.17]|  ctx~8192: MEDIAN 80.142 tok/s  input_len~7371  [80.11..80.|  ctx~65536: MEDIAN 98.750 tok/s  input_len~58523  [95.25..1|  ctx~221184: MEDIAN 69.883 tok/s  input_len~197366  [69.86.|
+[07:40:15] qwen38-hw0-b1 server log: faults 0, tracebacks 0, oom 0
+[07:41:01] boot qwen38-hw1-b2: qwen38  SGLANG_SPLITKV_HWCVT=1 EXTRA_ARGS=--decode-log-interval 4
+[07:41:36] UP qwen38-hw1-b2: pid 557444 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[07:41:36] qwen38-hw1-b2 environ: SGLANG_RDNA4_VERIFY_GQA=1 SGLANG_SPLITKV_HWCVT=1 PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_EXTEND_SPLITKV_MAX_TOKENS=256
+[07:43:02] qwen38-hw1-b2 identity rc=0: 32768: 34269 prompt tokens, 384 out, length, 17.7 s, 32c9bcddd1|131072: 138228 prompt tokens, 384 out, length, 68.2 s, 69bd8f1c60|
+[07:46:51] qwen38-hw1-b2 decode rc=0:   ctx~128: MEDIAN 60.275 tok/s  input_len~64  [60.08..60.31]|  ctx~8192: MEDIAN 80.348 tok/s  input_len~7371  [80.25..80.|  ctx~65536: MEDIAN 99.328 tok/s  input_len~58523  [95.78..1|  ctx~221184: MEDIAN 71.108 tok/s  input_len~197366  [71.10.|
+[07:46:51] qwen38-hw1-b2 server log: faults 0, tracebacks 0, oom 0
+[07:47:33] boot qwen38-hw1-b3: qwen38  SGLANG_SPLITKV_HWCVT=1 EXTRA_ARGS=--decode-log-interval 4
+[07:48:05] UP qwen38-hw1-b3: pid 560419 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[07:48:05] qwen38-hw1-b3 environ: SGLANG_RDNA4_VERIFY_GQA=1 SGLANG_SPLITKV_HWCVT=1 PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_EXTEND_SPLITKV_MAX_TOKENS=256
+[07:49:31] qwen38-hw1-b3 identity rc=0: 32768: 34269 prompt tokens, 384 out, length, 17.8 s, 32c9bcddd1|131072: 138228 prompt tokens, 384 out, length, 68.1 s, 69bd8f1c60|
+[07:53:19] qwen38-hw1-b3 decode rc=0:   ctx~128: MEDIAN 60.306 tok/s  input_len~64  [60.25..60.32]|  ctx~8192: MEDIAN 80.334 tok/s  input_len~7371  [80.25..80.|  ctx~65536: MEDIAN 96.502 tok/s  input_len~58523  [95.79..1|  ctx~221184: MEDIAN 71.087 tok/s  input_len~197366  [71.08.|
+[07:53:19] qwen38-hw1-b3 server log: faults 0, tracebacks 0, oom 0
+[07:54:04] boot qwen38-hw0-b4: qwen38  SGLANG_SPLITKV_HWCVT=0 EXTRA_ARGS=--decode-log-interval 4
+[07:54:36] UP qwen38-hw0-b4: pid 563359 max_total_num_tokens=428579 queues GPU_MAX_HW_QUEUES=8
+[07:54:36] qwen38-hw0-b4 environ: SGLANG_RDNA4_VERIFY_GQA=1 SGLANG_SPLITKV_HWCVT=0 PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_EXTEND_SPLITKV_MAX_TOKENS=256
+[07:56:03] qwen38-hw0-b4 identity rc=0: 32768: 34269 prompt tokens, 384 out, length, 17.8 s, 32c9bcddd1|131072: 138228 prompt tokens, 384 out, length, 68.2 s, 69bd8f1c60|
+[07:59:51] qwen38-hw0-b4 decode rc=0:   ctx~128: MEDIAN 60.197 tok/s  input_len~64  [60.16..60.20]|  ctx~8192: MEDIAN 80.134 tok/s  input_len~7371  [80.06..80.|  ctx~65536: MEDIAN 97.712 tok/s  input_len~58523  [95.31..1|  ctx~221184: MEDIAN 69.945 tok/s  input_len~197366  [69.84.|
+[07:59:51] qwen38-hw0-b4 server log: faults 0, tracebacks 0, oom 0
+[07:59:51] qwen38 identity compare: 32768 (34269 prompt tokens): 32c9bcddd1 same | 32c9bcddd1 same | 32c9bcddd1 same | 32c9bcddd1 same|131072 (138228 prompt tokens): 69bd8f1c60 same | 69bd8f1c60 same | 69bd8f1c60 same | 69bd8f1c60 same|ALL IDENTICAL|
+[07:59:51] qwen38 cycles: qwen38-hw0-b1 24: - ms x - (n=0) | 7.3K: - ms x - (n=0) | 58K: - ms x - (n=0) | 197K: - ms x - (n=0)|qwen38-hw1-b2 24: - ms x - (n=0) | 7.3K: - ms x - (n=0) | 58K: - ms x - (n=0) | 197K: - ms x - (n=0)|qwen38-hw1-b3 24: - ms x - (n=0) | 7.3K: - ms x - (n=0) | 58K: - ms x - (n=0) | 197K: - ms x - (n=0)|qwen38-hw0-b4 24: - ms x - (n=0) | 7.3K: - ms x - (n=0) | 58K: - ms x - (n=0) | 197K: - ms x - (n=0)|wrote /data/logs/fleet/issue18-splitkv-hwcvt/qwen38-cycles.json|
+[08:00:33] boot flint-hw0-b1: flint  SGLANG_SPLITKV_HWCVT=0 EXTRA_ARGS=
+[08:01:59] UP flint-hw0-b1: pid 566342 max_total_num_tokens=1044688 queues GPU_MAX_HW_QUEUES=8
+[08:01:59] flint-hw0-b1 environ: SGLANG_SPLITKV_HWCVT=0 PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_EXTEND_SPLITKV_MAX_TOKENS=256
+[08:02:46] flint-hw0-b1 identity rc=0: 32768: 31254 prompt tokens, 384 out, length, 12.0 s, d242750f91|131072: 125943 prompt tokens, 384 out, length, 34.5 s, d5467329d2|
+[08:03:41] flint-hw0-b1 extend rc=0
+[08:03:41] flint-hw0-b1 route lines: 2
+[08:03:41] flint-hw0-b1 server log: faults 0, tracebacks 0, oom 0
+[08:04:24] boot flint-hw1-b2: flint  SGLANG_SPLITKV_HWCVT=1 EXTRA_ARGS=
+[08:05:14] UP flint-hw1-b2: pid 568362 max_total_num_tokens=1044688 queues GPU_MAX_HW_QUEUES=8
+[08:05:14] flint-hw1-b2 environ: SGLANG_SPLITKV_HWCVT=1 PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_EXTEND_SPLITKV_MAX_TOKENS=256
+[08:06:00] flint-hw1-b2 identity rc=0: 32768: 31254 prompt tokens, 384 out, length, 11.9 s, d242750f91|131072: 125943 prompt tokens, 384 out, length, 34.5 s, d5467329d2|
+[08:06:52] flint-hw1-b2 extend rc=0
+[08:06:52] flint-hw1-b2 route lines: 2
+[08:06:52] flint-hw1-b2 server log: faults 0, tracebacks 0, oom 0
+[08:07:34] boot flint-hw1-b3: flint  SGLANG_SPLITKV_HWCVT=1 EXTRA_ARGS=
+[08:08:15] UP flint-hw1-b3: pid 570116 max_total_num_tokens=1044688 queues GPU_MAX_HW_QUEUES=8
+[08:08:15] flint-hw1-b3 environ: SGLANG_SPLITKV_HWCVT=1 PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_EXTEND_SPLITKV_MAX_TOKENS=256
+[08:09:02] flint-hw1-b3 identity rc=0: 32768: 31254 prompt tokens, 384 out, length, 12.0 s, d242750f91|131072: 125943 prompt tokens, 384 out, length, 34.5 s, d5467329d2|
+[08:09:52] flint-hw1-b3 extend rc=0
+[08:09:52] flint-hw1-b3 route lines: 2
+[08:09:52] flint-hw1-b3 server log: faults 0, tracebacks 0, oom 0
+[08:10:34] boot flint-hw0-b4: flint  SGLANG_SPLITKV_HWCVT=0 EXTRA_ARGS=
+[08:11:22] UP flint-hw0-b4: pid 571845 max_total_num_tokens=1044688 queues GPU_MAX_HW_QUEUES=8
+[08:11:22] flint-hw0-b4 environ: SGLANG_SPLITKV_HWCVT=0 PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_EXTEND_SPLITKV_MAX_TOKENS=256
+[08:12:08] flint-hw0-b4 identity rc=0: 32768: 31254 prompt tokens, 384 out, length, 12.0 s, d242750f91|131072: 125943 prompt tokens, 384 out, length, 34.6 s, d5467329d2|
+[08:12:59] flint-hw0-b4 extend rc=0
+[08:12:59] flint-hw0-b4 route lines: 2
+[08:12:59] flint-hw0-b4 server log: faults 0, tracebacks 0, oom 0
+[08:12:59] flint identity compare: 32768 (31254 prompt tokens): d242750f91 same | d242750f91 same | d242750f91 same | d242750f91 same|131072 (125943 prompt tokens): d5467329d2 same | d5467329d2 same | d5467329d2 same | d5467329d2 same|ALL IDENTICAL|

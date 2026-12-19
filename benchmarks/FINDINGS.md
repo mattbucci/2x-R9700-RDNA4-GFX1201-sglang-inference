@@ -5780,6 +5780,22 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   north-mini's served path (casts + K scratch) 0.30-0.34x -> 0.29-0.33x of the old kernel, flint and nemotron-omni's
   (casts) 0.82-0.85x either way, qwen36 mixed. Most of its earlier gain was the casts; a 3-4 % kernel gain on one
   preset does not pay for an arithmetic change. Not adopted (#24).
+- **Patch 173: the same casts in the split-KV prefix stages.** `verify_splitkv` (the <= 256-token turn route, the
+  per-head verify) and `verify_gqa_rdna4` (qwen38's DSpark target verify) cast the probabilities to fp8 the same
+  way. Kernel ([bench](profiling/extend-fp8-cast-2026-12-19/kernel/verify-fp8-cast-6612.json)): bit-identical,
+  0.92-0.94x per qwen38 verify layer at 197K, 0.77-0.89x on flint's 16- / 64-row turn chunks, 0.92-0.97x on
+  qwen36's. Serving, four boots per preset in both orders
+  ([receipts](profiling/extend-fp8-cast-2026-12-19/splitkv-hwcvt-serving/)): qwen38 DSpark cycle at 197K 52.9 /
+  52.8 -> 52.0 / 51.9 ms at the same accept length 3.54 (decode 69.9 -> 71.1 tok/s), equal at 24 and 7.3K tokens;
+  flint's 16- to 256-token turns within the boot spread; greedy replies at 32K and 131K byte-identical on all
+  eight boots. Adopted, default on for gfx120x (`SGLANG_SPLITKV_HWCVT=0` turns it off).
+- **Decode split cap 128 on nemotron-omni** (one KV head per rank, so 64 splits are 64 programs on 64 CUs; kernel
+  0.74-0.81x at 174-246K, [bench](profiling/extend-fp8-cast-2026-12-19/kernel/decode-splits-6613.json), slower for
+  every two-KV-head shape). Serving, four boots both orders
+  ([receipts](profiling/extend-fp8-cast-2026-12-19/nemotron-split-cap-serving/)): 84.4 / 84.2 -> 85.5 / 85.4 tok/s
+  at 198K and 82.7 / 82.8 -> 84.4 / 84.3 at 220K, but 93.2 / 93.0 -> 92.3 / 92.4 at 7.4K and 90.8 / 90.6 -> 90.2 /
+  90.2 at 59K; capabilities and both deep needles equal. The split heuristic already reaches the cap from a few
+  thousand tokens, so the cap trades mid-depth for depth. Not adopted.
 - **The 128-row split-KV tile** (#24): Triton 3.6 no longer stalls on it; offline it compiles in 33 s (combine stage,
   head dim 128) and 76 s (256), spilling 4,201 / 8,865 registers against 732 / 1,955 at 64 rows
   ([compile](profiling/extend-fp8-cast-2026-12-19/kernel/row128-compile-offline.json),

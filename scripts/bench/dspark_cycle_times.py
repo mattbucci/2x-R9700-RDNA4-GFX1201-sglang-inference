@@ -26,7 +26,7 @@ PAT = re.compile(r"Decode batch.*#full token: (\d+).*accept len: ([0-9.]+).*gen 
 def parse(path):
     out = {b[0]: [] for b in BINS}
     for line in open(path, errors="replace"):
-        if " TP0] " not in line:
+        if not re.search(r" TP0[] ]", line):  # v1.0.0 logs "TP0 PID<n>]"
             continue
         m = PAT.search(line)
         if not m:
