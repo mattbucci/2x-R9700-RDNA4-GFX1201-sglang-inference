@@ -1,0 +1,1069 @@
+{
+ "what": "extend kernel tile sweep at head dim 512 (issue 18)",
+ "device": "AMD Radeon AI PRO R9700",
+ "torch": "2.11.0+rocm7.2",
+ "tiles": [
+  [
+   64,
+   64,
+   4
+  ],
+  [
+   16,
+   64,
+   4
+  ],
+  [
+   16,
+   32,
+   4
+  ],
+  [
+   16,
+   32,
+   2
+  ],
+  [
+   16,
+   32,
+   8
+  ],
+  [
+   16,
+   16,
+   4
+  ],
+  [
+   16,
+   16,
+   2
+  ],
+  [
+   32,
+   32,
+   4
+  ],
+  [
+   32,
+   16,
+   4
+  ],
+  [
+   16,
+   64,
+   8
+  ],
+  [
+   32,
+   32,
+   8
+  ],
+  [
+   32,
+   64,
+   4
+  ]
+ ],
+ "rows": [
+  {
+   "shape": "gemma4-12b-global",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 4096,
+   "prefix": 88064,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 811.07,
+     "tflops": 7.46,
+     "us_per_prompt_token": 198.02,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 661.969,
+     "tflops": 9.14,
+     "us_per_prompt_token": 161.61,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 399.309,
+     "tflops": 15.14,
+     "us_per_prompt_token": 97.49,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,2": {
+     "median_ms": 703.329,
+     "tflops": 8.6,
+     "us_per_prompt_token": 171.71,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,8": {
+     "median_ms": 572.715,
+     "tflops": 10.56,
+     "us_per_prompt_token": 139.82,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,4": {
+     "median_ms": 340.564,
+     "tflops": 17.76,
+     "us_per_prompt_token": 83.15,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,2": {
+     "median_ms": 496.806,
+     "tflops": 12.17,
+     "us_per_prompt_token": 121.29,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,32,4": {
+     "median_ms": 519.533,
+     "tflops": 11.64,
+     "us_per_prompt_token": 126.84,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,16,4": {
+     "median_ms": 377.493,
+     "tflops": 16.02,
+     "us_per_prompt_token": 92.16,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,8": {
+     "median_ms": 577.044,
+     "tflops": 10.48,
+     "us_per_prompt_token": 140.88,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 387.937,
+     "tflops": 15.59,
+     "us_per_prompt_token": 94.71,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,4": {
+     "median_ms": 1166.38,
+     "tflops": 5.18,
+     "us_per_prompt_token": 284.76,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    }
+   }
+  },
+  {
+   "shape": "gemma4-12b-global",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 1024,
+   "prefix": 172032,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 400.207,
+     "tflops": 7.23,
+     "us_per_prompt_token": 390.83,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 328.953,
+     "tflops": 8.8,
+     "us_per_prompt_token": 321.24,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 198.911,
+     "tflops": 14.55,
+     "us_per_prompt_token": 194.25,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,2": {
+     "median_ms": 340.059,
+     "tflops": 8.51,
+     "us_per_prompt_token": 332.09,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,8": {
+     "median_ms": 283.129,
+     "tflops": 10.22,
+     "us_per_prompt_token": 276.49,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,4": {
+     "median_ms": 171.652,
+     "tflops": 16.86,
+     "us_per_prompt_token": 167.63,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,2": {
+     "median_ms": 238.414,
+     "tflops": 12.14,
+     "us_per_prompt_token": 232.83,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 251.692,
+     "tflops": 11.5,
+     "us_per_prompt_token": 245.79,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,16,4": {
+     "median_ms": 181.651,
+     "tflops": 15.94,
+     "us_per_prompt_token": 177.39,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,8": {
+     "median_ms": 281.994,
+     "tflops": 10.27,
+     "us_per_prompt_token": 275.38,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 190.413,
+     "tflops": 15.2,
+     "us_per_prompt_token": 185.95,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,4": {
+     "median_ms": 580.289,
+     "tflops": 4.99,
+     "us_per_prompt_token": 566.69,
+     "max_abs_diff_vs_first": 1.9073486328125e-06
+    }
+   }
+  },
+  {
+   "shape": "qwen36-27b",
+   "q_heads": 12,
+   "kv_heads": 2,
+   "head_dim": 256,
+   "fp8qk": 1,
+   "q_len": 4096,
+   "prefix": 88064,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 118.554,
+     "tflops": 38.26,
+     "us_per_prompt_token": 28.94,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 134.312,
+     "tflops": 33.77,
+     "us_per_prompt_token": 32.79,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 136.131,
+     "tflops": 33.32,
+     "us_per_prompt_token": 33.24,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,2": {
+     "median_ms": 107.161,
+     "tflops": 42.32,
+     "us_per_prompt_token": 26.16,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,8": {
+     "median_ms": 273.782,
+     "tflops": 16.57,
+     "us_per_prompt_token": 66.84,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,4": {
+     "median_ms": 153.341,
+     "tflops": 29.58,
+     "us_per_prompt_token": 37.44,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,2": {
+     "median_ms": 98.412,
+     "tflops": 46.09,
+     "us_per_prompt_token": 24.03,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,32,4": {
+     "median_ms": 94.181,
+     "tflops": 48.16,
+     "us_per_prompt_token": 22.99,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,16,4": {
+     "median_ms": 101.564,
+     "tflops": 44.66,
+     "us_per_prompt_token": 24.8,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,8": {
+     "median_ms": 198.499,
+     "tflops": 22.85,
+     "us_per_prompt_token": 48.46,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 159.163,
+     "tflops": 28.5,
+     "us_per_prompt_token": 38.86,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,4": {
+     "median_ms": 111.014,
+     "tflops": 40.86,
+     "us_per_prompt_token": 27.1,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    }
+   }
+  },
+  {
+   "shape": "qwen36-27b",
+   "q_heads": 12,
+   "kv_heads": 2,
+   "head_dim": 256,
+   "fp8qk": 1,
+   "q_len": 1024,
+   "prefix": 172032,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 65.985,
+     "tflops": 32.9,
+     "us_per_prompt_token": 64.44,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 65.366,
+     "tflops": 33.21,
+     "us_per_prompt_token": 63.83,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 65.984,
+     "tflops": 32.9,
+     "us_per_prompt_token": 64.44,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,2": {
+     "median_ms": 55.172,
+     "tflops": 39.35,
+     "us_per_prompt_token": 53.88,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,8": {
+     "median_ms": 129.141,
+     "tflops": 16.81,
+     "us_per_prompt_token": 126.11,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,4": {
+     "median_ms": 72.399,
+     "tflops": 29.99,
+     "us_per_prompt_token": 70.7,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,2": {
+     "median_ms": 50.254,
+     "tflops": 43.2,
+     "us_per_prompt_token": 49.08,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 47.371,
+     "tflops": 45.83,
+     "us_per_prompt_token": 46.26,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,16,4": {
+     "median_ms": 53.043,
+     "tflops": 40.93,
+     "us_per_prompt_token": 51.8,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,8": {
+     "median_ms": 96.1,
+     "tflops": 22.59,
+     "us_per_prompt_token": 93.85,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 74.857,
+     "tflops": 29.0,
+     "us_per_prompt_token": 73.1,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,4": {
+     "median_ms": 59.637,
+     "tflops": 36.41,
+     "us_per_prompt_token": 58.24,
+     "max_abs_diff_vs_first": 7.62939453125e-06
+    }
+   }
+  },
+  {
+   "shape": "qwen36-moe",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 256,
+   "fp8qk": 1,
+   "q_len": 4096,
+   "prefix": 88064,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 80.651,
+     "tflops": 37.49,
+     "us_per_prompt_token": 19.69,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 85.822,
+     "tflops": 35.23,
+     "us_per_prompt_token": 20.95,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 89.257,
+     "tflops": 33.88,
+     "us_per_prompt_token": 21.79,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,2": {
+     "median_ms": 68.32,
+     "tflops": 44.26,
+     "us_per_prompt_token": 16.68,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,8": {
+     "median_ms": 154.629,
+     "tflops": 19.55,
+     "us_per_prompt_token": 37.75,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,4": {
+     "median_ms": 87.459,
+     "tflops": 34.57,
+     "us_per_prompt_token": 21.35,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,2": {
+     "median_ms": 63.726,
+     "tflops": 47.45,
+     "us_per_prompt_token": 15.56,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,32,4": {
+     "median_ms": 61.961,
+     "tflops": 48.8,
+     "us_per_prompt_token": 15.13,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,16,4": {
+     "median_ms": 65.36,
+     "tflops": 46.26,
+     "us_per_prompt_token": 15.96,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,8": {
+     "median_ms": 127.951,
+     "tflops": 23.63,
+     "us_per_prompt_token": 31.24,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 106.111,
+     "tflops": 28.5,
+     "us_per_prompt_token": 25.91,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,4": {
+     "median_ms": 70.118,
+     "tflops": 43.12,
+     "us_per_prompt_token": 17.12,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    }
+   }
+  },
+  {
+   "shape": "qwen36-moe",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 256,
+   "fp8qk": 1,
+   "q_len": 1024,
+   "prefix": 172032,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 37.784,
+     "tflops": 38.31,
+     "us_per_prompt_token": 36.9,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 44.305,
+     "tflops": 32.67,
+     "us_per_prompt_token": 43.27,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 52.878,
+     "tflops": 27.37,
+     "us_per_prompt_token": 51.64,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,2": {
+     "median_ms": 34.943,
+     "tflops": 41.42,
+     "us_per_prompt_token": 34.12,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,8": {
+     "median_ms": 87.606,
+     "tflops": 16.52,
+     "us_per_prompt_token": 85.55,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,4": {
+     "median_ms": 59.142,
+     "tflops": 24.47,
+     "us_per_prompt_token": 57.76,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,2": {
+     "median_ms": 33.214,
+     "tflops": 43.58,
+     "us_per_prompt_token": 32.44,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 31.361,
+     "tflops": 46.15,
+     "us_per_prompt_token": 30.63,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,16,4": {
+     "median_ms": 37.109,
+     "tflops": 39.0,
+     "us_per_prompt_token": 36.24,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,8": {
+     "median_ms": 64.301,
+     "tflops": 22.51,
+     "us_per_prompt_token": 62.79,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 50.408,
+     "tflops": 28.71,
+     "us_per_prompt_token": 49.23,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,4": {
+     "median_ms": 39.161,
+     "tflops": 36.96,
+     "us_per_prompt_token": 38.24,
+     "max_abs_diff_vs_first": 3.814697265625e-06
+    }
+   }
+  },
+  {
+   "shape": "north-mini",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "fp8qk": 0,
+   "q_len": 4096,
+   "prefix": 88064,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 79.995,
+     "tflops": 37.8,
+     "us_per_prompt_token": 19.53,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 380.958,
+     "tflops": 7.94,
+     "us_per_prompt_token": 93.01,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 144.355,
+     "tflops": 20.95,
+     "us_per_prompt_token": 35.24,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,2": {
+     "median_ms": 95.025,
+     "tflops": 31.82,
+     "us_per_prompt_token": 23.2,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,8": {
+     "median_ms": 281.665,
+     "tflops": 10.74,
+     "us_per_prompt_token": 68.77,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,4": {
+     "median_ms": 162.611,
+     "tflops": 18.59,
+     "us_per_prompt_token": 39.7,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,2": {
+     "median_ms": 95.452,
+     "tflops": 31.68,
+     "us_per_prompt_token": 23.3,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,32,4": {
+     "median_ms": 96.588,
+     "tflops": 31.3,
+     "us_per_prompt_token": 23.58,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,16,4": {
+     "median_ms": 103.183,
+     "tflops": 29.3,
+     "us_per_prompt_token": 25.19,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,8": {
+     "median_ms": 295.511,
+     "tflops": 10.23,
+     "us_per_prompt_token": 72.15,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 172.7,
+     "tflops": 17.51,
+     "us_per_prompt_token": 42.16,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,4": {
+     "median_ms": 129.367,
+     "tflops": 23.37,
+     "us_per_prompt_token": 31.58,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    }
+   }
+  },
+  {
+   "shape": "north-mini",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "fp8qk": 0,
+   "q_len": 1024,
+   "prefix": 172032,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 42.222,
+     "tflops": 34.28,
+     "us_per_prompt_token": 41.23,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 190.13,
+     "tflops": 7.61,
+     "us_per_prompt_token": 185.67,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 74.165,
+     "tflops": 19.52,
+     "us_per_prompt_token": 72.43,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,2": {
+     "median_ms": 49.022,
+     "tflops": 29.53,
+     "us_per_prompt_token": 47.87,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,8": {
+     "median_ms": 140.786,
+     "tflops": 10.28,
+     "us_per_prompt_token": 137.49,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,4": {
+     "median_ms": 90.565,
+     "tflops": 15.98,
+     "us_per_prompt_token": 88.44,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,2": {
+     "median_ms": 57.179,
+     "tflops": 25.31,
+     "us_per_prompt_token": 55.84,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 49.734,
+     "tflops": 29.1,
+     "us_per_prompt_token": 48.57,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,16,4": {
+     "median_ms": 61.984,
+     "tflops": 23.35,
+     "us_per_prompt_token": 60.53,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,8": {
+     "median_ms": 146.776,
+     "tflops": 9.86,
+     "us_per_prompt_token": 143.34,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 88.413,
+     "tflops": 16.37,
+     "us_per_prompt_token": 86.34,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,4": {
+     "median_ms": 66.18,
+     "tflops": 21.87,
+     "us_per_prompt_token": 64.63,
+     "max_abs_diff_vs_first": 7.62939453125e-06
+    }
+   }
+  },
+  {
+   "shape": "flint",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "fp8qk": 1,
+   "q_len": 4096,
+   "prefix": 88064,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 45.549,
+     "tflops": 66.38,
+     "us_per_prompt_token": 11.12,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 88.684,
+     "tflops": 34.09,
+     "us_per_prompt_token": 21.65,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 96.4,
+     "tflops": 31.37,
+     "us_per_prompt_token": 23.54,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,2": {
+     "median_ms": 63.89,
+     "tflops": 47.33,
+     "us_per_prompt_token": 15.6,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,8": {
+     "median_ms": 158.531,
+     "tflops": 19.07,
+     "us_per_prompt_token": 38.7,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,4": {
+     "median_ms": 124.684,
+     "tflops": 24.25,
+     "us_per_prompt_token": 30.44,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,2": {
+     "median_ms": 73.69,
+     "tflops": 41.03,
+     "us_per_prompt_token": 17.99,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,32,4": {
+     "median_ms": 71.063,
+     "tflops": 42.55,
+     "us_per_prompt_token": 17.35,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,16,4": {
+     "median_ms": 80.773,
+     "tflops": 37.43,
+     "us_per_prompt_token": 19.72,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,8": {
+     "median_ms": 149.074,
+     "tflops": 20.28,
+     "us_per_prompt_token": 36.4,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 103.255,
+     "tflops": 29.28,
+     "us_per_prompt_token": 25.21,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,4": {
+     "median_ms": 69.642,
+     "tflops": 43.42,
+     "us_per_prompt_token": 17.0,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    }
+   }
+  },
+  {
+   "shape": "flint",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "fp8qk": 1,
+   "q_len": 1024,
+   "prefix": 172032,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 23.641,
+     "tflops": 61.22,
+     "us_per_prompt_token": 23.09,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 48.386,
+     "tflops": 29.91,
+     "us_per_prompt_token": 47.25,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 58.393,
+     "tflops": 24.79,
+     "us_per_prompt_token": 57.02,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,2": {
+     "median_ms": 37.26,
+     "tflops": 38.85,
+     "us_per_prompt_token": 36.39,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,8": {
+     "median_ms": 80.13,
+     "tflops": 18.06,
+     "us_per_prompt_token": 78.25,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,4": {
+     "median_ms": 86.643,
+     "tflops": 16.71,
+     "us_per_prompt_token": 84.61,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,2": {
+     "median_ms": 52.438,
+     "tflops": 27.6,
+     "us_per_prompt_token": 51.21,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 43.035,
+     "tflops": 33.63,
+     "us_per_prompt_token": 42.03,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,16,4": {
+     "median_ms": 60.259,
+     "tflops": 24.02,
+     "us_per_prompt_token": 58.85,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,8": {
+     "median_ms": 73.608,
+     "tflops": 19.66,
+     "us_per_prompt_token": 71.88,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 52.938,
+     "tflops": 27.34,
+     "us_per_prompt_token": 51.7,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,4": {
+     "median_ms": 36.051,
+     "tflops": 40.15,
+     "us_per_prompt_token": 35.21,
+     "max_abs_diff_vs_first": 1.9073486328125e-06
+    }
+   }
+  },
+  {
+   "shape": "nemotron-omni",
+   "q_heads": 16,
+   "kv_heads": 1,
+   "head_dim": 128,
+   "fp8qk": 1,
+   "q_len": 4096,
+   "prefix": 88064,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 45.223,
+     "tflops": 66.86,
+     "us_per_prompt_token": 11.04,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 87.923,
+     "tflops": 34.39,
+     "us_per_prompt_token": 21.47,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 96.099,
+     "tflops": 31.46,
+     "us_per_prompt_token": 23.46,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,2": {
+     "median_ms": 62.08,
+     "tflops": 48.71,
+     "us_per_prompt_token": 15.16,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,32,8": {
+     "median_ms": 158.057,
+     "tflops": 19.13,
+     "us_per_prompt_token": 38.59,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,4": {
+     "median_ms": 125.083,
+     "tflops": 24.17,
+     "us_per_prompt_token": 30.54,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,16,2": {
+     "median_ms": 73.329,
+     "tflops": 41.23,
+     "us_per_prompt_token": 17.9,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,32,4": {
+     "median_ms": 70.353,
+     "tflops": 42.98,
+     "us_per_prompt_token": 17.18,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,16,4": {
+     "median_ms": 79.947,
+     "tflops": 37.82,
+     "us_per_prompt_token": 19.52,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,8": {
+     "median_ms": 148.448,
+     "tflops": 20.37,
+     "us_per_prompt_token": 36.24,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 102.42,
+     "tflops": 29.52,
+     "us_per_prompt_token": 25.0,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,4": {
+     "median_ms": 68.917,
+     "tflops": 43.87,
+     "us_per_prompt_token": 16.83,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    }
+   }
+  },
+  {
+   "shape": "nemotron-omni",
+   "q_heads": 16,
+   "kv_heads": 1,
+   "head_dim": 128,
+   "fp8qk": 1,
+   "q_len": 1024,
+   "prefix": 172032,
+   "tiles": {
+    "64,64,4": {
+     "median_ms": 23.347,
+     "tflops": 62.0,
+     "us_per_prompt_token": 22.8,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,64,4": {
+     "median_ms": 42.809,
+     "tflops": 33.81,
+     "us_per_prompt_token": 41.81,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 46.971,
+     "tflops": 30.81,
+     "us_per_prompt_token": 45.87,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,2": {
+     "median_ms": 31.178,
+     "tflops": 46.42,
+     "us_per_prompt_token": 30.45,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,32,8": {
+     "median_ms": 76.885,
+     "tflops": 18.83,
+     "us_per_prompt_token": 75.08,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,4": {
+     "median_ms": 63.735,
+     "tflops": 22.71,
+     "us_per_prompt_token": 62.24,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,16,2": {
+     "median_ms": 38.03,
+     "tflops": 38.06,
+     "us_per_prompt_token": 37.14,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 35.088,
+     "tflops": 41.25,
+     "us_per_prompt_token": 34.27,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,16,4": {
+     "median_ms": 44.507,
+     "tflops": 32.52,
+     "us_per_prompt_token": 43.46,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,8": {
+     "median_ms": 71.199,
+     "tflops": 20.33,
+     "us_per_prompt_token": 69.53,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,32,8": {
+     "median_ms": 51.145,
+     "tflops": 28.3,
+     "us_per_prompt_token": 49.95,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,4": {
+     "median_ms": 34.161,
+     "tflops": 42.37,
+     "us_per_prompt_token": 33.36,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    }
+   }
+  }
+ ],
+ "module": {
+  "file": "sgl-v100/python/sglang/kernels/ops/attention/extend_attention.py",
+  "hwcvt": true
+ }
+}

@@ -1,0 +1,713 @@
+{
+ "what": "extend kernel tile sweep at head dim 512 (issue 18)",
+ "device": "AMD Radeon AI PRO R9700",
+ "torch": "2.11.0+rocm7.2",
+ "tiles": [
+  [
+   64,
+   64,
+   4
+  ],
+  [
+   32,
+   64,
+   4
+  ],
+  [
+   32,
+   32,
+   4
+  ],
+  [
+   16,
+   64,
+   4
+  ],
+  [
+   16,
+   32,
+   4
+  ],
+  [
+   64,
+   32,
+   4
+  ],
+  [
+   32,
+   64,
+   8
+  ],
+  [
+   64,
+   64,
+   8
+  ],
+  [
+   32,
+   128,
+   4
+  ],
+  [
+   16,
+   128,
+   4
+  ]
+ ],
+ "rows": [
+  {
+   "shape": "gemma4-12b-global",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 1024,
+   "prefix": 88064,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 203.141,
+     "tflops": 7.32,
+     "us_per_prompt_token": 198.38,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 291.998,
+     "tflops": 5.09,
+     "us_per_prompt_token": 285.15,
+     "max_abs_diff_vs_first": 7.62939453125e-06
+    },
+    "32,32,4": {
+     "median_ms": 124.852,
+     "tflops": 11.9,
+     "us_per_prompt_token": 121.93,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,4": {
+     "median_ms": 164.051,
+     "tflops": 9.06,
+     "us_per_prompt_token": 160.21,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 97.155,
+     "tflops": 15.3,
+     "us_per_prompt_token": 94.88,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "64,32,4": {
+     "median_ms": 267.634,
+     "tflops": 5.55,
+     "us_per_prompt_token": 261.36,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,8": {
+     "median_ms": 160.453,
+     "tflops": 9.26,
+     "us_per_prompt_token": 156.69,
+     "max_abs_diff_vs_first": 7.62939453125e-06
+    },
+    "64,64,8": {
+     "median_ms": 198.09,
+     "tflops": 7.5,
+     "us_per_prompt_token": 193.45,
+     "max_abs_diff_vs_first": 7.62939453125e-06
+    }
+   }
+  },
+  {
+   "shape": "gemma4-12b-global",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 4096,
+   "prefix": 88064,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 795.28,
+     "tflops": 7.6,
+     "us_per_prompt_token": 194.16,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 1167.02,
+     "tflops": 5.18,
+     "us_per_prompt_token": 284.92,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 518.598,
+     "tflops": 11.66,
+     "us_per_prompt_token": 126.61,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,4": {
+     "median_ms": 651.693,
+     "tflops": 9.28,
+     "us_per_prompt_token": 159.1,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 397.131,
+     "tflops": 15.23,
+     "us_per_prompt_token": 96.96,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "64,32,4": {
+     "median_ms": 1058.825,
+     "tflops": 5.71,
+     "us_per_prompt_token": 258.5,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,8": {
+     "median_ms": 652.841,
+     "tflops": 9.26,
+     "us_per_prompt_token": 159.39,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "64,64,8": {
+     "median_ms": 786.451,
+     "tflops": 7.69,
+     "us_per_prompt_token": 192.0,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    }
+   }
+  },
+  {
+   "shape": "gemma4-12b-global",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 8192,
+   "prefix": 88064,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 1609.334,
+     "tflops": 7.69,
+     "us_per_prompt_token": 196.45,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 2354.988,
+     "tflops": 5.25,
+     "us_per_prompt_token": 287.47,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 1075.546,
+     "tflops": 11.5,
+     "us_per_prompt_token": 131.29,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,4": {
+     "median_ms": 1329.121,
+     "tflops": 9.31,
+     "us_per_prompt_token": 162.25,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 818.018,
+     "tflops": 15.12,
+     "us_per_prompt_token": 99.86,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "64,32,4": {
+     "median_ms": 2169.465,
+     "tflops": 5.7,
+     "us_per_prompt_token": 264.83,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,8": {
+     "median_ms": 1338.349,
+     "tflops": 9.24,
+     "us_per_prompt_token": 163.37,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "64,64,8": {
+     "median_ms": 1595.437,
+     "tflops": 7.75,
+     "us_per_prompt_token": 194.76,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    }
+   }
+  },
+  {
+   "shape": "gemma4-12b-global",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 1024,
+   "prefix": 172032,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 394.42,
+     "tflops": 7.34,
+     "us_per_prompt_token": 385.18,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 566.874,
+     "tflops": 5.11,
+     "us_per_prompt_token": 553.59,
+     "max_abs_diff_vs_first": 1.9073486328125e-06
+    },
+    "32,32,4": {
+     "median_ms": 251.104,
+     "tflops": 11.53,
+     "us_per_prompt_token": 245.22,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,4": {
+     "median_ms": 324.159,
+     "tflops": 8.93,
+     "us_per_prompt_token": 316.56,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 199.648,
+     "tflops": 14.5,
+     "us_per_prompt_token": 194.97,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "64,32,4": {
+     "median_ms": 518.619,
+     "tflops": 5.58,
+     "us_per_prompt_token": 506.46,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,8": {
+     "median_ms": 318.89,
+     "tflops": 9.08,
+     "us_per_prompt_token": 311.42,
+     "max_abs_diff_vs_first": 1.9073486328125e-06
+    },
+    "64,64,8": {
+     "median_ms": 385.623,
+     "tflops": 7.51,
+     "us_per_prompt_token": 376.58,
+     "max_abs_diff_vs_first": 1.9073486328125e-06
+    }
+   }
+  },
+  {
+   "shape": "gemma4-12b-global",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 4096,
+   "prefix": 172032,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 1555.365,
+     "tflops": 7.51,
+     "us_per_prompt_token": 379.73,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 2267.067,
+     "tflops": 5.15,
+     "us_per_prompt_token": 553.48,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    },
+    "32,32,4": {
+     "median_ms": 1023.78,
+     "tflops": 11.41,
+     "us_per_prompt_token": 249.95,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,4": {
+     "median_ms": 1274.948,
+     "tflops": 9.16,
+     "us_per_prompt_token": 311.27,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 791.368,
+     "tflops": 14.76,
+     "us_per_prompt_token": 193.21,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "64,32,4": {
+     "median_ms": 2087.301,
+     "tflops": 5.6,
+     "us_per_prompt_token": 509.59,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,8": {
+     "median_ms": 1281.989,
+     "tflops": 9.11,
+     "us_per_prompt_token": 312.99,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    },
+    "64,64,8": {
+     "median_ms": 1546.612,
+     "tflops": 7.55,
+     "us_per_prompt_token": 377.59,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    }
+   }
+  },
+  {
+   "shape": "gemma4-31b-global",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 1024,
+   "prefix": 88064,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 401.035,
+     "tflops": 7.41,
+     "us_per_prompt_token": 391.64,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 584.013,
+     "tflops": 5.09,
+     "us_per_prompt_token": 570.32,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    },
+    "32,32,4": {
+     "median_ms": 258.136,
+     "tflops": 11.51,
+     "us_per_prompt_token": 252.09,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,4": {
+     "median_ms": 336.867,
+     "tflops": 8.82,
+     "us_per_prompt_token": 328.97,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 202.88,
+     "tflops": 14.65,
+     "us_per_prompt_token": 198.13,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "64,32,4": {
+     "median_ms": 530.15,
+     "tflops": 5.61,
+     "us_per_prompt_token": 517.72,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,8": {
+     "median_ms": 327.952,
+     "tflops": 9.06,
+     "us_per_prompt_token": 320.27,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    },
+    "64,64,8": {
+     "median_ms": 396.986,
+     "tflops": 7.49,
+     "us_per_prompt_token": 387.68,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    }
+   }
+  },
+  {
+   "shape": "gemma4-31b-global",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 4096,
+   "prefix": 88064,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 1607.12,
+     "tflops": 7.53,
+     "us_per_prompt_token": 392.36,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 2340.536,
+     "tflops": 5.17,
+     "us_per_prompt_token": 571.42,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    },
+    "32,32,4": {
+     "median_ms": 1060.397,
+     "tflops": 11.41,
+     "us_per_prompt_token": 258.89,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,4": {
+     "median_ms": 1318.687,
+     "tflops": 9.17,
+     "us_per_prompt_token": 321.94,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 813.459,
+     "tflops": 14.87,
+     "us_per_prompt_token": 198.6,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "64,32,4": {
+     "median_ms": 2149.941,
+     "tflops": 5.63,
+     "us_per_prompt_token": 524.89,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,8": {
+     "median_ms": 1321.884,
+     "tflops": 9.15,
+     "us_per_prompt_token": 322.73,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    },
+    "64,64,8": {
+     "median_ms": 1594.938,
+     "tflops": 7.58,
+     "us_per_prompt_token": 389.39,
+     "max_abs_diff_vs_first": 1.52587890625e-05
+    }
+   }
+  },
+  {
+   "shape": "gemma4-31b-global",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 8192,
+   "prefix": 88064,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 3226.493,
+     "tflops": 7.67,
+     "us_per_prompt_token": 393.86,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 4699.11,
+     "tflops": 5.26,
+     "us_per_prompt_token": 573.62,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 2163.221,
+     "tflops": 11.44,
+     "us_per_prompt_token": 264.07,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "16,64,4": {
+     "median_ms": 2710.631,
+     "tflops": 9.13,
+     "us_per_prompt_token": 330.89,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 1654.17,
+     "tflops": 14.96,
+     "us_per_prompt_token": 201.93,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "64,32,4": {
+     "median_ms": 4317.238,
+     "tflops": 5.73,
+     "us_per_prompt_token": 527.01,
+     "max_abs_diff_vs_first": 6.103515625e-05
+    },
+    "32,64,8": {
+     "median_ms": 2666.783,
+     "tflops": 9.28,
+     "us_per_prompt_token": 325.54,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "64,64,8": {
+     "median_ms": 3204.705,
+     "tflops": 7.72,
+     "us_per_prompt_token": 391.2,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    }
+   }
+  },
+  {
+   "shape": "gemma4-31b-global",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 1024,
+   "prefix": 172032,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 779.407,
+     "tflops": 7.43,
+     "us_per_prompt_token": 761.14,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 1134.458,
+     "tflops": 5.1,
+     "us_per_prompt_token": 1107.87,
+     "max_abs_diff_vs_first": 7.62939453125e-06
+    },
+    "32,32,4": {
+     "median_ms": 504.835,
+     "tflops": 11.47,
+     "us_per_prompt_token": 493.0,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,4": {
+     "median_ms": 659.047,
+     "tflops": 8.78,
+     "us_per_prompt_token": 643.6,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 400.992,
+     "tflops": 14.44,
+     "us_per_prompt_token": 391.59,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "64,32,4": {
+     "median_ms": 1032.161,
+     "tflops": 5.61,
+     "us_per_prompt_token": 1007.97,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,8": {
+     "median_ms": 639.984,
+     "tflops": 9.05,
+     "us_per_prompt_token": 624.98,
+     "max_abs_diff_vs_first": 7.62939453125e-06
+    },
+    "64,64,8": {
+     "median_ms": 772.846,
+     "tflops": 7.49,
+     "us_per_prompt_token": 754.73,
+     "max_abs_diff_vs_first": 7.62939453125e-06
+    }
+   }
+  },
+  {
+   "shape": "gemma4-31b-global",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 512,
+   "fp8qk": 0,
+   "q_len": 4096,
+   "prefix": 172032,
+   "tiles": {
+    "32,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "16,128,4": {
+     "error": "OutOfResources: out of resource: shared memory, Required: 131072, Hardware limit: 65536. Reducing block sizes or `num_stages` may help."
+    },
+    "64,64,4": {
+     "median_ms": 3121.789,
+     "tflops": 7.48,
+     "us_per_prompt_token": 762.16,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "32,64,4": {
+     "median_ms": 4535.21,
+     "tflops": 5.15,
+     "us_per_prompt_token": 1107.23,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,32,4": {
+     "median_ms": 2058.026,
+     "tflops": 11.35,
+     "us_per_prompt_token": 502.45,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "16,64,4": {
+     "median_ms": 2573.332,
+     "tflops": 9.08,
+     "us_per_prompt_token": 628.25,
+     "max_abs_diff_vs_first": 0.0
+    },
+    "16,32,4": {
+     "median_ms": 1597.755,
+     "tflops": 14.62,
+     "us_per_prompt_token": 390.08,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "64,32,4": {
+     "median_ms": 4152.157,
+     "tflops": 5.63,
+     "us_per_prompt_token": 1013.71,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "32,64,8": {
+     "median_ms": 2570.581,
+     "tflops": 9.09,
+     "us_per_prompt_token": 627.58,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    },
+    "64,64,8": {
+     "median_ms": 3111.327,
+     "tflops": 7.51,
+     "us_per_prompt_token": 759.6,
+     "max_abs_diff_vs_first": 3.0517578125e-05
+    }
+   }
+  }
+ ],
+ "module": {
+  "file": "sgl-v100/python/sglang/kernels/ops/attention/extend_attention.py",
+  "hwcvt": true
+ }
+}
