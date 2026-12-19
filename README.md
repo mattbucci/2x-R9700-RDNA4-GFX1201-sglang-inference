@@ -25,9 +25,9 @@ in [experiments/](experiments/README.md).
   resolved 62 against 66 without it (not significant) in 0.66× the session time, with 30 % less thinking per
   turn and 35 % fewer turns
   ([findings](benchmarks/FINDINGS.md), [#52](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/52)).
-- **Laguna XS.2 FP8 is the fastest preset without a draft at depth**: 74.0 tok/s at 62 input tokens and 55.1 at
-  220K on the native Triton block-FP8 lane, with a 21/21 seed-rung 256K agentic ladder. North-Mini Code passes
-  the same ladder 20/21 to 245,172 actual tokens.
+- **Nemotron-3-Nano-Omni is the fastest preset without a draft at depth**: 93.1 tok/s at 28 input tokens and
+  84.2 at 198K. Laguna XS.2 FP8 (73.5, 54.0 at 220K) passes a 21/21 seed-rung 256K agentic ladder, North-Mini
+  Code (72.4, 57.4 at 197K) the same ladder 20/21 to 245,172 actual tokens.
 - **Qwen3.8-27B-FP8 is the dense quality reference**: fleet-best LAB-Bench 42.3 % (no-think multiple choice),
   MMLU 84.2 %, HumanEval 93.3 %, 7/7 agentic rungs to 245,150 actual tokens. The preset is DSpark
   speculative decoding through the split-KV verify kernel: **60.7 / 81.3 / 53.6 / 60.5 tok/s at 24 / 7.3K /
@@ -61,11 +61,11 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Model | Class | Short tok/s (input) | Deep tok/s (input) |
 |---|---|---:|---:|
 | North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 72.4 (128) | 57.4 (197K) |
-| Laguna-XS.2 | FP8 MoE + hybrid SWA | **74.0 (62)** | **55.1 (220K)** |
-| Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 45.9 (14) | 39.2 (219K) |
+| Laguna-XS.2 | FP8 MoE + hybrid SWA | 73.5 (62) | 54.0 (220K) |
+| Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 50.3 (14) | 42.5 (219K) |
 | Inkling-2-Mini + DSpark | NVFP4 + MXFP8 looped MoE + hybrid SWA | 125.2 (27) | 70.5 (237K) |
 | Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 101.7 (34) | 93.6 (197K) |
-| Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 95.6 (28) | 60.9 (198K) |
+| Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 93.1 (28) | **84.2 (198K)** |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 67.0 (22) | 22.0 (197K) |
 | Gemma 4 26B-A4B | AWQ MoE + SWA | 74.8 (25) | 58.3 (15K) |
 | Qwen3.6-27B | AWQ dense + vision | 24.9 (22) | 11.5 (197K) |

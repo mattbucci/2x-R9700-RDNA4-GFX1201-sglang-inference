@@ -1,66 +1,66 @@
 {
-  "model": "flint fp8kv default",
+  "model": "Flint FP8 (MoE + hybrid SWA + sinks), FP8 KV",
   "engine": "SGLang v0.5.22 + 99 patches",
   "hardware": "2x R9700 TP=2",
   "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
   "output_tokens": 80,
-  "timestamp": "2026-11-11 v0.5.22+99p flint preset (FP8 KV, in-graph custom all-reduce, BF16 attention-sum wire), no speculation",
-  "note": "canonical sweep at 99 patches, bare preset; cold prefill 0.78 / 9.34 / 60.49 s at 7,321 / 58,473 / 197,315 input tokens; DFlash2 and RCCL arms in decode-canonical-*-2026-11-11-99p.json; previous row (98 patches, FP32 attention-sum detour): 45.3 / 44.5 / 43.1 / 41.4 / 39.2 / 38.6",
+  "timestamp": "2026-12-19 canonical sweep, SGLang v1.0.0 + RDNA4 series (134 patches)",
+  "note": "canonical sweep settings, preset as shipped (no speculation); previous row (2026-11-11, v0.5.22 + 99 patches): 45.9 / 45.0 / 43.7 / 42.0 / 39.7 / 39.2",
   "context_sweep": [
     {
       "context": 128,
       "input_len": 14,
-      "tpot_ms": 21.8,
-      "tok_per_sec": 45.878,
       "actual_input_tokens": 14,
-      "ttft_ms": 73.8
+      "tpot_ms": 19.86,
+      "tok_per_sec": 50.342,
+      "ttft_ms": 75.0
     },
     {
       "context": 8192,
       "input_len": 7321,
-      "tpot_ms": 22.2,
-      "tok_per_sec": 45.045,
       "actual_input_tokens": 7321,
-      "ttft_ms": 84.6
+      "tpot_ms": 20.21,
+      "tok_per_sec": 49.492,
+      "ttft_ms": 83.7
     },
     {
       "context": 65536,
       "input_len": 58473,
-      "tpot_ms": 22.9,
-      "tok_per_sec": 43.677,
       "actual_input_tokens": 58473,
-      "ttft_ms": 139.1
+      "tpot_ms": 20.9,
+      "tok_per_sec": 47.84,
+      "ttft_ms": 137.5
     },
     {
       "context": 131072,
       "input_len": 116934,
-      "tpot_ms": 23.79,
-      "tok_per_sec": 42.027,
       "actual_input_tokens": 116934,
-      "ttft_ms": 212.4
+      "tpot_ms": 21.78,
+      "tok_per_sec": 45.915,
+      "ttft_ms": 203.2
     },
     {
       "context": 221184,
       "input_len": 197315,
-      "tpot_ms": 25.21,
-      "tok_per_sec": 39.67,
       "actual_input_tokens": 197315,
-      "ttft_ms": 313.4
+      "tpot_ms": 22.99,
+      "tok_per_sec": 43.501,
+      "ttft_ms": 296.9
     },
     {
       "context": 245760,
       "input_len": 219238,
-      "tpot_ms": 25.54,
-      "tok_per_sec": 39.158,
       "actual_input_tokens": 219238,
-      "ttft_ms": 363.2
+      "tpot_ms": 23.53,
+      "tok_per_sec": 42.497,
+      "ttft_ms": 345.0
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 45.878,
-      "tpot_ms": 21.8,
+      "throughput": 50.342,
+      "tpot_ms": 19.86,
       "ttft_ms": 0
     }
   ]

@@ -1,42 +1,42 @@
 {
   "model": "Nemotron-Omni-30B FP8 (Mamba2)",
   "engine": "SGLang",
-  "method": "streaming-TPOT median (decode_ab, 3-run)",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
   "hardware": "2x R9700 TP=2",
-  "timestamp": "2026-07-12 v0.5.15+074-082",
+  "timestamp": "2026-12-19 canonical sweep, SGLang v1.0.0 + RDNA4 series (134 patches)",
   "output_tokens": 80,
   "context_sweep": [
     {
       "context": 128,
       "input_len": 28,
-      "tpot_ms": 10.46,
-      "tok_per_sec": 95.568,
       "actual_input_tokens": 28,
-      "ttft_ms": null
+      "tpot_ms": 10.75,
+      "tok_per_sec": 93.051,
+      "ttft_ms": 49.4
     },
     {
       "context": 8192,
       "input_len": 7369,
-      "tpot_ms": 10.79,
-      "tok_per_sec": 92.675,
       "actual_input_tokens": 7369,
-      "ttft_ms": null
+      "tpot_ms": 10.76,
+      "tok_per_sec": 92.976,
+      "ttft_ms": 267.2
     },
     {
       "context": 65536,
       "input_len": 58751,
-      "tpot_ms": 12.18,
-      "tok_per_sec": 82.125,
       "actual_input_tokens": 58751,
-      "ttft_ms": null
+      "tpot_ms": 11.13,
+      "tok_per_sec": 89.835,
+      "ttft_ms": 191.2
     },
     {
       "context": 221184,
       "input_len": 198221,
-      "tpot_ms": 16.41,
-      "tok_per_sec": 60.948,
       "actual_input_tokens": 198221,
-      "ttft_ms": null
+      "tpot_ms": 11.88,
+      "tok_per_sec": 84.181,
+      "ttft_ms": 397.9
     }
   ],
   "throughput_sweep": [
@@ -65,5 +65,5 @@
       "ttft_ms": 185.0
     }
   ],
-  "note": "Phase0 fleet rebench, streaming-TPOT 3-run median, current tree"
+  "note": "canonical sweep settings, preset as shipped; previous row (2026-07-12, v0.5.15): 95.6 / 92.7 / 82.1 / 60.9; throughput_sweep is the older conc_probe run"
 }

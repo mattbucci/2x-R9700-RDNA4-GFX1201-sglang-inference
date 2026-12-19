@@ -1,0 +1,16 @@
+[07:17:49] huge pages reserved: 0; host memory available 56 GiB
+[07:18:32] boot rebench-laguna: laguna
+[07:19:58] UP rebench-laguna: pid 543232 max_total_num_tokens=994870 queues GPU_MAX_HW_QUEUES=8
+[07:19:58] laguna served: 'model_path': 'models/Laguna-XS.2-FP8' max_total_num_tokens=994870 environ: GPU_MAX_HW_QUEUES=8
+[07:21:56] laguna decode rc=0:   ctx~128: MEDIAN 73.483 tok/s  input_len~62  [72.41..73.72]  sample='|  ctx~8192: MEDIAN 70.284 tok/s  input_len~7403  [69.94..70.49]  sampl|  ctx~65536: MEDIAN 64.861 tok/s  input_len~58785  [64.77..65.02]  sam|  ctx~221184: MEDIAN 55.338 tok/s  input_len~198256  [55.19..55.42]  s|  ctx~245760: MEDIAN 54.034 tok/s  input_len~220277  [53.95..54.07]  s|
+[07:21:56] laguna server log: faults 0, tracebacks 0, oom 0
+[07:22:42] boot rebench-nemotron-omni: nemotron-omni
+[07:24:11] UP rebench-nemotron-omni: pid 547654 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[07:24:11] nemotron-omni served: 'model_path': 'models/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8' max_total_num_tokens=3401577 environ: GPU_MAX_HW_QUEUES=8 SGLANG_EXTEND_FP8_QK=1
+[07:25:03] nemotron-omni decode rc=0:   ctx~128: MEDIAN 93.051 tok/s  input_len~28  [92.01..93.71]  sample='|  ctx~8192: MEDIAN 92.976 tok/s  input_len~7369  [90.95..93.28]  sampl|  ctx~65536: MEDIAN 89.835 tok/s  input_len~58751  [89.57..90.99]  sam|  ctx~221184: MEDIAN 84.181 tok/s  input_len~198221  [83.84..84.70]  s|
+[07:25:03] nemotron-omni server log: faults 0, tracebacks 0, oom 0
+[07:25:48] boot rebench-flint: flint
+[07:27:20] UP rebench-flint: pid 549645 max_total_num_tokens=1044688 queues GPU_MAX_HW_QUEUES=8
+[07:27:20] flint served: 'model_path': 'models/Flint-FP8' max_total_num_tokens=1044688 environ: GPU_MAX_HW_QUEUES=8 SGLANG_EXTEND_FP8_QK=1
+[07:29:20] flint decode rc=0:   ctx~128: MEDIAN 50.342 tok/s  input_len~14  [49.75..50.52]  sample='|  ctx~8192: MEDIAN 49.492 tok/s  input_len~7321  [49.47..49.51]  sampl|  ctx~65536: MEDIAN 47.840 tok/s  input_len~58473  [47.21..47.99]  sam|  ctx~131072: MEDIAN 45.915 tok/s  input_len~116934  [44.86..46.09]  s|  ctx~221184: MEDIAN 43.501 tok/s  input_len~197315  [42.90..43.55]  s|  ctx~245760: MEDIAN 42.497 tok/s  input_len~219238  [41.91..42.77]  s|
+[07:29:20] flint server log: faults 0, tracebacks 0, oom 0

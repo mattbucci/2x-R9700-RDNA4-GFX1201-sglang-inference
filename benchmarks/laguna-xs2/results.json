@@ -2,50 +2,58 @@
   "model": "Laguna XS.2 FP8 (MoE)",
   "engine": "SGLang",
   "hardware": "2x R9700 TP=2",
-  "timestamp": "2026-07-12 v0.5.15+074-082",
-  "note": "Phase0 fleet rebench, streaming-TPOT 3-run median, current tree",
+  "timestamp": "2026-12-19 canonical sweep, SGLang v1.0.0 + RDNA4 series (134 patches)",
+  "note": "canonical sweep settings, preset as shipped (bf16 KV); previous row (2026-07-12, v0.5.15): 48.5 / 46.9 / 37.2 / 30.9",
   "context_sweep": [
     {
       "context": 128,
       "input_len": 62,
-      "tpot_ms": 20.6,
-      "tok_per_sec": 48.534,
       "actual_input_tokens": 62,
-      "ttft_ms": null
+      "tpot_ms": 13.61,
+      "tok_per_sec": 73.483,
+      "ttft_ms": 55.6
     },
     {
       "context": 8192,
       "input_len": 7403,
-      "tpot_ms": 21.3,
-      "tok_per_sec": 46.948,
       "actual_input_tokens": 7403,
-      "ttft_ms": null
+      "tpot_ms": 14.23,
+      "tok_per_sec": 70.284,
+      "ttft_ms": 63.4
     },
     {
       "context": 65536,
       "input_len": 58785,
-      "tpot_ms": 26.9,
-      "tok_per_sec": 37.18,
       "actual_input_tokens": 58785,
-      "ttft_ms": null
+      "tpot_ms": 15.42,
+      "tok_per_sec": 64.861,
+      "ttft_ms": 114.8
     },
     {
       "context": 221184,
       "input_len": 198256,
-      "tpot_ms": 32.39,
-      "tok_per_sec": 30.872,
       "actual_input_tokens": 198256,
-      "ttft_ms": null
+      "tpot_ms": 18.07,
+      "tok_per_sec": 55.338,
+      "ttft_ms": 273.9
+    },
+    {
+      "context": 245760,
+      "input_len": 220277,
+      "actual_input_tokens": 220277,
+      "tpot_ms": 18.51,
+      "tok_per_sec": 54.034,
+      "ttft_ms": 309.8
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 34.49,
-      "tpot_ms": 29.0,
+      "throughput": 73.483,
+      "tpot_ms": 13.61,
       "ttft_ms": 0
     }
   ],
-  "method": "streaming-TPOT median (decode_ab, 3-run)",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
   "output_tokens": 80
 }
