@@ -1,0 +1,30 @@
+{
+ "label": "flint-hwcvt-b3",
+ "model": "models/Flint-FP8",
+ "port": 23334,
+ "runs": 2,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-19 06:44",
+ "rows": [
+  {
+   "context": 65536,
+   "input_len": 58473,
+   "runs_s": [
+    8.782,
+    8.797
+   ],
+   "median_s": 8.789,
+   "prefill_tok_per_s": 6652.7
+  },
+  {
+   "context": 196608,
+   "input_len": 175394,
+   "runs_s": [
+    44.214,
+    44.164
+   ],
+   "median_s": 44.189,
+   "prefill_tok_per_s": 3969.2
+  }
+ ]
+}

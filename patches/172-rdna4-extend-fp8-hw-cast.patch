@@ -1,0 +1,120 @@
+diff --git a/python/sglang/kernels/ops/attention/extend_attention.py b/python/sglang/kernels/ops/attention/extend_attention.py
+--- a/python/sglang/kernels/ops/attention/extend_attention.py
++++ b/python/sglang/kernels/ops/attention/extend_attention.py
+@@ -57,6 +57,33 @@
+ _EXTEND_TILE_OVERRIDE = _parse_extend_tile()
+ # RDNA4 opt-in: fp8 WMMA for the prefix QK (q downcast) instead of upcasting the fp8 cache K to bf16.
+ _EXTEND_FP8_QK = os.environ.get("SGLANG_EXTEND_FP8_QK", "0") == "1"
++# gfx12 has fp8 conversion instructions that Triton 3.6 does not emit there (it casts with integer sequences, once
++# per query tile and query head). On gfx120x the prefix walk casts the fp8 K to bf16 with v_cvt_f32_fp8 and the
++# probabilities to fp8 with v_cvt_pk_fp8_f32 (inline asm): bit for bit Triton's casts (all 256 codes; every f32 from
++# 0 to 1), the kernel 0.44-0.51x at north-mini's shape, 0.84-0.99x under the fp8 QK dot. SGLANG_EXTEND_HWCVT=0 off.
++_EXTEND_HWCVT = (
++    os.environ.get("SGLANG_EXTEND_HWCVT", "1") == "1"
++    and _is_hip
++    and torch.cuda.get_device_properties(0).gcnArchName.startswith("gfx120")
++)
++# SGLANG_EXTEND_BF16_GATHER=k gathers a call's prefix K from the fp8 cache into a dense bf16 scratch once and lets
++# the kernel address it directly: the same output (the cast is exact), no per-tile cast of K (with HWCVT 0.30-0.34x
++# at north-mini's shape). "kv" also gathers V, which keeps the probabilities in bf16 (closer to fp32, not the same
++# output). Only for MIN to MAX prefix tokens a call: the scratch is 3 (k) or 4 (kv) bytes per token, head and dim.
++_EXTEND_BF16_GATHER = os.environ.get("SGLANG_EXTEND_BF16_GATHER", "0")
++_EXTEND_BF16_GATHER_MIN = int(os.environ.get("SGLANG_EXTEND_BF16_GATHER_MIN", "2048"))
++_EXTEND_BF16_GATHER_MAX = int(os.environ.get("SGLANG_EXTEND_BF16_GATHER_MAX", "262144"))
++assert _EXTEND_BF16_GATHER in ("0", "k", "kv"), "SGLANG_EXTEND_BF16_GATHER is 0, k or kv"
++
++
++def _extend_bf16_gather(k_buffer, v_buffer, kv_indices, mode):
++    # an over-allocated index tail (gpu_only metadata) holds garbage; clamp it in range, its rows are never read
++    ii = kv_indices.clamp(0, k_buffer.shape[0] - 1)
++    k = k_buffer.view(torch.uint8).index_select(0, ii).view(torch.float8_e4m3fn).to(torch.bfloat16)
++    v = v_buffer.view(torch.uint8).index_select(0, ii).view(torch.float8_e4m3fn)
++    if mode == "kv":
++        v = v.to(torch.bfloat16)
++    return k, v
+ _is_gfx1250 = _is_hip and is_gfx1250_supported()
+ 
+ logger = logging.getLogger(__name__)
+@@ -254,6 +281,21 @@
+ 
+ 
+ @triton.jit
++def _fp8e4nv_to_bf16_hw(x):
++    # v_cvt_f32_fp8 reads byte 0; the f32 of an e4m3 code has at most 4 significant bits, so its high half is the bf16.
++    xi = x.to(tl.uint8, bitcast=True).to(tl.uint32)
++    f = tl.inline_asm_elementwise("v_cvt_f32_fp8_e64 $0, $1", "=v,v", [xi], dtype=tl.float32, is_pure=True, pack=1)
++    return (f.to(tl.uint32, bitcast=True) >> 16).to(tl.uint16).to(tl.bfloat16, bitcast=True)
++
++
++@triton.jit
++def _f32_to_fp8e4nv_hw(x):
++    # v_cvt_pk_fp8_f32 rounds to nearest even; byte 0 of the result.
++    y = tl.inline_asm_elementwise("v_cvt_pk_fp8_f32 $0, $1, $1", "=v,v", [x], dtype=tl.uint32, is_pure=True, pack=1)
++    return y.to(tl.uint8).to(tl.float8e4nv, bitcast=True)
++
++
++@triton.jit
+ def tanh(x):
+     # Tanh is just a scaled sigmoid
+     # Compute in FP32 for precision — BF16 tanh is lossy for softcapping
+@@ -490,6 +532,7 @@
+     PAGE_SIZE: tl.constexpr = 1,
+     IDENTITY_KV_INDICES: tl.constexpr = False,
+     BF16_DOT: tl.constexpr = False,
++    HW_CVT: tl.constexpr = False,
+     SCORE_MOD: tl.constexpr = None,
+     Aux0=None,
+     aux0_stride_t=0,
+@@ -677,7 +720,10 @@
+                 qk = tl.dot(q.to(k.dtype), k)
+             else:
+                 # RDNA4 (gfx1201): upcast K to q's dtype as on gfx1250.
+-                qk = tl.dot(q, k.to(q.dtype))
++                if HW_CVT and k.dtype == tl.float8e4nv:
++                    qk = tl.dot(q, _fp8e4nv_to_bf16_hw(k))
++                else:
++                    qk = tl.dot(q, k.to(q.dtype))
+             if BLOCK_DPE > 0:
+                 if PAGE_SIZE == 1:
+                     offs_kpe = (
+@@ -771,6 +817,8 @@
+                     dot = tl.dot(p, v.to(tl.float32), out_dtype=tl.float32)
+                 elif BF16_DOT:
+                     dot = tl.dot(p.to(q.dtype), v.to(q.dtype))
++                elif HW_CVT and v.dtype == tl.float8e4nv:
++                    dot = tl.dot(_f32_to_fp8e4nv_hw(p), v)
+                 else:
+                     dot = tl.dot(p.to(v.dtype), v)
+                 acc = acc * re_scale[:, None] + dot * v_scale
+@@ -1109,6 +1157,23 @@
+         )
+         return
+ 
++    if (
++        _EXTEND_BF16_GATHER != "0"
++        and page_size == 1
++        and not identity_kv_indices
++        and k_buffer.dtype == torch.float8_e4m3fn
++        and v_buffer.dtype == torch.float8_e4m3fn
++        and q_extend.dtype == torch.bfloat16
++        and k_buffer.ndim == 3
++        and custom_mask is None
++        and score_mod is None
++        and lse_extend is None
++        and not skip_prefix
++        and _EXTEND_BF16_GATHER_MIN <= kv_indices.numel() <= _EXTEND_BF16_GATHER_MAX
++    ):
++        k_buffer, v_buffer = _extend_bf16_gather(k_buffer, v_buffer, kv_indices, _EXTEND_BF16_GATHER)
++        identity_kv_indices = True
++
+     kv_group_num = q_extend.shape[1] // k_extend.shape[1]
+     zero_prefix_shape = (
+         head_num == 12
+@@ -1303,6 +1368,7 @@
+         PAGE_SIZE=page_size,
+         IDENTITY_KV_INDICES=identity_kv_indices,
+         BF16_DOT=bf16_dot,
++        HW_CVT=_EXTEND_HWCVT,
+         SCORE_MOD=score_mod,
+         Aux0=aux0,
+         aux0_stride_t=aux0_stride_t,

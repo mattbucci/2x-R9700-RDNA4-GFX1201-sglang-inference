@@ -25,6 +25,15 @@ The `all_models_*.png` charts draw one panel per model class (MoE, dense); `--gr
 one marker shape in every chart, both unique inside its class; a filled marker is a MoE model, a hollow one
 a dense model, a solid line FP8 and a dashed line 4-bit.
 
+### Extend attention on an fp8 cache (patch 172)
+
+[`profiling/extend-fp8-cast-2026-12-19/`](profiling/extend-fp8-cast-2026-12-19/): `kernel/` holds the one-card
+extend kernel benches (base-2 softmax and `num_stages`, `scripts/bench/extend_exp2_stages_bench.py`; fp8 casts and
+bf16 scratch arms with the bit-for-bit cast check, `scripts/bench/extend_fp8_upcast_bench.py`), the serving
+directories one JSON per boot and step (capabilities, deep greedy identity from `scripts/eval/deep_greedy_identity.py`,
+cold prefill, agent-turn extend cost, decode) with the driver log. Conclusions:
+[FINDINGS](FINDINGS.md#extend-attention-on-an-fp8-cache-tritons-software-fp8-casts-were-most-of-the-prefill-cost-gfx12-casts-and-a-bf16-k-scratch-keep-the-output-and-halve-north-minis-prefill-patch-172-2026-12-19).
+
 ### Qwen3.8-27B-FP8 (2026-11-11, v0.5.22 + 99 patches, HIP graphs on, DSpark speculative preset)
 
 Official vendor block-FP8 ship under the `qwen38` preset (TP=2, FP8-e4m3 KV, `MAX_RUNNING=1`,

@@ -1018,6 +1018,11 @@ PYEOF
             # layers can reach only window=4096. The validated 0.0625 ratio leaves
             # 1.57M full-layer tokens while keeping ample SWA concurrency at 256K.
             EXTRA_ARGS="${EXTRA_ARGS:-} --swa-full-tokens-ratio ${SWA_FULL_TOKENS_RATIO:-0.0625}"
+            # Patch 172: a long prefill chunk or agent turn gathers its prefix K from the fp8 cache into a dense bf16
+            # scratch once (the fp8 QK dot stays off, #36). Same replies over six boots at 31K and 126K; cold prefill
+            # 105.4 -> 48.2 s at 175K and 15.9 -> 9.5 s at 59K, a 2,048 / 8,192-token turn behind 176K 1.42 / 5.21 ->
+            # 0.73 / 2.22 s, decode unchanged (#18). EXTEND_BF16_GATHER=0 turns it off.
+            export SGLANG_EXTEND_BF16_GATHER="${EXTEND_BF16_GATHER:-k}"
             # Decode graphs up to the slot count, 8 at most (issue #33). Against the one-request graph: pool unchanged,
             # VRAM +63 MiB per card, 2 / 4 / 8 requests 48 / 83 to 96 / 192 -> 121 / 218 / 381 tok/s, one request 68.1 /
             # 64.7 / 62.5 / 56.1 -> 68.0 / 64.5 / 62.3 / 56.1 tok/s at 128 / 7.4K / 52K / 176K input tokens, greedy text

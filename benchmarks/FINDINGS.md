@@ -5719,3 +5719,60 @@ Round 2 (2026-12-14, five boots; "deep sequence" is the 197K row followed by the
 - **Disposition.** DFlash2 is not adopted: the target here is one stream at long context, where MTP is faster,
   holds a 35K-token larger pool and boots every time. The tap port is not captured as a patch: nothing served on
   this rig uses it, and the change is on upstream main (commit `0f853ba6`), so it arrives with the next rebase.
+
+## Extend attention on an fp8 cache: Triton's software fp8 casts were most of the prefill cost; gfx12 casts and a bf16 K scratch keep the output and halve north-mini's prefill (patch 172, 2026-12-19)
+
+Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](profiling/extend-fp8-cast-2026-12-19/)
+(kernel JSON, serving JSON per boot, job scripts).
+
+- **Cause.** Triton 3.6 lowers the fp8 e4m3 -> bf16 cast, and the f32 -> fp8 cast of the probabilities, to integer
+  sequences on gfx1201 (`v_and` / `v_cndmask` / `v_lshr`; no `v_cvt_*fp8` in any cached extend or decode kernel),
+  although gfx12 has the conversion instructions. The extend kernel's prefix walk repeats the K cast for every
+  query tile and every query head of a group. At laguna's per-rank shape the kernel took 29.2 ms on an fp8 pool
+  (bf16 QK upcast) against 8.0 ms on a bf16 pool (512 new rows behind 64K).
+- **The casts in hardware** (inline asm, `v_cvt_f32_fp8` for K, `v_cvt_pk_fp8_f32` for the probabilities) are bit
+  for bit Triton's: all 256 codes, and every f32 bit pattern from 0 to 1.0 (1.07 billion values).
+- **Kernel, one card, 512 / 2,048 / 8,192 new rows behind 64K and 192K** (time against the served kernel; "same" is
+  a bit-identical output, error is relative L2 against fp32 attention over the same operands):
+
+| shape (per rank) | hardware casts | + bf16 K scratch | + bf16 K and V scratch | fp8 QK dot |
+|---|---|---|---|---|
+| north-mini 16/2/128, fp8 QK off | 0.44-0.51x, same | **0.30-0.34x, same** | 0.25-0.31x, error 0.0023 vs 0.026 | 0.30-0.36x, error 0.029 |
+| flint 16/2/128, fp8 QK on | 0.84-0.87x, same | n/a | 0.88-0.91x (0.83-0.85x with exp2), error 0.0023 vs 0.029 | served |
+| nemotron-omni 16/1/128, fp8 QK on | 0.84-0.87x, same | n/a | 0.86-0.92x, error 0.0023 vs 0.030 | served |
+| qwen36-27b / -moe, head dim 256, fp8 QK on | 0.90-0.99x, same | n/a | 0.91-1.36x (slower beyond 512 rows) | served |
+
+  The gather costs 0.1 to 7 % of the served kernel's time. Most of the served kernel's error against fp32 is the
+  cast of the probabilities to fp8 for the P.V dot. Under the fp8 QK dot a bf16 K changes the arithmetic, so the
+  scratch is only a same-output change where the fp8 QK dot is off.
+- **Serving, north-mini as shipped, six boots** (control, casts, casts + K scratch, the same three in reverse;
+  [driver log](profiling/extend-fp8-cast-2026-12-19/north-mini-cast-serving/driver.log)):
+
+| | control | hardware casts | + bf16 K scratch |
+|---|---:|---:|---:|
+| cold prefill, 58,587 / 175,507 tokens | 15.9 / 105.4 s | 11.3 / 63.1 s | **9.5 / 48.2 s** |
+| turn of 512 / 2,048 / 8,192 tokens behind 59K | 296 / 590 / 2,118 ms | 210 / 406 / 1,351 ms | 193 / 346 / 1,088 ms |
+| turn of 512 / 2,048 / 8,192 tokens behind 176K | 715 / 1,426 / 5,214 ms | 462 / 902 / 2,957 ms | 430 / 730 / 2,222 ms |
+| decode at 128 / 175K tokens | 72.4 / 58.7 tok/s | 72.0 / 58.6 | 71.8 / 58.6 |
+
+  Greedy replies to cold 31K and 126K prompts are byte-identical on all six boots; capabilities pass on the three
+  that apply to a text model; no faults or out-of-memory errors. The bit-identical path is as fast as the fp8 QK dot
+  that #36 held over a needle cell, without changing a token.
+- **Serving, flint as shipped** (fp8 QK on, so only the probability cast changes; control, casts, casts, control):
+  cold prefill 9.33 -> 8.79 s at 58K and 49.4 -> 44.2 s at 175K; a 2,048 / 8,192-token turn behind 176K 793 /
+  2,248 -> 718 / 2,000 ms; decode 50.4 / 43.9 tok/s at 14 / 175K tokens on both arms; greedy replies at 31K and 126K
+  byte-identical on all four boots.
+- **GPU unit test** (`scripts/test/test_extend_fp8_cast.py`, the live tree): the casts and the K scratch are
+  bit-identical to the kernel without them at head dim 128 and 256, with sinks, with sinks and a 513-token window,
+  over a scattered two-sequence prefix; under the fp8 QK dot the casts are bit-identical and every scratch arm lands
+  closer to fp32. 32 of 32 pass ([log](profiling/extend-fp8-cast-2026-12-19/kernel/patch172-unit.txt)).
+- **Base-2 softmax** (`USE_EXP2`, gated to gfx95 shapes): kernel 0.78-0.87x on the upcast shapes, 0.95-1.03x under
+  the fp8 QK dot or a bf16 cache; on north-mini serving (two boots per arm, both orders) cold prefill 105.4 -> 99.5 s
+  at 175K and an 8,192-token turn behind 176K 5.23 -> 4.88 s, decode unchanged. It changes the arithmetic (max
+  difference 6e-5), and was measured before the casts above; not adopted.
+- **Software pipelining** (`num_stages` 2 for the K/V loads): 1.1-1.5x slower at head dim 128 and 4-7x at 256 on
+  every shape. Not adopted.
+- **Disposition.** Patch 172: the hardware casts are on by default on gfx120x (`SGLANG_EXTEND_HWCVT=0` turns them
+  off); the bf16 K scratch is on for north-mini (`EXTEND_BF16_GATHER=0` turns it off). The bf16 K and V scratch,
+  more accurate and faster on the head-dim-128 presets under the fp8 QK dot, is an opt-in that needs a quality gate
+  before any preset takes it.

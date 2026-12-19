@@ -1,0 +1,53 @@
+[05:52:25] huge pages reserved: 0; host memory available 56 GiB
+[05:53:07] boot north-mini-base-b1: north-mini  SGLANG_EXTEND_BF16_GATHER=0 SGLANG_EXTEND_HWCVT=0 EXTRA_ARGS=--enable-cache-report
+[05:53:48] UP north-mini-base-b1: pid 489045 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[05:53:48] north-mini-base-b1 environ: SGLANG_EXTEND_HWCVT=0 SGLANG_EXTEND_BF16_GATHER=0 PYTHONPATH=/data/sgl-v100-dev8/python  cache-report 1
+[05:53:54] north-mini-base-b1 caps rc=1: --- 3/5 passed in 5.0s ---
+[05:55:09] north-mini-base-b1 identity rc=0: 32768: 31373 prompt tokens, 317 out, stop, 11.0 s, 724646b8ee|131072: 125975 prompt tokens, 360 out, stop, 63.7 s, ac5a829d0a|
+[05:59:16] north-mini-base-b1 cold prefill rc=0
+[06:00:06] north-mini-base-b1 extend rc=0
+[06:00:15] north-mini-base-b1 decode rc=0:   ctx~128: MEDIAN 72.351 tok/s  input_len~128  [71.40..72.40|  ctx~196608: MEDIAN 58.745 tok/s  input_len~175507  [58.70.|
+[06:00:15] north-mini-base-b1 server log: faults 0, tracebacks 0, oom 0
+[06:00:58] boot north-mini-hwcvt-b2: north-mini  SGLANG_EXTEND_BF16_GATHER=0 SGLANG_EXTEND_HWCVT=1 EXTRA_ARGS=--enable-cache-report
+[06:01:36] UP north-mini-hwcvt-b2: pid 494080 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[06:01:36] north-mini-hwcvt-b2 environ: SGLANG_EXTEND_HWCVT=1 SGLANG_EXTEND_BF16_GATHER=0 PYTHONPATH=/data/sgl-v100-dev8/python  cache-report 1
+[06:01:41] north-mini-hwcvt-b2 caps rc=1: --- 3/5 passed in 4.7s ---
+[06:02:33] north-mini-hwcvt-b2 identity rc=0: 32768: 31373 prompt tokens, 317 out, stop, 9.7 s, 724646b8ee|131072: 125975 prompt tokens, 360 out, stop, 42.2 s, ac5a829d0a|
+[06:05:06] north-mini-hwcvt-b2 cold prefill rc=0
+[06:05:38] north-mini-hwcvt-b2 extend rc=0
+[06:05:47] north-mini-hwcvt-b2 decode rc=0:   ctx~128: MEDIAN 71.879 tok/s  input_len~128  [71.16..72.41|  ctx~196608: MEDIAN 58.821 tok/s  input_len~175507  [58.70.|
+[06:05:47] north-mini-hwcvt-b2 server log: faults 0, tracebacks 0, oom 0
+[06:06:33] boot north-mini-gatherk-hwcvt-b3: north-mini  SGLANG_EXTEND_BF16_GATHER=k SGLANG_EXTEND_HWCVT=1 EXTRA_ARGS=--enable-cache-report
+[06:07:08] UP north-mini-gatherk-hwcvt-b3: pid 496792 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[06:07:08] north-mini-gatherk-hwcvt-b3 environ: SGLANG_EXTEND_HWCVT=1 SGLANG_EXTEND_BF16_GATHER=k PYTHONPATH=/data/sgl-v100-dev8/python  cache-report 1
+[06:07:13] north-mini-gatherk-hwcvt-b3 caps rc=1: --- 3/5 passed in 4.5s ---
+[06:07:59] north-mini-gatherk-hwcvt-b3 identity rc=0: 32768: 31373 prompt tokens, 317 out, stop, 10.6 s, 724646b8ee|131072: 125975 prompt tokens, 360 out, stop, 34.6 s, ac5a829d0a|
+[06:09:58] north-mini-gatherk-hwcvt-b3 cold prefill rc=0
+[06:10:25] north-mini-gatherk-hwcvt-b3 extend rc=0
+[06:10:34] north-mini-gatherk-hwcvt-b3 decode rc=0:   ctx~128: MEDIAN 71.666 tok/s  input_len~128  [71.39..72.13|  ctx~196608: MEDIAN 58.927 tok/s  input_len~175507  [58.90.|
+[06:10:34] north-mini-gatherk-hwcvt-b3 server log: faults 0, tracebacks 0, oom 0
+[06:11:19] boot north-mini-gatherk-hwcvt-b4: north-mini  SGLANG_EXTEND_BF16_GATHER=k SGLANG_EXTEND_HWCVT=1 EXTRA_ARGS=--enable-cache-report
+[06:11:54] UP north-mini-gatherk-hwcvt-b4: pid 499182 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[06:11:54] north-mini-gatherk-hwcvt-b4 environ: SGLANG_EXTEND_HWCVT=1 SGLANG_EXTEND_BF16_GATHER=k PYTHONPATH=/data/sgl-v100-dev8/python  cache-report 1
+[06:12:38] north-mini-gatherk-hwcvt-b4 identity rc=0: 32768: 31373 prompt tokens, 317 out, stop, 9.2 s, 724646b8ee|131072: 125975 prompt tokens, 360 out, stop, 34.6 s, ac5a829d0a|
+[06:14:38] north-mini-gatherk-hwcvt-b4 cold prefill rc=0
+[06:15:04] north-mini-gatherk-hwcvt-b4 extend rc=0
+[06:15:13] north-mini-gatherk-hwcvt-b4 decode rc=0:   ctx~128: MEDIAN 71.852 tok/s  input_len~128  [71.16..72.23|  ctx~196608: MEDIAN 58.260 tok/s  input_len~175507  [58.19.|
+[06:15:13] north-mini-gatherk-hwcvt-b4 server log: faults 0, tracebacks 0, oom 0
+[06:15:58] boot north-mini-hwcvt-b5: north-mini  SGLANG_EXTEND_BF16_GATHER=0 SGLANG_EXTEND_HWCVT=1 EXTRA_ARGS=--enable-cache-report
+[06:16:33] UP north-mini-hwcvt-b5: pid 501590 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[06:16:33] north-mini-hwcvt-b5 environ: SGLANG_EXTEND_HWCVT=1 SGLANG_EXTEND_BF16_GATHER=0 PYTHONPATH=/data/sgl-v100-dev8/python  cache-report 1
+[06:17:26] north-mini-hwcvt-b5 identity rc=0: 32768: 31373 prompt tokens, 317 out, stop, 9.8 s, 724646b8ee|131072: 125975 prompt tokens, 360 out, stop, 42.2 s, ac5a829d0a|
+[06:19:59] north-mini-hwcvt-b5 cold prefill rc=0
+[06:20:31] north-mini-hwcvt-b5 extend rc=0
+[06:20:40] north-mini-hwcvt-b5 decode rc=0:   ctx~128: MEDIAN 72.088 tok/s  input_len~128  [71.27..72.29|  ctx~196608: MEDIAN 58.402 tok/s  input_len~175507  [58.39.|
+[06:20:40] north-mini-hwcvt-b5 server log: faults 0, tracebacks 0, oom 0
+[06:21:22] boot north-mini-base-b6: north-mini  SGLANG_EXTEND_BF16_GATHER=0 SGLANG_EXTEND_HWCVT=0 EXTRA_ARGS=--enable-cache-report
+[06:21:57] UP north-mini-base-b6: pid 504022 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[06:21:57] north-mini-base-b6 environ: SGLANG_EXTEND_HWCVT=0 SGLANG_EXTEND_BF16_GATHER=0 PYTHONPATH=/data/sgl-v100-dev8/python  cache-report 1
+[06:23:12] north-mini-base-b6 identity rc=0: 32768: 31373 prompt tokens, 317 out, stop, 11.0 s, 724646b8ee|131072: 125975 prompt tokens, 360 out, stop, 63.6 s, ac5a829d0a|
+[06:27:19] north-mini-base-b6 cold prefill rc=0
+[06:28:08] north-mini-base-b6 extend rc=0
+[06:28:18] north-mini-base-b6 decode rc=0:   ctx~128: MEDIAN 72.354 tok/s  input_len~128  [71.52..72.76|  ctx~196608: MEDIAN 58.628 tok/s  input_len~175507  [58.62.|
+[06:28:18] north-mini-base-b6 server log: faults 0, tracebacks 0, oom 0
+[06:29:04] identity compare: 32768 (31373 prompt tokens): 724646b8ee same | 724646b8ee same | 724646b8ee same | 724646b8ee same | 724646b8ee same | 724646b8ee same|131072 (125975 prompt tokens): ac5a829d0a same | ac5a829d0a same | ac5a829d0a same | ac5a829d0a same | ac5a829d0a same | ac5a829d0a same|ALL IDENTICAL|
