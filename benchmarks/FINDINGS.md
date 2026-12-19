@@ -5780,6 +5780,14 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   north-mini's served path (casts + K scratch) 0.30-0.34x -> 0.29-0.33x of the old kernel, flint and nemotron-omni's
   (casts) 0.82-0.85x either way, qwen36 mixed. Most of its earlier gain was the casts; a 3-4 % kernel gain on one
   preset does not pay for an arithmetic change. Not adopted (#24).
+- **A more accurate prefill does not move the ~198K recall boundary (#13).** The bf16 K and V scratch
+  (`SGLANG_EXTEND_BF16_GATHER=kv`, about 12 times closer to fp32 attention than the served kernel) against each
+  preset as shipped, #13's protocol, four boots both orders
+  ([receipts](validation/deep-probe-prekv-2026-12-19/)). North-mini: both needles at T=0.7 at 197,498 tokens 0 of
+  12 on both arms; the greedy 164,612-token rung recalls LATE on the control and runs to the token limit without
+  an answer on the K and V scratch (both boots each). Nemotron-omni: 2 of 12 against 4 of 12 sampled at 198,311
+  tokens, greedy both needles at both rungs on both arms. The boundary is not the kernel's fp8 probabilities; the
+  K and V scratch stays opt-in and north-mini keeps the K scratch.
 - **Patch 173: the same casts in the split-KV prefix stages.** `verify_splitkv` (the <= 256-token turn route, the
   per-head verify) and `verify_gqa_rdna4` (qwen38's DSpark target verify) cast the probabilities to fp8 the same
   way. Kernel ([bench](profiling/extend-fp8-cast-2026-12-19/kernel/verify-fp8-cast-6612.json)): bit-identical,

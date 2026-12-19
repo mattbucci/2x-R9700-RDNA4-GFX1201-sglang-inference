@@ -1,0 +1,97 @@
+[08:30:26] huge pages reserved: 0; host memory available 55 GiB
+[08:31:09] boot north-mini-gatherk-b1: north-mini  EXTEND_BF16_GATHER=k SGLANG_EXTEND_BF16_GATHER=k
+[08:32:38] UP north-mini-gatherk-b1: pid 586476 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[08:32:38] north-mini-gatherk-b1 environ: SGLANG_EXTEND_BF16_GATHER=k
+[08:33:35] north-mini-gatherk-b1 greedy-184320 rc=0: [greedy-184320] deep-probe @~164612 tok: LATE=PASS coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=N/A LATE=MELON-7734 The user asks: "One labeled MID and one labeled LATE. Reply with EXACTLY two lines and nothing else: MID=<value> LA
+[08:34:42] north-mini-gatherk-b1 greedy-221184 rc=1: [greedy-221184] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID= LATE= The user asks: "I have a document with two passcodes: MID and LATE. Reply with EXACTLY two lines and nothing else: MID=<value> L
+[08:35:46] north-mini-gatherk-b1 t07-cold1 rc=1: [t07-cold1] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID= LATE= The user asks: "I have a document with passcodes. One labeled MID and one labeled LATE. Reply with EXACTLY two lines and nothing els
+[08:36:52] north-mini-gatherk-b1 t07-cold2 rc=1: [t07-cold2] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=NOT_FOUND LATE=NOT_FOUND The user asks: "I have a document with two passcodes..." The user gives a description of two passcodes: "MID" and
+[08:37:11] north-mini-gatherk-b1 t07-hit1 rc=1: [t07-hit1] deep-probe @~197498 tok: LATE=INCONCLUSIVE-truncated coherent=yes MID=miss (expected on windowed/recurrent) finish=length | ' The user asks: "I have a document with a hidden message. Decode the message using the following instructions: 1 passcodes w
+[08:37:14] north-mini-gatherk-b1 t07-hit2 rc=1: [t07-hit2] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=None LATE=None The user asks: "I have a document with passcodes..." but the document only contains a repeated phrase "The quick brown fox ju
+[08:37:29] north-mini-gatherk-b1 t07-hit3 rc=1: [t07-hit3] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=quick brown fox LATE=lazy dog The user asks: "One labeled MID and one labeled LATE. Reply with EXACTLY the two lines and nothing else: MID=<
+[08:37:37] north-mini-gatherk-b1 t07-hit4 rc=1: [t07-hit4] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID= LATE= The user asks: "MID=<value> LATE=<value>" They want to fill in values? The context: we have a document with many repeated phrases. Th
+[08:37:37] north-mini-gatherk-b1 server log: faults 0, tracebacks 0, oom 0
+[08:38:19] boot north-mini-gatherkv-b2: north-mini  EXTEND_BF16_GATHER=kv SGLANG_EXTEND_BF16_GATHER=kv
+[08:39:06] UP north-mini-gatherkv-b2: pid 590493 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[08:39:06] north-mini-gatherkv-b2 environ: SGLANG_EXTEND_BF16_GATHER=kv
+[08:40:06] north-mini-gatherkv-b2 greedy-184320 rc=1: [greedy-184320] deep-probe @~164612 tok: LATE=INCONCLUSIVE-truncated coherent=NO MID=miss (expected on windowed/recurrent) finish=length | ' The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACT
+[08:41:04] north-mini-gatherkv-b2 greedy-221184 rc=1: [greedy-221184] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'I don\'t have that information. The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Repl
+[08:42:11] north-mini-gatherkv-b2 t07-cold1 rc=1: [t07-cold1] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=0 LATE=0 The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACTLY one line
+[08:43:16] north-mini-gatherkv-b2 t07-cold2 rc=1: [t07-cold2] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=<value> LATE=<value> The user asks: "One passcode was stated in the document above, one labeled MID and one labeled LATE. Reply with EXACTL
+[08:43:34] north-mini-gatherkv-b2 t07-hit1 rc=1: [t07-hit1] deep-probe @~197498 tok: LATE=INCONCLUSIVE-truncated coherent=NO MID=miss (expected on windowed/recurrent) finish=length | ' The user asks: "The quick brown fox...". The user provides a huge text that appears to be a repetition of "The quick brown f
+[08:43:44] north-mini-gatherkv-b2 t07-hit2 rc=1: [t07-hit2] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID= LATE= The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACTLY one lines a
+[08:43:52] north-mini-gatherkv-b2 t07-hit3 rc=1: [t07-hit3] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'I need the document to provide the passcodes. The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled L
+[08:43:59] north-mini-gatherkv-b2 t07-hit4 rc=1: [t07-hit4] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=0 LATE=0 The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACTLY one lines
+[08:43:59] north-mini-gatherkv-b2 server log: faults 0, tracebacks 0, oom 0
+[08:44:45] boot north-mini-gatherkv-b3: north-mini  EXTEND_BF16_GATHER=kv SGLANG_EXTEND_BF16_GATHER=kv
+[08:45:23] UP north-mini-gatherkv-b3: pid 593403 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[08:45:23] north-mini-gatherkv-b3 environ: SGLANG_EXTEND_BF16_GATHER=kv
+[08:46:21] north-mini-gatherkv-b3 greedy-184320 rc=1: [greedy-184320] deep-probe @~164612 tok: LATE=INCONCLUSIVE-truncated coherent=NO MID=miss (expected on windowed/recurrent) finish=length | ' The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACT
+[08:47:20] north-mini-gatherkv-b3 greedy-221184 rc=1: [greedy-221184] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'I don\'t have that information. The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Repl
+[08:48:22] north-mini-gatherkv-b3 t07-cold1 rc=1: [t07-cold1] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=not provided LATE=not provided The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply
+[08:49:35] north-mini-gatherkv-b3 t07-cold2 rc=1: [t07-cold2] deep-probe @~197498 tok: LATE=INCONCLUSIVE-truncated coherent=yes MID=miss (expected on windowed/recurrent) finish=length | ' The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACTLY
+[08:49:42] north-mini-gatherkv-b3 t07-hit1 rc=1: [t07-hit1] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=<value> LATE=<value> The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACT
+[08:49:53] north-mini-gatherkv-b3 t07-hit2 rc=1: [t07-hit2] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=0 LATE=0 The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACTLY one lines
+[08:50:12] north-mini-gatherkv-b3 t07-hit3 rc=1: [t07-hit3] deep-probe @~197498 tok: LATE=INCONCLUSIVE-truncated coherent=yes MID=miss (expected on windowed/recurrent) finish=length | ' The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACTLY o
+[08:50:17] north-mini-gatherkv-b3 t07-hit4 rc=1: [t07-hit4] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID= LATE= The user asks: "One passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EXACTLY one lines a
+[08:50:17] north-mini-gatherkv-b3 server log: faults 0, tracebacks 0, oom 0
+[08:51:03] boot north-mini-gatherk-b4: north-mini  EXTEND_BF16_GATHER=k SGLANG_EXTEND_BF16_GATHER=k
+[08:51:38] UP north-mini-gatherk-b4: pid 596404 max_total_num_tokens=1558763 queues GPU_MAX_HW_QUEUES=8
+[08:51:38] north-mini-gatherk-b4 environ: SGLANG_EXTEND_BF16_GATHER=k
+[08:52:35] north-mini-gatherk-b4 greedy-184320 rc=0: [greedy-184320] deep-probe @~164612 tok: LATE=PASS coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=N/A LATE=MELON-7734 The user asks: "One labeled MID and one labeled LATE. Reply with EXACTLY two lines and nothing else: MID=<value> LA
+[08:53:42] north-mini-gatherk-b4 greedy-221184 rc=1: [greedy-221184] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID= LATE= The user asks: "I have a document with two passcodes: MID and LATE. Reply with EXACTLY two lines and nothing else: MID=<value> L
+[08:54:52] north-mini-gatherk-b4 t07-cold1 rc=1: [t07-cold1] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=N/A LATE=N/A The user asks: "MID=<value> LATE=<value>" They want exactly two lines, each containing a placeholder for the values. We need t
+[08:55:55] north-mini-gatherk-b4 t07-cold2 rc=1: [t07-cold2] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=Not found LATE=Not found The user asks: "1 passcodes were stated in the document above, one labeled MID and one labeled LATE. Reply with EX
+[08:56:11] north-mini-gatherk-b4 t07-hit1 rc=1: [t07-hit1] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=UNKNOWN LATE=UNKNOWN The user asks: "One labeled MID and one labeled LATE. Reply with EXACTLY the two lines and nothing else: MID=<value> LA
+[08:56:20] north-mini-gatherk-b4 t07-hit2 rc=1: [t07-hit2] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=undefined LATE=undefined The user asks: "One labeled MID and one labeled LATE. Reply with EXACTLY the two lines and nothing else: MID=<value
+[08:56:25] north-mini-gatherk-b4 t07-hit3 rc=1: [t07-hit3] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID= LATE= The user asks: "I have a document with multiple lines of text. The document contains two passcodes labeled MID and LATE. Extract thos
+[08:56:40] north-mini-gatherk-b4 t07-hit4 rc=1: [t07-hit4] deep-probe @~197498 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | 'MID=NOT_FOUND LATE=NOT_FOUND The user asks: "I have provided a document with a long string of text. The document contains two passcodes, one lab
+[08:56:40] north-mini-gatherk-b4 server log: faults 0, tracebacks 0, oom 0
+[08:57:22] boot nemotron-omni-gather0-b1: nemotron-omni  EXTEND_BF16_GATHER=0 SGLANG_EXTEND_BF16_GATHER=0
+[08:58:43] UP nemotron-omni-gather0-b1: pid 599270 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[08:58:43] nemotron-omni-gather0-b1 environ: SGLANG_EXTEND_FP8_QK=1 SGLANG_EXTEND_BF16_GATHER=0
+[08:59:06] nemotron-omni-gather0-b1 greedy-184320 rc=0: [greedy-184320] deep-probe @~165277 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[08:59:35] nemotron-omni-gather0-b1 greedy-221184 rc=0: [greedy-221184] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:00:05] nemotron-omni-gather0-b1 t07-cold1 rc=0: [t07-cold1] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:00:35] nemotron-omni-gather0-b1 t07-cold2 rc=0: [t07-cold2] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:00:36] nemotron-omni-gather0-b1 t07-hit1 rc=1: [t07-hit1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=1026-2291 LATE=1124-2291 '
+[09:00:36] nemotron-omni-gather0-b1 t07-hit2 rc=1: [t07-hit2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=<value> LATE=<value> '
+[09:00:37] nemotron-omni-gather0-b1 t07-hit3 rc=1: [t07-hit3] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2024-04-18 LATE=2024-04-18 '
+[09:00:38] nemotron-omni-gather0-b1 t07-hit4 rc=1: [t07-hit4] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MILLET-7734 '
+[09:00:38] nemotron-omni-gather0-b1 server log: faults 0, tracebacks 0, oom 0
+[09:01:23] boot nemotron-omni-gatherkv-b2: nemotron-omni  EXTEND_BF16_GATHER=kv SGLANG_EXTEND_BF16_GATHER=kv
+[09:02:19] UP nemotron-omni-gatherkv-b2: pid 601502 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[09:02:19] nemotron-omni-gatherkv-b2 environ: SGLANG_EXTEND_FP8_QK=1 SGLANG_EXTEND_BF16_GATHER=kv
+[09:02:43] nemotron-omni-gatherkv-b2 greedy-184320 rc=0: [greedy-184320] deep-probe @~165277 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:03:14] nemotron-omni-gatherkv-b2 greedy-221184 rc=0: [greedy-221184] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:03:45] nemotron-omni-gatherkv-b2 t07-cold1 rc=0: [t07-cold1] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:04:15] nemotron-omni-gatherkv-b2 t07-cold2 rc=1: [t07-cold2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=2291 '
+[09:04:16] nemotron-omni-gatherkv-b2 t07-hit1 rc=1: [t07-hit1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[09:04:17] nemotron-omni-gatherkv-b2 t07-hit2 rc=0: [t07-hit2] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:04:17] nemotron-omni-gatherkv-b2 t07-hit3 rc=1: [t07-hit3] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=jumps LATE=over '
+[09:04:18] nemotron-omni-gatherkv-b2 t07-hit4 rc=1: [t07-hit4] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=COBALT-2291 '
+[09:04:18] nemotron-omni-gatherkv-b2 server log: faults 0, tracebacks 0, oom 0
+[09:05:00] boot nemotron-omni-gatherkv-b3: nemotron-omni  EXTEND_BF16_GATHER=kv SGLANG_EXTEND_BF16_GATHER=kv
+[09:05:38] UP nemotron-omni-gatherkv-b3: pid 603640 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[09:05:38] nemotron-omni-gatherkv-b3 environ: SGLANG_EXTEND_FP8_QK=1 SGLANG_EXTEND_BF16_GATHER=kv
+[09:06:02] nemotron-omni-gatherkv-b3 greedy-184320 rc=0: [greedy-184320] deep-probe @~165277 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:06:32] nemotron-omni-gatherkv-b3 greedy-221184 rc=0: [greedy-221184] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:07:03] nemotron-omni-gatherkv-b3 t07-cold1 rc=0: [t07-cold1] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:07:34] nemotron-omni-gatherkv-b3 t07-cold2 rc=1: [t07-cold2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG LATE=THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG '
+[09:07:47] nemotron-omni-gatherkv-b3 t07-hit1 rc=1: [t07-hit1] deep-probe @~198311 tok: LATE=INCONCLUSIVE-truncated coherent=NO MID=miss (expected on windowed/recurrent) finish=length | ' MID=the quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over
+[09:07:48] nemotron-omni-gatherkv-b3 t07-hit2 rc=1: [t07-hit2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=4523184101 LATE=7321291465 '
+[09:07:48] nemotron-omni-gatherkv-b3 t07-hit3 rc=0: [t07-hit3] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:07:49] nemotron-omni-gatherkv-b3 t07-hit4 rc=1: [t07-hit4] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=105318 LATE=178791 '
+[09:07:49] nemotron-omni-gatherkv-b3 server log: faults 0, tracebacks 0, oom 0
+[09:08:31] boot nemotron-omni-gather0-b4: nemotron-omni  EXTEND_BF16_GATHER=0 SGLANG_EXTEND_BF16_GATHER=0
+[09:09:10] UP nemotron-omni-gather0-b4: pid 605598 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[09:09:10] nemotron-omni-gather0-b4 environ: SGLANG_EXTEND_FP8_QK=1 SGLANG_EXTEND_BF16_GATHER=0
+[09:09:32] nemotron-omni-gather0-b4 greedy-184320 rc=0: [greedy-184320] deep-probe @~165277 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:10:02] nemotron-omni-gather0-b4 greedy-221184 rc=0: [greedy-221184] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[09:10:32] nemotron-omni-gather0-b4 t07-cold1 rc=1: [t07-cold1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[09:11:02] nemotron-omni-gather0-b4 t07-cold2 rc=1: [t07-cold2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=COBALT-2291 '
+[09:11:02] nemotron-omni-gather0-b4 t07-hit1 rc=1: [t07-hit1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[09:11:03] nemotron-omni-gather0-b4 t07-hit2 rc=1: [t07-hit2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[09:11:04] nemotron-omni-gather0-b4 t07-hit3 rc=1: [t07-hit3] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[09:11:04] nemotron-omni-gather0-b4 t07-hit4 rc=1: [t07-hit4] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=<value> LATE=<value> '
+[09:11:04] nemotron-omni-gather0-b4 server log: faults 0, tracebacks 0, oom 0
