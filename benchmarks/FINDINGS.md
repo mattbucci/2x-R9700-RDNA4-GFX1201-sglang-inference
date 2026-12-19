@@ -4536,9 +4536,16 @@ length per request comes from the server's verify count (`turn_accept.py`).
 - The merged #76 adapter build is re-made on the new shards (`merge_lora.py`, unchanged). Against the first merged
   build only the 1,565 `mtp.*` tensors differ; against the new-head copy, only the 40 merged attention weights.
 
-**Disposition.** Pending the owner (#78): pointing the `qwen4` preset at the Dec 7 head, at 2 steps; 3 steps gains
-nothing measurable under load or at depth. The Qwen4 tuning lanes queued now compare against old-head baselines. Not
-measured: the new head on an agent lane.
+- **Adopted on this rig (owner approved).** The served copy took the three Dec 7 shards as hard links of the verified
+  ones (`swap_head.sh`); the first head stays bootable as a sibling directory. The preset's model path is unchanged,
+  so it matches a fresh download of the release. One boot of the preset as shipped: model path and 2 steps confirmed,
+  capabilities 4/4, 128-token decode 93.6 tok/s. On the 40 turns it accepts 2.55 tokens a cycle sampled (2.60
+  greedy), against 2.36 for the old-head boot (37 of 40 turns higher) and 2.53 for the new-head boot of the A/B
+  (20 / 19). Receipts: `mtp-head-1207-2026-12-18/preset-gate/`.
+
+**Disposition.** Adopted (#78): the `qwen4` preset drafts with the Dec 7 head at 2 steps; 3 steps gains nothing
+measurable under load or at depth. Qwen4 cells measured before Dec 19 ran on the first head. Not measured: the new
+head on an agent lane.
 
 ## Qwen4 omp adapter, merged: 211 of 300 against 198 for the base at the same effort, on 0.44x the output (2026-12-18)
 

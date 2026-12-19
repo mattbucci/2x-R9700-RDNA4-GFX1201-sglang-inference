@@ -1235,7 +1235,11 @@ PYEOF
             # sampling; QWEN4_MTP_STEPS draft steps, 1 to 3, verify steps + 1 tokens), dflash
             # (RadixArk/Qwen4-35B-A3B-Dflash2: block 8, block verification) or 0 (none). 2 steps: one stream reads 91 tok/s
             # against 86 at 1 step and 82 at the cookbook's 3 (24.7 ms a cycle for 2.35 accepted tokens on agent turns); 1
-            # step leads from 6 streams up. v1.0.0's QSA verifies at most 4 draft tokens (one compress group in the
+            # step leads from 6 streams up (all on the first head). The release replaced its MTP head on Dec 7 (commit
+            # aeea6b31, shards 31 to 33, only mtp.* tensors; issue 78), so a copy fetched earlier drafts with the first
+            # head. On 40 recorded omp turns at 2 steps the Dec 7 head accepts 2.53 against 2.36 tokens a cycle at the
+            # same cycle time, 1 to 5 % more tok/s a request at 1 to 8 requests; at 3 steps it ties 2 under load.
+            # v1.0.0's QSA verifies at most 4 draft tokens (one compress group in the
             # index-key ring), so the block-8 DFlash2 needs QWEN4_DFLASH_BLOCK=4 to boot.
             case "${QWEN4_SPEC:-mtp}" in
                 mtp) case "${QWEN4_MTP_STEPS:=2}" in 1|2|3) ;; *) echo "ERROR: QWEN4_MTP_STEPS must be 1, 2 or 3" >&2; exit 2 ;; esac
