@@ -5495,7 +5495,7 @@ Disposition: the wall has two causes on this model and a lever for one says noth
 budget acts on thought (section below, no gain); a cycle interrupt could act only on the thinking-off cell, where 13
 unresolved wall sessions of 300 are in a cycle. Not run.
 
-## Qwen4-35B-A3B: a thinking budget of 8,192 tokens does not move the commonly failed set, 41 of 68 against 39 (2026-12-15)
+## Qwen4-35B-A3B: a thinking budget of 8,192 or 4,096 tokens does not move the commonly failed set, 41 and 38 of 68 against 39 (2026-12-15)
 
 The 68 instances and server settings of the hard-set baseline (two sections below), 4 sessions, with
 `--enable-strict-thinking` and `SGLANG_MAX_THINK_TOKENS=8192`
@@ -5505,6 +5505,7 @@ The 68 instances and server settings of the hard-set baseline (two sections belo
 |---|---|---|---|---|---|---|
 | no budget | 39 | 29 | 13 | 1,313 | 67.9K | 61.1 |
 | budget 8,192 | 41 | 26 | 12 | 1,489 | 80.7K | 60.4 |
+| budget 4,096 (Dec 18, with patch 171) | 38 | 18 | 10 | 1,154 | 64.8K | 60.9 |
 
 Paired, 12 instances resolve only with the budget and 10 only without it (sign test p 0.83). 22 of the 68 change
 outcome between the two runs, and the baseline has no repeat to say how many would without any change of setting.
@@ -5526,8 +5527,15 @@ against 44) at the same speed. By outcome ([`transitions.json`](qwen4-35b-a3b-fp
 7 of the baseline's 13 empty-patch wall endings resolve under the budget, and 8 sessions that ended another way
 without it end at the wall with an empty patch under it.
 
-Disposition: the budget stays an opt-in runtime setting and is not a preset default. Open: the same 68 at a budget of
-4,096.
+**A budget of 4,096** ([`hard-b4k/`](qwen4-35b-a3b-fp8/settings-tuning-2026-12-15/hard-b4k/), Dec 18, after patch 171,
+which the baseline predates): 9 instances resolve only with it and 10 only without (p 1.00). It cuts the wall
+endings from 29 to 18: of the baseline's 29, the budget resolves 15 (the baseline 9) and 12 still end at the wall.
+451 thoughts in 59 sessions were closed at 4,096 tokens, 450 of them followed by a complete tool call; sessions run
+more turns (50 against 44) for slightly less output. Fewer sessions reach the wall, and more finish on their own with
+a patch that fails (14 against 9).
+
+Disposition: the budget stays an opt-in runtime setting and is not a preset default; neither 8,192 nor 4,096 moves
+the resolve count on the 68.
 
 ## Qwen4-35B-A3B: runaway thoughts are sampling luck; samplers stay inside the noise, a per-turn thinking budget closes them into a tool call (2026-12-15)
 

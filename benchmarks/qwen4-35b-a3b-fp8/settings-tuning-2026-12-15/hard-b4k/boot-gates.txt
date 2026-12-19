@@ -1,0 +1,11 @@
+[2026-12-19 00:44:03] scored: resolved 38 of 68
+[v5-mtp-hard-b4k] [2026-12-19 00:44:03] scored: resolved 38 of 68
+[v5-mtp-hard-b4k] boot rc=0 | 68 instances | 4 sessions | tree /data/sgl-v100/python | settings {"think_budget": 4096}
+[v5-mtp-hard-b4k] flags '--max-mamba-cache-size 22 --radix-eviction-policy state_cost --hybrid-cache-checkpoints-level 3 --enable-strict-thinking  --log-requests --log-requests-level 3 --log-requests-format json --log-requests-target /data/logs/qwen4/tune/reqlog-v5-mtp-hard-b4k' env 'SGLANG_MAX_THINK_TOKENS=4096'
+[v5-mtp-hard-b4k] ok: chat request with a 150-token budget: thought closed at 150 tokens, answer of 2119 characters
+[v5-mtp-hard-b4k] ok: server pid 4192215 runs with --enable-strict-thinking
+[v5-mtp-hard-b4k] ok: SGLANG_MAX_THINK_TOKENS=4096 in the server's environment, want 4096
+[v5-mtp-hard-b4k] ok: stall-efe8bee6c3 replayed without its own budget: thought closed at 4096 tokens (budget 4096), 4278 tokens in 52 s, then '<tool_call>\n<function=bash>\n<parameter=command>\ncd /work/repo-144d817153 && grep -n "named_optional\\|nested-" tests/urlp'
+[v5-mtp-hard-b4k] pool gate: pool 468288 tokens (need 455000), 4 running requests (need 4), 22 state slots: OK
+[v5-mtp-hard-b4k] request log gate: 2 of 2 requests found with full ids and output, 2 raw OpenAI bodies: OK
+[v5-mtp-hard-b4k] settings gate: {"think_budget": 4096}: OK
