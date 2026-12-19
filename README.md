@@ -60,7 +60,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 
 | Model | Class | Short tok/s (input) | Deep tok/s (input) |
 |---|---|---:|---:|
-| North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 71.8 (128) | 35.6 (197K) |
+| North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 72.4 (128) | 57.4 (197K) |
 | Laguna-XS.2 | FP8 MoE + hybrid SWA | **74.0 (62)** | **55.1 (220K)** |
 | Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 45.9 (14) | 39.2 (219K) |
 | Inkling-2-Mini + DSpark | NVFP4 + MXFP8 looped MoE + hybrid SWA | 125.2 (27) | 70.5 (237K) |
