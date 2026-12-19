@@ -5083,8 +5083,21 @@ with it) moves from p 0.07 to 0.04. The README's LoopCD sentence now reads 62 ag
 - `sympy__sympy-13177`: already on the Hub image; `test_powers_Rational` or `test_mod_inverse` fails intermittently
   (gold 2 of 5 on Dec 16, 0 of 3 now). No cell has resolved it.
 
-The other 241 instances still on local builds of that date resolve. Job 6510 points the first two at the Hub images
-and scores gold three times; until it reads, the scorer's ceiling is 297.
+The other 241 instances still on local builds of that date resolve. Job 6510 put the first two on the Hub images and
+scored gold three times ([driver log](quality/swebench-gold-check-2026-12-16/7-hub-two.driver.log)):
+
+- `sphinx-8721` resolves 3 of 3 on the Hub image: the local build was broken. It stays on the Hub image, and job 6521
+  rescores the 15 cells that hold a patch for it (none of the subset cells does).
+- `sympy-13146` resolved 2 of 3 on the Hub image, so it was 0 of 3 on the local build by chance. Five more runs on
+  each image, each with `PYTHONHASHSEED` fixed to a seed of an earlier pass or failure, give the local build 4 of 5
+  and the Hub image 3 of 5. The same seed passes on one run and fails on the next, so sympy's random hash seed does
+  not decide it ([seed check](quality/swebench-gold-check-2026-12-16/8-seed-check.log)). Gold resolves 4 of 8 on the
+  local build and 5 of 8 on the Hub image. It goes back to the local build, which the cells were scored on, and is
+  not rescored.
+- `sympy-13177` resolved 2 of 3 more (4 of 11 in all).
+
+Two instances, `sympy-13146` and `sympy-13177`, are unreliable in either image: a patch that fixes either can still
+be scored unresolved, and a cell's count can move by one on each between scorings.
 
 ## Qwen3.6 request slots, and `qwen36-27b` FP8 could not hold its own context: memory fraction 0.85 (2026-12-16)
 
