@@ -1,0 +1,138 @@
+{
+ "bins": [
+  [
+   "27",
+   1,
+   2000
+  ],
+  [
+   "8789",
+   8789,
+   10789
+  ],
+  [
+   "70126",
+   70126,
+   72126
+  ]
+ ],
+ "method": "cycle_ms = 1000 * accept_len / gen_throughput per rank-0 'Decode batch' line, binned by #full token; trimmed mean over windows within 1.5 x the median",
+ "arms": {
+  "inkling2-i32s0-b1": {
+   "depths": {
+    "27": {
+     "windows": 87,
+     "kept": 80,
+     "median_cycle_ms": 24.49,
+     "trimmed_mean_cycle_ms": 24.47,
+     "cycles_per_s": 40.872,
+     "mean_accept_len": 3.138
+    },
+    "8789": {
+     "windows": 48,
+     "kept": 45,
+     "median_cycle_ms": 25.25,
+     "trimmed_mean_cycle_ms": 25.13,
+     "cycles_per_s": 39.797,
+     "mean_accept_len": 3.033
+    },
+    "70126": {
+     "windows": 48,
+     "kept": 45,
+     "median_cycle_ms": 29.03,
+     "trimmed_mean_cycle_ms": 28.99,
+     "cycles_per_s": 34.493,
+     "mean_accept_len": 2.783
+    }
+   },
+   "decode_log_interval": 4
+  },
+  "inkling2-i32s1-b2": {
+   "depths": {
+    "27": {
+     "windows": 96,
+     "kept": 89,
+     "median_cycle_ms": 24.41,
+     "trimmed_mean_cycle_ms": 24.4,
+     "cycles_per_s": 40.986,
+     "mean_accept_len": 3.191
+    },
+    "8789": {
+     "windows": 48,
+     "kept": 45,
+     "median_cycle_ms": 25.18,
+     "trimmed_mean_cycle_ms": 25.05,
+     "cycles_per_s": 39.922,
+     "mean_accept_len": 3.033
+    },
+    "70126": {
+     "windows": 48,
+     "kept": 45,
+     "median_cycle_ms": 28.72,
+     "trimmed_mean_cycle_ms": 28.68,
+     "cycles_per_s": 34.867,
+     "mean_accept_len": 2.783
+    }
+   },
+   "decode_log_interval": 4
+  },
+  "inkling2-i32s1-b3": {
+   "depths": {
+    "27": {
+     "windows": 89,
+     "kept": 82,
+     "median_cycle_ms": 24.37,
+     "trimmed_mean_cycle_ms": 24.35,
+     "cycles_per_s": 41.075,
+     "mean_accept_len": 3.247
+    },
+    "8789": {
+     "windows": 48,
+     "kept": 45,
+     "median_cycle_ms": 25.2,
+     "trimmed_mean_cycle_ms": 25.05,
+     "cycles_per_s": 39.921,
+     "mean_accept_len": 3.033
+    },
+    "70126": {
+     "windows": 48,
+     "kept": 45,
+     "median_cycle_ms": 28.67,
+     "trimmed_mean_cycle_ms": 28.63,
+     "cycles_per_s": 34.93,
+     "mean_accept_len": 2.783
+    }
+   },
+   "decode_log_interval": 4
+  },
+  "inkling2-i32s0-b4": {
+   "depths": {
+    "27": {
+     "windows": 51,
+     "kept": 48,
+     "median_cycle_ms": 24.16,
+     "trimmed_mean_cycle_ms": 24.11,
+     "cycles_per_s": 41.472,
+     "mean_accept_len": 2.792
+    },
+    "8789": {
+     "windows": 48,
+     "kept": 45,
+     "median_cycle_ms": 25.17,
+     "trimmed_mean_cycle_ms": 25.05,
+     "cycles_per_s": 39.915,
+     "mean_accept_len": 3.033
+    },
+    "70126": {
+     "windows": 48,
+     "kept": 45,
+     "median_cycle_ms": 29.01,
+     "trimmed_mean_cycle_ms": 28.96,
+     "cycles_per_s": 34.536,
+     "mean_accept_len": 2.783
+    }
+   },
+   "decode_log_interval": 4
+  }
+ }
+}

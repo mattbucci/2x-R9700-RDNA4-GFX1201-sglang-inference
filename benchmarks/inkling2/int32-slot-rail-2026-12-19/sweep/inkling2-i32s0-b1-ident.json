@@ -1,0 +1,27 @@
+{
+ "model": "models/Inkling-2-Mini",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 35356,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 17.0,
+   "sha256": "8041a035edd83de520b7484ad7868afb8dfedeaef1c6e1d1646304a2b319c3db",
+   "reply": "The user has pasted a huge collection of math problems with solutions, and then asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nWe need answer based on text above. Need inspect text for animals. The text includes many math problems. Animals mentioned: dogs at Gooddog Obedience School (dogs can learn sit, stay, roll over; table of dogs). Also \"A pirate is searching for buried treasure on 6 islands\" no animal. \"Marius is entering a wildlife photo contest, and wishes to arrange his seven snow leopards of different heights in a row. If the shortest two leopards have inferiority complexes and demand to be placed at the ends of the row, how many ways can he line up the leopards?\" Snow leopards. \"A traffic light...\" no. \"The Cubs are playing the Red Sox\" no. \"A pirate\" no. \"Ice-cream-o-rama\" no. \"A box contains 5 white balls...\" no. \"A pirate\" no. \"Bill can buy jags, jigs and jogs\" no. \"The Cubs\" no. \"A point P...\" no. \"Six distinct integers\" no. \"A club has 10 members\" no. \"Each block on the grid\" no. \"How many different four-letter arrangements\" no. \"Find the smallest positive integer...\" no. \"How many ways can we put 3 math books and 5 English books\" no. \"If x% of four-digit numbers\" no. \"How many paths\" no. \"Every card in a deck\" no. \"At the Gooddog Obedience School, dogs\n<<content>>\n",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 144226,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 73.6,
+   "sha256": "919720b4378542c5979bac343b1f82cfaa9282bb0cf1598810dace289662c683",
+   "reply": "We need answer user's question. Need parse. User pasted a huge collection of math problems and solutions, ending with: \"How many d\n\nIn three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nWe need determine which animal the text above spends the most words on, and what is the last fact it gives about that animal. This is a meta question about the text. Need inspect text. It contains many math problems, but also some animal-related content? Let's scan carefully.\n\nThe text includes:\n- \"A board game spinner...\" etc.\n- \"My school's math club has 6 boys and 8 girls...\"\n- \"How many 4-letter words...\"\n- \"Melinda will roll two standard six-sided dice...\"\n- \"Let p be probability...\"\n- \"How many four-digit numbers...\"\n- \"I have 5 marbles...\"\n- \"A box contains 5 white balls and 6 black balls...\"\n- \"The number of increasing sequences...\"\n- \"Find the number of ordered pairs...\"\n- \"Determine the number of ways to arrange the letters of the word TARTAR.\"\n- \"A mathematical organization...\"\n- \"If I choose four cards...\"\n- \"In how many ways can I choose 3 captains...\"\n- \"A point P is randomly selected...\"\n- \"Let P(x)=...\"\n- \"Six distinct integers...\"\n- \"A club has 10 members...\"\n- \"Each block on the grid...\"\n- \"How many different four-letter arrangements...\"\n- \"Find the smallest positive integer...\"\n\n<<content>>\n",
+   "cell": "131072"
+  }
+ ]
+}

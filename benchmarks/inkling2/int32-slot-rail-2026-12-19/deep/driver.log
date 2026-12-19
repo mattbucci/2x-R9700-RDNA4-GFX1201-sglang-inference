@@ -1,0 +1,31 @@
+[12:29:13] huge pages reserved: 0; host memory available 56 GiB
+[12:29:55] boot inkling2-i32s0-b1: inkling2  SGLANG_RDNA4_INKLING_I32_SLOTS=0 EXTRA_ARGS=--decode-log-interval 4
+[12:30:48] UP inkling2-i32s0-b1: pid 696494 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[12:30:48] inkling2-i32s0-b1 environ: PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_RDNA4_INKLING_I32_SLOTS=0
+[12:32:55] inkling2-i32s0-b1 identity rc=0: 196608: 219692 prompt tokens, 384 out, length, 126.5 s, a0abcbd8b9|
+[12:35:21] inkling2-i32s0-b1 decode rc=0:   ctx~196608: MEDIAN 75.541 tok/s  input_len~210324  [75.49.|  ctx~215040: MEDIAN 73.849 tok/s  input_len~230038  [68.83.|
+[12:35:21] inkling2-i32s0-b1 route:       2 rel-bias split-KV kernel active (8 tokens / request, int64 slots)|
+[12:35:21] inkling2-i32s0-b1 server log: faults 0, tracebacks 0, oom 0
+[12:36:06] boot inkling2-i32s1-b2: inkling2  SGLANG_RDNA4_INKLING_I32_SLOTS=1 EXTRA_ARGS=--decode-log-interval 4
+[12:36:56] UP inkling2-i32s1-b2: pid 699561 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[12:36:56] inkling2-i32s1-b2 environ: PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_RDNA4_INKLING_I32_SLOTS=1
+[12:39:03] inkling2-i32s1-b2 identity rc=0: 196608: 219692 prompt tokens, 384 out, length, 126.5 s, a0abcbd8b9|
+[12:41:29] inkling2-i32s1-b2 decode rc=0:   ctx~196608: MEDIAN 77.246 tok/s  input_len~210324  [77.21.|  ctx~215040: MEDIAN 75.612 tok/s  input_len~230038  [70.45.|
+[12:41:29] inkling2-i32s1-b2 route:       2 rel-bias split-KV kernel active (8 tokens / request, int32 slots)|
+[12:41:29] inkling2-i32s1-b2 server log: faults 0, tracebacks 0, oom 0
+[12:42:11] boot inkling2-i32s1-b3: inkling2  SGLANG_RDNA4_INKLING_I32_SLOTS=1 EXTRA_ARGS=--decode-log-interval 4
+[12:42:58] UP inkling2-i32s1-b3: pid 702564 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[12:42:58] inkling2-i32s1-b3 environ: PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_RDNA4_INKLING_I32_SLOTS=1
+[12:45:05] inkling2-i32s1-b3 identity rc=0: 196608: 219692 prompt tokens, 384 out, length, 126.6 s, a0abcbd8b9|
+[12:47:31] inkling2-i32s1-b3 decode rc=0:   ctx~196608: MEDIAN 77.249 tok/s  input_len~210324  [77.23.|  ctx~215040: MEDIAN 75.671 tok/s  input_len~230038  [70.53.|
+[12:47:31] inkling2-i32s1-b3 route:       2 rel-bias split-KV kernel active (8 tokens / request, int32 slots)|
+[12:47:31] inkling2-i32s1-b3 server log: faults 0, tracebacks 0, oom 0
+[12:48:16] boot inkling2-i32s0-b4: inkling2  SGLANG_RDNA4_INKLING_I32_SLOTS=0 EXTRA_ARGS=--decode-log-interval 4
+[12:48:57] UP inkling2-i32s0-b4: pid 705518 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[12:48:57] inkling2-i32s0-b4 environ: PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_RDNA4_INKLING_I32_SLOTS=0
+[12:51:04] inkling2-i32s0-b4 identity rc=0: 196608: 219692 prompt tokens, 384 out, length, 126.7 s, a0abcbd8b9|
+[12:53:30] inkling2-i32s0-b4 decode rc=0:   ctx~196608: MEDIAN 75.366 tok/s  input_len~210324  [75.31.|  ctx~215040: MEDIAN 73.682 tok/s  input_len~230038  [68.77.|
+[12:53:30] inkling2-i32s0-b4 route:       2 rel-bias split-KV kernel active (8 tokens / request, int64 slots)|
+[12:53:30] inkling2-i32s0-b4 server log: faults 0, tracebacks 0, oom 0
+[12:54:13] ident compare: 196608 (219692 prompt tokens): a0abcbd8b9 same | a0abcbd8b9 same | a0abcbd8b9 same | a0abcbd8b9 same|ALL IDENTICAL|
+[12:54:13] cycles: inkling2-i32s0-b1 210324: 39.25 ms x 2.936 (n=46) | 230038: 40.5 ms x 2.788 (n=42)|inkling2-i32s1-b2 210324: 38.37 ms x 2.936 (n=46) | 230038: 39.56 ms x 2.788 (n=42)|inkling2-i32s1-b3 210324: 38.35 ms x 2.936 (n=46) | 230038: 39.53 ms x 2.788 (n=42)|inkling2-i32s0-b4 210324: 39.32 ms x 2.936 (n=46) | 230038: 40.57 ms x 2.788 (n=42)|wrote /data/logs/fleet/issue49-inkling-i32-slots-deep/cycles.json|

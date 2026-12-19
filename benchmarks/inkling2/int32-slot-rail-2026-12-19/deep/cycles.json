@@ -1,0 +1,221 @@
+{
+ "bins": [
+  [
+   "210324",
+   210324,
+   212324
+  ],
+  [
+   "230038",
+   230038,
+   232038
+  ]
+ ],
+ "method": "cycle_ms = 1000 * accept_len / gen_throughput per rank-0 'Decode batch' line, binned by #full token; trimmed mean over windows within 1.5 x the median",
+ "arms": {
+  "inkling2-i32s0-b1": {
+   "depths": {
+    "210324": {
+     "windows": 46,
+     "kept": 43,
+     "median_cycle_ms": 39.35,
+     "trimmed_mean_cycle_ms": 39.25,
+     "cycles_per_s": 25.479,
+     "mean_accept_len": 2.936
+    },
+    "230038": {
+     "windows": 42,
+     "kept": 39,
+     "median_cycle_ms": 40.46,
+     "trimmed_mean_cycle_ms": 40.5,
+     "cycles_per_s": 24.691,
+     "mean_accept_len": 2.788
+    }
+   },
+   "decode_log_interval": 4,
+   "client": [
+    {
+     "input_len": 210324,
+     "median_tps": 75.541,
+     "runs_tps": [
+      76.82,
+      75.49,
+      75.54
+     ],
+     "runs_completion_tokens": [
+      200,
+      182,
+      182
+     ]
+    },
+    {
+     "input_len": 230038,
+     "median_tps": 73.849,
+     "runs_tps": [
+      68.83,
+      73.85,
+      73.87
+     ],
+     "runs_completion_tokens": [
+      184,
+      162,
+      162
+     ]
+    }
+   ]
+  },
+  "inkling2-i32s1-b2": {
+   "depths": {
+    "210324": {
+     "windows": 46,
+     "kept": 43,
+     "median_cycle_ms": 38.49,
+     "trimmed_mean_cycle_ms": 38.37,
+     "cycles_per_s": 26.06,
+     "mean_accept_len": 2.936
+    },
+    "230038": {
+     "windows": 42,
+     "kept": 39,
+     "median_cycle_ms": 39.56,
+     "trimmed_mean_cycle_ms": 39.56,
+     "cycles_per_s": 25.275,
+     "mean_accept_len": 2.788
+    }
+   },
+   "decode_log_interval": 4,
+   "client": [
+    {
+     "input_len": 210324,
+     "median_tps": 77.246,
+     "runs_tps": [
+      78.61,
+      77.21,
+      77.25
+     ],
+     "runs_completion_tokens": [
+      200,
+      182,
+      182
+     ]
+    },
+    {
+     "input_len": 230038,
+     "median_tps": 75.612,
+     "runs_tps": [
+      70.45,
+      75.61,
+      75.63
+     ],
+     "runs_completion_tokens": [
+      184,
+      162,
+      162
+     ]
+    }
+   ]
+  },
+  "inkling2-i32s1-b3": {
+   "depths": {
+    "210324": {
+     "windows": 46,
+     "kept": 43,
+     "median_cycle_ms": 38.48,
+     "trimmed_mean_cycle_ms": 38.35,
+     "cycles_per_s": 26.074,
+     "mean_accept_len": 2.936
+    },
+    "230038": {
+     "windows": 42,
+     "kept": 39,
+     "median_cycle_ms": 39.55,
+     "trimmed_mean_cycle_ms": 39.53,
+     "cycles_per_s": 25.299,
+     "mean_accept_len": 2.788
+    }
+   },
+   "decode_log_interval": 4,
+   "client": [
+    {
+     "input_len": 210324,
+     "median_tps": 77.249,
+     "runs_tps": [
+      78.67,
+      77.25,
+      77.23
+     ],
+     "runs_completion_tokens": [
+      200,
+      182,
+      182
+     ]
+    },
+    {
+     "input_len": 230038,
+     "median_tps": 75.671,
+     "runs_tps": [
+      70.52,
+      75.67,
+      75.67
+     ],
+     "runs_completion_tokens": [
+      184,
+      162,
+      162
+     ]
+    }
+   ]
+  },
+  "inkling2-i32s0-b4": {
+   "depths": {
+    "210324": {
+     "windows": 46,
+     "kept": 43,
+     "median_cycle_ms": 39.39,
+     "trimmed_mean_cycle_ms": 39.32,
+     "cycles_per_s": 25.431,
+     "mean_accept_len": 2.936
+    },
+    "230038": {
+     "windows": 42,
+     "kept": 39,
+     "median_cycle_ms": 40.59,
+     "trimmed_mean_cycle_ms": 40.57,
+     "cycles_per_s": 24.647,
+     "mean_accept_len": 2.788
+    }
+   },
+   "decode_log_interval": 4,
+   "client": [
+    {
+     "input_len": 210324,
+     "median_tps": 75.366,
+     "runs_tps": [
+      76.88,
+      75.37,
+      75.31
+     ],
+     "runs_completion_tokens": [
+      200,
+      182,
+      182
+     ]
+    },
+    {
+     "input_len": 230038,
+     "median_tps": 73.682,
+     "runs_tps": [
+      68.77,
+      73.68,
+      73.74
+     ],
+     "runs_completion_tokens": [
+      184,
+      162,
+      162
+     ]
+    }
+   ]
+  }
+ }
+}

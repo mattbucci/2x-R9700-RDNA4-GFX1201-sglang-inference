@@ -1,0 +1,39 @@
+[11:51:05] huge pages reserved: 0; host memory available 56 GiB
+[11:51:47] boot inkling2-i32s0-b1: inkling2  SGLANG_RDNA4_INKLING_I32_SLOTS=0 EXTRA_ARGS=--decode-log-interval 4
+[11:52:40] UP inkling2-i32s0-b1: pid 671003 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[11:52:40] inkling2-i32s0-b1 environ: SGLANG_RDNA4_DSPARK_ADAPTIVE={"1":{"candidate_steps":[7]},"5":{"candidate_steps":[0]}} PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_RDNA4_INKLING_REL_BIAS_VERIFY=1 SGLANG_RDNA4_INKLING_I32_SLOTS=0
+[11:52:46] inkling2-i32s0-b1 caps rc=1: --- 4/5 passed in 5.0s ---
+[11:54:17] inkling2-i32s0-b1 identity rc=0: 32768: 35356 prompt tokens, 384 out, length, 17.0 s, 8041a035ed|131072: 144226 prompt tokens, 384 out, length, 73.6 s, 919720b437|
+[11:54:56] inkling2-i32s0-b1 concurrent rc=0: 2048: 2303 prompt tokens, 256 out, length, 38.0 s, 58019baaf0|9000: 9862 prompt tokens, 256 out, length, 38.6 s, 73afa27841|30000: 32368 prompt tokens, 256 out, length, 38.2 s, 23ab25eb13|70000: 75959 prompt tokens, 256 out, length, 39.0 s, 8cc999bc1b|
+[11:55:41] inkling2-i32s0-b1 decode rc=1:   ctx~128: MEDIAN 118.050 tok/s  input_len~27  [117.14..119.|  ctx~8192: MEDIAN 121.738 tok/s  input_len~8789  [121.61..1|  ctx~65536: MEDIAN 95.389 tok/s  input_len~70126  [95.30..9|
+[11:55:41] inkling2-i32s0-b1 route:       2 rel-bias split-KV kernel active (8 tokens / request, int64 slots)|
+[11:55:41] inkling2-i32s0-b1 server log: faults 0, tracebacks 0, oom 0
+[11:56:23] boot inkling2-i32s1-b2: inkling2  SGLANG_RDNA4_INKLING_I32_SLOTS=1 EXTRA_ARGS=--decode-log-interval 4
+[11:57:10] UP inkling2-i32s1-b2: pid 675755 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[11:57:10] inkling2-i32s1-b2 environ: SGLANG_RDNA4_DSPARK_ADAPTIVE={"1":{"candidate_steps":[7]},"5":{"candidate_steps":[0]}} PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_RDNA4_INKLING_REL_BIAS_VERIFY=1 SGLANG_RDNA4_INKLING_I32_SLOTS=1
+[11:57:17] inkling2-i32s1-b2 caps rc=1: --- 4/5 passed in 5.5s ---
+[11:58:47] inkling2-i32s1-b2 identity rc=0: 32768: 35356 prompt tokens, 384 out, length, 17.0 s, 8041a035ed|131072: 144226 prompt tokens, 384 out, length, 73.0 s, 919720b437|
+[11:59:23] inkling2-i32s1-b2 concurrent rc=0: 2048: 2303 prompt tokens, 256 out, length, 35.5 s, 58019baaf0|9000: 9862 prompt tokens, 256 out, length, 36.0 s, 73afa27841|30000: 32368 prompt tokens, 256 out, length, 35.6 s, 23ab25eb13|70000: 75959 prompt tokens, 256 out, length, 36.4 s, 8cc999bc1b|
+[12:00:08] inkling2-i32s1-b2 decode rc=1:   ctx~128: MEDIAN 119.631 tok/s  input_len~27  [119.49..119.|  ctx~8192: MEDIAN 121.927 tok/s  input_len~8789  [121.89..1|  ctx~65536: MEDIAN 96.302 tok/s  input_len~70126  [96.20..1|
+[12:00:08] inkling2-i32s1-b2 route:       2 rel-bias split-KV kernel active (8 tokens / request, int32 slots)|
+[12:00:08] inkling2-i32s1-b2 server log: faults 0, tracebacks 0, oom 0
+[12:00:53] boot inkling2-i32s1-b3: inkling2  SGLANG_RDNA4_INKLING_I32_SLOTS=1 EXTRA_ARGS=--decode-log-interval 4
+[12:01:34] UP inkling2-i32s1-b3: pid 678306 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[12:01:34] inkling2-i32s1-b3 environ: SGLANG_RDNA4_DSPARK_ADAPTIVE={"1":{"candidate_steps":[7]},"5":{"candidate_steps":[0]}} PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_RDNA4_INKLING_REL_BIAS_VERIFY=1 SGLANG_RDNA4_INKLING_I32_SLOTS=1
+[12:01:41] inkling2-i32s1-b3 caps rc=1: --- 4/5 passed in 5.0s ---
+[12:03:11] inkling2-i32s1-b3 identity rc=0: 32768: 35356 prompt tokens, 384 out, length, 17.0 s, 8041a035ed|131072: 144226 prompt tokens, 384 out, length, 73.1 s, 919720b437|
+[12:03:47] inkling2-i32s1-b3 concurrent rc=0: 2048: 2303 prompt tokens, 256 out, length, 35.5 s, 58019baaf0|9000: 9862 prompt tokens, 256 out, length, 36.0 s, 73afa27841|30000: 32368 prompt tokens, 256 out, length, 35.6 s, 23ab25eb13|70000: 75959 prompt tokens, 256 out, length, 36.4 s, 8cc999bc1b|
+[12:04:32] inkling2-i32s1-b3 decode rc=1:   ctx~128: MEDIAN 119.676 tok/s  input_len~27  [119.50..119.|  ctx~8192: MEDIAN 121.974 tok/s  input_len~8789  [121.87..1|  ctx~65536: MEDIAN 96.481 tok/s  input_len~70126  [96.48..1|
+[12:04:32] inkling2-i32s1-b3 route:       2 rel-bias split-KV kernel active (8 tokens / request, int32 slots)|
+[12:04:32] inkling2-i32s1-b3 server log: faults 0, tracebacks 0, oom 0
+[12:05:14] boot inkling2-i32s0-b4: inkling2  SGLANG_RDNA4_INKLING_I32_SLOTS=0 EXTRA_ARGS=--decode-log-interval 4
+[12:05:55] UP inkling2-i32s0-b4: pid 680872 max_total_num_tokens=517656 queues GPU_MAX_HW_QUEUES=8
+[12:05:55] inkling2-i32s0-b4 environ: SGLANG_RDNA4_DSPARK_ADAPTIVE={"1":{"candidate_steps":[7]},"5":{"candidate_steps":[0]}} PYTHONPATH=/data/sgl-v100-dev9/python SGLANG_RDNA4_INKLING_REL_BIAS_VERIFY=1 SGLANG_RDNA4_INKLING_I32_SLOTS=0
+[12:07:26] inkling2-i32s0-b4 identity rc=0: 32768: 35356 prompt tokens, 384 out, length, 17.1 s, 8041a035ed|131072: 144226 prompt tokens, 384 out, length, 73.3 s, 919720b437|
+[12:08:02] inkling2-i32s0-b4 concurrent rc=0: 2048: 2303 prompt tokens, 256 out, length, 35.5 s, 58019baaf0|9000: 9862 prompt tokens, 256 out, length, 36.1 s, 73afa27841|30000: 32368 prompt tokens, 256 out, length, 35.6 s, 23ab25eb13|70000: 75959 prompt tokens, 256 out, length, 36.5 s, 8cc999bc1b|
+[12:08:47] inkling2-i32s0-b4 decode rc=1:   ctx~128: MEDIAN 119.493 tok/s  input_len~27  [119.14..119.|  ctx~8192: MEDIAN 122.078 tok/s  input_len~8789  [121.88..1|  ctx~65536: MEDIAN 95.388 tok/s  input_len~70126  [95.37..9|
+[12:08:47] inkling2-i32s0-b4 route:       2 rel-bias split-KV kernel active (8 tokens / request, int64 slots)|
+[12:08:47] inkling2-i32s0-b4 server log: faults 0, tracebacks 0, oom 0
+[12:09:29] ident compare: 32768 (35356 prompt tokens): 8041a035ed same | 8041a035ed same | 8041a035ed same | 8041a035ed same|131072 (144226 prompt tokens): 919720b437 same | 919720b437 same | 919720b437 same | 919720b437 same|ALL IDENTICAL|
+[12:09:29] conc compare: 2048 (2303 prompt tokens): 58019baaf0 same | 58019baaf0 same | 58019baaf0 same | 58019baaf0 same|9000 (9862 prompt tokens): 73afa27841 same | 73afa27841 same | 73afa27841 same | 73afa27841 same|30000 (32368 prompt tokens): 23ab25eb13 same | 23ab25eb13 same | 23ab25eb13 same | 23ab25eb13 same|70000 (75959 prompt tokens): 8cc999bc1b same | 8cc999bc1b same | 8cc999bc1b same | 8cc999bc1b same|ALL IDENTICAL|
+[12:09:29] cycles: Traceback (most recent call last):|  File "/data/r9700-rebase-v100/scripts/bench/dspark_cycle_times.py", line 94, in <module>|    main()|  File "/data/r9700-rebase-v100/scripts/bench/dspark_cycle_times.py", line 68, in main|    bins = [(str(p["input_len"]), p["input_len"], p["input_len"] + 2000) for p in json.load(open(first[1]))["points"]]|                                                                                            ^^^^^^^^^^^^^^|FileNotFoundError: [Errno 2] No such file or directory: '/data/logs/fleet/issue49-inkling-i32-slots/inkling2-i32s0-b1-decode.json'|

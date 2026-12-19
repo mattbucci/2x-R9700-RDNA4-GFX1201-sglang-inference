@@ -1,0 +1,99 @@
+diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
+--- a/python/sglang/srt/layers/attention/triton_backend.py
++++ b/python/sglang/srt/layers/attention/triton_backend.py
+@@ -85,6 +85,10 @@
+ # (16 token x query-head rows, KV head) tile instead of one per verify row. gfx1201 microbench, 8 rows: 4.83 -> 1.64 ms
+ # at a 245K prefix, 1.74 -> 0.61 ms at 70K; windowed layers stay on the decode rows (0.16 vs 0.22 ms).
+ _INKLING_REL_BIAS_VERIFY = os.environ.get("SGLANG_RDNA4_INKLING_REL_BIAS_VERIFY", "0") == "1"
++# The rel-bias kernel reads an int32 copy of the verify's slot rail (#49: one global layer's 8-token verify
++# 1.90 -> 1.68 ms at 245K, bit-identical; the kernel widens each slot before addressing). Every other reader
++# keeps the int64 rail; a graph replay refills both.
++_INKLING_I32_SLOTS = _INKLING_REL_BIAS_VERIFY and os.environ.get("SGLANG_RDNA4_INKLING_I32_SLOTS", "1") == "1"
+ _INKLING_ROUTES_LOGGED = {}
+ _HIP_PREFILL_ATTN_LEGS = {"exact": 0, "qk8": 1}.get(_HIP_PREFILL_ATTN)
+ _HIP_PREFILL_ATTN_MIN_ROWS = int(os.environ.get("SGLANG_HIP_PREFILL_ATTN_MIN_ROWS", "1") or 1)
+@@ -253,6 +257,8 @@
+     uneven_batch: Optional[torch.Tensor] = None
+     # RDNA4 (Inkling 2 DSpark): the target verify as decode rows (see _build_verify_as_decode)
+     verify_as_decode: Optional[object] = None
++    # RDNA4 (Inkling 2 DSpark): kv_indices as int32, read by the rel-bias kernel (_INKLING_I32_SLOTS)
++    kv_indices_i32: Optional[torch.Tensor] = None
+ 
+     @property
+     def swa_out_cache_loc(self) -> Optional[torch.Tensor]:
+@@ -929,6 +935,11 @@
+             req_pool_indices,
+             None if self.verify_reads_window_kv_only else self.cuda_graph_kv_indices,
+         )
++        i32 = getattr(self, "cuda_graph_kv_indices_i32", None)
++        if i32 is not None and not self.verify_reads_window_kv_only:
++            self._fill_kv_indptr_and_indices(
++                plan, bs, seq_lens, req_pool_indices, i32, kv_indptr=kv_indptr
++            )
+         self._window_rails(
+             plan, bs, seq_lens[:bs], req_pool_indices, with_offsets=True, graph=True
+         )
+@@ -1375,6 +1386,12 @@
+             lean_locks=lean_locks,
+             uneven_batch=uneven_batch,
+         )
++        if (
++            _INKLING_I32_SLOTS
++            and forward_batch.forward_mode.is_target_verify()
++            and kv_indices is not None
++        ):
++            self.forward_metadata.kv_indices_i32 = kv_indices.to(torch.int32)
+         if _VERIFY_AS_DECODE and forward_batch.forward_mode.is_target_verify():
+             self.forward_metadata.verify_as_decode = self._build_verify_as_decode(
+                 forward_batch.kv_loc_plan,
+@@ -1402,7 +1419,7 @@
+             k_buf,
+             v_buf,
+             rel_bias,
+-            md.kv_indices,
++            md.kv_indices if md.kv_indices_i32 is None else md.kv_indices_i32,
+             md.qo_indptr[:bs].to(torch.int32),
+             torch.full_like(seq, n),
+             md.kv_indptr[:bs].to(torch.int32),
+@@ -1420,7 +1437,10 @@
+         o.view(rows, H, layer.v_head_dim).copy_(out)
+         if not _INKLING_ROUTES_LOGGED.get("verify"):
+             _INKLING_ROUTES_LOGGED["verify"] = True
+-            logger.info("[RDNA4] Inkling 2 DSpark verify: grouped rel-bias split-KV kernel active (%d tokens / request)", n)
++            logger.info(
++                "[RDNA4] Inkling 2 DSpark verify: grouped rel-bias split-KV kernel active (%d tokens / request, %s slots)",
++                n, "int64" if md.kv_indices_i32 is None else "int32",
++            )
+ 
+     def _inkling_draft_bidir(self, q, k_buf, v_buf, o, layer, forward_batch) -> bool:
+         """The Inkling 2 DSpark draft's block pass (a TARGET_VERIFY batch: committed prefix + an n-token block)
+@@ -1450,7 +1470,7 @@
+         else:
+             kv_first = torch.zeros_like(seq)
+             kv_start = md.kv_indptr[:bs].to(torch.int32)
+-            kv_indices = md.kv_indices
++            kv_indices = md.kv_indices if md.kv_indices_i32 is None else md.kv_indices_i32
+             new_loc = forward_batch.out_cache_loc
+             window = 0
+         out, _ = rel_bias_attention(
+@@ -1603,6 +1623,12 @@
+             )
+         else:
+             self.cuda_graph_kv_indices = kv_indices_buf
++        # A target verify reads at most max_bs rows of the full context.
++        self.cuda_graph_kv_indices_i32 = (
++            torch.zeros(max_bs * self.max_context_len, dtype=torch.int32, device=self.device)
++            if _INKLING_I32_SLOTS and self.mla_dcp_window_verify is None
++            else None
++        )
+ 
+         # Layout is draft * (seq_len + draft) per request (seq_mask_len cumsum
+         # below) -- the same bound the shared sizing covers. Read as uint8.
+@@ -1774,6 +1800,7 @@
+             )
+             return ForwardMetadata(
+                 verify_as_decode=vad_view,
++                kv_indices_i32=getattr(self, "cuda_graph_kv_indices_i32", None),
+                 attn_logits=None,
+                 attn_lse=None,
+                 max_extend_len=max_extend_len,

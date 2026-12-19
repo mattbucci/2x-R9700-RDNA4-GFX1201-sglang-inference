@@ -3919,6 +3919,14 @@ whole graph-mode table (`max_num_tokens x max_context_len`): the cycle went 24.9
 52.3 ms at 237K. Reverted. The ceiling of a correct version (int32 table at the source) is about 4 % of a cycle at
 237K and 2 % at 70K.
 
+**Patch 174 (2026-12-19): the int32 table at the source.** A persistent int32 rail is packed next to the int64 one
+before each graph replay; only the rel-bias kernel reads it. Four boots per run in both orders
+([receipts](inkling2/int32-slot-rail-2026-12-19/)): DSpark cycle 39.25 / 39.32 -> 38.37 / 38.35 ms at 210,324
+tokens and 40.50 / 40.57 -> 39.56 / 39.53 ms at 230,038 (decode 75.5 -> 77.2 and 73.7 -> 75.6 tok/s), 28.98 / 28.96
+-> 28.68 / 28.63 ms at 70,126, flat at 27 and 8.8K tokens, accept length unchanged. Greedy replies at 35K, 144K and
+220K, and four concurrent cells of 2K to 76K tokens, byte-identical on every boot. Adopted, default on
+(`SGLANG_RDNA4_INKLING_I32_SLOTS=0` turns it off). About 2.4 % of the cycle at depth against the 4 % ceiling.
+
 ## Gemma 4 31B: CUDA graphs are worth 17 to 34 %; the assistant draft is not worth serving yet (issue #50, 2026-11-30)
 
 The `gemma4-31b` preset ran eager on the rule that graphs do not help compute-bound dense decode. Measured, they do:
