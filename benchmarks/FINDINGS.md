@@ -4540,7 +4540,7 @@ length per request comes from the server's verify count (`turn_accept.py`).
 nothing measurable under load or at depth. The Qwen4 tuning lanes queued now compare against old-head baselines. Not
 measured: the new head on an agent lane.
 
-## Qwen4 omp adapter, merged: 210 of 300 against 197 for the base at the same effort, on 0.44x the output (2026-12-18)
+## Qwen4 omp adapter, merged: 211 of 300 against 198 for the base at the same effort, on 0.44x the output (2026-12-18)
 
 Issue #76. `harness-hub/Qwen4-35B-A3B-omp-adapted-xhigh-preview`, a rank-32 LoRA on the attention projections of the
 ten full-attention layers. The FP8 checkpoint keeps those 40 matrices in bf16, byte-identical to the upstream base,
@@ -4549,10 +4549,11 @@ so the adapter was merged into them directly (`W + 2 B A`, rounded to bf16) with
 
 | cell (SWE-bench Lite, omp, 4 sessions, MTP at 2 steps, server default effort `xhigh`) | resolved of 300 | hard 68 | other 232 | at the wall | empty patches | median session | median output tokens / session | median turns |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| base | 197 | 44 | 153 | 39 | 15 | 747 s | 41,196 | 39 |
-| merged adapter | 210 | 54 | 156 | 6 | 1 | 326 s | 17,932 | 26 |
+| base | 198 | 44 | 154 | 39 | 15 | 747 s | 41,196 | 39 |
+| merged adapter | 211 | 54 | 157 | 6 | 1 | 326 s | 17,932 | 26 |
 
-- Paired over 300: 24 instances resolved only by the adapter build, 11 only by the base (sign test p 0.041). The
+- Counts include `sphinx-8721`, which both builds resolve once scored on its Hub image (#74; the receipts keep the
+  counts as first scored, 210 and 197). Paired over 300: 24 instances resolved only by the adapter build, 11 only by the base (sign test p 0.041). The
   gain sits in the hard set (15 / 5, p 0.041); on the other 232 the builds tie (9 / 6, p 0.61). Of the 39 sessions
   the base ended at the wall, the base resolved 11 and the adapter build 23.
 - Output per session is 0.44x and decode speed is the same (61.0 against 61.5 tok/s per request second), so the
@@ -4564,7 +4565,7 @@ so the adapter was merged into them directly (`W + 2 B A`, rounded to bf16) with
   ruled out from the card. The sessions show no sign of it (`recall_scan.py`). Both builds reason about "the gold
   patch" (the recall habit seen on qwen38). The adapter does it less: 4,384 recall phrases in 249 sessions against
   8,184 in 271, and 111 searches for a cached dataset against 230. The 24 instances only the adapter resolves
-  reproduce 0.28 of the gold patch's added lines, against 0.47 on the 186 both resolve. Patches identical to the
+  reproduce 0.28 of the gold patch's added lines, against 0.47 on the 186 both resolved as first scored. Patches identical to the
   gold, among those 186, are 16 adapter-only against 8 base-only (p 0.15), with similar patch sizes.
 - **A replay of single recorded turns did not predict this.** On 24 stalled turns taken from base sessions the two
   builds ran to the output limit equally often (17 and 20 of 72) and thought equally long. The difference shows
@@ -5098,6 +5099,14 @@ scored gold three times ([driver log](quality/swebench-gold-check-2026-12-16/7-h
 
 Two instances, `sympy-13146` and `sympy-13177`, are unreliable in either image: a patch that fixes either can still
 be scored unresolved, and a cell's count can move by one on each between scorings.
+
+**`sphinx-8721` rescored (job 6521, [summary](quality/swebench-gold-check-2026-12-16/9-sphinx-rescore-summary.json)).**
+Every one of the 15 cells' patches for it resolves on the Hub image: 14 cells gain one resolve, and little-coder-rtk
+keeps the one it had (its patch also resolves on a working image). Folded in with `rescore_merge.py --tag issue74s`.
+Full cells: Qwopus 196, Inkling 196, Flint 194, Qwen3.8 oh-my-pi 190 (opencode 190, little-coder 195,
+little-coder-rtk 194, opencode-dcp 184, prime 180, dcode 137), Qwen4 MTP 178, no draft 169, MTP thinking off at 4
+sessions 180; the #76 rest cells 157 and 154 of 232. Every cell gained the same instance, so no paired comparison
+moves (McNemar p as before). With gold at 297 of 300 plus two flaky instances, the scorer's ceiling is 298 to 300.
 
 ## Qwen3.6 request slots, and `qwen36-27b` FP8 could not hold its own context: memory fraction 0.85 (2026-12-16)
 

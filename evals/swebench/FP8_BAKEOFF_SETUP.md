@@ -1,8 +1,8 @@
 # FP8 SWE-bench bake-off
 
 **Default scaffold: oh-my-pi only.** `run_model_cycle.sh` defaults to `SCAFFOLDS=omp`. The seven-scaffold Qwen3.8
-v5 matrix (opencode 63.0, opencode-dcp 61.0, little-coder 64.7, little-coder-rtk 64.7, omp 63.0, prime 59.7,
-dcode 45.3 %) showed that scaffold choice moves the resolve rate by five points or less once the harness is sound,
+v5 matrix (opencode 63.3, opencode-dcp 61.3, little-coder 65.0, little-coder-rtk 64.7, omp 63.3, prime 60.0,
+dcode 45.7 %) showed that scaffold choice moves the resolve rate by five points or less once the harness is sound,
 so a new model or preset is scored on one lane; the full list is passed explicitly only to investigate a hosting
 error (one scaffold off by more than that margin, as dcode's wall-exit behaviour was).
 
@@ -681,9 +681,12 @@ them were broken. The causes found, and their fixes:
   three. `--cpu-limit INSTANCE=CPUS` sets or removes a limit for one run. An entry belongs in
   `CPU_LIMITS` only with that evidence: gold fails without the limit and resolves with it.
 
-One instance stays unreliable: `sympy-13177`'s tests end in a `RecursionError` on some runs in the
-Hub image and in the local build (gold resolved 2 of 5 runs). None of the 13 full cells' patches
-passes its fail-to-pass test `test_mod`, so no published verdict depends on it yet.
+Two instances stay unreliable, in the Hub image and in the local build alike: `sympy-13177`'s tests
+end in a `RecursionError` on some runs (gold 4 of 11), and so does `sympy-13146`'s `test_evalf_bugs`
+(gold 4 of 8 on the local build, 5 of 8 on the Hub image; fixing `PYTHONHASHSEED` does not decide
+it). A patch that fixes either can be scored unresolved. None of the 13 full cells' patches passes
+`sympy-13177`'s fail-to-pass test `test_mod`. A gold failure seen 0 of 3 times can be chance: before
+calling a local build broken, score gold on both images five times or more.
 
 `rescore_merge.py <run_dir> <rescored_dir> --tag <tag>` folds a partial rescoring into a cell after
 a scorer repair: it keeps the originals as `scores.pre-<tag>.jsonl` and `<report>.pre-<tag>.json`,

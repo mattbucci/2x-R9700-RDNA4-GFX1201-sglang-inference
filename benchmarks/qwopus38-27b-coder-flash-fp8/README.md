@@ -78,7 +78,7 @@ cap, 29-minute wall, oh-my-pi 18.12.2, neutral cues), scored by the official Doc
 
 | | Qwopus FP8 (v5-qwopus) | Qwen3.8-27B-FP8 (v5, same ids) |
 |---|---:|---:|
-| Resolved | **195 / 300 = 65.0 %** | 189 / 300 = 63.0 % |
+| Resolved | **196 / 300 = 65.3 %** | 190 / 300 = 63.3 % |
 | Patches applied / empty | 287 / 13 | 263 / 37 |
 | 29-min walls | 40 (13 of them resolved, counted before the rescoring) | 74 |
 | Mean / median rollout | 12.8 / 10.4 min | 17.6 / 16.8 min |
@@ -105,6 +105,6 @@ pre-sandbox qwen38-v2 omp cell (81 %) is not a comparator (61 % of its sessions 
 
 The build is sound (parity, 2.65 % RMS, no-spec decode identical, capabilities 5/5, needle 6/6, quality within noise of
 the base) and the fine-tune's agentic claim holds up in the lane it was built for: the same SWE-bench Lite resolve
-rate as the base model within noise (65.0 % vs 63.0 %, p = 0.46) with a third of the empty patches, half the walls
+rate as the base model within noise (65.3 % vs 63.3 %, p = 0.46) with a third of the empty patches, half the walls
 and 27 % less time per instance. Whether that earns a `qwopus` preset is the user's call (issue #34). Until then:
 `MODEL=/data/models/Qwopus3.8-27B-Coder-Flash-FP8 ./scripts/launch.sh qwen38`.
