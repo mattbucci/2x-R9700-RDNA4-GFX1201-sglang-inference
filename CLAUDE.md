@@ -54,7 +54,7 @@ Do not report a short prompt on a large-capacity server as deep-context throughp
 - Keep graph policy model-specific: graph dispatch-bound MoE/hybrid decode; do not force graphs onto compute-bound dense paths without evidence.
 - At true 256K depth, use no speculative decoding unless a new same-depth A/B proves otherwise.
 - Build published quantizations from the upstream BF16 checkpoint with local scripts. Third-party quants are comparison inputs only.
-- Train adapters and fine-tunes here from scratch. A third-party one is a comparison input only: never a preset default or a publication.
+- Train LoRA adapters, and other fine-tunes realistic to train here, from scratch. A third-party one is a comparison input only: never a preset default or a publication. Third-party models from full RL training are outside this rule.
 - Validate behavior, not just process exit status or keyword presence.
 - Prefer re-running a GPU task over reasoning about what it would have shown. GPU hours are cheaper than a
   conclusion carried on inference. When an arm is stale, was measured under a superseded patch state or a
