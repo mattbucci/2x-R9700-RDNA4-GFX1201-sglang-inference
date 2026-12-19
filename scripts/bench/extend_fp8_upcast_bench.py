@@ -17,6 +17,7 @@ Arms, each timed with everything it needs per call:
   hwcvt       the kernel as served, with the gfx12 conversion instructions (v_cvt_f32_fp8 for K, v_cvt_pk_fp8_f32 for
               the probabilities) through inline asm in place of Triton's integer bit work (`SGLANG_EXTEND_HWCVT_DEV=1`)
   prek_hwcvt  prek with the hardware probability cast
+  hwcvt_exp2 / prek_hwcvt_exp2  the patch 172 paths with the base-2 softmax hook (#24 on top of patch 172)
   conv_k / conv_kv  the gather + cast alone (no kernel), the overhead the pre arms pay
 Before the arms, the two hardware casts are checked bit for bit against Triton's own casts: every fp8 code to bf16,
 and every f32 bit pattern from 0 to 1.0 (the probabilities' range) to fp8. Each arm's output is compared with base, and on the smaller cases with an fp32 reference over the same operands
@@ -51,6 +52,8 @@ ARMS = {
     "fp8qk": (None, {}, False, 1),
     "hwcvt": (None, {"SGLANG_EXTEND_HWCVT_DEV": "1"}, False, None),
     "prek_hwcvt": ("k", {"SGLANG_EXTEND_HWCVT_DEV": "1"}, False, None),
+    "hwcvt_exp2": (None, {"SGLANG_EXTEND_HWCVT_DEV": "1", "SGLANG_EXTEND_EXP2_DEV": "1"}, False, None),
+    "prek_hwcvt_exp2": ("k", {"SGLANG_EXTEND_HWCVT_DEV": "1", "SGLANG_EXTEND_EXP2_DEV": "1"}, False, None),
     "conv_k": ("k", None, False, None),
     "conv_kv": ("kv", None, False, None),
 }

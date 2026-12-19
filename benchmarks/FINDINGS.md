@@ -5776,6 +5776,14 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   difference 6e-5), and was measured before the casts above; not adopted.
 - **Software pipelining** (`num_stages` 2 for the K/V loads): 1.1-1.5x slower at head dim 128 and 4-7x at 256 on
   every shape. Not adopted.
+- **Base-2 softmax on top of patch 172** ([kernel](profiling/extend-fp8-cast-2026-12-19/kernel/exp2-on-172-6615.json)):
+  north-mini's served path (casts + K scratch) 0.30-0.34x -> 0.29-0.33x of the old kernel, flint and nemotron-omni's
+  (casts) 0.82-0.85x either way, qwen36 mixed. Most of its earlier gain was the casts; a 3-4 % kernel gain on one
+  preset does not pay for an arithmetic change. Not adopted (#24).
+- **Decode attention is not cast-bound** ([kernel](profiling/extend-fp8-cast-2026-12-19/kernel/decode-fp8-cast-6610.json)):
+  the same hardware cast for V in the grouped decode kernel is bit-identical and 0.94-1.08x (slower on
+  nemotron-omni). One decode step's attention reads fp8 pools at 290-515 GB/s against 450-580 for bf16 pools of
+  twice the bytes, so the fp8 kernel is bound by latency and occupancy, not by the cast. Not adopted.
 - **Disposition.** Patch 172: the hardware casts are on by default on gfx120x (`SGLANG_EXTEND_HWCVT=0` turns them
   off); the bf16 K scratch is on for north-mini (`EXTEND_BF16_GATHER=0` turns it off). The bf16 K and V scratch,
   more accurate and faster on the head-dim-128 presets under the fp8 QK dot, is an opt-in that needs a quality gate
