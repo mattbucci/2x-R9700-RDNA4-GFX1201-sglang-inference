@@ -4511,8 +4511,22 @@ length per request comes from the server's verify count (`turn_accept.py`).
   +6.1 % and +3.6 % pooled at 2 steps on two document sets (27 and 20 of 28 cases higher), +11.9 % at 3 steps (27).
 - Steps on the new head, one request: 3 steps accepts 3.15 tokens against 2.59 to 2.61 at 2 for 4.3 ms more a cycle,
   +3.6 to 4.3 % tokens a second. The old head loses 7 % at 3 steps here (88.4 against 95.2), as on Dec 9. The Dec 9
-  choice of 2 steps also weighed 6 and 8 concurrent streams, where 3 steps lost most; the new head has not been
-  measured there.
+  choice of 2 steps also weighed 6 and 8 concurrent streams, where 3 steps lost most.
+- Under load (job 6500, two boots per arm in opposite orders, each boot ending with a full-speed 128-token decode):
+  tok/s a request at 1 to 8 concurrent 256-token requests, the mean of four runs (spread ±0.4 to 3.6).
+
+  | Arm | 1 | 2 | 4 | 6 | 8 | accepted a cycle, server log | step at startup |
+  |---|---|---|---|---|---|---|---|
+  | new head, 2 steps | 94.8 | 80.4 | 67.5 | 54.9 | 49.8 | 2.46, 2.46 | 24.3 ms |
+  | old head, 2 steps | 93.8 | 78.8 | 66.0 | 52.1 | 47.8 | 2.31, 2.27 | 24.3 ms |
+  | new head, 3 steps | 95.3 | 81.2 | 70.4 | 55.1 | 49.8 | 2.97, 2.94 | 28.2 ms |
+
+  The new head at 2 steps is 1 to 5 % faster at every width and never slower. 3 steps on it accepts 20 % more for
+  16 % more a cycle and ties 2 steps (within 1 % except +4 % at 4 requests). The one-request sweep at 128, 8K and
+  197K prompt tokens gives 3 steps 94.0 and 93.8 against 93.7 and 93.6, 79.6 and 86.1 against 92.6 and 87.2, and 88.0
+  against 90.7. A replay of 48 recorded agent turns on 6 streams totals 193 to 197 tok/s on all four new-head boots;
+  its sampled outputs run 60K to 84K tokens a boot, so its per-stream rate (and the summary script's pick of 3 steps,
+  which ranks on it) does not compare arms.
 - Greedy text cannot vouch for the target on this server: two boots of the same head write the same 256 greedy
   tokens on 2 and 3 of 40 turns, and the two heads on 1 to 3 of 40. That the output is unchanged rests on the tensor
   diff and on rejection sampling. Capabilities passed 4 of 4 with each head.
@@ -4522,9 +4536,9 @@ length per request comes from the server's verify count (`turn_accept.py`).
 - The merged #76 adapter build is re-made on the new shards (`merge_lora.py`, unchanged). Against the first merged
   build only the 1,565 `mtp.*` tensors differ; against the new-head copy, only the 40 merged attention weights.
 
-**Disposition.** Pending the owner (#78): pointing the `qwen4` preset at the Dec 7 head. The Qwen4 tuning lanes queued
-now compare against old-head baselines. Not measured: the new head at 6 and 8 concurrent streams and at 3 steps on
-agent lanes.
+**Disposition.** Pending the owner (#78): pointing the `qwen4` preset at the Dec 7 head, at 2 steps; 3 steps gains
+nothing measurable under load or at depth. The Qwen4 tuning lanes queued now compare against old-head baselines. Not
+measured: the new head on an agent lane.
 
 ## Qwen4 omp adapter, merged: 210 of 300 against 197 for the base at the same effort, on 0.44x the output (2026-12-18)
 

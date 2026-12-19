@@ -1,0 +1,233 @@
+{
+ "what": "Qwen4-35B-A3B FP8, MTP draft at 1, 2 or 3 draft steps; one boot per arm, rounds a and b in opposite orders; replay = 48 recorded agent turns on 6 concurrent streams",
+ "arms": {
+  "s3-a": {
+   "steps": 3,
+   "round": "a",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 94.0,
+     "cycle_ms": 28.14,
+     "tokens_per_cycle": 2.6
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 79.6,
+     "cycle_ms": 28.44,
+     "tokens_per_cycle": 2.43
+    },
+    {
+     "input_tokens": 197337,
+     "tok_s": 88.0,
+     "cycle_ms": 29.08,
+     "tokens_per_cycle": 2.6
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 77850,
+    "request_seconds": 1451.7,
+    "tok_s_per_stream": 53.63,
+    "wall_seconds": 402.6,
+    "tok_s_total": 193.4,
+    "length_finishes": 3,
+    "tool_turns": 45
+   },
+   "per_request_by_requests": {
+    "1": [
+     95.4,
+     91.6
+    ],
+    "2": [
+     79.6,
+     83.4
+    ],
+    "4": [
+     70.9,
+     72.7
+    ],
+    "6": [
+     56.2,
+     55.5
+    ],
+    "8": [
+     48.5,
+     50.0
+    ]
+   }
+  },
+  "s2-a": {
+   "steps": 2,
+   "round": "a",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 93.7,
+     "cycle_ms": 24.15,
+     "tokens_per_cycle": 2.22
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 92.6,
+     "cycle_ms": 24.48,
+     "tokens_per_cycle": 2.24
+    },
+    {
+     "input_tokens": 197337,
+     "tok_s": 90.7,
+     "cycle_ms": 25.0,
+     "tokens_per_cycle": 2.28
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 84334,
+    "request_seconds": 1563.9,
+    "tok_s_per_stream": 53.93,
+    "wall_seconds": 434.3,
+    "tok_s_total": 194.2,
+    "length_finishes": 3,
+    "tool_turns": 45
+   },
+   "per_request_by_requests": {
+    "1": [
+     95.8,
+     94.1
+    ],
+    "2": [
+     78.8,
+     81.3
+    ],
+    "4": [
+     68.0,
+     64.4
+    ],
+    "6": [
+     55.9,
+     54.2
+    ],
+    "8": [
+     50.8,
+     48.9
+    ]
+   }
+  },
+  "s2-b": {
+   "steps": 2,
+   "round": "b",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 93.6,
+     "cycle_ms": 24.19,
+     "tokens_per_cycle": 2.27
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 87.2,
+     "cycle_ms": 24.48,
+     "tokens_per_cycle": 2.16
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 60082,
+    "request_seconds": 1266.5,
+    "tok_s_per_stream": 47.44,
+    "wall_seconds": 306.0,
+    "tok_s_total": 196.3,
+    "length_finishes": 2,
+    "tool_turns": 47
+   },
+   "per_request_by_requests": {
+    "1": [
+     94.1,
+     95.0
+    ],
+    "2": [
+     80.7,
+     80.9
+    ],
+    "4": [
+     67.7,
+     69.9
+    ],
+    "6": [
+     54.8,
+     54.7
+    ],
+    "8": [
+     49.8,
+     49.6
+    ]
+   }
+  },
+  "s3-b": {
+   "steps": 3,
+   "round": "b",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 93.8,
+     "cycle_ms": 28.14,
+     "tokens_per_cycle": 2.58
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 86.1,
+     "cycle_ms": 28.46,
+     "tokens_per_cycle": 2.41
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 81558,
+    "request_seconds": 1524.9,
+    "tok_s_per_stream": 53.48,
+    "wall_seconds": 414.2,
+    "tok_s_total": 196.9,
+    "length_finishes": 3,
+    "tool_turns": 45
+   },
+   "per_request_by_requests": {
+    "1": [
+     95.4,
+     98.7
+    ],
+    "2": [
+     80.0,
+     81.8
+    ],
+    "4": [
+     67.5,
+     70.6
+    ],
+    "6": [
+     54.3,
+     54.5
+    ],
+    "8": [
+     50.4,
+     50.2
+    ]
+   }
+  }
+ },
+ "replay_tok_s_per_stream": {
+  "2": {
+   "a": 53.93,
+   "b": 47.44
+  },
+  "3": {
+   "a": 53.63,
+   "b": 53.48
+  }
+ },
+ "chosen_steps": 3,
+ "chosen_reason": "no step count beat 3 steps in every round by the margin"
+}

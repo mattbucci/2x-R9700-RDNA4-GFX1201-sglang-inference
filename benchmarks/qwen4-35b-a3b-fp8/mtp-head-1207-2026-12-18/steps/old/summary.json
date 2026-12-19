@@ -1,0 +1,121 @@
+{
+ "what": "Qwen4-35B-A3B FP8, MTP draft at 1, 2 or 3 draft steps; one boot per arm, rounds a and b in opposite orders; replay = 48 recorded agent turns on 6 concurrent streams",
+ "arms": {
+  "s2-a": {
+   "steps": 2,
+   "round": "a",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 91.1,
+     "cycle_ms": 24.18,
+     "tokens_per_cycle": 2.15
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 92.7,
+     "cycle_ms": 24.47,
+     "tokens_per_cycle": 2.28
+    },
+    {
+     "input_tokens": 197337,
+     "tok_s": 89.3,
+     "cycle_ms": 25.01,
+     "tokens_per_cycle": 2.25
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 66519,
+    "request_seconds": 1392.4,
+    "tok_s_per_stream": 47.77,
+    "wall_seconds": 328.4,
+    "tok_s_total": 202.6,
+    "length_finishes": 1,
+    "tool_turns": 47
+   },
+   "per_request_by_requests": {
+    "1": [
+     90.1,
+     95.0
+    ],
+    "2": [
+     79.5,
+     77.0
+    ],
+    "4": [
+     66.6,
+     65.9
+    ],
+    "6": [
+     50.6,
+     50.8
+    ],
+    "8": [
+     48.1,
+     47.8
+    ]
+   }
+  },
+  "s2-b": {
+   "steps": 2,
+   "round": "b",
+   "single_stream": [
+    {
+     "input_tokens": 35,
+     "tok_s": 88.7,
+     "cycle_ms": 24.18,
+     "tokens_per_cycle": 2.14
+    },
+    {
+     "input_tokens": 7342,
+     "tok_s": 85.2,
+     "cycle_ms": 24.48,
+     "tokens_per_cycle": 2.1
+    }
+   ],
+   "replay": {
+    "turns": 48,
+    "errors": 0,
+    "tokens": 55079,
+    "request_seconds": 1173.7,
+    "tok_s_per_stream": 46.93,
+    "wall_seconds": 309.2,
+    "tok_s_total": 178.1,
+    "length_finishes": 0,
+    "tool_turns": 48
+   },
+   "per_request_by_requests": {
+    "1": [
+     96.6,
+     93.3
+    ],
+    "2": [
+     78.7,
+     80.1
+    ],
+    "4": [
+     64.1,
+     67.6
+    ],
+    "6": [
+     53.4,
+     53.8
+    ],
+    "8": [
+     47.3,
+     48.1
+    ]
+   }
+  }
+ },
+ "replay_tok_s_per_stream": {
+  "2": {
+   "a": 47.77,
+   "b": 46.93
+  }
+ },
+ "chosen_steps": 3,
+ "chosen_reason": "3-step replay missing or failed in a round"
+}
