@@ -65,3 +65,7 @@ sphinx-doc__sphinx-8595
 sympy__sympy-13177
 sphinx-doc__sphinx-8474
 pytest-dev__pytest-11148
+# sphinx-8721 (issue 74): the local build has no docutils.utils.roman, so the gold patch failed 0 of 3 there and
+# resolves 3 of 3 on the Hub image. sympy-13146 keeps its local build: it is flaky in either image (gold 4 of 8 local,
+# 5 of 8 Hub, a RecursionError in the assumptions system that a fixed hash seed does not decide).
+sphinx-doc__sphinx-8721
