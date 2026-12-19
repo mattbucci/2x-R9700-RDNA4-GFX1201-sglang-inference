@@ -1,0 +1,136 @@
+{
+ "control": "old2-b6-turns.json",
+ "treatment": "new2-b5-turns.json",
+ "prompts": 40,
+ "greedy": {
+  "n": 40,
+  "treatment_wins": 34,
+  "control_wins": 6,
+  "sign_p": 1e-05,
+  "control": {
+   "accept": 2.4534,
+   "cycle_ms": 25.77,
+   "tok_s": 95.2
+  },
+  "treatment": {
+   "accept": 2.5889,
+   "cycle_ms": 25.82,
+   "tok_s": 100.25
+  },
+  "accept_ratio": 1.0552,
+  "tok_s_ratio": 1.053,
+  "bands": {
+   "short (<48K)": {
+    "n": 10,
+    "control": {
+     "accept": 2.4877,
+     "cycle_ms": 25.68,
+     "tok_s": 96.87
+    },
+    "treatment": {
+     "accept": 2.6247,
+     "cycle_ms": 25.71,
+     "tok_s": 102.08
+    },
+    "accept_ratio": 1.0551,
+    "tok_s_ratio": 1.0538
+   },
+   "medium (48-80K)": {
+    "n": 20,
+    "control": {
+     "accept": 2.4405,
+     "cycle_ms": 25.74,
+     "tok_s": 94.83
+    },
+    "treatment": {
+     "accept": 2.5914,
+     "cycle_ms": 25.8,
+     "tok_s": 100.44
+    },
+    "accept_ratio": 1.0618,
+    "tok_s_ratio": 1.0592
+   },
+   "deep (>=80K)": {
+    "n": 10,
+    "control": {
+     "accept": 2.4474,
+     "cycle_ms": 25.92,
+     "tok_s": 94.42
+    },
+    "treatment": {
+     "accept": 2.5523,
+     "cycle_ms": 25.97,
+     "tok_s": 98.3
+    },
+    "accept_ratio": 1.0429,
+    "tok_s_ratio": 1.0411
+   }
+  },
+  "same_text": 3
+ },
+ "sampled": {
+  "n": 40,
+  "treatment_wins": 36,
+  "control_wins": 4,
+  "sign_p": 0.0,
+  "control": {
+   "accept": 2.3632,
+   "cycle_ms": 26.68,
+   "tok_s": 88.58
+  },
+  "treatment": {
+   "accept": 2.5298,
+   "cycle_ms": 26.66,
+   "tok_s": 94.89
+  },
+  "accept_ratio": 1.0705,
+  "tok_s_ratio": 1.0712,
+  "bands": {
+   "short (<48K)": {
+    "n": 10,
+    "control": {
+     "accept": 2.4123,
+     "cycle_ms": 26.67,
+     "tok_s": 90.44
+    },
+    "treatment": {
+     "accept": 2.5591,
+     "cycle_ms": 26.53,
+     "tok_s": 96.45
+    },
+    "accept_ratio": 1.0609,
+    "tok_s_ratio": 1.0665
+   },
+   "medium (48-80K)": {
+    "n": 20,
+    "control": {
+     "accept": 2.3144,
+     "cycle_ms": 26.7,
+     "tok_s": 86.69
+    },
+    "treatment": {
+     "accept": 2.5001,
+     "cycle_ms": 26.74,
+     "tok_s": 93.51
+    },
+    "accept_ratio": 1.0802,
+    "tok_s_ratio": 1.0787
+   },
+   "deep (>=80K)": {
+    "n": 10,
+    "control": {
+     "accept": 2.406,
+     "cycle_ms": 26.66,
+     "tok_s": 90.26
+    },
+    "treatment": {
+     "accept": 2.5478,
+     "cycle_ms": 26.66,
+     "tok_s": 95.57
+    },
+    "accept_ratio": 1.0589,
+    "tok_s_ratio": 1.0588
+   }
+  }
+ }
+}

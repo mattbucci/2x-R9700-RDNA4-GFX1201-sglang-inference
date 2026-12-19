@@ -4483,6 +4483,49 @@ both flags again (2026-12-14). Its bare boot shows them with 42 state slots and 
 capability probes, holds 24.7 ms per draft cycle, and its canonical sweep reads 87.2 / 84.6 / 83.2 / 84.5 tok/s at 35 /
 7.3K / 58.5K / 197K actual input tokens against 84.9 / 85.9 / 83.1 / 82.8 without them: the flags do not move decode.
 
+## Qwen4 MTP head of Dec 7: 5 to 8 % more tokens a cycle at 2 draft steps, 19 to 22 % at 3, the same target model (2026-12-18)
+
+Issue #78. Qwen4's FP8 release replaced its MTP head on Dec 7 (commit `aeea6b31`, shards 31 to 33); the served copy
+predates it. A tensor diff of the three shards: all 1,565 `mtp.*` tensors changed (relative RMS median 0.34, the draft
+layer's own 256 experts included), and the other 2,741 tensors in them are byte-identical. Every main-model weight is
+the same, and rejection sampling keeps the target's distribution, so the swap changes draft speed only.
+[Receipts](qwen4-35b-a3b-fp8/mtp-head-1207-2026-12-18/).
+
+Six boots of the preset as shipped with the head as the only difference, in the order old, new, new at 3 steps, old
+at 3 steps, new, old. Per boot: 40 recorded omp turns of 24K to 126K prompt tokens, replayed as exact token ids one
+request at a time, one greedy continuation of 256 tokens and one at the recorded sampling of 1,024 tokens. Accept
+length per request comes from the server's verify count (`turn_accept.py`).
+
+| Pair, same 40 turns | accepted tokens a cycle, greedy | sampled | tok/s a request, greedy | sampled | sampled turns higher / lower |
+|---|---|---|---|---|---|
+| new against old head, 2 steps (boots 5 and 6) | 2.59 against 2.45 (+5.5 %) | 2.53 against 2.36 (+7.0 %) | 100.3 against 95.2 | 94.9 against 88.6 | 36 / 4 |
+| new against old head, 2 steps (boots 2 and 1) | 2.61 against 2.43 (+7.4 %) | 2.54 against 2.35 (+7.8 %) | boot 1 ran slow | | 40 / 0 |
+| new against old head, 3 steps (boots 3 and 4) | 3.15 against 2.65 (+19 %) | 3.07 against 2.51 (+22 %) | 104.5 against 88.4 | 98.6 against 81.0 | 40 / 0 |
+| control: old head, two boots (6 and 1) | 2.45 against 2.43 (+1.1 %) | 2.36 against 2.35 (+0.5 %) | | | 24 / 16 |
+| control: new head, two boots (5 and 2) | 2.59 against 2.61 (-0.6 %) | 2.53 against 2.54 (-0.2 %) | 100.3 against 100.8 | 94.9 against 95.2 | 25 / 15 |
+
+- The verify cycle takes the same time with either head (25.8 ms at 2 steps, 30.0 and 30.2 ms at 3), so tokens a
+  second follow the accept length. The gain holds at every turn depth: sampled, at 2 steps, +6.1 % below 48K, +8.0 %
+  at 48K to 80K and +5.9 % from 80K; at 3 steps +25 %, +24 % and +18 %.
+- The paired greedy accept probe (short tasks and documents of 30K, 220K and 450K characters, thinking off) agrees:
+  +6.1 % and +3.6 % pooled at 2 steps on two document sets (27 and 20 of 28 cases higher), +11.9 % at 3 steps (27).
+- Steps on the new head, one request: 3 steps accepts 3.15 tokens against 2.59 to 2.61 at 2 for 4.3 ms more a cycle,
+  +3.6 to 4.3 % tokens a second. The old head loses 7 % at 3 steps here (88.4 against 95.2), as on Dec 9. The Dec 9
+  choice of 2 steps also weighed 6 and 8 concurrent streams, where 3 steps lost most; the new head has not been
+  measured there.
+- Greedy text cannot vouch for the target on this server: two boots of the same head write the same 256 greedy
+  tokens on 2 and 3 of 40 turns, and the two heads on 1 to 3 of 40. That the output is unchanged rests on the tensor
+  diff and on rejection sampling. Capabilities passed 4 of 4 with each head.
+- Boot 1 passed the startup step check (24.3 ms a cycle) and fell into the slow decode state (#65) about 45 s later,
+  under one short request. It stayed there for its 25 minutes of probes (47 to 50 ms a cycle). Its accept lengths
+  match the other old-head boot; its speeds are left out.
+- The merged #76 adapter build is re-made on the new shards (`merge_lora.py`, unchanged). Against the first merged
+  build only the 1,565 `mtp.*` tensors differ; against the new-head copy, only the 40 merged attention weights.
+
+**Disposition.** Pending the owner (#78): pointing the `qwen4` preset at the Dec 7 head. The Qwen4 tuning lanes queued
+now compare against old-head baselines. Not measured: the new head at 6 and 8 concurrent streams and at 3 steps on
+agent lanes.
+
 ## Qwen4 omp adapter, merged: 210 of 300 against 197 for the base at the same effort, on 0.44x the output (2026-12-18)
 
 Issue #76. `harness-hub/Qwen4-35B-A3B-omp-adapted-xhigh-preview`, a rank-32 LoRA on the attention projections of the
@@ -4514,7 +4557,8 @@ so the adapter was merged into them directly (`W + 2 B A`, rounded to bf16) with
   only over whole sessions.
 - The merge rounds a small delta (0.07 to 0.17 % of the weight norm, about one bf16 step; cosine of the stored
   delta with the exact one 0.61 to 0.86). The behaviour survived it.
-- Both builds draft with the first MTP head (#78); the adapter touches no tensor the Dec 7 head replaced.
+- Both builds draft with the first MTP head (#78); the adapter touches no tensor the Dec 7 head replaced, and a
+  re-merge on the Dec 7 shards differs from this build in the `mtp.*` tensors only.
 
 **Disposition.** Not a preset: making it the `qwen4` default, and publishing the merged FP8 build, are owner
 decisions. One 300-instance pair at p 0.041, with all of the resolve gain on the hard set; the time and output savings

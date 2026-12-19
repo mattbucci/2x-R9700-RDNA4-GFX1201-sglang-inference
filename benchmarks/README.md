@@ -494,7 +494,8 @@ teacher-forced NLL comparisons. Tables: [rebase note](../patches/v100-rebase-202
   the lane per-turn token distribution and the oh-my-pi request fields per thinking level.
   `mtp-depth-ab-2026-12-08/`, `mtp-exactness-2026-12-08/`, `mtp-steps-2026-12-09/` and `mtp-hot-head-2026-12-09/` are
   the MTP draft receipts (depth A/B in both orders, exactness against plain decode, the draft-step A/B, the
-  hot-token draft head); `swe-pairs-2026-12-09/` the 36-instance SWE-bench cells with their cold-turn counts and the re-run LoopCD pair,
+  hot-token draft head), `mtp-head-1207-2026-12-18/` the Dec 7 MTP head against the first (issue #78: tensor diff,
+  six boots of accept length on 40 recorded turns); `swe-pairs-2026-12-09/` the 36-instance SWE-bench cells with their cold-turn counts and the re-run LoopCD pair,
   `loopcd-2026-12-09/` the loop and LoopCD arms, `session-cache-2026-12-09/` the session-cache A/B.
   `swe-mtp-lane-2026-12-10/` holds the 300-instance lane of the MTP preset (pairs against the no-draft lane, audits,
   prompt re-reads by idle gap and from the server logs).
