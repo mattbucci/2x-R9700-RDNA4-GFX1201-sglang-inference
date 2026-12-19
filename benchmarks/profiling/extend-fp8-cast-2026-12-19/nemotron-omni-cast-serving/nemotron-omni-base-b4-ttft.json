@@ -1,0 +1,30 @@
+{
+ "label": "nemotron-omni-base-b4",
+ "model": "models/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8",
+ "port": 23334,
+ "runs": 2,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-19 07:05",
+ "rows": [
+  {
+   "context": 65536,
+   "input_len": 58751,
+   "runs_s": [
+    5.917,
+    5.864
+   ],
+   "median_s": 5.891,
+   "prefill_tok_per_s": 9973.8
+  },
+  {
+   "context": 196608,
+   "input_len": 176200,
+   "runs_s": [
+    26.965,
+    26.803
+   ],
+   "median_s": 26.884,
+   "prefill_tok_per_s": 6554.2
+  }
+ ]
+}

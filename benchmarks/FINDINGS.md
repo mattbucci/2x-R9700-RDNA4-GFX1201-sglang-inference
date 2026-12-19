@@ -5762,6 +5762,10 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   cold prefill 9.33 -> 8.79 s at 58K and 49.4 -> 44.2 s at 175K; a 2,048 / 8,192-token turn behind 176K 793 /
   2,248 -> 718 / 2,000 ms; decode 50.4 / 43.9 tok/s at 14 / 175K tokens on both arms; greedy replies at 31K and 126K
   byte-identical on all four boots.
+- **Serving, nemotron-omni as shipped** (fp8 QK on; control, casts, casts, control): cold prefill 5.90 -> 5.67 s
+  at 59K and 26.9 -> 24.7 s at 176K; a 2,048 / 8,192-token turn behind 176K 564 / 1,589 -> 524 / 1,433 ms; decode
+  94.0 / 86.4 tok/s at 28 / 176K tokens on both arms; capabilities 5 of 5 on every boot; greedy replies at 33K and
+  134K byte-identical on all four boots.
 - **GPU unit test** (`scripts/test/test_extend_fp8_cast.py`, the live tree): the casts and the K scratch are
   bit-identical to the kernel without them at head dim 128 and 256, with sinks, with sinks and a 513-token window,
   over a scattered two-sequence prefix; under the fp8 QK dot the casts are bit-identical and every scratch arm lands

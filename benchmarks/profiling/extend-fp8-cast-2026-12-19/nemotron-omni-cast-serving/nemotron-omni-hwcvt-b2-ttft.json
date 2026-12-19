@@ -1,0 +1,30 @@
+{
+ "label": "nemotron-omni-hwcvt-b2",
+ "model": "models/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8",
+ "port": 23334,
+ "runs": 2,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-19 06:58",
+ "rows": [
+  {
+   "context": 65536,
+   "input_len": 58751,
+   "runs_s": [
+    5.695,
+    5.638
+   ],
+   "median_s": 5.667,
+   "prefill_tok_per_s": 10367.7
+  },
+  {
+   "context": 196608,
+   "input_len": 176200,
+   "runs_s": [
+    24.756,
+    24.603
+   ],
+   "median_s": 24.68,
+   "prefill_tok_per_s": 7139.5
+  }
+ ]
+}

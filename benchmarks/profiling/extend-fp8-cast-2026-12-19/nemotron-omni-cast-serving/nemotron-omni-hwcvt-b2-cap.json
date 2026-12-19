@@ -1,0 +1,34 @@
+{
+  "Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8": {
+    "tag": "Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8",
+    "model": "models/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8",
+    "timestamp": "2026-12-19 06:56",
+    "elapsed_sec": 7.4,
+    "checks": {
+      "basic": {
+        "passed": true,
+        "message": "finish=stop answer='\\nparis'"
+      },
+      "tool_call": {
+        "passed": true,
+        "message": "finish=tool_calls name='get_weather' args='{\"location\": \"Paris\"}'"
+      },
+      "thinking": {
+        "passed": true,
+        "message": "reasoning_seen terminated answer_ok (151 tok, finish=stop)"
+      },
+      "vision": {
+        "passed": true,
+        "message": "saw=['red', 'circle', 'round']  response='\\na red circle with a black outline is centered on a white background.'"
+      },
+      "video": {
+        "passed": true,
+        "message": "saw=['move', 'right', 'circle', 'red']  response='(reasoning)the user wants a short sentence describing the video.\\n\\n1.  **analyze the frames:**\\n    *   00:00: a red circle is on the'"
+      }
+    },
+    "summary": {
+      "passed": 5,
+      "total": 5
+    }
+  }
+}
