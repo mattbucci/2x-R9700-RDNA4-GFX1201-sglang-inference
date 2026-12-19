@@ -5780,6 +5780,12 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   north-mini's served path (casts + K scratch) 0.30-0.34x -> 0.29-0.33x of the old kernel, flint and nemotron-omni's
   (casts) 0.82-0.85x either way, qwen36 mixed. Most of its earlier gain was the casts; a 3-4 % kernel gain on one
   preset does not pay for an arithmetic change. Not adopted (#24).
+- **The 128-row split-KV tile** (#24): Triton 3.6 no longer stalls on it; offline it compiles in 33 s (combine stage,
+  head dim 128) and 76 s (256), spilling 4,201 / 8,865 registers against 732 / 1,955 at 64 rows
+  ([compile](profiling/extend-fp8-cast-2026-12-19/kernel/row128-compile-offline.json),
+  `scripts/bench/splitkv_tile_compile_check.py`). Timed, one 128-row call against two 64-row calls on flint's shape
+  is 0.92-1.14x, and at head dim 256 it needs 128 KB of shared memory, twice the card's 64 KB
+  ([timing](profiling/extend-fp8-cast-2026-12-19/kernel/row128-6619.json)). The route keeps 64-row chunks.
 - **Decode attention is not cast-bound** ([kernel](profiling/extend-fp8-cast-2026-12-19/kernel/decode-fp8-cast-6610.json)):
   the same hardware cast for V in the grouped decode kernel is bit-identical and 0.94-1.08x (slower on
   nemotron-omni). One decode step's attention reads fp8 pools at 290-515 GB/s against 450-580 for bf16 pools of

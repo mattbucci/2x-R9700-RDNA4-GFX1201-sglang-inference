@@ -1,0 +1,13 @@
+{
+ "what": "offline gfx1201 compile of the split-KV stages, Triton 3.6, scripts/bench/splitkv_tile_compile_check.py (group 8 at head dim 128, 6 at 256, 8 splits)",
+ "rows": [
+  {"stage": "prefix", "rows": 64, "head_dim": 128, "compile_s": 0.8, "vgpr": 256, "vgpr_spill": 27, "scratch_bytes": 112},
+  {"stage": "prefix", "rows": 128, "head_dim": 128, "compile_s": 1.3, "vgpr": 256, "vgpr_spill": 196, "scratch_bytes": 492},
+  {"stage": "combine", "rows": 64, "head_dim": 128, "compile_s": 3.6, "vgpr": 256, "vgpr_spill": 732, "scratch_bytes": 1712},
+  {"stage": "combine", "rows": 128, "head_dim": 128, "compile_s": 32.5, "vgpr": 256, "vgpr_spill": 4201, "scratch_bytes": 8440},
+  {"stage": "prefix", "rows": 64, "head_dim": 256, "compile_s": 2.0, "vgpr": 256, "vgpr_spill": 172, "scratch_bytes": 616},
+  {"stage": "prefix", "rows": 128, "head_dim": 256, "compile_s": 36.9, "vgpr": 256, "vgpr_spill": 991, "scratch_bytes": 1796},
+  {"stage": "combine", "rows": 64, "head_dim": 256, "compile_s": 12.8, "vgpr": 256, "vgpr_spill": 1955, "scratch_bytes": 4404},
+  {"stage": "combine", "rows": 128, "head_dim": 256, "compile_s": 76.1, "vgpr": 256, "vgpr_spill": 8865, "scratch_bytes": 18296}
+ ]
+}
