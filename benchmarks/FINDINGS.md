@@ -5872,6 +5872,24 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   0.9 9/9 on every boot (224K cold 402 -> 252 s, 128K 144 -> 94 s), and the 176K two-needle probe (greedy, two cold
   and four cached samples at T=1.0, top-p 0.95, top-k 64) recalled both needles 7/7 per boot in both arms.
   Adopted in the gemma4-12b preset (`EXTEND_TILE_BY_DIM`, empty restores 16,64,4).
+
+  Qwen3.6-27B FP8 at head dim 256 (its full-attention layers), 32,32,4 against the served 64,64,4, boots served /
+  32,32,4 / 32,32,4 / served ([receipts](profiling/extend-fp8-cast-2026-12-19/tile256-serving/)):
+
+| | 64,64,4 (served) | 32,32,4 |
+|---|---:|---:|
+| cold prefill, 58,483 tokens | 40.17 / 40.23 s | 38.19 / 38.18 s |
+| cold prefill, 175,403 tokens | 173.4 / 173.9 s | 157.2 / 157.3 s |
+| turn of 2,048 / 8,192 tokens behind 176K | 2.22 / 7.80 s, 2.14 / 7.80 s | 1.96 / 6.66 s, 1.94 / 6.66 s |
+| decode at 22 / 175K tokens | 17.40 / 15.99, 17.40 / 15.98 tok/s | 17.40 / 15.99, 17.38 / 15.97 tok/s |
+| greedy reply at 34K / 138K | reference | differs from char 584 / 77, same on both boots |
+
+  The quality gate, boots served / 32,32,4 / 32,32,4 / served
+  ([receipts](profiling/extend-fp8-cast-2026-12-19/tile256-gate/)): needles at 32K / 128K / 224K x depth 0.1 / 0.5 /
+  0.9 9/9 on every boot (224K cold 259 -> 232 s, 128K 115 -> 106 s), and the 176K two-needle probe (greedy, three
+  cold and four cached samples at T=1.0, top-p 0.95, top-k 20, thinking off) recalled both needles 8/8 per boot in
+  both arms; capabilities 5/5, no faults. Adopted in the qwen36-27b preset (`EXTEND_TILE_BY_DIM`, empty restores
+  64,64,4).
 - **Decode split cap 128 on nemotron-omni** (one KV head per rank, so 64 splits are 64 programs on 64 CUs; kernel
   0.74-0.81x at 174-246K, [bench](profiling/extend-fp8-cast-2026-12-19/kernel/decode-splits-6613.json), slower for
   every two-KV-head shape). Serving, four boots both orders

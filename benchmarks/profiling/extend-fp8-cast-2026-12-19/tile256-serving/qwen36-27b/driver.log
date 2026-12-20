@@ -1,0 +1,40 @@
+[19:01:18] huge pages reserved: 0; host memory available 56 GiB
+[19:02:00] boot qwen36-27b-s-b1: qwen36-27b
+[19:03:21] UP qwen36-27b-s-b1: pid 877015 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[19:03:21] qwen36-27b-s-b1 environ: PYTHONPATH=/data/sgl-v100-dev11/python  active lines 0 chunked_prefill_size': 2048
+[19:05:05] qwen36-27b-s-b1 caps rc=0: --- 5/5 passed in 103.0s ---
+[19:08:16] qwen36-27b-s-b1 identity rc=0: 32768: 34227 prompt tokens, 384 out, length, 44.1 s, 65b883d091|131072: 138186 prompt tokens, 384 out, length, 147.1 s, 1effddc3a0|
+[19:15:04] qwen36-27b-s-b1 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen36-27b-s-b1-needle.
+[19:18:40] qwen36-27b-s-b1 cold prefill rc=0:   ctx~65536: prompt_tokens=58483 prefill 40.17 s = 1,456 tok/s|  ctx~196608: prompt_tokens=175403 prefill 173.39 s = 1,012 tok/s|
+[19:19:04] qwen36-27b-s-b1 extend rc=0:  196608 256 175567 587.5 62.59 9.4| 196608 2048 176650 2219.7 62.59 35.5| 196608 8192 180356 7796.1 62.59 124.6|
+[19:19:33] qwen36-27b-s-b1 decode rc=0:   ctx~128: MEDIAN 17.400 tok/s  input_len~22  [17.39..17.40]|  ctx~196608: MEDIAN 15.992 tok/s  input_len~175401  [15.99.|
+[19:19:33] qwen36-27b-s-b1 server log: faults 0, tracebacks 0, oom 0
+[19:20:16] boot qwen36-27b-t256-b2: qwen36-27b  SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4
+[19:21:00] UP qwen36-27b-t256-b2: pid 884897 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[19:21:00] qwen36-27b-t256-b2 environ: SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4 PYTHONPATH=/data/sgl-v100-dev11/python  active lines 2 chunked_prefill_size': 2048
+[19:22:11] qwen36-27b-t256-b2 caps rc=0: --- 5/5 passed in 70.0s ---
+[19:25:11] qwen36-27b-t256-b2 identity rc=0: 32768: 34227 prompt tokens, 384 out, length, 43.4 s, d453c88349|131072: 138186 prompt tokens, 384 out, length, 136.8 s, 3626b2680c|
+[19:31:26] qwen36-27b-t256-b2 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen36-27b-t256-b2-need
+[19:34:43] qwen36-27b-t256-b2 cold prefill rc=0:   ctx~65536: prompt_tokens=58483 prefill 38.19 s = 1,531 tok/s|  ctx~196608: prompt_tokens=175403 prefill 157.24 s = 1,116 tok/s|
+[19:35:04] qwen36-27b-t256-b2 extend rc=0:  196608 256 175567 574.7 62.84 9.1| 196608 2048 176650 1956.4 62.84 31.1| 196608 8192 180356 6664.0 62.84 106.0|
+[19:35:34] qwen36-27b-t256-b2 decode rc=0:   ctx~128: MEDIAN 17.397 tok/s  input_len~22  [17.39..17.40]|  ctx~196608: MEDIAN 15.986 tok/s  input_len~175401  [15.98.|
+[19:35:34] qwen36-27b-t256-b2 server log: faults 0, tracebacks 0, oom 0
+[19:36:16] boot qwen36-27b-t256-b3: qwen36-27b  SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4
+[19:36:45] UP qwen36-27b-t256-b3: pid 891106 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[19:36:45] qwen36-27b-t256-b3 environ: SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4 PYTHONPATH=/data/sgl-v100-dev11/python  active lines 2 chunked_prefill_size': 2048
+[19:39:46] qwen36-27b-t256-b3 identity rc=0: 32768: 34227 prompt tokens, 384 out, length, 43.4 s, d453c88349|131072: 138186 prompt tokens, 384 out, length, 136.7 s, 3626b2680c|
+[19:46:00] qwen36-27b-t256-b3 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen36-27b-t256-b3-need
+[19:49:18] qwen36-27b-t256-b3 cold prefill rc=0:   ctx~65536: prompt_tokens=58483 prefill 38.18 s = 1,532 tok/s|  ctx~196608: prompt_tokens=175403 prefill 157.31 s = 1,115 tok/s|
+[19:49:39] qwen36-27b-t256-b3 extend rc=0:  196608 256 175567 591.2 62.87 9.4| 196608 2048 176650 1943.9 62.87 30.9| 196608 8192 180356 6659.6 62.87 105.9|
+[19:50:09] qwen36-27b-t256-b3 decode rc=0:   ctx~128: MEDIAN 17.380 tok/s  input_len~22  [17.38..17.39]|  ctx~196608: MEDIAN 15.965 tok/s  input_len~175401  [15.96.|
+[19:50:09] qwen36-27b-t256-b3 server log: faults 0, tracebacks 0, oom 0
+[19:50:54] boot qwen36-27b-s-b4: qwen36-27b
+[19:51:23] UP qwen36-27b-s-b4: pid 896800 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[19:51:23] qwen36-27b-s-b4 environ: PYTHONPATH=/data/sgl-v100-dev11/python  active lines 0 chunked_prefill_size': 2048
+[19:54:35] qwen36-27b-s-b4 identity rc=0: 32768: 34227 prompt tokens, 384 out, length, 44.0 s, 65b883d091|131072: 138186 prompt tokens, 384 out, length, 147.2 s, 1effddc3a0|
+[20:01:23] qwen36-27b-s-b4 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen36-27b-s-b4-needle.
+[20:05:00] qwen36-27b-s-b4 cold prefill rc=0:   ctx~65536: prompt_tokens=58483 prefill 40.23 s = 1,454 tok/s|  ctx~196608: prompt_tokens=175403 prefill 173.86 s = 1,009 tok/s|
+[20:05:23] qwen36-27b-s-b4 extend rc=0:  196608 256 175567 573.3 62.63 9.2| 196608 2048 176650 2137.5 62.63 34.1| 196608 8192 180356 7802.2 62.63 124.6|
+[20:05:53] qwen36-27b-s-b4 decode rc=0:   ctx~128: MEDIAN 17.397 tok/s  input_len~22  [17.39..17.41]|  ctx~196608: MEDIAN 15.982 tok/s  input_len~175401  [15.98.|
+[20:05:53] qwen36-27b-s-b4 server log: faults 0, tracebacks 0, oom 0
+[20:06:38] identity compare: 32768 (34227 prompt tokens): 65b883d091 same | d453c88349 differs at char 584 of 1325 | d453c88349 differs at char 584 of 1325 | 65b883d091 same|131072 (138186 prompt tokens): 1effddc3a0 same | 3626b2680c differs at char 77 of 1317 | 3626b2680c differs at char 77 of 1317 | 1effddc3a0 same|NOT ALL IDENTICAL|

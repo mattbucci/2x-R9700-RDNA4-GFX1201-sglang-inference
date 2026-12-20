@@ -898,6 +898,12 @@ PYEOF
             # 56.1 -> 49.6 s at 58K and 357 -> 240 s at 197K (-12 % / -33 %), 7.3K unchanged; warmed turns unchanged (routed);
             # natural needle 6/6 and 256K reasoning probe 6/6 on both arms, caps 5/5 both. EXTEND_FP8_QK=0 restores the upcast.
             export SGLANG_EXTEND_FP8_QK="${EXTEND_FP8_QK:-1}"
+            # Extend tile 32,32,4 at head dim 256 (patch 175, issue #18, eight boots on the FP8 build): cold prefill
+            # 40.2 -> 38.2 s at 58K and 173.6 -> 157.3 s at 175K tokens, a turn of 8,192 tokens behind 176K 7.80 -> 6.66 s,
+            # decode unchanged. Needles 32K-224K x 3 depths 9/9 per boot (224K 259 -> 232 s), the 176K two-needle probe
+            # 8/8 per boot (greedy, 3 cold + 4 cached at T=1.0), caps 5/5; greedy text can differ (the reduction order
+            # changes). EXTEND_TILE_BY_DIM= (empty) restores 64,64,4.
+            export SGLANG_EXTEND_TILE_BY_DIM="${EXTEND_TILE_BY_DIM-256:32,32,4}"
             # pi/little-coder sends a `developer` role the stock Qwen3.6 template rejects
             # ("Unexpected message role" -> SGLang 400 -> empty 2s rollout); remap dev->system.
             CHAT_TEMPLATE="--chat-template $SCRIPT_DIR/qwen3.6_devrole_chat_template.jinja"
