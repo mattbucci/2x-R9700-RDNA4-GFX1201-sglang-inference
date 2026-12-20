@@ -330,7 +330,14 @@ PYEOF
             # R9700 FIX (2026-05-31): same unclosed-tool-call-turn template bug as
             # gemma4 (identical chat template) — runaway gen on multi-turn tool history.
             CHAT_TEMPLATE="--chat-template $SCRIPT_DIR/gemma4_chat_template.jinja"
+            # Chunk 1024 kept (issue #18): 2048 gains 2-3 %, 4096 hangs a card in the first 32K prefill (issue #64).
             CTX=131072; MEM=0.92; MAX_RUNNING=8; CHUNKED=1024
+            # Extend tile 16,16,4 at head dim 512 (the global layers; patch 175, issue #18, four boots on the FP8 build):
+            # cold prefill 90.5 -> 64.0 s at 58.7K tokens and 335.9 -> 217.1 s at 124.8K, a turn of 8,192 tokens behind
+            # 117K 20.0 -> 12.4 s, decode unchanged. Needles 32K-124K x 3 depths 9/9 per boot, the 125K two-needle probe
+            # 7/7 per boot (greedy, 2 cold + 4 cached at T=1.0), caps 5/5; greedy text can differ (the reduction order
+            # changes). EXTEND_TILE_BY_DIM= (empty) falls back to the gfx120x default 16,64,4 (bit-identical to 64,64,4).
+            export SGLANG_EXTEND_TILE_BY_DIM="${EXTEND_TILE_BY_DIM-512:16,16,4}"
             # Gemma hybrid-SWA KV economics (3090 hand-off): default 0.8x SWA sub-pool
             # wastes KV since sliding layers (50/60, window=1024) only attend `window`
             # tokens. Floor 0.0625*ctx >> window+chunk. Matches the gemma4-26b preset

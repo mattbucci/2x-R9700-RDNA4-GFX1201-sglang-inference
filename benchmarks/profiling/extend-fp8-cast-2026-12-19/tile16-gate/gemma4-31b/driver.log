@@ -1,0 +1,63 @@
+[00:58:20] huge pages reserved: 0; host memory available 56 GiB
+[00:59:02] boot gemma4-31b-t64-b1: gemma4-31b
+[00:59:34] UP gemma4-31b-t64-b1: pid 1044298 max_total_num_tokens=348563 queues GPU_MAX_HW_QUEUES=8
+[00:59:34] gemma4-31b-t64-b1 environ: PYTHONPATH=/data/sgl-v100/python  tile lines 0 chunked_prefill_size': 1024 max_total_num_tokens=348563
+[01:00:01] gemma4-31b-t64-b1 caps rc=0: --- 5/5 passed in 26.4s ---
+[01:07:11] gemma4-31b-t64-b1 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 90.68 s = 648 tok/s|  ctx~139264: prompt_tokens=124815 prefill 336.71 s = 371 tok/s|  "median_s": 90.682,|  "median_s": 336.708,|
+[01:08:05] gemma4-31b-t64-b1 extend rc=0
+[01:08:34] gemma4-31b-t64-b1 decode rc=0:   ctx~128: MEDIAN 21.128 tok/s  input_len~26  [21.12..21.13]|
+[01:38:40] gemma4-31b-t64-b1 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/gemma4-31b-t64-b1-needl
+[01:44:18] gemma4-31b-t64-b1 greedy-139264 rc=0: [greedy-139264] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[01:49:54] gemma4-31b-t64-b1 t10-cold1 rc=0: [t10-cold1] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[01:55:31] gemma4-31b-t64-b1 t10-cold2 rc=0: [t10-cold2] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[01:55:33] gemma4-31b-t64-b1 t10-hit1 rc=0: [t10-hit1] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[01:55:35] gemma4-31b-t64-b1 t10-hit2 rc=0: [t10-hit2] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[01:55:36] gemma4-31b-t64-b1 t10-hit3 rc=0: [t10-hit3] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[01:55:38] gemma4-31b-t64-b1 t10-hit4 rc=0: [t10-hit4] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[01:55:38] gemma4-31b-t64-b1 server log: faults 0, tracebacks 0, oom 0
+[01:56:20] boot gemma4-31b-t16-b2: gemma4-31b  SGLANG_EXTEND_TILE_BY_DIM=512:16,16,4
+[01:56:52] UP gemma4-31b-t16-b2: pid 1065924 max_total_num_tokens=348563 queues GPU_MAX_HW_QUEUES=8
+[01:56:52] gemma4-31b-t16-b2 environ: SGLANG_EXTEND_TILE_BY_DIM=512:16,16,4 PYTHONPATH=/data/sgl-v100/python  tile lines 2 chunked_prefill_size': 1024 max_total_num_tokens=348563
+[01:57:18] gemma4-31b-t16-b2 caps rc=0: --- 5/5 passed in 24.3s ---
+[02:02:01] gemma4-31b-t16-b2 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 64.11 s = 916 tok/s|  ctx~139264: prompt_tokens=124815 prefill 217.16 s = 575 tok/s|  "median_s": 64.114,|  "median_s": 217.159,|
+[02:02:36] gemma4-31b-t16-b2 extend rc=0
+[02:03:05] gemma4-31b-t16-b2 decode rc=0:   ctx~128: MEDIAN 21.111 tok/s  input_len~26  [21.11..21.12]|
+[02:22:57] gemma4-31b-t16-b2 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/gemma4-31b-t16-b2-needl
+[02:26:36] gemma4-31b-t16-b2 greedy-139264 rc=0: [greedy-139264] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[02:30:14] gemma4-31b-t16-b2 t10-cold1 rc=0: [t10-cold1] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[02:33:52] gemma4-31b-t16-b2 t10-cold2 rc=0: [t10-cold2] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[02:33:54] gemma4-31b-t16-b2 t10-hit1 rc=0: [t10-hit1] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[02:33:55] gemma4-31b-t16-b2 t10-hit2 rc=0: [t10-hit2] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[02:33:57] gemma4-31b-t16-b2 t10-hit3 rc=0: [t10-hit3] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[02:33:59] gemma4-31b-t16-b2 t10-hit4 rc=0: [t10-hit4] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[02:33:59] gemma4-31b-t16-b2 server log: faults 0, tracebacks 0, oom 0
+[02:34:44] boot gemma4-31b-t16-b3: gemma4-31b  SGLANG_EXTEND_TILE_BY_DIM=512:16,16,4
+[02:35:16] UP gemma4-31b-t16-b3: pid 1079954 max_total_num_tokens=348563 queues GPU_MAX_HW_QUEUES=8
+[02:35:16] gemma4-31b-t16-b3 environ: SGLANG_EXTEND_TILE_BY_DIM=512:16,16,4 PYTHONPATH=/data/sgl-v100/python  tile lines 2 chunked_prefill_size': 1024 max_total_num_tokens=348563
+[02:39:59] gemma4-31b-t16-b3 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 63.85 s = 920 tok/s|  ctx~139264: prompt_tokens=124815 prefill 216.96 s = 575 tok/s|  "median_s": 63.846,|  "median_s": 216.955,|
+[02:40:34] gemma4-31b-t16-b3 extend rc=0
+[02:41:02] gemma4-31b-t16-b3 decode rc=0:   ctx~128: MEDIAN 21.197 tok/s  input_len~26  [21.20..21.20]|
+[03:00:56] gemma4-31b-t16-b3 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/gemma4-31b-t16-b3-needl
+[03:04:35] gemma4-31b-t16-b3 greedy-139264 rc=0: [greedy-139264] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[03:08:14] gemma4-31b-t16-b3 t10-cold1 rc=0: [t10-cold1] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[03:11:53] gemma4-31b-t16-b3 t10-cold2 rc=0: [t10-cold2] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[03:11:55] gemma4-31b-t16-b3 t10-hit1 rc=0: [t10-hit1] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[03:11:56] gemma4-31b-t16-b3 t10-hit2 rc=0: [t10-hit2] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[03:11:58] gemma4-31b-t16-b3 t10-hit3 rc=0: [t10-hit3] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[03:11:59] gemma4-31b-t16-b3 t10-hit4 rc=0: [t10-hit4] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[03:11:59] gemma4-31b-t16-b3 server log: faults 0, tracebacks 0, oom 0
+[03:12:42] boot gemma4-31b-t64-b4: gemma4-31b
+[03:13:11] UP gemma4-31b-t64-b4: pid 1093684 max_total_num_tokens=348563 queues GPU_MAX_HW_QUEUES=8
+[03:13:11] gemma4-31b-t64-b4 environ: PYTHONPATH=/data/sgl-v100/python  tile lines 0 chunked_prefill_size': 1024 max_total_num_tokens=348563
+[03:20:18] gemma4-31b-t64-b4 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 90.30 s = 651 tok/s|  ctx~139264: prompt_tokens=124815 prefill 335.05 s = 373 tok/s|  "median_s": 90.297,|  "median_s": 335.049,|
+[03:21:12] gemma4-31b-t64-b4 extend rc=0
+[03:21:41] gemma4-31b-t64-b4 decode rc=0:   ctx~128: MEDIAN 21.178 tok/s  input_len~26  [21.18..21.18]|
+[03:51:46] gemma4-31b-t64-b4 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/gemma4-31b-t64-b4-needl
+[03:57:23] gemma4-31b-t64-b4 greedy-139264 rc=0: [greedy-139264] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[04:03:00] gemma4-31b-t64-b4 t10-cold1 rc=0: [t10-cold1] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[04:08:37] gemma4-31b-t64-b4 t10-cold2 rc=0: [t10-cold2] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[04:08:39] gemma4-31b-t64-b4 t10-hit1 rc=0: [t10-hit1] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[04:08:40] gemma4-31b-t64-b4 t10-hit2 rc=0: [t10-hit2] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[04:08:42] gemma4-31b-t64-b4 t10-hit3 rc=0: [t10-hit3] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[04:08:44] gemma4-31b-t64-b4 t10-hit4 rc=0: [t10-hit4] deep-probe @~124895 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[04:08:44] gemma4-31b-t64-b4 server log: faults 0, tracebacks 0, oom 0

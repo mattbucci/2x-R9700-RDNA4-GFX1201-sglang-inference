@@ -3960,6 +3960,9 @@ M x N buffer, then the scales in fp32), then MES `REMOVE_QUEUE` timeouts and a m
 adopted: 2048 is worth 2-3 % and sits one step below a size that hangs. The per-channel FP8 linear path is measured
 next (`scripts/bench/bench_fp8_channelwise_linear.py`).
 
+Extend tile 16,16,4 at head dim 512 (job 6650, patch 175 entry): cold prefill 335.9 -> 217.1 s at 124,815 tokens and
+an 8,192-token turn behind 117K 20.0 -> 12.4 s, needles and the two-needle probe unchanged; adopted in the preset.
+
 ## Gemma 4 31B: CUDA graphs are worth 17 to 34 %; the assistant draft is not worth serving yet (issue #50, 2026-11-30)
 
 The `gemma4-31b` preset ran eager on the rule that graphs do not help compute-bound dense decode. Measured, they do:
@@ -5884,6 +5887,21 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   0.9 9/9 on every boot (224K cold 402 -> 252 s, 128K 144 -> 94 s), and the 176K two-needle probe (greedy, two cold
   and four cached samples at T=1.0, top-p 0.95, top-k 64) recalled both needles 7/7 per boot in both arms.
   Adopted in the gemma4-12b preset (`EXTEND_TILE_BY_DIM`, empty restores 16,64,4).
+
+  Gemma 4 31B (the local FP8 build, chunk 1024 as shipped), the same arms and gate in one job, boots served /
+  16,16,4 / 16,16,4 / served ([receipts](profiling/extend-fp8-cast-2026-12-19/tile16-gate/gemma4-31b/)):
+
+| | 64,64,4 (served) | 16,16,4 |
+|---|---:|---:|
+| cold prefill, 58,749 tokens | 90.68 / 90.30 s | 64.11 / 63.85 s |
+| cold prefill, 124,815 tokens | 336.7 / 335.0 s | 217.2 / 217.0 s |
+| turn of 2,048 / 8,192 tokens behind 117K | 5.40 / 20.06 s, 5.39 / 20.03 s | 3.51 / 12.40 s, 3.51 / 12.41 s |
+| decode at 26 tokens | 21.13 / 21.18 tok/s | 21.11 / 21.20 tok/s |
+| needles 32K / 96K / 124K x depth 0.1 / 0.5 / 0.9 | 9/9, 9/9 (124K 346 s) | 9/9, 9/9 (124K 224 s) |
+| 125K two-needle probe, greedy + 2 cold + 4 cached at T=1.0 | 7/7, 7/7 | 7/7, 7/7 |
+| greedy probe reply at 125K | reference | identical on both boots |
+
+  Capabilities 5/5, no faults. Adopted in the gemma4-31b preset (`EXTEND_TILE_BY_DIM`, empty restores 16,64,4).
 
   Qwen3.6-27B FP8 at head dim 256 (its full-attention layers), 32,32,4 against the served 64,64,4, boots served /
   32,32,4 / 32,32,4 / served ([receipts](profiling/extend-fp8-cast-2026-12-19/tile256-serving/)):
