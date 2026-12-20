@@ -18,7 +18,7 @@ in [experiments/](experiments/README.md).
 
 - **Every preset below boots and serves** on one launcher (`scripts/launch.sh`); every swept preset emits
   parsed structured tool calls at boot.
-- **Inkling-2-Mini with DSpark is the serving default**: 125.2 tok/s at 27 input tokens and 70.5 at 237K for one
+- **Inkling-2-Mini with DSpark is the serving default**: 123.2 tok/s at 27 input tokens and 71.4 at 237K for one
   request (77.0 and 49.1 without the draft), 792 tok/s total at 32 concurrent requests (drafting stops from 5),
   65.3 % on SWE-bench Lite at 6.9 min per session, 24/24 on the wide fan-out eval. LoopCD contrastive decoding is
   an option (`INKLING_LOOPCD=1`, 0.85× decode, thinking rows guided): on 96 paired SWE-bench Lite instances it
@@ -63,7 +63,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 72.4 (128) | 57.4 (197K) |
 | Laguna-XS.2 | FP8 MoE + hybrid SWA | 73.5 (62) | 54.0 (220K) |
 | Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 50.3 (14) | 42.5 (219K) |
-| Inkling-2-Mini + DSpark | NVFP4 + MXFP8 looped MoE + hybrid SWA | 125.2 (27) | 70.5 (237K) |
+| Inkling-2-Mini + DSpark | NVFP4 + MXFP8 looped MoE + hybrid SWA | 123.2 (27) | 71.4 (237K) |
 | Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 101.7 (34) | 93.6 (197K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 93.1 (28) | **84.2 (198K)** |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 67.0 (22) | 22.0 (197K) |

@@ -1,49 +1,49 @@
 {
   "model": "Inkling-2-Mini (looped MoE, NVFP4 experts + MXFP8, hybrid SWA) + DSpark (intuit draft)",
-  "engine": "SGLang v0.5.23 + 112 patches",
+  "engine": "SGLang",
   "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
   "hardware": "2x R9700 TP=2",
-  "timestamp": "2026-11-29 production preset with DSpark (patches 143-145, intuit/Inkling-2-Mini-dspark rev 826a1be; 32 slots, decode graphs to 32, swa ratio 0.25, strip-thinking-cache)",
+  "timestamp": "2026-12-19 canonical sweep (patch 174), SGLang v1.0.0 + RDNA4 series, production preset with DSpark (32 slots, decode graphs to 32, swa ratio 0.25, strip-thinking-cache)",
   "output_tokens": 80,
   "context_sweep": [
     {
       "context": 128,
       "input_len": 27,
       "actual_input_tokens": 27,
-      "tpot_ms": 7.99,
-      "tok_per_sec": 125.183,
-      "ttft_ms": 70.0
+      "tpot_ms": 8.12,
+      "tok_per_sec": 123.183,
+      "ttft_ms": 78.3
     },
     {
       "context": 8192,
       "input_len": 8789,
       "actual_input_tokens": 8789,
-      "tpot_ms": 8.28,
-      "tok_per_sec": 120.771,
-      "ttft_ms": 72.2
+      "tpot_ms": 8.42,
+      "tok_per_sec": 118.802,
+      "ttft_ms": 75.5
     },
     {
       "context": 65536,
       "input_len": 70126,
       "actual_input_tokens": 70126,
-      "tpot_ms": 9.53,
-      "tok_per_sec": 104.922,
-      "ttft_ms": 153.8
+      "tpot_ms": 9.6,
+      "tok_per_sec": 104.17,
+      "ttft_ms": 178.5
     },
     {
       "context": 221184,
       "input_len": 236611,
       "actual_input_tokens": 236611,
-      "tpot_ms": 14.18,
-      "tok_per_sec": 70.546,
-      "ttft_ms": 300.8
+      "tpot_ms": 14.01,
+      "tok_per_sec": 71.36,
+      "ttft_ms": 307.8
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 125.183,
-      "tpot_ms": 7.99,
+      "throughput": 123.183,
+      "tpot_ms": 8.12,
       "ttft_ms": 0
     }
   ],
