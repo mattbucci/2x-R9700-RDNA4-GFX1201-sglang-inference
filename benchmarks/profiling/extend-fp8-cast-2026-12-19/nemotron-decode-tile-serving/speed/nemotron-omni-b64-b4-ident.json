@@ -1,0 +1,27 @@
+{
+ "model": "models/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-FP8",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 33284,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 7.4,
+   "sha256": "757240809314717d6e1a21e350c28b1ff69351bac231572b0a412280b0074d67",
+   "reply": "We need to parse the question: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\" So we need to read the text above (the context). The context includes many problems and statements. We need to determine which animal is mentioned most in terms of word count. Then find the last fact given about that animal.\n\nLet's list the animals mentioned:\n\n- \"A zealous geologist...\" no animal.\n- \"rock\" not animal.\n- \"snow leopards\" (shortest two leopards). That's an animal. Also \"leopards\" plural. Also \"leopards\" appears in that problem. Also \"leopards\" maybe only there.\n\n- \"basil plants\" and \"tomato plants\" not animals.\n\n- \"traffic light\" not animal.\n\n- \"spinners\" not animal.\n\n- \"coin tosses\" not animal.\n\n- \"triplets\" not animal.\n\n- \"volleyball team\" not animal.\n\n- \"students\" not animal.\n\n- \"coins\" not animal.\n\n- \"basil\" and \"tomato\" are plants.\n\n- \"rock\" not animal.\n\n- \"leopard\" appears in the problem about arranging leopards. Also \"leopards\" appears multiple times? Let's see: The problem: \"Marius is entering a wildlife photo contest, and wishes to arrange his seven snow leopards of different heights in a row. If the shortest two leopards have inferiority complexes and demand to be placed at the ends of the row, how many ways can he line up the leopards?\" So \"snow leopards\" appears. Also \"leopards\" appears again in the same sentence. So that's the only animal besides maybe \"rock\" (not animal). Also \"b\n<<content>>\n",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 134004,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 21.3,
+   "sha256": "8e3d01c2618744c74f7c3912e3c95570fa69ad76220b5141957691de00312a19",
+   "reply": "We need to parse the question: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\" So we need to read the text above (the context) and determine which animal is discussed most (by word count) and then find the last fact given about that animal.\n\nLet's read the context. It's a long list of Q&A pairs. We need to find which animal appears most in terms of word count. Let's scan.\n\nThe context includes many Q&A about probability, combinatorics, etc. Let's scan for animal mentions.\n\n- \"A box contains 6 cards...\" no animals.\n\n- \"A jar has 10 red candies...\" no.\n\n- \"A standard deck of 52 cards...\" no.\n\n- \"The deck is randomly arranged...\" no.\n\n- \"The probability that the top card is red and the second card is black?\" no.\n\n- \"The product of the digits of 3214 is 24...\" no.\n\n- \"How many three-digit numbers are multiples of neither 5 nor 7?\" no.\n\n- \"How many triangles can be formed using the vertices of a regular dodecagon?\" no.\n\n- \"The hexagon with the R is colored red...\" no.\n\n- \"A jar has 10 red candies...\" no.\n\n- \"Two cards are chosen at random...\" no.\n\n- \"The probability that Kim has a math test today...\" no.\n\n- \"The probability that Asha will lose a game...\" no.\n\n- \"The probability that the square root of a randomly selected two-digit whole number is less than eight?\" no.\n\n- \"How many three-digit numbers are multiples of neither 5 nor 7?\" no.\n\n- \"How many triangles can be formed using the vertices of a regular dodecagon?\" no.\n\n-\n<<content>>\n",
+   "cell": "131072"
+  }
+ ]
+}

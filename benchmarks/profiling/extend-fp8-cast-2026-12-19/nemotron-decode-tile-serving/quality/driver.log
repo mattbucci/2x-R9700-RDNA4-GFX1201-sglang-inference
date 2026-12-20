@@ -1,0 +1,53 @@
+[16:12:34] huge pages reserved: 0; host memory available 56 GiB
+[16:13:16] boot nemotron-omni-served-b1: nemotron-omni  SGLANG_DECODE_GROUPED_TILE=
+[16:14:42] UP nemotron-omni-served-b1: pid 798877 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[16:14:42] nemotron-omni-served-b1 environ: SGLANG_DECODE_GROUPED_TILE= PYTHONPATH=/data/sgl-v100-dev10/python
+[16:15:05] nemotron-omni-served-b1 greedy-184320 rc=0: [greedy-184320] deep-probe @~165277 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:15:35] nemotron-omni-served-b1 greedy-221184 rc=0: [greedy-221184] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:16:10] nemotron-omni-served-b1 greedy-245760 rc=1: [greedy-245760] deep-probe @~220332 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:16:41] nemotron-omni-served-b1 t07-cold1 rc=1: [t07-cold1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=7142 LATE=7734 '
+[16:17:11] nemotron-omni-served-b1 t07-cold2 rc=0: [t07-cold2] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:17:11] nemotron-omni-served-b1 t07-hit1 rc=1: [t07-hit1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:17:12] nemotron-omni-served-b1 t07-hit2 rc=1: [t07-hit2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=COBALT-2291 '
+[16:17:13] nemotron-omni-served-b1 t07-hit3 rc=1: [t07-hit3] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=<value> LATE=<value> '
+[16:17:14] nemotron-omni-served-b1 t07-hit4 rc=1: [t07-hit4] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2024-07-29 LATE=2024-07-29 '
+[16:17:14] nemotron-omni-served-b1 server log: faults 0, tracebacks 0, oom 0
+[16:17:56] boot nemotron-omni-b64-b2: nemotron-omni  SGLANG_DECODE_GROUPED_TILE=64,4,2
+[16:18:55] UP nemotron-omni-b64-b2: pid 805292 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[16:18:55] nemotron-omni-b64-b2 environ: SGLANG_DECODE_GROUPED_TILE=64,4,2 PYTHONPATH=/data/sgl-v100-dev10/python
+[16:19:18] nemotron-omni-b64-b2 greedy-184320 rc=0: [greedy-184320] deep-probe @~165277 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:19:48] nemotron-omni-b64-b2 greedy-221184 rc=0: [greedy-221184] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:20:23] nemotron-omni-b64-b2 greedy-245760 rc=1: [greedy-245760] deep-probe @~220332 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:20:52] nemotron-omni-b64-b2 t07-cold1 rc=1: [t07-cold1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=400000 LATE=7734 '
+[16:21:22] nemotron-omni-b64-b2 t07-cold2 rc=0: [t07-cold2] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:21:23] nemotron-omni-b64-b2 t07-hit1 rc=0: [t07-hit1] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:21:24] nemotron-omni-b64-b2 t07-hit2 rc=1: [t07-hit2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=MELANIA LATE=MELON-2291 '
+[16:21:24] nemotron-omni-b64-b2 t07-hit3 rc=0: [t07-hit3] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:21:25] nemotron-omni-b64-b2 t07-hit4 rc=1: [t07-hit4] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=6C8F5-834 LATE=4773-1982 '
+[16:21:25] nemotron-omni-b64-b2 server log: faults 0, tracebacks 0, oom 0
+[16:22:11] boot nemotron-omni-b64-b3: nemotron-omni  SGLANG_DECODE_GROUPED_TILE=64,4,2
+[16:22:58] UP nemotron-omni-b64-b3: pid 807877 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[16:22:58] nemotron-omni-b64-b3 environ: SGLANG_DECODE_GROUPED_TILE=64,4,2 PYTHONPATH=/data/sgl-v100-dev10/python
+[16:23:21] nemotron-omni-b64-b3 greedy-184320 rc=0: [greedy-184320] deep-probe @~165277 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:23:51] nemotron-omni-b64-b3 greedy-221184 rc=0: [greedy-221184] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:24:25] nemotron-omni-b64-b3 greedy-245760 rc=1: [greedy-245760] deep-probe @~220332 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:24:56] nemotron-omni-b64-b3 t07-cold1 rc=1: [t07-cold1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:25:26] nemotron-omni-b64-b3 t07-cold2 rc=1: [t07-cold2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:25:26] nemotron-omni-b64-b3 t07-hit1 rc=1: [t07-hit1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:25:27] nemotron-omni-b64-b3 t07-hit2 rc=1: [t07-hit2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:25:28] nemotron-omni-b64-b3 t07-hit3 rc=1: [t07-hit3] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=COBALT-2291 '
+[16:25:28] nemotron-omni-b64-b3 t07-hit4 rc=1: [t07-hit4] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=3703 LATE=2291 '
+[16:25:28] nemotron-omni-b64-b3 server log: faults 0, tracebacks 0, oom 0
+[16:26:11] boot nemotron-omni-served-b4: nemotron-omni  SGLANG_DECODE_GROUPED_TILE=
+[16:26:49] UP nemotron-omni-served-b4: pid 810012 max_total_num_tokens=3401577 queues GPU_MAX_HW_QUEUES=8
+[16:26:49] nemotron-omni-served-b4 environ: SGLANG_DECODE_GROUPED_TILE= PYTHONPATH=/data/sgl-v100-dev10/python
+[16:27:12] nemotron-omni-served-b4 greedy-184320 rc=0: [greedy-184320] deep-probe @~165277 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:27:42] nemotron-omni-served-b4 greedy-221184 rc=0: [greedy-221184] deep-probe @~198311 tok: LATE=PASS coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=MELON-7734 '
+[16:28:17] nemotron-omni-served-b4 greedy-245760 rc=1: [greedy-245760] deep-probe @~220332 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:28:46] nemotron-omni-served-b4 t07-cold1 rc=1: [t07-cold1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:29:16] nemotron-omni-served-b4 t07-cold2 rc=1: [t07-cold2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:29:17] nemotron-omni-served-b4 t07-hit1 rc=1: [t07-hit1] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:29:18] nemotron-omni-served-b4 t07-hit2 rc=1: [t07-hit2] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=PASS finish=stop | ' MID=COBALT-2291 LATE=546783 '
+[16:29:18] nemotron-omni-served-b4 t07-hit3 rc=1: [t07-hit3] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=jumps LATE=dog '
+[16:29:19] nemotron-omni-served-b4 t07-hit4 rc=1: [t07-hit4] deep-probe @~198311 tok: LATE=FAIL coherent=yes MID=miss (expected on windowed/recurrent) finish=stop | ' MID=2291 LATE=7734 '
+[16:29:19] nemotron-omni-served-b4 server log: faults 0, tracebacks 0, oom 0

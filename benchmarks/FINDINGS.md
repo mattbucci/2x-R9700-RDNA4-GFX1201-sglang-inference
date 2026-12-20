@@ -5864,6 +5864,17 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   the same hardware cast for V in the grouped decode kernel is bit-identical and 0.94-1.08x (slower on
   nemotron-omni). One decode step's attention reads fp8 pools at 290-515 GB/s against 450-580 for bf16 pools of
   twice the bytes, so the fp8 kernel is bound by latency and occupancy, not by the cast. Not adopted.
+- **Decode tile of the grouped kernel** (served BLOCK 32, 4 warps, waves_per_eu 1;
+  [kernel](profiling/extend-fp8-cast-2026-12-19/kernel/decode-tile-6634.json)): waves_per_eu 2 is bit-identical and
+  BLOCK 64 changes the output by up to 3e-5. BLOCK 64 reads 0.87x at nemotron-omni's one-KV-head shape at 246K and
+  0.89-1.02x at the other shapes and depths. Nemotron-omni serving, six boots (served, wpe 2, BLOCK 64 + wpe 2, both orders;
+  [receipts](profiling/extend-fp8-cast-2026-12-19/nemotron-decode-tile-serving/)): wpe 2 alone is level everywhere.
+  BLOCK 64 decodes 83.4 / 83.6 -> 84.3 / 84.3 tok/s at 198K and 82.6 / 82.8 -> 85.3 / 85.0 at 220K, level from 128
+  tokens to 58K, capabilities 5/5. Greedy replies at 33K and 134K differ from char 253 / 283. #13's protocol
+  on four boots (served, BLOCK 64, BLOCK 64, served): the greedy probe recalls both needles at 165K and 198K and only
+  the numbers at 220K on every boot. At T=0.7 at 198K both needles came back in 3 of 12 samples against 1 of 12, noise
+  at that boundary. A 1-3 % decode gain past 198K on one preset does not pay for an arithmetic change (the same
+  call as base-2 softmax). Not adopted.
 - **Disposition.** Patch 172: the hardware casts are on by default on gfx120x (`SGLANG_EXTEND_HWCVT=0` turns them
   off); the bf16 K scratch is on for north-mini (`EXTEND_BF16_GATHER=0` turns it off). The bf16 K and V scratch,
   more accurate and faster on the head-dim-128 presets under the fp8 QK dot, is an opt-in that needs a quality gate
