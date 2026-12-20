@@ -4,47 +4,47 @@
   "hardware": "2x R9700 TP=2",
   "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
   "timestamp": "v1.0.0+patches",
-  "note": "canonical sweep settings, preset as shipped",
+  "note": "canonical sweep settings, preset as shipped, fused FP8 fallback",
   "output_tokens": 80,
   "context_sweep": [
     {
       "context": 128,
       "input_len": 20,
       "actual_input_tokens": 20,
-      "tpot_ms": 46.89,
-      "tok_per_sec": 21.325,
-      "ttft_ms": 70.5
+      "tpot_ms": 39.83,
+      "tok_per_sec": 25.107,
+      "ttft_ms": 69.8
     },
     {
       "context": 4096,
       "input_len": 3673,
       "actual_input_tokens": 3673,
-      "tpot_ms": 47.98,
-      "tok_per_sec": 20.843,
-      "ttft_ms": 75.2
+      "tpot_ms": 41.1,
+      "tok_per_sec": 24.329,
+      "ttft_ms": 68.6
     },
     {
       "context": 16384,
       "input_len": 14634,
       "actual_input_tokens": 14634,
-      "tpot_ms": 49.78,
-      "tok_per_sec": 20.088,
-      "ttft_ms": 137.5
+      "tpot_ms": 42.96,
+      "tok_per_sec": 23.279,
+      "ttft_ms": 129.7
     },
     {
       "context": 29696,
       "input_len": 26509,
       "actual_input_tokens": 26509,
-      "tpot_ms": 50.72,
-      "tok_per_sec": 19.717,
-      "ttft_ms": 200.1
+      "tpot_ms": 43.89,
+      "tok_per_sec": 22.782,
+      "ttft_ms": 192.1
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 21.325,
-      "tpot_ms": 46.89,
+      "throughput": 25.107,
+      "tpot_ms": 39.83,
       "ttft_ms": 0
     }
   ]

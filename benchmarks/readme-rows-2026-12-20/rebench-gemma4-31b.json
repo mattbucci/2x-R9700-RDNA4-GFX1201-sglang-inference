@@ -1,0 +1,248 @@
+{
+  "label": "Gemma 4 31B FP8 (local build, dense + SWA, vision + video)",
+  "tag": "v1.0.0+patches",
+  "note": "canonical sweep settings, preset as shipped, fused FP8 fallback",
+  "port": 23334,
+  "maxtok": 80,
+  "runs": 5,
+  "sampling": null,
+  "ignore_eos": false,
+  "points": [
+    {
+      "context": 128,
+      "input_len": 26,
+      "runs_tps": [
+        24.93,
+        24.89,
+        24.9,
+        24.88,
+        24.89
+      ],
+      "median_tps": 24.891,
+      "min_tps": 24.88,
+      "max_tps": 24.931,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        3.1687,
+        3.1744,
+        3.1723,
+        3.1753,
+        3.1738
+      ],
+      "runs_text_sha": [
+        "0d8c53b6f5fb",
+        "6e819e16d17e",
+        "6e819e16d17e",
+        "6e819e16d17e",
+        "6e819e16d17e"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        40.27,
+        40.2,
+        40.17,
+        40.17,
+        40.19
+      ],
+      "median_tpot_ms": 40.17,
+      "sample": "# The Architecture of Speed: An Analysis of GPU Memory Hiera",
+      "median_ttft_ms": 79.1
+    },
+    {
+      "context": 8192,
+      "input_len": 7367,
+      "runs_tps": [
+        23.92,
+        23.94,
+        23.96,
+        23.93,
+        23.95
+      ],
+      "median_tps": 23.944,
+      "min_tps": 23.916,
+      "max_tps": 23.959,
+      "runs_completion_tokens": [
+        38,
+        34,
+        34,
+        34,
+        34
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        1.547,
+        1.3782,
+        1.3774,
+        1.3791,
+        1.3778
+      ],
+      "runs_text_sha": [
+        "b0b019383f68",
+        "d2275341f6f8",
+        "d2275341f6f8",
+        "d2275341f6f8",
+        "d2275341f6f8"
+      ],
+      "runs_pieces": [
+        37,
+        33,
+        33,
+        33,
+        33
+      ],
+      "runs_median_gap_ms": [
+        41.8,
+        41.79,
+        41.79,
+        41.77,
+        41.78
+      ],
+      "median_tpot_ms": 41.76,
+      "sample": "The provided text consists of the repeated pangram, \"The qui",
+      "median_ttft_ms": 135.8
+    },
+    {
+      "context": 32768,
+      "input_len": 29388,
+      "runs_tps": [
+        23.42,
+        23.55,
+        23.52,
+        23.51,
+        23.53
+      ],
+      "median_tps": 23.517,
+      "min_tps": 23.423,
+      "max_tps": 23.547,
+      "runs_completion_tokens": [
+        41,
+        38,
+        38,
+        38,
+        38
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        1.7077,
+        1.5713,
+        1.5733,
+        1.5738,
+        1.5726
+      ],
+      "runs_text_sha": [
+        "45c302bbbb64",
+        "b0b019383f68",
+        "b0b019383f68",
+        "b0b019383f68",
+        "b0b019383f68"
+      ],
+      "runs_pieces": [
+        40,
+        37,
+        37,
+        37,
+        37
+      ],
+      "runs_median_gap_ms": [
+        42.69,
+        42.52,
+        42.52,
+        42.55,
+        42.52
+      ],
+      "median_tpot_ms": 42.52,
+      "sample": "The provided text consists of the repeated pangram, \"The qui",
+      "median_ttft_ms": 175.8
+    },
+    {
+      "context": 122880,
+      "input_len": 110132,
+      "runs_tps": [
+        22.07,
+        22.15,
+        22.16,
+        22.15,
+        22.15
+      ],
+      "median_tps": 22.152,
+      "min_tps": 22.068,
+      "max_tps": 22.161,
+      "runs_completion_tokens": [
+        38,
+        38,
+        38,
+        38,
+        38
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        1.6766,
+        1.6701,
+        1.6696,
+        1.6705,
+        1.6703
+      ],
+      "runs_text_sha": [
+        "2eadae884f81",
+        "2eadae884f81",
+        "2eadae884f81",
+        "2eadae884f81",
+        "2eadae884f81"
+      ],
+      "runs_pieces": [
+        37,
+        37,
+        37,
+        37,
+        37
+      ],
+      "runs_median_gap_ms": [
+        45.34,
+        45.14,
+        45.15,
+        45.16,
+        45.15
+      ],
+      "median_tpot_ms": 45.14,
+      "sample": "The provided text consists of the repeated pangram, \"The qui",
+      "median_ttft_ms": 433.2
+    }
+  ]
+}

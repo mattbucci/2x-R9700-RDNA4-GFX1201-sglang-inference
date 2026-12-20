@@ -1,0 +1,248 @@
+{
+  "label": "Qwen3-VL-32B FP8 (Dense VL)",
+  "tag": "v1.0.0+patches",
+  "note": "canonical sweep settings, preset as shipped, fused FP8 fallback",
+  "port": 23334,
+  "maxtok": 80,
+  "runs": 5,
+  "sampling": null,
+  "ignore_eos": false,
+  "points": [
+    {
+      "context": 128,
+      "input_len": 20,
+      "runs_tps": [
+        25.21,
+        25.04,
+        25.11,
+        25.11,
+        25.14
+      ],
+      "median_tps": 25.107,
+      "min_tps": 25.037,
+      "max_tps": 25.207,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        3.1341,
+        3.1554,
+        3.1466,
+        3.1467,
+        3.1426
+      ],
+      "runs_text_sha": [
+        "c8d39e2faa48",
+        "c8d39e2faa48",
+        "c8d39e2faa48",
+        "c8d39e2faa48",
+        "c8d39e2faa48"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        39.84,
+        39.85,
+        39.85,
+        39.86,
+        39.84
+      ],
+      "median_tpot_ms": 39.83,
+      "sample": "# GPU Memory Hierarchy and Bandwidth: A Comprehensive Analys",
+      "median_ttft_ms": 69.8
+    },
+    {
+      "context": 4096,
+      "input_len": 3673,
+      "runs_tps": [
+        24.31,
+        24.39,
+        24.33,
+        24.43,
+        24.33
+      ],
+      "median_tps": 24.329,
+      "min_tps": 24.307,
+      "max_tps": 24.425,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        3.25,
+        3.2389,
+        3.2475,
+        3.2343,
+        3.2471
+      ],
+      "runs_text_sha": [
+        "4bfad810a090",
+        "4bfad810a090",
+        "4bfad810a090",
+        "4bfad810a090",
+        "4bfad810a090"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        41.08,
+        41.02,
+        40.98,
+        41.02,
+        41.04
+      ],
+      "median_tpot_ms": 41.1,
+      "sample": "The text consists of the same sentence, \"The quick brown fox",
+      "median_ttft_ms": 68.6
+    },
+    {
+      "context": 16384,
+      "input_len": 14634,
+      "runs_tps": [
+        23.26,
+        23.28,
+        23.3,
+        23.28,
+        23.3
+      ],
+      "median_tps": 23.279,
+      "min_tps": 23.26,
+      "max_tps": 23.304,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        3.3963,
+        3.3939,
+        3.39,
+        3.3936,
+        3.3903
+      ],
+      "runs_text_sha": [
+        "1997c1eafe78",
+        "1997c1eafe78",
+        "1997c1eafe78",
+        "1997c1eafe78",
+        "1997c1eafe78"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        43.02,
+        42.96,
+        42.95,
+        42.95,
+        42.88
+      ],
+      "median_tpot_ms": 42.96,
+      "sample": "The text consists of the same sentence, \"The quick brown fox",
+      "median_ttft_ms": 129.7
+    },
+    {
+      "context": 29696,
+      "input_len": 26509,
+      "runs_tps": [
+        22.74,
+        22.78,
+        22.76,
+        22.81,
+        22.8
+      ],
+      "median_tps": 22.782,
+      "min_tps": 22.743,
+      "max_tps": 22.81,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        3.4735,
+        3.4676,
+        3.4709,
+        3.4634,
+        3.4656
+      ],
+      "runs_text_sha": [
+        "595469001216",
+        "595469001216",
+        "595469001216",
+        "595469001216",
+        "595469001216"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        43.94,
+        43.89,
+        43.92,
+        43.88,
+        43.88
+      ],
+      "median_tpot_ms": 43.89,
+      "sample": "The text consists of the same sentence, \"The quick brown fox",
+      "median_ttft_ms": 192.1
+    }
+  ]
+}

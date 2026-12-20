@@ -2,46 +2,46 @@
   "model": "Gemma 4 31B FP8 (local build, dense + SWA, vision + video)",
   "engine": "SGLang",
   "hardware": "2x R9700 TP=2",
-  "note": "canonical sweep settings (5 runs, 80 tokens), preset as shipped: local FP8 build (per-channel FP8 weights, per-token FP8 activations, BF16 vision tower), chunk 1024, CUDA graphs on",
+  "note": "canonical sweep settings, preset as shipped, fused FP8 fallback",
   "context_sweep": [
     {
       "context": 128,
       "input_len": 26,
       "actual_input_tokens": 26,
-      "tpot_ms": 47.38,
-      "tok_per_sec": 21.105,
-      "ttft_ms": 78.5
+      "tpot_ms": 40.17,
+      "tok_per_sec": 24.891,
+      "ttft_ms": 79.1
     },
     {
       "context": 8192,
       "input_len": 7367,
       "actual_input_tokens": 7367,
-      "tpot_ms": 48.95,
-      "tok_per_sec": 20.429,
-      "ttft_ms": 153.3
+      "tpot_ms": 41.76,
+      "tok_per_sec": 23.944,
+      "ttft_ms": 135.8
     },
     {
       "context": 32768,
       "input_len": 29388,
       "actual_input_tokens": 29388,
-      "tpot_ms": 49.64,
-      "tok_per_sec": 20.146,
-      "ttft_ms": 200.1
+      "tpot_ms": 42.52,
+      "tok_per_sec": 23.517,
+      "ttft_ms": 175.8
     },
     {
       "context": 122880,
       "input_len": 110132,
       "actual_input_tokens": 110132,
-      "tpot_ms": 52.38,
-      "tok_per_sec": 19.09,
-      "ttft_ms": 442.0
+      "tpot_ms": 45.14,
+      "tok_per_sec": 22.152,
+      "ttft_ms": 433.2
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 21.105,
-      "tpot_ms": 47.38,
+      "throughput": 24.891,
+      "tpot_ms": 40.17,
       "ttft_ms": 0
     }
   ],

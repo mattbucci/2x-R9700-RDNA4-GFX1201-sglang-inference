@@ -68,10 +68,10 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 93.1 (28) | **84.2 (198K)** |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 79.1 (22) | 65.4 (197K) |
 | Gemma 4 26B-A4B | AWQ MoE + SWA | 74.8 (25) | 58.3 (15K) |
-| Qwen3.6-27B | FP8 dense + vision | 17.4 (22) | 15.8 (197K) |
+| Qwen3.6-27B | FP8 dense + vision | 19.4 (22) | 17.5 (197K) |
 | Qwen3.8-27B | official FP8 dense + DeltaNet (VL + video) | 35.6 (24) | **29.9 (197K)** |
-| Qwen3-VL-32B | FP8 dense + vision | 21.3 (20) | 19.7 (27K) |
-| Gemma 4 31B | FP8 dense + SWA + vision (local build) | 21.1 (26) | 19.1 (110K) |
+| Qwen3-VL-32B | FP8 dense + vision | 25.1 (20) | 22.8 (27K) |
+| Gemma 4 31B | FP8 dense + SWA + vision (local build) | 24.9 (26) | 22.2 (110K) |
 | Gemma 4 12B | AWQ omni + SWA | 65.5 (26) | 53.2 (198K) |
 
 Gemma 4 26B-A4B caps near 16–30K in its current SWA configuration. Rows for the superseded presets are in [benchmarks/](benchmarks/README.md).

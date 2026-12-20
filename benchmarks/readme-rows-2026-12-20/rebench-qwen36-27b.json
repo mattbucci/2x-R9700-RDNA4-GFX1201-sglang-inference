@@ -1,0 +1,248 @@
+{
+  "label": "Qwen3.6-27B FP8 (Dense + DeltaNet)",
+  "tag": "v1.0.0+patches",
+  "note": "canonical sweep settings, preset as shipped, fused FP8 fallback",
+  "port": 23334,
+  "maxtok": 80,
+  "runs": 5,
+  "sampling": null,
+  "ignore_eos": false,
+  "points": [
+    {
+      "context": 128,
+      "input_len": 22,
+      "runs_tps": [
+        19.46,
+        19.44,
+        19.43,
+        19.44,
+        19.42
+      ],
+      "median_tps": 19.437,
+      "min_tps": 19.424,
+      "max_tps": 19.457,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        4.0603,
+        4.0642,
+        4.0655,
+        4.0644,
+        4.0672
+      ],
+      "runs_text_sha": [
+        "9ae508255b7d",
+        "9ae508255b7d",
+        "9ae508255b7d",
+        "9ae508255b7d",
+        "9ae508255b7d"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        51.53,
+        51.43,
+        51.47,
+        51.47,
+        51.5
+      ],
+      "median_tpot_ms": 51.45,
+      "sample": "Here's a thinking thinking sequence\n\n1.  **Deconstruct the u",
+      "median_ttft_ms": 89.3
+    },
+    {
+      "context": 8192,
+      "input_len": 7329,
+      "runs_tps": [
+        19.01,
+        19.21,
+        19.22,
+        19.23,
+        19.22
+      ],
+      "median_tps": 19.215,
+      "min_tps": 19.009,
+      "max_tps": 19.226,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        4.156,
+        4.1119,
+        4.1109,
+        4.109,
+        4.1113
+      ],
+      "runs_text_sha": [
+        "f102d0ca73e6",
+        "4f9095578108",
+        "4f9095578108",
+        "4f9095578108",
+        "4f9095578108"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        52.04,
+        52.07,
+        52.03,
+        52.02,
+        52.03
+      ],
+      "median_tpot_ms": 52.04,
+      "sample": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   -",
+      "median_ttft_ms": 97.1
+    },
+    {
+      "context": 65536,
+      "input_len": 58481,
+      "runs_tps": [
+        18.69,
+        18.72,
+        18.72,
+        18.72,
+        18.71
+      ],
+      "median_tps": 18.715,
+      "min_tps": 18.688,
+      "max_tps": 18.719,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        4.2273,
+        4.2212,
+        4.2208,
+        4.2204,
+        4.2232
+      ],
+      "runs_text_sha": [
+        "0f6469b4ab4d",
+        "0f6469b4ab4d",
+        "0f6469b4ab4d",
+        "0f6469b4ab4d",
+        "0f6469b4ab4d"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        53.47,
+        53.45,
+        53.42,
+        53.43,
+        53.47
+      ],
+      "median_tpot_ms": 53.43,
+      "sample": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   -",
+      "median_ttft_ms": 113.7
+    },
+    {
+      "context": 221184,
+      "input_len": 197324,
+      "runs_tps": [
+        17.49,
+        17.49,
+        17.51,
+        17.51,
+        17.51
+      ],
+      "median_tps": 17.51,
+      "min_tps": 17.488,
+      "max_tps": 17.514,
+      "runs_completion_tokens": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_verify_ct": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "runs_decode_s": [
+        4.5174,
+        4.5165,
+        4.5117,
+        4.5108,
+        4.5108
+      ],
+      "runs_text_sha": [
+        "0f6469b4ab4d",
+        "0f6469b4ab4d",
+        "9b2b5b466d26",
+        "9b2b5b466d26",
+        "9b2b5b466d26"
+      ],
+      "runs_pieces": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "runs_median_gap_ms": [
+        57.17,
+        57.15,
+        57.11,
+        57.09,
+        57.09
+      ],
+      "median_tpot_ms": 57.11,
+      "sample": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   -",
+      "median_ttft_ms": 113.9
+    }
+  ]
+}
