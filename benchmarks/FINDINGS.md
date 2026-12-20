@@ -3934,6 +3934,20 @@ both runs of one int64 boot give the same four replies; the other int64 boot of 
 an int32 one) differed from char 0 to 385, and also between its own two runs. The check's single-run outliers (225.7
 tok/s at 8 requests on int32, 69.3 at one request on int64) did not repeat.
 
+## Gemma 4 31B serves the local FP8 build: image and video work (issue #12, 2026-12-19)
+
+The in-house AWQ build carried no `vision_tower.*` weights and is no longer on disk. The FP8 build next to it came
+from `scripts/quantize/quantize_fp8_manual.py` on the upstream BF16 (its config's ignore list and compressed-tensors
+version 0.14.0.1 match the caster's first revision): per-channel FP8 weights, per-token FP8 activations, vision tower
+and lm_head in BF16. Job 6646 ([receipts](gemma4-31b/fp8-repoint-issue12/)), preset flags with the FP8 model:
+capabilities 5/5 on both boots that ran them, image "a red circle with a black outline on a white background",
+video "a red circle moves from the left side of the frame to the right"; KV pool 348,563 tokens at the preset's
+131,072 context. At chunk 1024: cold prefill 90.5 s at 58,749 tokens and 335.5 s at 124,815; a turn of 2,048 / 8,192
+tokens behind 118K 5.4 / 20.0 s; decode 21.1 tok/s at 26 tokens (52.6 ms a token at 118K), against 37.0 for the AWQ
+build. Greedy replies at 34K and 102K identical across two boots. Chunk 8192 runs out of memory at the first long
+request (two boots; GPU 0 had 44 MiB free at memory fraction 0.92). The preset now defaults to the FP8 build;
+`MODEL=` still serves an AWQ build.
+
 ## Gemma 4 31B: CUDA graphs are worth 17 to 34 %; the assistant draft is not worth serving yet (issue #50, 2026-11-30)
 
 The `gemma4-31b` preset ran eager on the rule that graphs do not help compute-bound dense decode. Measured, they do:

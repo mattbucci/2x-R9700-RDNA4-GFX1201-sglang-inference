@@ -20,7 +20,7 @@
 #   coder-next     Qwen3-Coder-Next-80B MoE+DeltaNet AWQ (128K)
 #   coder-next-ream Qwen3-Coder-Next REAM 60B AWQ (128K, pruned 80→60B)
 #   gemma4         Gemma 4 26B MoE AWQ (4K, GPTQ forced-routing)
-#   gemma4-31b     Gemma 4 31B Dense AWQ (8K, BF16 required)
+#   gemma4-31b     Gemma 4 31B Dense FP8 (local build, vision + video, 131K)
 #   gemma4-31b-ct  Gemma 4 31B Dense compressed-tensors (fallback if AWQ breaks quality)
 #   qwen35         Qwen3.5-27B DeltaNet AWQ (262K)
 #   qwen35-moe     Qwen3.5-35B-A3B MoE+DeltaNet AWQ (REAM/REAP compressed)
@@ -311,16 +311,11 @@ PYEOF
             CUDA_GRAPH=""
             ;;
         gemma4-31b)
-            # 2026-05-12: in-house AWQ build (mattbucci/gemma-4-31B-AWQ).
-            # Calibrated end-to-end from upstream BF16 with balanced_thinking_vision
-            # corpus (#38). Phase 2 audit clean (0/410 flags); basic + thinking
-            # PASS; vision crashes mid-decode (HSAIL 0x1016 in torch_native_backend
-            # forward_decode — same upstream Gemma 4 31B Dense 400-token degradation
-            # issue). Use gemma-4-26B-AWQ or Qwen3.6-27B-AWQ for vision workloads.
-            # torch_native attention required — Triton attention crashes at ~400
-            # tokens. Triton GEMV handles M=1 decode at 15 tok/s with FP32 dequant.
-            MODEL="${MODEL:-$MODELS_DIR/gemma-4-31B-AWQ}"
-            # G4_31B_QUANT= (empty) lets a compressed-tensors FP8 build (MODEL=.../gemma-4-31b-it-FP8) auto-detect.
+            # Local FP8 build from the upstream BF16 (scripts/quantize/quantize_fp8_manual.py: per-channel FP8
+            # weights, per-token FP8 activations; vision tower, routers and lm_head stay BF16). Text, tools, thinking,
+            # image and video pass (issue #12: the earlier in-house AWQ build had no vision tower).
+            # MODEL=.../gemma-4-31B-AWQ serves an AWQ build; a compressed-tensors config.json switches QUANT below.
+            MODEL="${MODEL:-$MODELS_DIR/gemma-4-31b-it-FP8}"
             QUANT="${G4_31B_QUANT-awq}"
             DTYPE="bfloat16"
             # TRITON default (same Gemma4 SWA path as gemma4-26b via patch 001). The
