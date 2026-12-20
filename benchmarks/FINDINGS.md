@@ -3948,6 +3948,18 @@ build. Greedy replies at 34K and 102K identical across two boots. Chunk 8192 run
 request (two boots; GPU 0 had 44 MiB free at memory fraction 0.92). The preset now defaults to the FP8 build;
 `MODEL=` still serves an AWQ build.
 
+README row (job 6649x, canonical settings): 21.1 / 20.4 / 20.1 / 19.1 tok/s at 26 / 7.4K / 29K / 110K tokens.
+Middle chunk sizes (job 6649z, boots 1024 / 2048 / 4096 / 4096 / 2048 / 1024,
+[receipts](gemma4-31b/chunk-mid-6649z/)): 2048 against 1024 cold prefill 89.1 / 88.6 against 90.4 / 90.3 s at 58,749
+tokens and 327.5 / 326.6 against 335.2 / 335.1 s at 124,815, an 8,192-token turn behind 122K 19.4 against 20.0 s,
+decode unchanged; the 32K greedy reply changes wording (same answer) and is stable per chunk size. Chunk 4096 hung
+card 2 four seconds into the first 32K prefill on both of its boots: "HW Exception ... GPU Hang", both ranks' Python
+stacks in `_apply_fallback_scaled_mm` (the per-channel FP8 linear: `torch._scaled_mm` with unit scales into an fp32
+M x N buffer, then the scales in fp32), then MES `REMOVE_QUEUE` timeouts and a mode-1 reset that recovered the card
+([excerpt](gemma4-31b/chunk-mid-6649z/c4096-hang-excerpt.log)). The 1024 / 2048 boots after it ran clean. Not
+adopted: 2048 is worth 2-3 % and sits one step below a size that hangs. The per-channel FP8 linear path is measured
+next (`scripts/bench/bench_fp8_channelwise_linear.py`).
+
 ## Gemma 4 31B: CUDA graphs are worth 17 to 34 %; the assistant draft is not worth serving yet (issue #50, 2026-11-30)
 
 The `gemma4-31b` preset ran eager on the rule that graphs do not help compute-bound dense decode. Measured, they do:

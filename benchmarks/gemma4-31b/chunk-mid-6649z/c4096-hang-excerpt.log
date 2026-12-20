@@ -1,0 +1,57 @@
+# server log, boot gemma4-31b-c4096-b3 (lines 120-137)
+[2026-12-20 00:33:56 TP0 PID1032653] Prefill batch, #new-seq: 1, #new-token: 1, #cached-token: 0, full token usage: 0.00, window_1023 token usage: 0.00, #running-req: 0, #queue-req: 0, #pending-token: 0, cuda graph: False, input throughput (token/s): 0.77
+[2026-12-20 00:33:57] INFO:     127.0.0.1:36978 - "GET /health HTTP/1.1" 200 OK
+[2026-12-20 00:33:58 TP0 PID1032653] Prefill batch, #new-seq: 1, #new-token: 1, #cached-token: 0, full token usage: 0.00, window_1023 token usage: 0.00, #running-req: 0, #queue-req: 0, #pending-token: 0, cuda graph: False, input throughput (token/s): 0.51
+[2026-12-20 00:33:59] INFO:     127.0.0.1:54478 - "GET /health HTTP/1.1" 200 OK
+[2026-12-20 00:34:00 TP0 PID1032653] Prefill batch, #new-seq: 1, #new-token: 1, #cached-token: 0, full token usage: 0.00, window_1023 token usage: 0.00, #running-req: 0, #queue-req: 0, #pending-token: 0, cuda graph: False, input throughput (token/s): 0.50
+[2026-12-20 00:34:01] INFO:     127.0.0.1:54494 - "GET /health HTTP/1.1" 200 OK
+[2026-12-20 00:34:01] INFO:     127.0.0.1:54500 - "GET /v1/models HTTP/1.1" 200 OK
+[2026-12-20 00:34:01 TP0 PID1032653] Cache flushed successfully!
+[2026-12-20 00:34:01] INFO:     127.0.0.1:54514 - "POST /flush_cache HTTP/1.1" 200 OK
+[2026-12-20 00:34:01] parallel_prompt_encode: tokenizers encode_batch runs serially in this process (TOKENIZERS_PARALLELISM off or process forked after tokenizers used its pool); using the original encode.
+[2026-12-20 00:34:01 TP1 PID1032654] Triton kernel '_gemma_qkv_rmsnorm_kernel' device-loaded after serving started (free device mem: 0.71 GiB). Pre-load it during engine init to avoid CUDA OOM.
+[2026-12-20 00:34:01 TP0 PID1032653] Triton kernel '_gemma_qkv_rmsnorm_kernel' device-loaded after serving started (free device mem: 0.71 GiB). Pre-load it during engine init to avoid CUDA OOM.
+HW Exception by GPU node-2 (Agent handle: 0x55562b6d2100) reason :GPU Hang
+HW Exception by GPU node-2 (Agent handle: 0x562738da9cc0) reason :GPU Hang
+HW Exception by GPU node-2 (Agent handle: 0x561f07bed100) reason :GPU Hang
+HW Exception by GPU node-2 (Agent handle: 0x559ddb4ea2b0) reason :GPU Hang
+Fatal Python error: Aborted
+
+
+# both ranks' Python stacks at the abort end in:
+in _apply_fallback_scaled_mmwait
+
+# kernel log, same boot
+[Sun Dec 20 00:34:05 2026] amdgpu 0000:07:00.0: MES(0) failed to respond to msg=REMOVE_QUEUE
+[Sun Dec 20 00:34:05 2026] amdgpu 0000:07:00.0: failed to remove hardware queue from MES, doorbell=0x100e
+[Sun Dec 20 00:34:05 2026] amdgpu 0000:07:00.0: MES might be in unrecoverable state, issue a GPU reset
+[Sun Dec 20 00:34:05 2026] amdgpu 0000:07:00.0: Failed to evict queue 8
+[Sun Dec 20 00:34:05 2026] amdgpu 0000:07:00.0: Failed to evict process queues
+[Sun Dec 20 00:34:05 2026] amdgpu 0000:07:00.0: GPU reset begin!. Source:  3
+[Sun Dec 20 00:34:05 2026] amdgpu 0000:07:00.0: remove_all_kfd_queues_mes: Failed to remove queue 7 for dev 28293
+[Sun Dec 20 00:34:05 2026] amdgpu 0000:07:00.0: Dumping IP State
+[Sun Dec 20 00:34:05 2026] amdgpu 0000:07:00.0: Dumping IP State Completed
+[Sun Dec 20 00:34:07 2026] amdgpu 0000:07:00.0: MES(1) failed to respond to msg=REMOVE_QUEUE
+[Sun Dec 20 00:34:07 2026] amdgpu 0000:07:00.0: failed to unmap legacy queue
+[Sun Dec 20 00:34:09 2026] amdgpu 0000:07:00.0: MES(1) failed to respond to msg=REMOVE_QUEUE
+[Sun Dec 20 00:34:09 2026] amdgpu 0000:07:00.0: failed to unmap legacy queue
+[Sun Dec 20 00:34:09 2026] amdgpu 0000:07:00.0: MODE1 reset
+[Sun Dec 20 00:34:09 2026] amdgpu 0000:07:00.0: GPU mode1 reset
+[Sun Dec 20 00:34:09 2026] amdgpu 0000:07:00.0: GPU smu mode1 reset
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: GPU reset succeeded, trying to resume
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: [drm] PCIE GART of 512M enabled (table at <addr>).
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: [drm] AMDGPU device coredump file has been created
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: VRAM is lost due to GPU reset!
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: PSP is resuming...
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: GECC is disabled, set amdgpu_ras_enable=1 to enable GECC in next boot cycle if needed
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: RAP: optional rap ta ucode is not available
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: SECUREDISPLAY: optional securedisplay ta ucode is not available
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: SMU is resuming...
+[Sun Dec 20 00:34:10 2026] amdgpu 0000:07:00.0: smu driver if version = 0x0000002e, smu fw if version = 0x00000033, smu fw program = 0, smu fw version = 0x00684c00 (104.76.0)
+[Sun Dec 20 00:34:11 2026] amdgpu 0000:07:00.0: SMU is resumed successfully!
+[Sun Dec 20 00:34:11 2026] amdgpu 0000:07:00.0: program CP_MES_CNTL : 0x4000000
+[Sun Dec 20 00:34:11 2026] amdgpu 0000:07:00.0: program CP_MES_CNTL : 0xc000000
+[Sun Dec 20 00:34:11 2026] amdgpu 0000:07:00.0: [drm] DMUB hardware initialized: version=0x0A003A00
+[Sun Dec 20 00:34:11 2026] amdgpu 0000:07:00.0: GPU reset(3) succeeded!
+[Sun Dec 20 00:34:11 2026] amdgpu 0000:07:00.0: [drm] device wedged, but recovered through reset
