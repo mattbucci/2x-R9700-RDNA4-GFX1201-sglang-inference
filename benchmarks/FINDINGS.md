@@ -3934,6 +3934,32 @@ both runs of one int64 boot give the same four replies; the other int64 boot of 
 an int32 one) differed from char 0 to 385, and also between its own two runs. The check's single-run outliers (225.7
 tok/s at 8 requests on int32, 69.3 at one request on int64) did not repeat.
 
+## Per-channel FP8 linear on gfx1201: the served fallback costs 1.4 to 1.9 times its own GEMM (issues #18, #64, 2026-12-20)
+
+The local FP8 builds (per-channel weights, dynamic per-token activations: gemma4-31b, qwen36-27b, qwen3vl-32b and the
+Gemma 4 26B / Qwen3.6 MoE FP8 directories) serve every dense linear through `apply_fp8_linear`, which on gfx12 ends
+in `_apply_fallback_scaled_mm`: the activation quantized by about eight ATen launches, `torch._scaled_mm` with unit
+scales into an fp32 M x N buffer, two fp32 multiplies and a cast. Job 6650z timed it at the served per-rank shapes
+against its GEMM alone, `triton_scaled_mm` (scales in the epilogue) and hipBLASLt rowwise scales
+(`scripts/bench/bench_fp8_channelwise_linear.py`; weight copies past the MALL cache, HIP-graph replay at M 1;
+[receipts](profiling/fp8-channelwise-linear-2026-12-20/)). Summed over the layers, per decode token (M 1, graph) and
+per prefill chunk of 1,024 tokens:
+
+| linear time | served | GEMM alone | triton_scaled_mm | rowwise |
+|---|---:|---:|---:|---:|
+| Gemma 4 31B, one decode token (47.4 ms at 21.1 tok/s) | 35.9 ms | 25.8 | 29.0 | 40.3 |
+| Gemma 4 31B, one 1,024-token chunk | 265 ms | 149 | 188 | 200 |
+| Qwen3.6-27B, one decode token (57.5 ms at 17.4 tok/s) | 27.0 ms | 18.9 | 22.9 | 29.9 |
+| Qwen3.6-27B, one 1,024-token chunk | 195 ms | 103 | 135 | 139 |
+
+Per call the fallback adds 34 to 46 us of launches over its GEMM at decode and two fp32 passes over M x N at
+prefill. `triton_scaled_mm` beats it on every Gemma shape but not on Qwen's gate_up below M 64 (219 against 203 us
+at M 1); rowwise loses at decode. The triton and rowwise arms also ran M 4096 (the served and GEMM arms stop at
+2048) with no fault and no GPU reset. Against the dequantized product the GEMM, triton and rowwise arms differ by
+bf16 rounding (rel-L2 0.0016); the served arm reads 0.018 because it quantizes the activation in bf16 with its own
+scale while the reference used `per_token_group_quant_fp8`'s codes. The fallback's own arithmetic in two Triton
+launches around the same GEMM is the candidate (job 6650zz: bit-identity first, then speed).
+
 ## Gemma 4 31B serves the local FP8 build: image and video work (issue #12, 2026-12-19)
 
 The in-house AWQ build carried no `vision_tower.*` weights and is no longer on disk. The FP8 build next to it came
@@ -3957,8 +3983,8 @@ card 2 four seconds into the first 32K prefill on both of its boots: "HW Excepti
 stacks in `_apply_fallback_scaled_mm` (the per-channel FP8 linear: `torch._scaled_mm` with unit scales into an fp32
 M x N buffer, then the scales in fp32), then MES `REMOVE_QUEUE` timeouts and a mode-1 reset that recovered the card
 ([excerpt](gemma4-31b/chunk-mid-6649z/c4096-hang-excerpt.log)). The 1024 / 2048 boots after it ran clean. Not
-adopted: 2048 is worth 2-3 % and sits one step below a size that hangs. The per-channel FP8 linear path is measured
-next (`scripts/bench/bench_fp8_channelwise_linear.py`).
+adopted: 2048 is worth 2-3 % and sits one step below a size that hangs. The per-channel FP8 linear path is measured in
+the section above (job 6650z).
 
 Extend tile 16,16,4 at head dim 512 (job 6650, patch 175 entry): cold prefill 335.9 -> 217.1 s at 124,815 tokens and
 an 8,192-token turn behind 117K 20.0 -> 12.4 s, needles and the two-needle probe unchanged; adopted in the preset.
