@@ -25,7 +25,7 @@ MODELS=(
  "qwen3vl-32b|qwen3vl-32b-awq|Qwen3-VL-32B AWQ (Dense VL)|128,4096,16384,29696"
  "gemma4|gemma-4-26b-awq|Gemma 4 26B AWQ (MoE)|128,4096,16384,29696"
  "devstral|devstral-24b-awq|Devstral-24B AWQ|128,8192,32768,122880"
- "gemma4-31b|gemma4-31b|Gemma 4 31B AWQ (Dense)|128,8192,32768,122880"
+ "gemma4-31b|gemma4-31b|Gemma 4 31B FP8 (local build, dense + SWA, vision + video)|128,8192,32768,122880"
  "gemma4-12b|gemma4-12b|Gemma 4 12B AWQ (omni)|128,8192,65536,221184"
  "coder-reap-25b|qwen3-coder-reap-25b-a3b-awq|Coder-REAP-25B AWQ (MoE)|128,8192,65536,221184"
  "devstral2|devstral2-awq|Devstral-2-24B AWQ (Dense)|128,8192,65536,221184"

@@ -246,7 +246,7 @@ MODELS = {
     "qwen3.5-35b-moe-gptq":     _model("Qwen3.5-28B-A3B REAP (MoE+DeltaNet)", "moe", "4bit", "violet", "P"),
     "qwen3.6-35b-moe-awq":      _model("Qwen3.6-35B MoE AWQ", "moe", "4bit", "white", "X"),
     "gemma-4-26b-awq":          _model("Gemma 4 26B AWQ (MoE)", "moe", "4bit", "yellow", "D"),
-    "gemma4-31b":               _model("Gemma 4 31B AWQ (Dense)", "dense", "4bit", "tan", "X"),
+    "gemma4-31b":               _model("Gemma 4 31B FP8 (Dense, vision + video)", "dense", "fp8", "tan", "X"),
     "gemma4-12b":               _model("Gemma 4 12B AWQ (omni)", "dense", "4bit", "cyan", "D"),
     "nemotron-omni-30b-fp8":    _model("Nemotron-Omni-30B FP8 (Mamba2)", "moe", "fp8", "cyan", "o"),
     "qwen3.6-27b-awq-native":   _model("Qwen3.6-27B AWQ (Dense)", "dense", "4bit", "orange", "P"),

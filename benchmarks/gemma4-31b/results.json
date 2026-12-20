@@ -1,51 +1,51 @@
 {
-  "model": "Gemma 4 31B AWQ (Dense)",
+  "model": "Gemma 4 31B FP8 (local build, dense + SWA, vision + video)",
   "engine": "SGLang",
   "hardware": "2x R9700 TP=2",
-  "note": "streaming-TPOT 3-run median, CUDA graphs on (preset default), v0.5.23 + 119 patches",
+  "note": "canonical sweep settings (5 runs, 80 tokens), preset as shipped: local FP8 build (per-channel FP8 weights, per-token FP8 activations, BF16 vision tower), chunk 1024, CUDA graphs on",
   "context_sweep": [
     {
       "context": 128,
-      "input_len": 25,
-      "actual_input_tokens": 25,
-      "tpot_ms": 27.02,
-      "tok_per_sec": 37.004,
-      "ttft_ms": 43.9
+      "input_len": 26,
+      "actual_input_tokens": 26,
+      "tpot_ms": 47.38,
+      "tok_per_sec": 21.105,
+      "ttft_ms": 78.5
     },
     {
       "context": 8192,
-      "input_len": 7366,
-      "actual_input_tokens": 7366,
-      "tpot_ms": 28.44,
-      "tok_per_sec": 35.157,
-      "ttft_ms": 164.4
+      "input_len": 7367,
+      "actual_input_tokens": 7367,
+      "tpot_ms": 48.95,
+      "tok_per_sec": 20.429,
+      "ttft_ms": 153.3
     },
     {
       "context": 32768,
-      "input_len": 29387,
-      "actual_input_tokens": 29387,
-      "tpot_ms": 29.23,
-      "tok_per_sec": 34.216,
-      "ttft_ms": 355.9
+      "input_len": 29388,
+      "actual_input_tokens": 29388,
+      "tpot_ms": 49.64,
+      "tok_per_sec": 20.146,
+      "ttft_ms": 200.1
     },
     {
       "context": 122880,
-      "input_len": 110131,
-      "actual_input_tokens": 110131,
-      "tpot_ms": 32.14,
-      "tok_per_sec": 31.118,
-      "ttft_ms": 1039.7
+      "input_len": 110132,
+      "actual_input_tokens": 110132,
+      "tpot_ms": 52.38,
+      "tok_per_sec": 19.09,
+      "ttft_ms": 442.0
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 37.004,
-      "tpot_ms": 27.02,
+      "throughput": 21.105,
+      "tpot_ms": 47.38,
       "ttft_ms": 0
     }
   ],
-  "method": "completion-token-counted streaming TPOT median (decode_ab, 3-run)",
-  "timestamp": "v0.5.15+patches",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
+  "timestamp": "v1.0.0+patches",
   "output_tokens": 80
 }
