@@ -5846,7 +5846,11 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
 
   Needle grid (64K / 160K x depth 0.25 / 0.75) 4/4 on every boot, capabilities 5/5, no faults. 16,64,4 is the gfx120x
   default at head dim 512 (patch 175; every Gemma 4 checkpoint has global head dim 512). 16,16,4 changes the
-  arithmetic and is gated separately; `SGLANG_EXTEND_TILE_BY_DIM` carries it per preset.
+  arithmetic, so it went through a wider gate, boots served / 16,16,4 / 16,16,4 / served
+  ([receipts](profiling/extend-fp8-cast-2026-12-19/tile16-gate/)): needles at 32K / 128K / 224K x depth 0.1 / 0.5 /
+  0.9 9/9 on every boot (224K cold 402 -> 252 s, 128K 144 -> 94 s), and the 176K two-needle probe (greedy, two cold
+  and four cached samples at T=1.0, top-p 0.95, top-k 64) recalled both needles 7/7 per boot in both arms.
+  Adopted in the gemma4-12b preset (`EXTEND_TILE_BY_DIM`, empty restores 16,64,4).
 - **Decode split cap 128 on nemotron-omni** (one KV head per rank, so 64 splits are 64 programs on 64 CUs; kernel
   0.74-0.81x at 174-246K, [bench](profiling/extend-fp8-cast-2026-12-19/kernel/decode-splits-6613.json), slower for
   every two-KV-head shape). Serving, four boots both orders

@@ -1,0 +1,12 @@
+PASS module is the patched tree /data/sgl-v100/python/sglang/kernels/ops/attention/extend_attention.py
+PASS gfx120x detected True
+PASS head dim 512 tile (16, 64, 4)
+PASS head dim 256 tile (64, 64, 4)
+PASS head dim 128 tile (64, 64, 4)
+PASS per-head-dim entry wins (16, 16, 4)
+PASS SGLANG_EXTEND_TILE wins (32, 32, 4)
+PASS d512 8/1 float8_e4m3fn: default tile == 64,64,4 max abs diff 0
+PASS d512 8/1 bfloat16: default tile == 64,64,4 max abs diff 0
+PASS d512 16/2 float8_e4m3fn: default tile == 64,64,4 max abs diff 0
+PASS d512 16/2 bfloat16: default tile == 64,64,4 max abs diff 0
+ALL PASS

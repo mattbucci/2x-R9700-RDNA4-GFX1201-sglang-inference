@@ -365,6 +365,12 @@ PYEOF
             # Chunk 8192 (issue #18, six boots): cold prefill 44.8 -> 40.6 s at 58.7K tokens and 309 -> 295 s at 176K, a
             # turn of 8,192 new tokens behind 176K 15.1 -> 14.6 s; decode, the KV pool and capabilities unchanged.
             CTX=262144; MEM=0.92; MAX_RUNNING=8; CHUNKED=8192
+            # Extend tile 16,16,4 at head dim 512 (the global layers; patch 175, issue #18, eight boots): cold prefill
+            # 41.0 -> 25.8 s at 58.7K tokens, 299 -> 156.5 s at 176K, 402 -> 252 s at 224K, a turn of 8,192 tokens
+            # behind 176K 14.9 -> 7.1 s. Needles 32K-224K x 3 depths, the 176K two-needle probe greedy and 12 samples
+            # at T=1.0, caps 5/5: all pass in both arms; greedy text can differ (the reduction order changes).
+            # EXTEND_TILE_BY_DIM= (empty) falls back to the gfx120x default 16,64,4 (bit-identical to 64,64,4).
+            export SGLANG_EXTEND_TILE_BY_DIM="${EXTEND_TILE_BY_DIM-512:16,16,4}"
             EXTRA_ARGS="${EXTRA_ARGS:-} --swa-full-tokens-ratio 0.0625"  # Gemma hybrid-SWA KV floor (see gemma4-31b)
             WARMUP="--skip-server-warmup"; WATCHDOG=1800
             # CUDA graphs on (issue #53): one request 33.5 / 33.2 / 33.0 -> 65.5 / 62.5 / 61.2 tok/s at 26 / 7.4K / 29K input
