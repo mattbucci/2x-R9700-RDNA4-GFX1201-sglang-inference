@@ -1,0 +1,59 @@
+[14:25:42] huge pages reserved: 0; host memory available 56 GiB
+[14:26:25] boot gemma4-12b-s-b1: gemma4-12b
+[14:26:54] UP gemma4-12b-s-b1: pid 756093 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[14:26:54] gemma4-12b-s-b1 environ: PYTHONPATH=/data/sgl-v100-dev11/python  active lines 0
+[14:27:26] gemma4-12b-s-b1 caps rc=0: --- 5/5 passed in 30.9s ---
+[14:30:53] gemma4-12b-s-b1 identity rc=0: 32768: 33794 prompt tokens, 27 out, stop, 17.4 s, 67a78d75c3|131072: 136157 prompt tokens, 284 out, stop, 189.3 s, 6344b9c800|
+[14:41:15] gemma4-12b-s-b1 needle rc=0: score 1.00 -> benchmarks/quality/gemma4-12b-s-b1-needle.json|
+[14:46:57] gemma4-12b-s-b1 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 40.99 s = 1,433 tok/s|  ctx~196608: prompt_tokens=176198 prefill 298.93 s = 589 tok/s|  "median_s": 40.994,|  "median_s": 298.933,|
+[14:47:40] gemma4-12b-s-b1 extend rc=0:  196608 2048 177257 5010.5 18.17 275.8| 196608 8192 180378 14844.0 18.17 817.0|
+[14:47:50] gemma4-12b-s-b1 decode rc=0:   ctx~128: MEDIAN 66.676 tok/s  input_len~26  [66.67..66.71]|
+[14:47:50] gemma4-12b-s-b1 server log: faults 0, tracebacks 0, oom 0
+[14:48:35] boot gemma4-12b-t16-b2: gemma4-12b  SGLANG_EXTEND_TILE_BY_DIM=512:16,16,4
+[14:49:04] UP gemma4-12b-t16-b2: pid 766073 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[14:49:04] gemma4-12b-t16-b2 environ: SGLANG_EXTEND_TILE_BY_DIM=512:16,16,4 PYTHONPATH=/data/sgl-v100-dev11/python  active lines 2
+[14:49:27] gemma4-12b-t16-b2 caps rc=0: --- 5/5 passed in 21.4s ---
+[14:51:25] gemma4-12b-t16-b2 identity rc=0: 32768: 33794 prompt tokens, 27 out, stop, 12.6 s, 67a78d75c3|131072: 136157 prompt tokens, 336 out, stop, 105.6 s, 7ac6889c2b|
+[14:57:02] gemma4-12b-t16-b2 needle rc=0: score 1.00 -> benchmarks/quality/gemma4-12b-t16-b2-needle.json|
+[15:00:06] gemma4-12b-t16-b2 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 25.76 s = 2,281 tok/s|  ctx~196608: prompt_tokens=176198 prefill 156.51 s = 1,126 tok/s|  "median_s": 25.758,|  "median_s": 156.514,|
+[15:00:27] gemma4-12b-t16-b2 extend rc=0:  196608 2048 177257 2227.4 18.43 120.8| 196608 8192 180378 7114.7 18.43 386.0|
+[15:00:36] gemma4-12b-t16-b2 decode rc=0:   ctx~128: MEDIAN 66.755 tok/s  input_len~26  [66.39..66.82]|
+[15:00:36] gemma4-12b-t16-b2 server log: faults 0, tracebacks 0, oom 0
+[15:01:19] boot gemma4-12b-t64-b3: gemma4-12b  SGLANG_EXTEND_TILE_BY_DIM=512:16,64,4
+[15:01:49] UP gemma4-12b-t64-b3: pid 771208 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[15:01:49] gemma4-12b-t64-b3 environ: SGLANG_EXTEND_TILE_BY_DIM=512:16,64,4 PYTHONPATH=/data/sgl-v100-dev11/python  active lines 2
+[15:02:20] gemma4-12b-t64-b3 caps rc=0: --- 5/5 passed in 30.0s ---
+[15:05:15] gemma4-12b-t64-b3 identity rc=0: 32768: 33794 prompt tokens, 27 out, stop, 15.8 s, 67a78d75c3|131072: 136157 prompt tokens, 284 out, stop, 159.6 s, 6344b9c800|
+[15:13:56] gemma4-12b-t64-b3 needle rc=0: score 1.00 -> benchmarks/quality/gemma4-12b-t64-b3-needle.json|
+[15:18:42] gemma4-12b-t64-b3 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 36.09 s = 1,628 tok/s|  ctx~196608: prompt_tokens=176198 prefill 247.57 s = 712 tok/s|  "median_s": 36.094,|  "median_s": 247.566,|
+[15:19:14] gemma4-12b-t64-b3 extend rc=0:  196608 2048 177257 3413.9 18.28 186.8| 196608 8192 180378 11465.6 18.28 627.2|
+[15:19:23] gemma4-12b-t64-b3 decode rc=0:   ctx~128: MEDIAN 66.827 tok/s  input_len~26  [66.66..66.86]|
+[15:19:23] gemma4-12b-t64-b3 server log: faults 0, tracebacks 0, oom 0
+[15:20:08] boot gemma4-12b-t64-b4: gemma4-12b  SGLANG_EXTEND_TILE_BY_DIM=512:16,64,4
+[15:20:37] UP gemma4-12b-t64-b4: pid 778396 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[15:20:37] gemma4-12b-t64-b4 environ: SGLANG_EXTEND_TILE_BY_DIM=512:16,64,4 PYTHONPATH=/data/sgl-v100-dev11/python  active lines 2
+[15:23:32] gemma4-12b-t64-b4 identity rc=0: 32768: 33794 prompt tokens, 27 out, stop, 15.8 s, 67a78d75c3|131072: 136157 prompt tokens, 284 out, stop, 159.2 s, 6344b9c800|
+[15:32:13] gemma4-12b-t64-b4 needle rc=0: score 1.00 -> benchmarks/quality/gemma4-12b-t64-b4-needle.json|
+[15:36:58] gemma4-12b-t64-b4 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 36.09 s = 1,628 tok/s|  ctx~196608: prompt_tokens=176198 prefill 247.28 s = 713 tok/s|  "median_s": 36.09,|  "median_s": 247.282,|
+[15:37:30] gemma4-12b-t64-b4 extend rc=0:  196608 2048 177257 3411.6 18.25 186.9| 196608 8192 180378 11449.1 18.25 627.2|
+[15:37:39] gemma4-12b-t64-b4 decode rc=0:   ctx~128: MEDIAN 66.841 tok/s  input_len~26  [66.75..66.87]|
+[15:37:39] gemma4-12b-t64-b4 server log: faults 0, tracebacks 0, oom 0
+[15:38:25] boot gemma4-12b-t16-b5: gemma4-12b  SGLANG_EXTEND_TILE_BY_DIM=512:16,16,4
+[15:38:54] UP gemma4-12b-t16-b5: pid 785425 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[15:38:54] gemma4-12b-t16-b5 environ: SGLANG_EXTEND_TILE_BY_DIM=512:16,16,4 PYTHONPATH=/data/sgl-v100-dev11/python  active lines 2
+[15:40:51] gemma4-12b-t16-b5 identity rc=0: 32768: 33794 prompt tokens, 27 out, stop, 12.3 s, 67a78d75c3|131072: 136157 prompt tokens, 336 out, stop, 105.2 s, 7ac6889c2b|
+[15:46:29] gemma4-12b-t16-b5 needle rc=0: score 1.00 -> benchmarks/quality/gemma4-12b-t16-b5-needle.json|
+[15:49:33] gemma4-12b-t16-b5 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 25.76 s = 2,281 tok/s|  ctx~196608: prompt_tokens=176198 prefill 156.52 s = 1,126 tok/s|  "median_s": 25.758,|  "median_s": 156.519,|
+[15:49:53] gemma4-12b-t16-b5 extend rc=0:  196608 2048 177257 2211.5 18.48 119.7| 196608 8192 180378 7086.8 18.48 383.5|
+[15:50:03] gemma4-12b-t16-b5 decode rc=0:   ctx~128: MEDIAN 66.616 tok/s  input_len~26  [66.40..66.75]|
+[15:50:03] gemma4-12b-t16-b5 server log: faults 0, tracebacks 0, oom 0
+[15:50:45] boot gemma4-12b-s-b6: gemma4-12b
+[15:51:14] UP gemma4-12b-s-b6: pid 790285 max_total_num_tokens=1812543 queues GPU_MAX_HW_QUEUES=8
+[15:51:14] gemma4-12b-s-b6 environ: PYTHONPATH=/data/sgl-v100-dev11/python  active lines 0
+[15:54:41] gemma4-12b-s-b6 identity rc=0: 32768: 33794 prompt tokens, 27 out, stop, 17.4 s, 67a78d75c3|131072: 136157 prompt tokens, 284 out, stop, 189.3 s, 6344b9c800|
+[16:05:04] gemma4-12b-s-b6 needle rc=0: score 1.00 -> benchmarks/quality/gemma4-12b-s-b6-needle.json|
+[16:10:46] gemma4-12b-s-b6 cold prefill rc=0:   ctx~65536: prompt_tokens=58749 prefill 41.03 s = 1,432 tok/s|  ctx~196608: prompt_tokens=176198 prefill 299.03 s = 589 tok/s|  "median_s": 41.031,|  "median_s": 299.033,|
+[16:11:30] gemma4-12b-s-b6 extend rc=0:  196608 2048 177257 5011.8 18.22 275.1| 196608 8192 180378 14861.5 18.22 815.7|
+[16:11:39] gemma4-12b-s-b6 decode rc=0:   ctx~128: MEDIAN 66.702 tok/s  input_len~26  [66.69..66.79]|
+[16:11:39] gemma4-12b-s-b6 server log: faults 0, tracebacks 0, oom 0
+[16:12:21] identity compare: 32768 (33794 prompt tokens): 67a78d75c3 same | 67a78d75c3 same | 67a78d75c3 same | 67a78d75c3 same | 67a78d75c3 same | 67a78d75c3 same|131072 (136157 prompt tokens): 6344b9c800 same | 7ac6889c2b differs at char 407 of 929 | 6344b9c800 same | 6344b9c800 same | 7ac6889c2b differs at char 407 of 929 | 6344b9c800 same|NOT ALL IDENTICAL|

@@ -1,0 +1,43 @@
+diff --git a/python/sglang/kernels/ops/attention/extend_attention.py b/python/sglang/kernels/ops/attention/extend_attention.py
+--- a/python/sglang/kernels/ops/attention/extend_attention.py
++++ b/python/sglang/kernels/ops/attention/extend_attention.py
+@@ -55,6 +55,13 @@
+ 
+ 
+ _EXTEND_TILE_OVERRIDE = _parse_extend_tile()
++# RDNA4: a HIP tile per query head dim, "DIM:BM,BN,WARPS;..." (e.g. "512:16,16,4"), set by a preset whose
++# quality gate passed. SGLANG_EXTEND_TILE wins over it.
++_EXTEND_TILE_BY_DIM = {
++    int(d): tuple(int(x) for x in t.split(","))
++    for d, t in (e.split(":") for e in os.environ.get("SGLANG_EXTEND_TILE_BY_DIM", "").split(";") if e.strip())
++}
++_is_gfx120x = _is_hip and torch.cuda.get_device_properties(0).gcnArchName.startswith("gfx120")
+ # RDNA4 opt-in: fp8 WMMA for the prefix QK (q downcast) instead of upcasting the fp8 cache K to bf16.
+ _EXTEND_FP8_QK = os.environ.get("SGLANG_EXTEND_FP8_QK", "0") == "1"
+ # gfx12 has fp8 conversion instructions that Triton 3.6 does not emit there (it casts with integer sequences, once
+@@ -87,6 +94,8 @@
+ _is_gfx1250 = _is_hip and is_gfx1250_supported()
+ 
+ logger = logging.getLogger(__name__)
++if _EXTEND_TILE_BY_DIM:
++    logger.warning("extend tile by head dim: %s", _EXTEND_TILE_BY_DIM)
+ 
+ 
+ # DFlash draft blocks (Muse Spark DFlash2 at TP8) on gfx950 take the split-KV kernel.
+@@ -163,9 +172,16 @@
+         else:
+             BLOCK_M, BLOCK_N = (64, 64)
+             num_warps = 4
++            if _is_gfx120x and Lq == 512:
++                # Gemma 4 global layers (one or two KV heads per rank): 16-row query tiles over the same 64-key
++                # blocks keep the reduction order, so the output is bit-identical, in 0.82-0.85x the time
++                # (gemma4-12b cold prefill at 176K 299 -> 247 s, issue 18).
++                BLOCK_M = 16
+         # RDNA4 tile sweep hook (R97-M): SGLANG_EXTEND_TILE="BM,BN,WARPS" overrides the HIP tile for A/Bs.
+         if _EXTEND_TILE_OVERRIDE is not None:
+             BLOCK_M, BLOCK_N, num_warps = _EXTEND_TILE_OVERRIDE
++        elif Lq in _EXTEND_TILE_BY_DIM:
++            BLOCK_M, BLOCK_N, num_warps = _EXTEND_TILE_BY_DIM[Lq]
+     else:
+         arch = current_arch()
+         if arch.is_sm(12):

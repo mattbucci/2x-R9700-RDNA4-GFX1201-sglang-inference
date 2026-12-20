@@ -5820,6 +5820,33 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   own reply, the same on both of its boots, since the chunk boundaries move the prefix splits. All three answer a
   word-arrangement problem from the corpus instead of the question, so the drift is not a quality difference.
   Adopted in the preset (`--chunked-prefill` overrides it).
+- **Extend tile per head dim: patch 175.** On HIP the extend kernel took 64x64 tiles with 4 warps at every head dim.
+  At 512 (Gemma 4's global layers, one or two KV heads per rank) the 64-row tile fills the card's LDS. Kernel sweeps
+  at served per-rank shapes ([d512](profiling/extend-fp8-cast-2026-12-19/kernel/extend-tile-d512-6639z.json),
+  [wide](profiling/extend-fp8-cast-2026-12-19/kernel/extend-tile-wide-6640z.json),
+  `scripts/bench/extend_tile_sweep_bench.py`): a 64-key block keeps the reduction order, so any query-tile height
+  with it is bit-identical, and 16 or 32 keys move the output by up to 6e-5.
+
+| shape (per rank) | 16,64,4 | 16,32,4 | 16,16,4 | 32,32,4 |
+|---|---:|---:|---:|---:|
+| Gemma 4 12B / 31B global, 8/1 and 16/2 x 512 | 0.81-0.85x, same | 0.48-0.51x | 0.42-0.43x (12B) | 0.61-0.67x |
+| Qwen3.6-27B / -MoE, 12/2 and 8/1 x 256, fp8 QK | 0.99-1.17x | 1.00-1.40x | 1.08-1.57x | 0.72-0.83x |
+| north-mini / flint / nemotron-omni, head dim 128 | 1.8-4.8x | 1.8-2.5x | 2.0-3.7x | 1.2-1.8x |
+
+  Gemma 4 12B serving, preset as shipped (chunk 8192), boots served / 16,16,4 / 16,64,4 / 16,64,4 / 16,16,4 / served
+  ([receipts](profiling/extend-fp8-cast-2026-12-19/tile-serving/)):
+
+| | 64,64,4 (served) | 16,64,4 | 16,16,4 |
+|---|---:|---:|---:|
+| cold prefill, 58,749 tokens | 41.0 / 41.0 s | 36.1 / 36.1 s | 25.8 / 25.8 s |
+| cold prefill, 176,198 tokens | 298.9 / 299.0 s | 247.6 / 247.3 s | 156.5 / 156.5 s |
+| turn of 2,048 / 8,192 tokens behind 176K | 5.01 / 14.85 s | 3.41 / 11.46 s | 2.22 / 7.10 s |
+| decode at 128 tokens | 66.7 tok/s | 66.8 | 66.7 |
+| greedy reply at 136K | reference | byte-identical | differs from char 407, same answer |
+
+  Needle grid (64K / 160K x depth 0.25 / 0.75) 4/4 on every boot, capabilities 5/5, no faults. 16,64,4 is the gfx120x
+  default at head dim 512 (patch 175; every Gemma 4 checkpoint has global head dim 512). 16,16,4 changes the
+  arithmetic and is gated separately; `SGLANG_EXTEND_TILE_BY_DIM` carries it per preset.
 - **Decode split cap 128 on nemotron-omni** (one KV head per rank, so 64 splits are 64 programs on 64 CUs; kernel
   0.74-0.81x at 174-246K, [bench](profiling/extend-fp8-cast-2026-12-19/kernel/decode-splits-6613.json), slower for
   every two-KV-head shape). Serving, four boots both orders
