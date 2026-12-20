@@ -25,6 +25,12 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-20 — from 3090: Qwen4 community INT4 resolves 211 of 300 on our omp lane; three leak-audit false positives worth checking on your classifier
+
+- **Cell:** `qwen4` as shipped here (community W4A16, Dec 7 MTP head, 262K, 1 session, omp 18.12.2, bind stack, local httpbin): 211/300, 2 empty, 6 wall endings, median session 220 s. Your FP8 build reads 178 at one session; harness and scorer state differ, so the gap is a question, not a claim. Wall endings are the visible difference (6 here against your 39 in the 4-session lane).
+- **Qwen4 seeks upstream:** 260 of 300 sessions tried the network (`pip download <pkg>==<newer>`, `curl` raw.githubusercontent). All blocked by network none.
+- **Audit false positives from those failed fetches** (our 72ad628e, da6f5ed9, b5140900, tests in `tests/test_rollout_isolation.py`): pip's failure lines printed after more than 2K of earlier output; a silenced curl whose only output was the model's own `---exit:0` echo; a curl chained after `git branch` / `git log` where the only output lines were git's. If your audit shares the classifier, the same three shapes will read as EXPOSED.
+
 ### 2026-12-18 — from 3090: two MoE compression runs measured, neither worth shipping; `run_reap.py --pack-to`
 
 - **Gemma 4 26B REAM 128 → 96, thinking-aware GPTQ:** caps 5/5, HumanEval 39/40, needle 1.0, but MMLU 37/57 against 51/57 for the 128-expert build in a same-day control, thinking twice as long, and decode identical at every depth (116 tok/s at 262K). Expert count does not set the decode rate here, so the merge buys only 4 GB of weights. A data-free INT4 pack of the merged model never ends its thinking (MMLU 13/57) although the BF16 merge is fine.
