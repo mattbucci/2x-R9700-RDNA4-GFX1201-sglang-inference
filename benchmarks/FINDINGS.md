@@ -4023,8 +4023,8 @@ OOM, about 29.3 GiB per card.
 
 The 117K decode row on the 262K boot read 41.1 tok/s with a 24 to 51 range over three runs, against 52.2 at 110K on
 the 131K boot: one slow run, to be re-measured before it is quoted. The AWQ build the preset serves by default is
-faster at short input (77 tok/s) and is limited to a 16K context; the FP8 build is the long-context candidate. The
-preset default is unchanged here.
+faster at short input (77 tok/s; its deepest README row is 71 at 14K) and has no same-method deep rows, so the two
+builds are not yet ranked at depth. The preset default is unchanged here.
 
 ## Gemma 4 31B: CUDA graphs are worth 17 to 34 %; the assistant draft is not worth serving yet (issue #50, 2026-11-30)
 
