@@ -1,0 +1,28 @@
+{
+ "label": "qwen36-moe-t256-b3",
+ "model": "models/Qwen3.6-35B-A3B-AWQ",
+ "port": 23334,
+ "runs": 1,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-19 23:40",
+ "rows": [
+  {
+   "context": 65536,
+   "input_len": 58483,
+   "runs_s": [
+    10.843
+   ],
+   "median_s": 10.843,
+   "prefill_tok_per_s": 5393.6
+  },
+  {
+   "context": 196608,
+   "input_len": 175403,
+   "runs_s": [
+    49.8
+   ],
+   "median_s": 49.8,
+   "prefill_tok_per_s": 3522.1
+  }
+ ]
+}

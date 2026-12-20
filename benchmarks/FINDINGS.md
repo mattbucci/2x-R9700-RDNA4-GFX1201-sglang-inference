@@ -5890,6 +5890,21 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   cold and four cached samples at T=1.0, top-p 0.95, top-k 20, thinking off) recalled both needles 8/8 per boot in
   both arms; capabilities 5/5, no faults. Adopted in the qwen36-27b preset (`EXTEND_TILE_BY_DIM`, empty restores
   64,64,4).
+
+  Qwen3.6-35B-A3B (the preset's AWQ build, chunk 8192), the same arms and gate in one job, boots served / 32,32,4 /
+  32,32,4 / served ([receipts](profiling/extend-fp8-cast-2026-12-19/tile256-serving/qwen36-moe/)):
+
+| | 64,64,4 (served) | 32,32,4 |
+|---|---:|---:|
+| cold prefill, 58,483 tokens | 11.69 / 11.68 s | 10.84 / 10.84 s |
+| cold prefill, 175,403 tokens | 57.67 / 57.27 s | 49.84 / 49.80 s |
+| turn of 2,048 / 8,192 tokens behind 176K | 1.09 / 2.81 s, 1.09 / 2.83 s | 0.97 / 2.50 s, 0.84 / 2.46 s |
+| decode at 22 / 175K tokens | 78.4 / 66.9, 78.4 / 66.9 tok/s | 78.6 / 66.8, 78.0 / 66.8 tok/s |
+| greedy reply at 34K / 138K | reference | differs from char 155 / 77, same on both boots |
+| needles 32K / 128K / 224K x 3 depths | 9/9, 9/9 (224K 89 s) | 9/9, 9/9 (224K 76 s) |
+| 176K two-needle probe, greedy + 2 cold + 3 cached at T=1.0 | 6/6, 6/6 | 6/6, 6/6 |
+
+  Capabilities 5/5, no faults. Adopted in the qwen36-moe preset (`EXTEND_TILE_BY_DIM`, empty restores 64,64,4).
 - **Decode split cap 128 on nemotron-omni** (one KV head per rank, so 64 splits are 64 programs on 64 CUs; kernel
   0.74-0.81x at 174-246K, [bench](profiling/extend-fp8-cast-2026-12-19/kernel/decode-splits-6613.json), slower for
   every two-KV-head shape). Serving, four boots both orders

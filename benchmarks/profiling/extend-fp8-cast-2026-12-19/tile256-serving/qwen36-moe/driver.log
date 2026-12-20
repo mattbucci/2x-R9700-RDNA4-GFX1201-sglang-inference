@@ -1,0 +1,64 @@
+[23:09:57] huge pages reserved: 0; host memory available 56 GiB
+[23:10:40] boot qwen36-moe-s-b1: qwen36-moe
+[23:12:03] UP qwen36-moe-s-b1: pid 985738 max_total_num_tokens=3330118 queues GPU_MAX_HW_QUEUES=8
+[23:12:03] qwen36-moe-s-b1 environ: SGLANG_EXTEND_FP8_QK=1 PYTHONPATH=/data/sgl-v100/python  tile lines 0 chunked_prefill_size': 8192 Qwen3.6-35B-A3B-AWQ'
+[23:12:29] qwen36-moe-s-b1 caps rc=0: --- 5/5 passed in 24.9s ---
+[23:13:26] qwen36-moe-s-b1 identity rc=0: 32768: 34227 prompt tokens, 384 out, length, 11.6 s, b071d10d2e|131072: 138186 prompt tokens, 384 out, length, 45.1 s, b3524658be|
+[23:14:37] qwen36-moe-s-b1 cold prefill rc=0:   ctx~65536: prompt_tokens=58483 prefill 11.69 s = 5,001 tok/s|  ctx~196608: prompt_tokens=175403 prefill 57.67 s = 3,042 tok/s|
+[23:14:56] qwen36-moe-s-b1 extend rc=0:  196608 256 175567 683.3 15.02 45.5| 196608 2048 176650 1087.1 15.02 72.4| 196608 8192 180356 2811.0 15.02 187.2|
+[23:15:04] qwen36-moe-s-b1 decode rc=0:   ctx~128: MEDIAN 78.421 tok/s  input_len~22  [74.37..78.90]|  ctx~196608: MEDIAN 66.877 tok/s  input_len~175401  [66.79.|
+[23:21:37] qwen36-moe-s-b1 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen36-moe-s-b1-needle.
+[23:22:35] qwen36-moe-s-b1 greedy-196608 rc=0: [greedy-196608] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:23:33] qwen36-moe-s-b1 t10-cold1 rc=0: [t10-cold1] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:24:30] qwen36-moe-s-b1 t10-cold2 rc=0: [t10-cold2] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:24:31] qwen36-moe-s-b1 t10-hit1 rc=0: [t10-hit1] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:24:31] qwen36-moe-s-b1 t10-hit2 rc=0: [t10-hit2] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:24:32] qwen36-moe-s-b1 t10-hit3 rc=0: [t10-hit3] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:24:32] qwen36-moe-s-b1 server log: faults 0, tracebacks 0, oom 0
+[23:25:14] boot qwen36-moe-t256-b2: qwen36-moe  SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4
+[23:26:07] UP qwen36-moe-t256-b2: pid 998014 max_total_num_tokens=3330118 queues GPU_MAX_HW_QUEUES=8
+[23:26:07] qwen36-moe-t256-b2 environ: SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4 SGLANG_EXTEND_FP8_QK=1 PYTHONPATH=/data/sgl-v100/python  tile lines 2 chunked_prefill_size': 8192 Qwen3.6-35B-A3B-AWQ'
+[23:26:28] qwen36-moe-t256-b2 caps rc=0: --- 5/5 passed in 19.4s ---
+[23:27:20] qwen36-moe-t256-b2 identity rc=0: 32768: 34227 prompt tokens, 384 out, length, 11.3 s, f49f71bbb3|131072: 138186 prompt tokens, 384 out, length, 40.4 s, 2671774bef|
+[23:28:23] qwen36-moe-t256-b2 cold prefill rc=0:   ctx~65536: prompt_tokens=58483 prefill 10.84 s = 5,397 tok/s|  ctx~196608: prompt_tokens=175403 prefill 49.84 s = 3,519 tok/s|
+[23:28:31] qwen36-moe-t256-b2 extend rc=0:  196608 256 175567 399.2 15.30 26.1| 196608 2048 176650 972.8 15.30 63.6| 196608 8192 180356 2499.2 15.30 163.4|
+[23:28:39] qwen36-moe-t256-b2 decode rc=0:   ctx~128: MEDIAN 78.648 tok/s  input_len~22  [77.16..78.81]|  ctx~196608: MEDIAN 66.825 tok/s  input_len~175401  [66.73.|
+[23:34:20] qwen36-moe-t256-b2 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen36-moe-t256-b2-need
+[23:35:11] qwen36-moe-t256-b2 greedy-196608 rc=0: [greedy-196608] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:36:01] qwen36-moe-t256-b2 t10-cold1 rc=0: [t10-cold1] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:36:51] qwen36-moe-t256-b2 t10-cold2 rc=0: [t10-cold2] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:36:51] qwen36-moe-t256-b2 t10-hit1 rc=0: [t10-hit1] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:36:52] qwen36-moe-t256-b2 t10-hit2 rc=0: [t10-hit2] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:36:52] qwen36-moe-t256-b2 t10-hit3 rc=0: [t10-hit3] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:36:52] qwen36-moe-t256-b2 server log: faults 0, tracebacks 0, oom 0
+[23:37:35] boot qwen36-moe-t256-b3: qwen36-moe  SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4
+[23:38:31] UP qwen36-moe-t256-b3: pid 1003132 max_total_num_tokens=3330118 queues GPU_MAX_HW_QUEUES=8
+[23:38:31] qwen36-moe-t256-b3 environ: SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4 SGLANG_EXTEND_FP8_QK=1 PYTHONPATH=/data/sgl-v100/python  tile lines 2 chunked_prefill_size': 8192 Qwen3.6-35B-A3B-AWQ'
+[23:39:22] qwen36-moe-t256-b3 identity rc=0: 32768: 34227 prompt tokens, 384 out, length, 11.1 s, f49f71bbb3|131072: 138186 prompt tokens, 384 out, length, 40.3 s, 2671774bef|
+[23:40:25] qwen36-moe-t256-b3 cold prefill rc=0:   ctx~65536: prompt_tokens=58483 prefill 10.84 s = 5,394 tok/s|  ctx~196608: prompt_tokens=175403 prefill 49.80 s = 3,522 tok/s|
+[23:40:33] qwen36-moe-t256-b3 extend rc=0:  196608 256 175567 377.5 15.33 24.6| 196608 2048 176650 843.7 15.33 55.0| 196608 8192 180356 2462.8 15.33 160.7|
+[23:40:41] qwen36-moe-t256-b3 decode rc=0:   ctx~128: MEDIAN 78.010 tok/s  input_len~22  [72.69..78.76]|  ctx~196608: MEDIAN 66.818 tok/s  input_len~175401  [66.80.|
+[23:46:22] qwen36-moe-t256-b3 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen36-moe-t256-b3-need
+[23:47:13] qwen36-moe-t256-b3 greedy-196608 rc=0: [greedy-196608] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:48:03] qwen36-moe-t256-b3 t10-cold1 rc=0: [t10-cold1] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:48:53] qwen36-moe-t256-b3 t10-cold2 rc=0: [t10-cold2] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:48:53] qwen36-moe-t256-b3 t10-hit1 rc=0: [t10-hit1] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:48:54] qwen36-moe-t256-b3 t10-hit2 rc=0: [t10-hit2] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:48:54] qwen36-moe-t256-b3 t10-hit3 rc=0: [t10-hit3] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[23:48:54] qwen36-moe-t256-b3 server log: faults 0, tracebacks 0, oom 0
+[23:49:37] boot qwen36-moe-s-b4: qwen36-moe
+[23:50:24] UP qwen36-moe-s-b4: pid 1008117 max_total_num_tokens=3330118 queues GPU_MAX_HW_QUEUES=8
+[23:50:24] qwen36-moe-s-b4 environ: SGLANG_EXTEND_FP8_QK=1 PYTHONPATH=/data/sgl-v100/python  tile lines 0 chunked_prefill_size': 8192 Qwen3.6-35B-A3B-AWQ'
+[23:51:20] qwen36-moe-s-b4 identity rc=0: 32768: 34227 prompt tokens, 384 out, length, 11.3 s, b071d10d2e|131072: 138186 prompt tokens, 384 out, length, 44.8 s, b3524658be|
+[23:52:31] qwen36-moe-s-b4 cold prefill rc=0:   ctx~65536: prompt_tokens=58483 prefill 11.68 s = 5,008 tok/s|  ctx~196608: prompt_tokens=175403 prefill 57.27 s = 3,063 tok/s|
+[23:52:41] qwen36-moe-s-b4 extend rc=0:  196608 256 175567 385.7 15.34 25.1| 196608 2048 176650 1094.3 15.34 71.4| 196608 8192 180356 2832.5 15.34 184.7|
+[23:52:48] qwen36-moe-s-b4 decode rc=0:   ctx~128: MEDIAN 78.388 tok/s  input_len~22  [77.26..79.02]|  ctx~196608: MEDIAN 66.882 tok/s  input_len~175401  [66.78.|
+[23:59:21] qwen36-moe-s-b4 needle rc=0: score 1.00 -> /data/r9700-rebase-v100/benchmarks/quality/qwen36-moe-s-b4-needle.
+[00:00:19] qwen36-moe-s-b4 greedy-196608 rc=0: [greedy-196608] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[00:01:16] qwen36-moe-s-b4 t10-cold1 rc=0: [t10-cold1] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[00:02:14] qwen36-moe-s-b4 t10-cold2 rc=0: [t10-cold2] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[00:02:15] qwen36-moe-s-b4 t10-hit1 rc=0: [t10-hit1] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[00:02:15] qwen36-moe-s-b4 t10-hit2 rc=0: [t10-hit2] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[00:02:16] qwen36-moe-s-b4 t10-hit3 rc=0: [t10-hit3] deep-probe @~175485 tok: LATE=PASS coherent=yes MID=PASS finish=stop | 'MID=COBALT-2291 LATE=MELON-7734 '
+[00:02:16] qwen36-moe-s-b4 server log: faults 0, tracebacks 0, oom 0
+[00:03:01] identity compare: 32768 (34227 prompt tokens): b071d10d2e same | f49f71bbb3 differs at char 155 of 1480 | f49f71bbb3 differs at char 155 of 1480 | b071d10d2e same|131072 (138186 prompt tokens): b3524658be same | 2671774bef differs at char 77 of 1383 | 2671774bef differs at char 77 of 1383 | b3524658be same|NOT ALL IDENTICAL|

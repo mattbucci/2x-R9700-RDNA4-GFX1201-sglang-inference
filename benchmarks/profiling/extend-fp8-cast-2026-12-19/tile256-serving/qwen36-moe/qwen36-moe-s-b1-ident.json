@@ -1,0 +1,27 @@
+{
+ "model": "models/Qwen3.6-35B-A3B-AWQ",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 34227,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 11.6,
+   "sha256": "b071d10d2eb3fffaf52c5a7352430407d572f18a865aae3d642882278fc21126",
+   "reply": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - The user provides a long text containing multiple math problems and their solutions.\n   - The final question is: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n   - I need to scan the entire provided text to find any mention of animals.\n   - Then, I need to identify which animal is mentioned most frequently or discussed the most.\n   - Finally, I need to extract the \"last fact\" given about that animal.\n   - The response must be exactly three sentences.\n\n2.  **Scan the Text for Animals:**\n   I'll read through the provided text carefully, looking for animal names or references.\n   - \"board game spinner...\" (no animals)\n   - \"math club has 6 boys and 8 girls...\" (no animals)\n   - \"4-letter words...\" (no animals)\n   - \"Melinda will roll two standard six-sided dice...\" (no animals)\n   - \"flipping a fair coin...\" (no animals)\n   - \"four-digit numbers...\" (no animals)\n   - \"5 marbles numbered 1 through 5...\" (no animals)\n   - \"box contains 5 white balls and 6 black balls...\" (no animals)\n   - \"increasing sequences of positive integers...\" (no animals)\n   - \"ordered pairs of positive integers...\" (no animals)\n   - \"arrange the letters of the word TARTAR...\" (no animals)\n   - \"commemorative license plates... AIME and 2007...\" (no animals)\n   - \"choose four cards from a standard 52-card deck...\" (no animals)\n\n<<content>>\n",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 138186,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 45.1,
+   "sha256": "b3524658be1d300ab26ba6b621afc14e7126c68bcbfb682249d9139bed99a933",
+   "reply": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - The user provided a very long text containing many math problems and solutions.\n   - The user asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n   - I need to scan the text for mentions of animals, count the words dedicated to each animal, identify the one with the most words, and extract the last fact given about it.\n   - The response must be exactly three sentences.\n\n2.  **Scan the Text for Animals:**\n   I'll read through the text looking for animal names and count/estimate the words dedicated to each.\n   - \"board game spinner\" (not an animal)\n   - \"math club\" (not an animal)\n   - \"dice\" (not an animal)\n   - \"marbles\" (not an animal)\n   - \"balls\" (not an animal)\n   - \"knights\" (not an animal)\n   - \"dogs\" (mentioned in a Venn diagram problem: \"50 dogs can sit\", \"29 dogs can stay\", \"34 dogs can roll over\", \"9 dogs can do all three\", \"9 dogs can do none\", \"8 dogs can do exactly sit and stay\", \"3 dogs can do exactly stay and roll over\", \"9 dogs can do exactly sit and roll over\", \"24 dogs can do exactly sit\", \"9 dogs can do exactly stay\", \"13 dogs can do exactly roll over\". Total mentions: ~15. Words: ~30)\n   - \"puppy\" (mentioned once: \"15 puppies\")\n   - \"kittens\" (mentioned once: \"6 kittens\")\n   - \"ham\n<<content>>\n",
+   "cell": "131072"
+  }
+ ]
+}

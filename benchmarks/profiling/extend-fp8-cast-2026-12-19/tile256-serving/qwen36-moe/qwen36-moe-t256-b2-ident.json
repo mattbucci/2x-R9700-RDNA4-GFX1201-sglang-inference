@@ -1,0 +1,27 @@
+{
+ "model": "models/Qwen3.6-35B-A3B-AWQ",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 34227,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 11.3,
+   "sha256": "f49f71bbb3a78a126528b80a5d19bd64ffebc887042e9edcae2beef5c0afa4c5",
+   "reply": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - The user provides a long text containing multiple math problems and their solutions.\n   - The user asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n   - I need to scan the provided text for any mention of animals.\n   - I need to count which animal gets the most words.\n   - I need to identify the last fact given about that animal.\n   - I need to format the answer in exactly three sentences.\n\n2.  **Scan the Text for Animals:**\n   Let's read through the text carefully to find any mentions of animals.\n   - \"A board game spinner...\" (no animal)\n   - \"My school's math club has 6 boys and 8 girls.\" (no animal)\n   - \"How many 4-letter words...\" (no animal)\n   - \"Melinda will roll two standard six-sided dice...\" (no animal)\n   - \"Let p be the probability...\" (no animal)\n   - \"How many four-digit numbers...\" (no animal)\n   - \"I have 5 marbles...\" (no animal)\n   - \"A box contains 5 white balls and 6 black balls.\" (no animal)\n   - \"The number of increasing sequences...\" (no animal)\n   - \"Find the number of ordered pairs...\" (no animal)\n   - \"Determine the number of ways to arrange the letters of the word TARTAR.\" (no animal)\n   - \"A mathematical organization is producing a set of commemorative license plates.\" (no animal)\n   - \"If I choose four cards from a standard 52-card deck...\" (no animal)\n<<content>>\n",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 138186,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 40.4,
+   "sha256": "2671774bef493f6f694bfd75b59099e56b4e1ffde987ff48be883fd5e898ec28",
+   "reply": "Here's a thinking process:\n\n1.  **Analyze User Input:**\n   - The user provides a very long text containing many math problems and solutions.\n   - The user asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n   - I need to scan the text to find mentions of animals, count which animal gets the most words, and identify the last fact given about it.\n   - The response must be exactly three sentences.\n\n2.  **Scan the Text for Animals:**\n   I'll read through the text looking for animal names.\n   - \"math club\" (not an animal)\n   - \"marbles\" (not an animal)\n   - \"dice\" (not an animal)\n   - \"knights\" (not an animal)\n   - \"pirate\" (not an animal)\n   - \"jags, jigs and jogs\" (not animals)\n   - \"Cubs\", \"Red Sox\" (baseball teams, not animals in this context)\n   - \"frogs\" (mentioned in a problem: \"Six distinct integers are picked... wait, no. Let's search for \"frog\")\n   - Actually, let's do a systematic search for animal names in the text:\n     - \"knights\" (not animal)\n     - \"pirate\" (not animal)\n     - \"Cubs\", \"Red Sox\" (teams)\n     - \"frogs\" -> \"Six green balls and four red balls...\" wait, no. Let's search properly.\n     - I'll scan for common animal names: dog, cat, fish, bird, horse, cow, pig, sheep, goat, chicken, ant, bee, frog, toad\n<<content>>\n",
+   "cell": "131072"
+  }
+ ]
+}

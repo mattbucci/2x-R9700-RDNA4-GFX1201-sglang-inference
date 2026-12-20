@@ -493,6 +493,12 @@ PYEOF
             # 15.4 -> 12.8 s at 58K and 117 -> 73.5 s at 197K (-17 % / -37 %), 7.3K unchanged; warmed turns unchanged (routed);
             # natural needle 6/6 and 256K reasoning probe 6/6 on both arms, caps 5/5 both. EXTEND_FP8_QK=0 restores the upcast.
             export SGLANG_EXTEND_FP8_QK="${EXTEND_FP8_QK:-1}"
+            # Extend tile 32,32,4 at head dim 256 (patch 175, issue #18, four boots on the AWQ build): cold prefill
+            # 11.7 -> 10.8 s at 58K and 57.5 -> 49.8 s at 175K tokens, a turn of 8,192 tokens behind 176K 2.82 -> 2.48 s,
+            # decode unchanged. Needles 32K-224K x 3 depths 9/9 per boot (224K 89 -> 76 s), the 176K two-needle probe
+            # 6/6 per boot (greedy, 2 cold + 3 cached at T=1.0), caps 5/5; greedy text can differ (the reduction order
+            # changes). EXTEND_TILE_BY_DIM= (empty) restores 64,64,4.
+            export SGLANG_EXTEND_TILE_BY_DIM="${EXTEND_TILE_BY_DIM-256:32,32,4}"
             REASONING="--reasoning-parser qwen3"
             TOOL_CALL_PARSER="qwen3_coder"
             WARMUP="--skip-server-warmup"
