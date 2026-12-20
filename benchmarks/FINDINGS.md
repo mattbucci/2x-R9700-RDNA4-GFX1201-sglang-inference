@@ -4009,6 +4009,23 @@ the section above (job 6650z).
 Extend tile 16,16,4 at head dim 512 (job 6650, patch 175 entry): cold prefill 335.9 -> 217.1 s at 124,815 tokens and
 an 8,192-token turn behind 117K 20.0 -> 12.4 s, needles and the two-needle probe unchanged; adopted in the preset.
 
+## Gemma 4 26B-A4B local FP8 build serves 262K context: 56.6 tok/s short, 50.0 at 198K (2026-12-20)
+
+Job 6660 ([receipts](gemma4-26b-fp8-bringup-2026-12-20/)): the `gemma4` preset pointed at the local FP8 build with
+`--chunked-prefill 1024`, three boots (16K, 131K, 262K context). Every boot: capabilities 5/5, no fault, traceback or
+OOM, about 29.3 GiB per card.
+
+| Context | Needles | Decode (actual input tokens) | Cold prefill |
+|---:|---|---|---|
+| 16K | 3/3 at 12K | 56.1 tok/s (26), 54.7 (11K) | 12K in 2.6 s |
+| 131K | 9/9 to 127K | 56.4 (26), 54.7 (29K), 52.2 (110K) | 98K in 55.9 s, 127K in 87.8 s |
+| 262K | 9/9 to 229K | 56.6 (26), 54.8 (29K), 50.0 (198K) | 131K in 92.8 s, 229K in 260 s |
+
+The 117K decode row on the 262K boot read 41.1 tok/s with a 24 to 51 range over three runs, against 52.2 at 110K on
+the 131K boot: one slow run, to be re-measured before it is quoted. The AWQ build the preset serves by default is
+faster at short input (77 tok/s) and is limited to a 16K context; the FP8 build is the long-context candidate. The
+preset default is unchanged here.
+
 ## Gemma 4 31B: CUDA graphs are worth 17 to 34 %; the assistant draft is not worth serving yet (issue #50, 2026-11-30)
 
 The `gemma4-31b` preset ran eager on the rule that graphs do not help compute-bound dense decode. Measured, they do:

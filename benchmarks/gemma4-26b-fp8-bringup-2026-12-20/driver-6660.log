@@ -1,0 +1,28 @@
+[11:58:43] huge pages reserved: 0; host memory available 56 GiB
+[11:59:25] boot gemma4-fp8-ctx16384-b1: gemma4 --context-length 16384 --chunked-prefill 1024 MODEL=models/gemma-4-26B-A4B-it-FP8
+[12:00:42] UP gemma4-fp8-ctx16384-b1: pid 1304091 max_total_num_tokens=1588113 queues GPU_MAX_HW_QUEUES=8
+[12:00:42] gemma4-fp8-ctx16384-b1 served: gemma-4-26B-A4B-it-FP8' 'quantization': 'compressed-tensors' 'context_length': 16384 max_total_num_tokens=1588113 | swa_full_tokens_ratio': 0.0625
+swa_full_tokens_ratio_explicitly_set': True | VRAM at boot: 0000:03:00.0 29268 MiB  0000:07:00.0 29268 MiB
+[12:00:55] gemma4-fp8-ctx16384-b1 caps rc=0: --- 5/5 passed in 11.8s ---|
+[12:01:04] gemma4-fp8-ctx16384-b1 needle rc=0: found 3/3  12305@0.1:ok/5t/3.7s 12305@0.5:ok/5t/2.6s 12305@0.9:ok/5t/2.6s
+[12:01:14] gemma4-fp8-ctx16384-b1 decode rc=0:   ctx~128: MEDIAN 56.105 tok/s  input_len~26  [56.02..56.17]  sample='|  ctx~12288: MEDIAN 54.731 tok/s  input_len~11037  [54.67..54.77]  sam|
+[12:01:14] gemma4-fp8-ctx16384-b1 VRAM after the deep requests: 0000:03:00.0 29928 MiB  0000:07:00.0 29492 MiB
+[12:01:14] gemma4-fp8-ctx16384-b1 server log: faults 0, tracebacks 0, oom 0, refused for length 0
+[12:01:59] boot gemma4-fp8-ctx131072-b2: gemma4 --context-length 131072 --chunked-prefill 1024 MODEL=models/gemma-4-26B-A4B-it-FP8
+[12:02:34] UP gemma4-fp8-ctx131072-b2: pid 1305909 max_total_num_tokens=1588113 queues GPU_MAX_HW_QUEUES=8
+[12:02:34] gemma4-fp8-ctx131072-b2 served: gemma-4-26B-A4B-it-FP8' 'quantization': 'compressed-tensors' 'context_length': 131072 max_total_num_tokens=1588113 | swa_full_tokens_ratio': 0.0625
+swa_full_tokens_ratio_explicitly_set': True | VRAM at boot: 0000:03:00.0 29292 MiB  0000:07:00.0 29292 MiB
+[12:02:49] gemma4-fp8-ctx131072-b2 caps rc=0: --- 5/5 passed in 13.3s ---|
+[12:10:29] gemma4-fp8-ctx131072-b2 needle rc=0: found 9/9  32785@0.1:ok/5t/10.2s 32785@0.5:ok/5t/9.5s 32785@0.9:ok/5t/9.6s 98322@0.1:ok/5t/55.9s 98322@0.5:ok/5t/55.9s 98322@0.9:ok/5t/56.0s 126994@0.1:ok/5t/87.8s 126994@0.5:ok/5t/87.7s 126994@0.9:ok/5t/87.8s
+[12:11:48] gemma4-fp8-ctx131072-b2 decode rc=0:   ctx~128: MEDIAN 56.370 tok/s  input_len~26  [56.25..56.53]  sample='|  ctx~32768: MEDIAN 54.666 tok/s  input_len~29388  [54.34..54.77]  sam|  ctx~122880: MEDIAN 52.231 tok/s  input_len~110132  [52.13..52.29]  s|
+[12:11:48] gemma4-fp8-ctx131072-b2 VRAM after the deep requests: 0000:03:00.0 30002 MiB  0000:07:00.0 29576 MiB
+[12:11:48] gemma4-fp8-ctx131072-b2 server log: faults 0, tracebacks 0, oom 0, refused for length 0
+[12:12:31] boot gemma4-fp8-ctx262144-b3: gemma4 --context-length 262144 --chunked-prefill 1024 MODEL=models/gemma-4-26B-A4B-it-FP8
+[12:13:03] UP gemma4-fp8-ctx262144-b3: pid 1310414 max_total_num_tokens=1490817 queues GPU_MAX_HW_QUEUES=8
+[12:13:03] gemma4-fp8-ctx262144-b3 served: gemma-4-26B-A4B-it-FP8' 'quantization': 'compressed-tensors' 'context_length': 262144 max_total_num_tokens=1490817 | swa_full_tokens_ratio': 0.0625
+swa_full_tokens_ratio_explicitly_set': True | VRAM at boot: 0000:03:00.0 28516 MiB  0000:07:00.0 28516 MiB
+[12:13:18] gemma4-fp8-ctx262144-b3 caps rc=0: --- 5/5 passed in 13.7s ---|
+[12:31:26] gemma4-fp8-ctx262144-b3 needle rc=0: found 9/9  32785@0.1:ok/5t/9.9s 32785@0.5:ok/5t/9.7s 32785@0.9:ok/5t/9.6s 131090@0.1:ok/5t/92.7s 131090@0.5:ok/5t/92.9s 131090@0.9:ok/5t/92.9s 229394@0.1:ok/5t/260.1s 229394@0.5:ok/5t/260.2s 229394@0.9:ok/5t/260.2s
+[12:35:02] gemma4-fp8-ctx262144-b3 decode rc=0:   ctx~128: MEDIAN 56.575 tok/s  input_len~26  [56.53..56.63]  sample='|  ctx~32768: MEDIAN 54.813 tok/s  input_len~29388  [54.56..54.90]  sam|  ctx~131072: MEDIAN 41.118 tok/s  input_len~117476  [24.04..51.18]  s|  ctx~221184: MEDIAN 49.979 tok/s  input_len~198220  [49.97..50.07]  s|
+[12:35:02] gemma4-fp8-ctx262144-b3 VRAM after the deep requests: 0000:03:00.0 29244 MiB  0000:07:00.0 28808 MiB
+[12:35:02] gemma4-fp8-ctx262144-b3 server log: faults 0, tracebacks 0, oom 0, refused for length 0
