@@ -3926,6 +3926,13 @@ tokens and 40.50 / 40.57 -> 39.56 / 39.53 ms at 230,038 (decode 75.5 -> 77.2 and
 -> 28.68 / 28.63 ms at 70,126, flat at 27 and 8.8K tokens, accept length unchanged. Greedy replies at 35K, 144K and
 220K, and four concurrent cells of 2K to 76K tokens, byte-identical on every boot. Adopted, default on
 (`SGLANG_RDNA4_INKLING_I32_SLOTS=0` turns it off). About 2.4 % of the cycle at depth against the 4 % ceiling.
+At the production flags (32 slots, LoopCD, decode graphs to 32, pool ratio 0.25, memory fraction 0.82; six boots,
+[receipts](inkling2/int32-slot-rail-2026-12-19/prod-flags/)) the pool (303,074 tokens), capabilities (4/5; Inkling
+rejects video parts) and decode at 1 / 8 / 32 requests (86.0-86.9 / 287-291 / 665-671 tok/s, two runs per boot in the
+control) match the int64 rail. Four concurrent greedy cells (2K to 76K tokens): every int32 run on three boots and
+both runs of one int64 boot give the same four replies; the other int64 boot of each job (the first int64 boot after
+an int32 one) differed from char 0 to 385, and also between its own two runs. The check's single-run outliers (225.7
+tok/s at 8 requests on int32, 69.3 at one request on int64) did not repeat.
 
 ## Gemma 4 31B: CUDA graphs are worth 17 to 34 %; the assistant draft is not worth serving yet (issue #50, 2026-11-30)
 

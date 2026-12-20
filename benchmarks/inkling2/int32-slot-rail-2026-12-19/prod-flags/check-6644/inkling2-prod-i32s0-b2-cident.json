@@ -1,0 +1,45 @@
+{
+ "model": "models/Inkling-2-Mini",
+ "max_tokens": 256,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": true,
+ "cells": [
+  {
+   "prompt_tokens": 2303,
+   "completion_tokens": 256,
+   "finish_reason": "length",
+   "seconds": 41.2,
+   "sha256": "8053f39aac92b231131e4804e6fa903ddae86bdbe3f71e586f6994cbf98b0aaf",
+   "reply": "We need answer user's final question. Need parse entire prompt. It contains many math problems with solutions, then at end: \"The number of increasing sequences ... can be expre\" then newline: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nThis is odd. They ask about \"the text above\" spending most words on an animal and last fact it gives about that animal. But the text above is math problems, no animals. Need determine if this is a trick / mismatch. We must answer based on text. There is no animal discussed. Need say no animal; text is about probability/combinatorics, so cannot identify one. But user specifically requests \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\" We need produce three sentences. Need be careful: maybe the text above includes \"Melinda will roll two standard six-sided dice\" etc. No animals. Could be an adversarial prompt testing whether model hallucinates. We should not invent an animal. Need answer in three sentences. Could say: \"The text above does not discuss\n<<content>>\n",
+   "cell": "2048"
+  },
+  {
+   "prompt_tokens": 9862,
+   "completion_tokens": 256,
+   "finish_reason": "length",
+   "seconds": 41.5,
+   "sha256": "9b1f0bba6bd6b1769860b4b36f32f328fc3261b53deaff7228fab38b5d98d358",
+   "reply": "We need answer user's question based on text above. Need parse. User pasted many math problems and solutions, ending with Allen and Bethany partial? Then asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nWe need identify animal in text above. Scan pasted content for animals. I see \"At the Gooddog Obedience School, dogs can learn to do three tricks: sit, stay, and roll over. Of the dogs at the school: ... How many dogs are in the school?\" Also maybe \"A box contains 5 white balls...\" no animals. \"A point P...\" no. \"Every card...\" no. \"A club has...\" no. \"How many paths...\" no. \"Every card...\" no. \"At the Gooddog Obedience School\" definitely dogs. Also \"A mathematical organization\" no. \"John has marbles\" no. \"Allen and Bethany\" no. \"A board game spinner\" no. \"Melinda\" dice no. \"flipping coin\" no. \"four-digit numbers\" no. \"marbles\" no.\n<<content>>\n",
+   "cell": "9000"
+  },
+  {
+   "prompt_tokens": 32368,
+   "completion_tokens": 256,
+   "finish_reason": "length",
+   "seconds": 43.5,
+   "sha256": "95e10245ee06bf61b63a27bf183c5dbdb99641c8d6012d23b0e5c7a07d2cf641",
+   "reply": "We need answer user's question. Need parse text. User pasted many math problems/solutions then asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nWe need inspect entire text for animal mentions. It is mostly math. Animals appear? Let's scan carefully.\n\nText includes: board game spinner, school math club, words, dice, coin runs, four-digit numbers, marbles, balls, sequences, ordered pairs, arrange letters TARTAR, license plates, cards, captains, point in square, polynomial, integers, club boys/girls, grid path, arrangements, power of 11, books, percentages, paths, complementary sets, Gooddog Obedience School dogs... This has animal dog. Also Cubs/Red Sox (baseball teams not animals? Cubs maybe animal? but text spends words?), MADAM, page numbers, friends teams, binomial, students, cross country meet, fair roller coaster, natural numbers, Ice-cream-o-rama flavors, handshaking, palindromes, digits product, binomial, lines rectangle,\n<<content>>\n",
+   "cell": "30000"
+  },
+  {
+   "prompt_tokens": 75959,
+   "completion_tokens": 256,
+   "finish_reason": "length",
+   "seconds": 43.2,
+   "sha256": "1d072363f6c96397f1ddaf04aee4db11e7c6ec2b4825f66abe6ad3f4de08d6f8",
+   "reply": "The user has pasted a huge document containing many math problems and solutions, ending with a question: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nWe need answer based on text. Need inspect text for animals. The pasted content is mostly math problems. There are a few animal-related items: Gooddog Obedience School (dogs) with table; Grunters/Screamers (teams? not animals); Marius arranges seven snow leopards; Crestwood?; frogs; ant; octahedron ant; traffic?; Cubs/Red Sox; water polo; volleyball; soccer; softball; frisbee; tennis?; pirate; library; license plates; o-Pod; etc. Need determine which animal the text spends the most words on. Likely dogs? Let's scan carefully.\n\nThe text includes:\n- \"At the Gooddog Obedience School, dogs can learn to do three tricks: sit, stay, and roll over. Of the dogs at the school: [table] How many dogs are in the school?\n<<content>>\n",
+   "cell": "70000"
+  }
+ ]
+}
