@@ -1,0 +1,27 @@
+{
+ "model": "models/Qwen4-35B-A3B-FP8",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 34239,
+   "completion_tokens": 307,
+   "finish_reason": "stop",
+   "seconds": 9.0,
+   "sha256": "b2b591e12bba14abda08abb47f2a71683c61c5504fe06733349b929c5eb5aedd",
+   "reply": "The user's message is a long list of math problems, and then at the end asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nThe text is entirely math problems \u2014 there's no animal discussion. The last problem is cut off mid-sentence about basil and tomato plants. So there's no animal. I should point that out.\n\nI should answer honestly: the text doesn't discuss any animals. It's a collection of math problems. The final question appears truncated.\n\nI could note that the only animal-adjacent mentions: \"Gooddog Obedience School\" (dogs), \"snow leopards\", \"frisbee league\". But no animal is discussed in prose.\n\nAnswer in three sentences.\n<<content>>\nThe text above doesn't actually discuss any animals \u2014 it's a long series of math problems (probability, combinatorics, factorials, binomial coefficients, etc.), with only incidental animal mentions like the \"Gooddog Obedience School\" problem about dogs and a problem about Marius lining up seven snow leopards. Since no animal is described in prose, there's no \"last fact\" about one to report. Also, your final question appears to be cut off mid-sentence (\"if she puts all the tomato p...\"), so the intended question may have been different. If you'd like, I can answer the truncated basil-and-tomato-plant arrangement problem instead.",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 138198,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 26.5,
+   "sha256": "db306062c15fc08c3bdd9924bf45cd4c3000e69b7801413d4e4a9b94ddf7ead6",
+   "reply": "The user is asking about a long text that is a collection of math problems and solutions. The last question asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nLet me scan the text for animals. There are mentions of:\n- \"At the Gooddog Obedience School, dogs can learn to do three tricks...\" \u2014 a dog problem\n- \"The Happy Valley Kennel has 4 chickens, 2 dogs, and 5 cats\" \u2014 animals\n- \"A pet store has 15 puppies, 6 kittens, and 8 hamsters\" \u2014 animals\n- \"Marius is entering a wildlife photo contest, and wishes to arrange his seven snow leopards of different heights in a row.\" \u2014 snow leopards\n- \"An ant moves on the following lattice...\" \u2014 ant\n- \"An octahedron... Imagine an ant that begins at the top vertex...\" \u2014 ant\n- \"A moving particle...\" \u2014 no\n- \"Rachel has two identical basil plants and an aloe plant\" \u2014 plants\n- \"The Gnollish language\" \u2014 no\n- \"A zealous geologist\" \u2014 no\n- \"Melinda will roll two standard six-sided dice\" \u2014 no\n- \"A moving particle starts at the point (4,4)\" \u2014 no\n- \"An ant moves on the following lattice, beginning at the dot labeled A\" \u2014 ant\n- \"An octahedron consists of two square-based pyramids... Imagine an ant that begins at the top vertex and walks to one of the four adjacent vertices...\" \u2014 ant\n- \"A particle moves in the Cartesian plane\" \u2014 no\n- \"The Grunters play the Screamers\" \u2014 no\n- \"A board game spinner\" \u2014 no\n- \"\n<<content>>\n",
+   "cell": "131072"
+  }
+ ]
+}

@@ -2,49 +2,49 @@
   "model": "Qwen3-VL-32B FP8 (Dense VL)",
   "engine": "SGLang",
   "hardware": "2x R9700 TP=2",
-  "method": "completion-token-counted streaming TPOT median (decode_ab, 3-run)",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
   "timestamp": "v1.0.0+patches",
-  "note": "fleet rebench, streaming-TPOT 3-run median, current tree",
+  "note": "canonical sweep settings, preset as shipped",
   "output_tokens": 80,
   "context_sweep": [
     {
       "context": 128,
       "input_len": 20,
       "actual_input_tokens": 20,
-      "tpot_ms": 48.39,
-      "tok_per_sec": 20.666,
-      "ttft_ms": 74.8
+      "tpot_ms": 46.89,
+      "tok_per_sec": 21.325,
+      "ttft_ms": 70.5
     },
     {
       "context": 4096,
       "input_len": 3673,
       "actual_input_tokens": 3673,
-      "tpot_ms": 49.74,
-      "tok_per_sec": 20.103,
-      "ttft_ms": 99.8
+      "tpot_ms": 47.98,
+      "tok_per_sec": 20.843,
+      "ttft_ms": 75.2
     },
     {
       "context": 16384,
       "input_len": 14634,
       "actual_input_tokens": 14634,
-      "tpot_ms": 51.4,
-      "tok_per_sec": 19.457,
-      "ttft_ms": 233.3
+      "tpot_ms": 49.78,
+      "tok_per_sec": 20.088,
+      "ttft_ms": 137.5
     },
     {
       "context": 29696,
       "input_len": 26509,
       "actual_input_tokens": 26509,
-      "tpot_ms": 52.45,
-      "tok_per_sec": 19.065,
-      "ttft_ms": 368.6
+      "tpot_ms": 50.72,
+      "tok_per_sec": 19.717,
+      "ttft_ms": 200.1
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 20.666,
-      "tpot_ms": 48.39,
+      "throughput": 21.325,
+      "tpot_ms": 46.89,
       "ttft_ms": 0
     }
   ]

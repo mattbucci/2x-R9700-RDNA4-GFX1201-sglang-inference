@@ -25,8 +25,8 @@ FLEET = [
     ("devstral-24b-awq",              "Devstral-24B",         "AWQ dense"),
     ("devstral2-awq",                 "Devstral-Small-2-24B", "AWQ dense + vision"),
     ("qwen3.5-27b-awq",               "Qwen3.5-27B",          "AWQ dense + DeltaNet"),
-    ("qwen3.6-27b-awq-native",        "Qwen3.6-27B",          "AWQ dense + vision"),
-    ("qwen3vl-32b-awq",               "Qwen3-VL-32B",         "AWQ dense + vision"),
+    ("qwen3.6-27b-fp8",               "Qwen3.6-27B",          "FP8 dense + vision"),
+    ("qwen3vl-32b-fp8",               "Qwen3-VL-32B",         "FP8 dense + vision"),
     ("gemma4-31b",                    "Gemma 4 31B",          "AWQ dense + SWA"),
     ("gemma4-12b",                    "Gemma 4 12B",          "AWQ omni + SWA"),
 ]

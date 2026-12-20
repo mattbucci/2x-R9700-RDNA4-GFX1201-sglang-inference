@@ -1,42 +1,42 @@
 {
   "model": "Qwen3.6-35B MoE AWQ",
   "engine": "SGLang",
-  "method": "streaming-TPOT median (decode_ab, 3-run)",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
   "hardware": "2x R9700 TP=2",
-  "timestamp": "2026-07-12 v0.5.15+074-082",
+  "timestamp": "v1.0.0+patches",
   "output_tokens": 80,
   "context_sweep": [
     {
       "context": 128,
       "input_len": 22,
-      "tpot_ms": 14.93,
-      "tok_per_sec": 66.965,
       "actual_input_tokens": 22,
-      "ttft_ms": null
+      "tpot_ms": 12.64,
+      "tok_per_sec": 79.099,
+      "ttft_ms": 63.7
     },
     {
       "context": 8192,
       "input_len": 7329,
-      "tpot_ms": 16.35,
-      "tok_per_sec": 61.146,
       "actual_input_tokens": 7329,
-      "ttft_ms": null
+      "tpot_ms": 12.9,
+      "tok_per_sec": 77.503,
+      "ttft_ms": 65.9
     },
     {
       "context": 65536,
       "input_len": 58481,
-      "tpot_ms": 23.65,
-      "tok_per_sec": 42.281,
       "actual_input_tokens": 58481,
-      "ttft_ms": null
+      "tpot_ms": 13.5,
+      "tok_per_sec": 74.072,
+      "ttft_ms": 68.8
     },
     {
       "context": 221184,
       "input_len": 197324,
-      "tpot_ms": 45.55,
-      "tok_per_sec": 21.953,
       "actual_input_tokens": 197324,
-      "ttft_ms": null
+      "tpot_ms": 15.29,
+      "tok_per_sec": 65.407,
+      "ttft_ms": 81.7
     }
   ],
   "throughput_sweep": [
@@ -65,5 +65,5 @@
       "ttft_ms": 3440.91
     }
   ],
-  "note": "Phase0 fleet rebench, streaming-TPOT 3-run median, current tree"
+  "note": "canonical sweep settings, preset as shipped"
 }

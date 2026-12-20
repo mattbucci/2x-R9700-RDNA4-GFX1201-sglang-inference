@@ -22,7 +22,7 @@ source scripts/wait-ready.sh
 # fast (sub-128K) first so early charts land quickly, deep 256K last.
 MODELS=(
  "coder-30b|coder-30b-awq|Qwen3-Coder-30B-A3B AWQ (MoE)|128,4096,16384,29696"
- "qwen3vl-32b|qwen3vl-32b-awq|Qwen3-VL-32B AWQ (Dense VL)|128,4096,16384,29696"
+ "qwen3vl-32b|qwen3vl-32b-fp8|Qwen3-VL-32B FP8 (Dense VL)|128,4096,16384,29696"
  "gemma4|gemma-4-26b-awq|Gemma 4 26B AWQ (MoE)|128,4096,16384,29696"
  "devstral|devstral-24b-awq|Devstral-24B AWQ|128,8192,32768,122880"
  "gemma4-31b|gemma4-31b|Gemma 4 31B FP8 (local build, dense + SWA, vision + video)|128,8192,32768,122880"
@@ -32,7 +32,7 @@ MODELS=(
  "qwen35|qwen3.5-27b-awq|Qwen3.5-27B AWQ (DeltaNet)|128,8192,65536,221184"
  "qwen35-moe|qwen3.5-35b-moe-gptq|Qwen3.5-28B-A3B REAP (MoE+DeltaNet)|128,8192,65536,221184"
  "qwen36-moe|qwen3.6-35b-moe-awq|Qwen3.6-35B MoE AWQ|128,8192,65536,221184"
- "qwen36-27b|qwen3.6-27b-awq-native|Qwen3.6-27B AWQ (Dense)|128,8192,65536,221184"
+ "qwen36-27b|qwen3.6-27b-fp8|Qwen3.6-27B FP8 (Dense + DeltaNet)|128,8192,65536,221184"
  "nemotron-omni|nemotron-omni-30b-fp8|Nemotron-Omni-30B FP8 (Mamba2)|128,8192,65536,221184"
  "coder-next-ream|coder-next-ream-awq|Coder-Next-REAM-60B AWQ (MoE+DeltaNet)|128,8192,32768,122880"
  "laguna|laguna-xs2|Laguna XS.2 FP8 (MoE)|128,8192,65536,221184"

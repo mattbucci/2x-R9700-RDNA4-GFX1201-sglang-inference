@@ -1,0 +1,28 @@
+{
+ "label": "qwen38-t256-b2",
+ "model": "models/Qwen3.8-27B-FP8",
+ "port": 23334,
+ "runs": 1,
+ "method": "flush_cache + non-stream max_tokens=1 wall time",
+ "timestamp": "2026-12-20 05:14",
+ "rows": [
+  {
+   "context": 65536,
+   "input_len": 58483,
+   "runs_s": [
+    22.903
+   ],
+   "median_s": 22.903,
+   "prefill_tok_per_s": 2553.5
+  },
+  {
+   "context": 196608,
+   "input_len": 175403,
+   "runs_s": [
+    84.865
+   ],
+   "median_s": 84.865,
+   "prefill_tok_per_s": 2066.8
+  }
+ ]
+}

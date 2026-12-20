@@ -3958,7 +3958,17 @@ at M 1); rowwise loses at decode. The triton and rowwise arms also ran M 4096 (t
 2048) with no fault and no GPU reset. Against the dequantized product the GEMM, triton and rowwise arms differ by
 bf16 rounding (rel-L2 0.0016); the served arm reads 0.018 because it quantizes the activation in bf16 with its own
 scale while the reference used `per_token_group_quant_fp8`'s codes. The fallback's own arithmetic in two Triton
-launches around the same GEMM is the candidate (job 6650zz: bit-identity first, then speed).
+launches around the same GEMM is the candidate.
+
+Job 6650zz ran that candidate (one Triton quantizer that reproduces the bf16 scale and code rounding, the same
+`torch._scaled_mm`, one Triton epilogue for both scales, the bias and the cast; a dev tree, switch
+`SGLANG_HIP_FP8_FALLBACK_FUSED`). In the bench its output is bitwise equal to the served arm on 132 of 132 shape x M
+cells and its quantizer's codes and scales equal `scaled_fp8_quant`'s on 42 of 42 inputs (normal and heavy-tailed,
+M 1 / 7 / 64). `scripts/bench/test_fp8_fallback_fused.py` then toggled the switch inside the patched modules: 138 of
+138 rows bitwise equal (normal, heavy-tailed, with bias, per-tensor weight scale, M 1 to 2048, eager and HIP-graph
+replay). Summed over each model's shapes the patched call is 1.32 / 1.33 times faster at M 1 (Gemma 4 31B /
+Qwen3.6-27B; 1.26 / 1.34 under graph replay), 1.52 / 1.49 at M 32 and 1.53 / 1.64 at M 1024. No GPU reset. The
+serving A/B with greedy identity is job 6658.
 
 ## Gemma 4 31B serves the local FP8 build: image and video work (issue #12, 2026-12-19)
 
@@ -5961,6 +5971,25 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
 | 176K two-needle probe, greedy + 2 cold + 3 cached at T=1.0 | 6/6, 6/6 | 6/6, 6/6 |
 
   Capabilities 5/5, no faults. Adopted in the qwen36-moe preset (`EXTEND_TILE_BY_DIM`, empty restores 64,64,4).
+
+  Qwen3.8-27B (chunk 4096, DSpark) and Qwen4-35B-A3B (chunk 8192, MTP) at the same per-rank shape do not gain: jobs
+  6654 / 6655, the same arms and gate, boots served / 32,32,4 / 32,32,4 / served
+  ([receipts](profiling/extend-fp8-cast-2026-12-19/tile256-serving/)). Not adopted on either preset.
+
+| | Qwen3.8 64,64,4 | Qwen3.8 32,32,4 | Qwen4 64,64,4 | Qwen4 32,32,4 |
+|---|---:|---:|---:|---:|
+| cold prefill, 58K tokens | 22.89 / 22.88 s | 22.90 / 22.90 s | 9.62 / 9.59 s | 9.63 / 9.59 s |
+| cold prefill, 175K tokens | 84.72 / 84.68 s | 84.87 / 84.64 s | 29.97 / 29.92 s | 30.02 / 30.01 s |
+| turn of 2,048 tokens behind 176K | 1.23 / 1.22 s | 1.59 / 1.20 s | 0.44 / 0.46 s | 0.44 / 0.45 s |
+| turn of 8,192 tokens behind 176K | 3.38 / 3.38 s | 3.37 / 3.36 s | 1.01 / 1.05 s | 1.01 / 1.04 s |
+| decode at 175K | 97.4 / 97.7 tok/s | 97.5 / 97.4 | 90.5 / 96.2 | 93.6 / 93.4 |
+| needles 32K / 128K / 224K x 3 depths | 9/9, 9/9 | 9/9, 9/9 | 9/9, 9/9 | 9/9, 8/9 |
+| 176K two-needle probe (6 per boot) | 6/6, 6/6 | 6/6, 6/6 | 6/6, 6/6 | 6/6, 6/6 |
+
+  Qwen3.8's greedy replies at 34K and 138K are identical on all four boots; its 64-token decode reads 79.0 tok/s on
+  the 32,32,4 boots against 70.0 because the greedy text differs there (23 verify passes for 80 tokens against 26;
+  the per-pass gap is 43.5 ms on every boot), not because a pass got faster. Qwen4's greedy replies differ on every
+  boot, the two served boots included.
 - **Decode split cap 128 on nemotron-omni** (one KV head per rank, so 64 splits are 64 programs on 64 CUs; kernel
   0.74-0.81x at 174-246K, [bench](profiling/extend-fp8-cast-2026-12-19/kernel/decode-splits-6613.json), slower for
   every two-KV-head shape). Serving, four boots both orders

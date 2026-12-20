@@ -2,49 +2,49 @@
   "model": "Qwen3.6-27B FP8 (Dense + DeltaNet)",
   "engine": "SGLang",
   "hardware": "2x R9700 TP=2",
-  "method": "completion-token-counted streaming TPOT median (decode_ab, 3-run)",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
   "timestamp": "v1.0.0+patches",
-  "note": "fleet rebench, streaming-TPOT 3-run median, current tree",
+  "note": "canonical sweep settings, preset as shipped",
   "output_tokens": 80,
   "context_sweep": [
     {
       "context": 128,
       "input_len": 22,
       "actual_input_tokens": 22,
-      "tpot_ms": 58.68,
-      "tok_per_sec": 17.042,
-      "ttft_ms": 86.2
+      "tpot_ms": 57.45,
+      "tok_per_sec": 17.407,
+      "ttft_ms": 86.7
     },
     {
       "context": 8192,
       "input_len": 7329,
       "actual_input_tokens": 7329,
-      "tpot_ms": 59.25,
-      "tok_per_sec": 16.877,
-      "ttft_ms": 124.9
+      "tpot_ms": 57.93,
+      "tok_per_sec": 17.261,
+      "ttft_ms": 101.3
     },
     {
       "context": 65536,
       "input_len": 58481,
       "actual_input_tokens": 58481,
-      "tpot_ms": 60.75,
-      "tok_per_sec": 16.462,
-      "ttft_ms": 145.9
+      "tpot_ms": 59.33,
+      "tok_per_sec": 16.854,
+      "ttft_ms": 127.3
     },
     {
-      "context": 160000,
-      "input_len": 142745,
-      "actual_input_tokens": 142745,
-      "tpot_ms": 63.04,
-      "tok_per_sec": 15.863,
-      "ttft_ms": 129.2
+      "context": 221184,
+      "input_len": 197324,
+      "actual_input_tokens": 197324,
+      "tpot_ms": 63.19,
+      "tok_per_sec": 15.826,
+      "ttft_ms": 121.8
     }
   ],
   "throughput_sweep": [
     {
       "concurrency": 1,
-      "throughput": 17.042,
-      "tpot_ms": 58.68,
+      "throughput": 17.407,
+      "tpot_ms": 57.45,
       "ttft_ms": 0
     }
   ]

@@ -1,0 +1,16 @@
+[04:18:19] huge pages reserved: 0; host memory available 56 GiB
+[04:19:01] boot rebench-qwen36-moe: qwen36-moe
+[04:20:21] UP rebench-qwen36-moe: pid 1122050 max_total_num_tokens=3330118 queues GPU_MAX_HW_QUEUES=8
+[04:20:21] qwen36-moe served: Qwen3.6-35B-A3B-AWQ' max_total_num_tokens=3330118 'quantization': 'moe_wna16' 'disable_cuda_graph': False environ: GPU_MAX_HW_QUEUES=8 SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4 SGLANG_EXTEND_FP8_QK=1
+[04:22:33] qwen36-moe decode rc=0:   ctx~128: MEDIAN 79.099 tok/s  input_len~22  [78.26..79.46]  sample="|  ctx~8192: MEDIAN 77.503 tok/s  input_len~7329  [76.69..77.70]  sampl|  ctx~65536: MEDIAN 74.072 tok/s  input_len~58481  [72.57..74.34]  sam|  ctx~221184: MEDIAN 65.407 tok/s  input_len~197324  [64.73..65.88]  s|
+[04:22:33] qwen36-moe server log: faults 0, tracebacks 0, oom 0
+[04:23:15] boot rebench-qwen36-27b: qwen36-27b
+[04:24:36] UP rebench-qwen36-27b: pid 1124914 max_total_num_tokens=279787 queues GPU_MAX_HW_QUEUES=8
+[04:24:36] qwen36-27b served: Qwen3.6-27B-FP8' max_total_num_tokens=279787 'quantization': 'compressed-tensors' 'disable_cuda_graph': False environ: GPU_MAX_HW_QUEUES=8 SGLANG_EXTEND_TILE_BY_DIM=256:32,32,4 SGLANG_EXTEND_FP8_QK=1
+[04:31:55] qwen36-27b decode rc=0:   ctx~128: MEDIAN 17.407 tok/s  input_len~22  [16.48..17.41]  sample="|  ctx~8192: MEDIAN 17.261 tok/s  input_len~7329  [16.97..17.27]  sampl|  ctx~65536: MEDIAN 16.854 tok/s  input_len~58481  [16.82..16.86]  sam|  ctx~221184: MEDIAN 15.826 tok/s  input_len~197324  [15.80..15.83]  s|
+[04:31:55] qwen36-27b server log: faults 0, tracebacks 0, oom 0
+[04:32:40] boot rebench-qwen3vl-32b: qwen3vl-32b
+[04:33:49] UP rebench-qwen3vl-32b: pid 1130409 max_total_num_tokens=157360 queues GPU_MAX_HW_QUEUES=8
+[04:33:49] qwen3vl-32b served: Qwen3-VL-32B-FP8' max_total_num_tokens=157360 'quantization': 'compressed-tensors' 'disable_cuda_graph': False environ: GPU_MAX_HW_QUEUES=8
+[04:35:31] qwen3vl-32b decode rc=0:   ctx~128: MEDIAN 21.325 tok/s  input_len~20  [21.32..21.34]  sample='|  ctx~4096: MEDIAN 20.843 tok/s  input_len~3673  [20.12..20.87]  sampl|  ctx~16384: MEDIAN 20.088 tok/s  input_len~14634  [20.04..20.10]  sam|  ctx~29696: MEDIAN 19.717 tok/s  input_len~26509  [19.66..19.73]  sam|
+[04:35:31] qwen3vl-32b server log: faults 0, tracebacks 0, oom 0

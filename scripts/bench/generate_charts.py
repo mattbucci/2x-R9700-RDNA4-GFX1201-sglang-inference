@@ -249,13 +249,13 @@ MODELS = {
     "gemma4-31b":               _model("Gemma 4 31B FP8 (Dense, vision + video)", "dense", "fp8", "tan", "X"),
     "gemma4-12b":               _model("Gemma 4 12B AWQ (omni)", "dense", "4bit", "cyan", "D"),
     "nemotron-omni-30b-fp8":    _model("Nemotron-Omni-30B FP8 (Mamba2)", "moe", "fp8", "cyan", "o"),
-    "qwen3.6-27b-awq-native":   _model("Qwen3.6-27B AWQ (Dense)", "dense", "4bit", "orange", "P"),
+    "qwen3.6-27b-fp8":          _model("Qwen3.6-27B FP8 (Dense)", "dense", "fp8", "orange", "P"),
     "qwen3-coder-reap-25b-a3b-awq": _model("Coder-REAP-25B AWQ (MoE)", "moe", "4bit", "pink", "s"),
     "coder-next-ream-awq":      _model("Coder-Next-REAM-60B AWQ (MoE+DeltaNet)", "moe", "4bit", "blue", "<"),
     # qwen3.6-vl-reap-26b-a3b-awq and qwen3.6-ream-a3b-awq: benchmark dirs purged 2026-11-01
     # (sglang.bench_serving-era data, no decode_ab re-measure; R97-H closed).
     "devstral2-awq":            _model("Devstral-2-24B AWQ (Dense)", "dense", "4bit", "red", "s"),
-    "qwen3vl-32b-awq":          _model("Qwen3-VL-32B AWQ (Dense VL)", "dense", "4bit", "violet", "*"),
+    "qwen3vl-32b-fp8":          _model("Qwen3-VL-32B FP8 (Dense VL)", "dense", "fp8", "violet", "*"),
     "north-mini":               _model("North-Mini-Code FP8 (cohere2_moe)", "moe", "fp8", "red", "v"),
     "laguna-xs2":               _model("Laguna XS.2 FP8 (MoE)", "moe", "fp8", "orange", "*"),
     "flint-fp8":                _model("Flint FP8 (MoE + hybrid SWA + sinks)", "moe", "fp8", "tan", ">"),

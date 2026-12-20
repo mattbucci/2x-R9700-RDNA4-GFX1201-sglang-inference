@@ -1,0 +1,27 @@
+{
+ "model": "models/Qwen3.8-27B-FP8",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 34269,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 17.8,
+   "sha256": "32c9bcddd11816f94cafc2f5ba6e20a189ffc5ee84cc72c7b3e61010165074c1",
+   "reply": "We need answer user's request. Need parse: User provided a huge text of many math problems and solutions, then asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nWe need identify animal mentioned in text above. Need count words? The text includes many math problems. Animals mentioned: dogs (Gooddog Obedience School), leopards (Marius snow leopards), maybe dragon (knights slay dragon), maybe no other animals? \"dogs\" appears in a problem with many words. \"leopards\" appears in a short problem. \"dragon\" appears once. Need determine which animal text spends most words on. Likely dogs, because the Gooddog Obedience School problem is long and about dogs. Need last fact it gives about that animal. Need inspect text: \"At the Gooddog Obedience School, dogs can learn to do three tricks: sit, stay, and roll over. Of the dogs at the school: ... How many dogs are in the school? ... solution ... total number of dogs in the school is ... 84.\" Last fact about dogs? The text gives facts: dogs can learn three tricks: sit, stay, roll over; numbers of dogs can do tricks; total number of dogs is 84. The last fact it gives about that animal (dogs) is that there are 84 dogs in the school? Need be careful: \"last fact it gives about that animal\" in the text above. The animal with most words is dogs. The last fact about dogs in the entire text? After dogs problem, there are other problems, no dogs. Within dogs problem, final sentence: \"So, the total number of dogs in the school is the sum of all the regions in the Venn diagram: 9 + \n<<content>>\n",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 138228,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 68.1,
+   "sha256": "69bd8f1c60c7eb4932a1073288a3abd41fdd8599601f147622c914695fe76e94",
+   "reply": "We need answer user's request. Need parse: User provided a huge text of many math problems and solutions. Then asks: \"How many d\n\nIn three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nNeed answer in three sentences. Need determine which animal text spends most words on, and last fact it gives about that animal. Need inspect text. It contains many math problems. Animals mentioned: dogs (Gooddog Obedience School), snow leopards, frogs, ant, octahedron? no animal? birds? chickens, dogs, cats in Happy Valley Kennel. Maybe \"dog\" appears in Gooddog Obedience School problem, with details: dogs can learn tricks, counts. \"snow leopards\" problem: seven snow leopards of different heights, shortest two have inferiority complexes, line up. \"frogs\" problem: six distinguishable frogs, green/red/blue, green refuse to sit next to red. \"ant\" appears multiple times: ant moves on lattice, ant on octahedron. \"chickens, dogs, cats\" in kennel problem. Need count words? \"spend the most words on\" likely animal with most words in text. Need identify. Could be \"dog\" because Gooddog Obedience School problem has many words about dogs. But \"ant\" appears in two problems, maybe total words? Need count approximate. Let's scan text for animal mentions and word counts.\n\nThe text is a long list of Q&A. Animals:\n- \"Gooddog Obedience School, dogs can learn to do three tricks: sit, stay, and roll over. Of the dogs at the school: ... How many dogs are in the school?\" Then solution: \"I want to find the total number of dogs in the school\n<<content>>\n",
+   "cell": "131072"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "model": "models/Qwen4-35B-A3B-FP8",
+ "max_tokens": 384,
+ "think_off": false,
+ "corpus": "benchmarks/quality/haystack-platypus.txt",
+ "concurrent": false,
+ "cells": [
+  {
+   "prompt_tokens": 34239,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 9.5,
+   "sha256": "533a1a088be5e9da2dcb25620550cce6fb735a4a03787606937a48404730d7be",
+   "reply": "The user's message is a long list of math problems with solutions, and then at the end asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nThe text is entirely math problems \u2014 there are no animals discussed. The last problem mentions \"snow leopards\" (Marius's wildlife photo contest) and \"wildlife photo contest\". Also \"Gooddog Obedience School\" mentions dogs. Let me check: the snow leopard problem is fairly long-ish. The dogs problem (Gooddog Obedience School) is quite long. Let me count.\n\nThe Gooddog Obedience School problem: it's a long problem with a table and a long solution about Venn diagram. That's probably the most words on an animal.\n\nThe snow leopards problem: \"Marius is entering a wildlife photo contest, and wishes to arrange his seven snow leopards of different heights in a row. If the shortest two leopards have inferiority complexes and demand to be placed at the ends of the row, how many ways can he line up the leopards?\" plus solution \u2014 that's shorter.\n\nSo the answer: dogs (at the Gooddog Obedience School). The last fact given about dogs: 13 dogs can do exactly roll over... Actually the last fact in the dog solution: \"the total number of dogs in the school is the sum of all the regions in the Venn diagram: 9 + 8 + 3 + 9 + 24 + 9 + 13 + 9 = 84.\" So the last fact is that there are 84 dogs in the school.\n\nI should note the text is mostly math and doesn't really discuss animals, but the most words go to dogs. Answer in three\n<<content>>\n",
+   "cell": "32768"
+  },
+  {
+   "prompt_tokens": 138198,
+   "completion_tokens": 384,
+   "finish_reason": "length",
+   "seconds": 27.1,
+   "sha256": "3beb2af06a1123c9a132d3cccf01ffd1efccb7b19735b4ada8172faab6638dac",
+   "reply": "The user is asking about a long text that is actually a collection of math problems and solutions. The last part asks: \"In three sentences: which animal does the text above spend the most words on, and what is the last fact it gives about that animal?\"\n\nThe text is a long list of math competition problems. Animals mentioned: dogs (Gooddog Obedience School), frogs, ants, snow leopards, fish (biologist), jellybeans no... Let me think.\n\nAnimals mentioned:\n- dogs at Gooddog Obedience School (a problem about dogs learning tricks)\n- frogs (six distinguishable frogs sitting in a row)\n- ant moving on lattice\n- ant on octahedron\n- snow leopards (Marius arranging seven snow leopards)\n- fish (biologist calculating number of fish in a lake)\n- chickens, dogs, cats (Happy Valley Kennel)\n- puppies, kittens, hamsters (pet store)\n- jellybeans no\n\nWhich animal gets the most words? The dogs problem at Gooddog Obedience School is fairly long \u2014 it lists the tricks and the Venn diagram solution. Let me count roughly.\n\nThe Gooddog problem: \"At the Gooddog Obedience School, dogs can learn to do three tricks: sit, stay, and roll over...\" plus a long solution with Venn diagram reasoning. That's quite long \u2014 maybe 300+ words.\n\nThe fish problem: \"A biologist wants to calculate the number of fish in a lake...\" \u2014 that's short, maybe 80 words.\n\nThe snow leopards: short.\n\nThe frogs: short.\n\nThe ants: two ant problems, each maybe 100 words.\n\nThe dogs at Gooddog: the problem statement plus solution is long. Let me estimate: The problem\n<<content>>\n",
+   "cell": "131072"
+  }
+ ]
+}
