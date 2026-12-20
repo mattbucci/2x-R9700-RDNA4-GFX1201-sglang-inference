@@ -1,10 +1,10 @@
 # Patch collections
 
-The repository carries **137 active patches across three environments**:
+The repository carries **138 active patches across three environments**:
 
 | Collection | Target | Count | Purpose |
 |---|---|---:|---|
-| [`patches/`](patches/README.md) | SGLang v1.0.0 (`/data/sgl-v100`, `sglang-triton36-v100`) | **137** | RDNA4 serving, model compatibility, correctness, and performance |
+| [`patches/`](patches/README.md) | SGLang v1.0.0 (`/data/sgl-v100`, `sglang-triton36-v100`) | **138** | RDNA4 serving, model compatibility, correctness, and performance |
 | [`llmcompressor-patches/`](llmcompressor-patches/README.md) | llmcompressor calibration environment | **1** | Unfused Qwen3 MoE experts for GPTQ calibration |
 | [`ream-patches/`](ream-patches/README.md) | Samsung SAIL REAM clone | **1** | Memory-safe, resumable expert merging |
 
@@ -13,7 +13,7 @@ Tooling files that support REAM/REAP are not counted as patches. Upstream contri
 
 ## SGLang series
 
-Apply the 137 numeric patches in filename order to pristine SGLang v1.0.0. Patch 072 was removed because
+Apply the 138 numeric patches in filename order to pristine SGLang v1.0.0. Patch 072 was removed because
 transformers 5.12.1 provides the Gemma 4 unified configuration and processor natively. Patch 083 replaces
 that count with the Mistral tokenizer-backend correction required by Devstral and Devstral 2. On the
 v0.5.16 rebase, patch 059 was dropped because its FuseEP dispatcher target was removed upstream, and patch
@@ -30,7 +30,7 @@ The v0.5.23 rebase (2026-11-15) went to 99: 063 was dropped as upstreamed (squar
 | MoE serving and routing | 004 028 031 033 037 066 075 076 078 079 097 116 118 155 156 | 15 |
 | Attention and numerics | 011 027 065 077 080 081 084 085 086 087 088 107 108 109 110 111 112 123 125 126 127 130 131 151 152 172 173 175 | 28 |
 | AWQ int4 | 006 030 032 041 | 4 |
-| FP8 | 005 039 042 044 045 074 082 106 121 122 128 | 11 |
+| FP8 | 005 039 042 044 045 074 082 106 121 122 128 176 | 12 |
 | Mamba2 hybrids | 046 047 049 073 114 124 141 154 | 8 |
 | Gemma 4 | 023 024 025 026 098 | 5 |
 | Inkling 2 | 133 134 135 136 137 138 139 140 143 144 145 146 147 148 149 150 153 174 | 18 |

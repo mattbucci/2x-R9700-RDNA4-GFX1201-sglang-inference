@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "label": "gemma4-31b-off-b4",
+  "note": "",
+  "served_identity": {
+    "model_path": "models/gemma-4-31b-it-FP8",
+    "attention_backend": "triton",
+    "fp8_gemm_runner_backend": "auto",
+    "triton_attention_num_kv_splits": 64,
+    "kv_cache_dtype": "fp8_e4m3",
+    "tp_size": 2,
+    "context_length": 131072,
+    "disable_cuda_graph": false,
+    "enable_cache_report": false
+  },
+  "runs": 2,
+  "method": "streaming TTFT of a cache-hit request appending N new tokens to a primed prefix; median of --runs, each run with a unique suffix",
+  "multi_turn": false,
+  "results": [
+    {
+      "requested_depth": 65536,
+      "prime": {
+        "prime_prompt_tokens": 58749,
+        "prime_seconds": 0.33,
+        "prime_completion_tokens": 1,
+        "multi_turn": false
+      },
+      "decode_reference": {
+        "actual_prompt_tokens": 58749,
+        "completion_tokens": 32,
+        "tpot_ms": 50.953,
+        "tok_per_sec": 19.626
+      },
+      "extend_rows": [
+        {
+          "requested_depth": 65536,
+          "suffix_tokens_requested": 2048,
+          "actual_prompt_tokens": 59807,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            2076.2,
+            2072.5
+          ],
+          "median_ttft_ms": 2074.35,
+          "min_ttft_ms": 2072.5,
+          "max_ttft_ms": 2076.2,
+          "decode_tpot_ms": 50.953,
+          "extend_over_decode_ratio": 40.7
+        },
+        {
+          "requested_depth": 65536,
+          "suffix_tokens_requested": 8192,
+          "actual_prompt_tokens": 62927,
+          "cached_tokens": null,
+          "cache_hit_verified": false,
+          "runs_ttft_ms": [
+            7374.99,
+            7363.66
+          ],
+          "median_ttft_ms": 7369.33,
+          "min_ttft_ms": 7363.66,
+          "max_ttft_ms": 7374.99,
+          "decode_tpot_ms": 50.953,
+          "extend_over_decode_ratio": 144.6
+        }
+      ]
+    }
+  ]
+}

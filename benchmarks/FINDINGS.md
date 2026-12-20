@@ -3967,8 +3967,18 @@ cells and its quantizer's codes and scales equal `scaled_fp8_quant`'s on 42 of 4
 M 1 / 7 / 64). `scripts/bench/test_fp8_fallback_fused.py` then toggled the switch inside the patched modules: 138 of
 138 rows bitwise equal (normal, heavy-tailed, with bias, per-tensor weight scale, M 1 to 2048, eager and HIP-graph
 replay). Summed over each model's shapes the patched call is 1.32 / 1.33 times faster at M 1 (Gemma 4 31B /
-Qwen3.6-27B; 1.26 / 1.34 under graph replay), 1.52 / 1.49 at M 32 and 1.53 / 1.64 at M 1024. No GPU reset. The
-serving A/B with greedy identity is job 6658.
+Qwen3.6-27B; 1.26 / 1.34 under graph replay), 1.52 / 1.49 at M 32 and 1.53 / 1.64 at M 1024. No GPU reset.
+
+Serving, job 6658 ([receipts](profiling/fp8-channelwise-linear-2026-12-20/serving-6658/)), presets as shipped from
+the dev tree, boots off / on / on / off per model. The greedy replies at 8K and 33K are identical on all four boots
+of each model, capabilities 5/5, no faults. Adopted as patch 176 (default on on HIP).
+
+| | Gemma 4 31B off | Gemma 4 31B on | Qwen3.6-27B off | Qwen3.6-27B on |
+|---|---:|---:|---:|---:|
+| decode at 22-26 tokens | 21.19 / 21.15 tok/s | 24.86 / 24.83 | 17.40 / 17.38 | 19.46 / 19.48 |
+| decode at 29K | 20.21 / 20.18 | 23.54 / 23.51 | 17.05 / 17.05 | 19.03 / 19.02 |
+| cold prefill, 58K tokens | 63.80 / 64.21 s | 59.29 / 59.35 | 38.25 / 38.20 | 34.22 / 34.18 |
+| turn of 8,192 tokens behind 63K | 7.29 / 7.37 s | 6.98 / 7.00 | 4.05 / 4.04 | 3.69 / 3.69 |
 
 ## Gemma 4 31B serves the local FP8 build: image and video work (issue #12, 2026-12-19)
 

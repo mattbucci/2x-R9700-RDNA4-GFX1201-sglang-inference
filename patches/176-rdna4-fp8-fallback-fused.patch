@@ -1,0 +1,184 @@
+diff --git a/python/sglang/kernels/ops/quantization/fp8_kernel.py b/python/sglang/kernels/ops/quantization/fp8_kernel.py
+--- a/python/sglang/kernels/ops/quantization/fp8_kernel.py
++++ b/python/sglang/kernels/ops/quantization/fp8_kernel.py
+@@ -13,6 +13,7 @@
+ # ==============================================================================
+ 
+ import logging
++import os
+ from functools import lru_cache
+ from typing import Optional, Tuple
+ 
+@@ -1178,9 +1179,61 @@
+     AssertionError: If input is not 2D or if static scale's numel != 1
+ """
+ if _is_hip:
++    # One Triton launch for the native per-token quantizer below (about eight ATen launches), same codes and
++    # scales bit for bit: absmax in the input dtype, scale = dtype(absmax * fp32(1 / fp8_max)) (ATen multiplies
++    # by the reciprocal of a CPU-scalar divisor), q = fp8(clamp(dtype(x / scale))). SGLANG_HIP_FP8_FALLBACK_FUSED=0
++    # keeps the ATen sequence.
++    _HIP_FP8_FALLBACK_FUSED = os.environ.get("SGLANG_HIP_FP8_FALLBACK_FUSED", "1") == "1"
++
++    @triton.jit
++    def _hip_per_token_quant_fp8_kernel(
++        x_ptr, q_ptr, s_ptr, K, stride_x, stride_q, inv_fmax, eps, fmax, BLOCK: tl.constexpr
++    ):
++        row = tl.program_id(0)
++        xr = x_ptr + row * stride_x
++        amax = tl.zeros([BLOCK], dtype=tl.float32)
++        for k0 in range(0, K, BLOCK):
++            offs = k0 + tl.arange(0, BLOCK)
++            v = tl.load(xr + offs, mask=offs < K, other=0.0).to(tl.float32)
++            amax = tl.maximum(amax, tl.abs(v))
++        a = tl.maximum(tl.max(amax, axis=0), eps)
++        s = (a * inv_fmax).to(x_ptr.dtype.element_ty).to(tl.float32)
++        tl.store(s_ptr + row, s)
++        qr = q_ptr + row * stride_q
++        for k0 in range(0, K, BLOCK):
++            offs = k0 + tl.arange(0, BLOCK)
++            v = tl.load(xr + offs, mask=offs < K, other=0.0).to(tl.float32)
++            y = tl.math.div_rn(v, s).to(x_ptr.dtype.element_ty).to(tl.float32)
++            y = tl.minimum(tl.maximum(y, -fmax), fmax)
++            tl.store(qr + offs, y.to(q_ptr.dtype.element_ty), mask=offs < K)
++
++    _HIP_INV_FP8_MAX = float(
++        torch.tensor(1.0, dtype=torch.float32) / torch.tensor(fp8_max, dtype=torch.float32)
++    )
++
++    def _hip_per_token_quant_fp8_fused(output, input, scale) -> bool:
++        M, K = input.shape
++        if not (
++            _HIP_FP8_FALLBACK_FUSED
++            and M > 0
++            and input.dtype in (torch.bfloat16, torch.float16)
++            and input.stride(1) == 1
++            and output.stride(1) == 1
++            and scale.dtype == torch.float32
++            and scale.is_contiguous()
++        ):
++            return False
++        eps = float(torch.tensor(1e-12, dtype=input.dtype))
++        _hip_per_token_quant_fp8_kernel[(M,)](
++            input, output, scale, K, input.stride(0), output.stride(0),
++            _HIP_INV_FP8_MAX, eps, fp8_max, BLOCK=2048, num_warps=8,
++        )
++        return True
+ 
+     def _native_dynamic_per_token_quant_fp8(output, input, scale):
+         """Native PyTorch fallback for dynamic per-token FP8 quantization when AITER is disabled."""
++        if _hip_per_token_quant_fp8_fused(output, input, scale):
++            return
+         M, N = input.shape
+         eps = 1e-12
+         # Compute per-token scale
+@@ -1321,6 +1374,61 @@
+ 
+ 
+ @triton.jit
++def _fp8_fallback_epilogue_kernel(
++    acc_ptr, xs_ptr, ws_ptr, bias_ptr, out_ptr, N, stride_acc, stride_out, xs_stride, ws_stride,
++    HAS_BIAS: tl.constexpr, BLOCK_N: tl.constexpr,
++):
++    m = tl.program_id(0)
++    offs = tl.program_id(1) * BLOCK_N + tl.arange(0, BLOCK_N)
++    mask = offs < N
++    acc = tl.load(acc_ptr + m * stride_acc + offs, mask=mask, other=0.0)
++    xs = tl.load(xs_ptr + m * xs_stride)
++    ws = tl.load(ws_ptr + offs * ws_stride, mask=mask, other=0.0)
++    y = (acc * xs) * ws
++    if HAS_BIAS:
++        y = y + tl.load(bias_ptr + offs, mask=mask, other=0.0).to(tl.float32)
++    tl.store(out_ptr + m * stride_out + offs, y.to(out_ptr.dtype.element_ty), mask=mask)
++
++
++def fp8_fallback_epilogue(
++    acc: torch.Tensor,
++    x_scale: torch.Tensor,
++    weight_scale: torch.Tensor,
++    bias: Optional[torch.Tensor],
++    m: int,
++    out_dtype: torch.dtype,
++) -> Optional[torch.Tensor]:
++    """``((acc[:m] * x_scale) * weight_scale.t() [+ bias]).to(out_dtype)`` in one launch, bit for bit.
++
++    The unfused per-channel FP8 fallback (an fp32 unit-scale GEMM result, then two fp32 multiplies, a bias add
++    and a cast, each a pass over M x N) as one Triton pass with the same fp32 operations in the same order (no
++    FMA contraction). Returns None when the operands fall outside what the kernel reproduces exactly.
++    """
++    n = acc.shape[-1] if acc.dim() == 2 else -1
++    if not (
++        acc.dim() == 2
++        and acc.dtype == torch.float32
++        and acc.stride(1) == 1
++        and 0 < m <= acc.shape[0]
++        and out_dtype in (torch.bfloat16, torch.float16, torch.float32)
++        and x_scale.dtype == torch.float32
++        and weight_scale.dtype == torch.float32
++        and (x_scale.numel() == 1 or (x_scale.numel() >= m and x_scale.is_contiguous()))
++        and (weight_scale.numel() == 1 or (weight_scale.numel() == n and weight_scale.is_contiguous()))
++        and (bias is None or (bias.numel() == n and bias.is_contiguous()))
++    ):
++        return None
++    out = torch.empty((m, n), device=acc.device, dtype=out_dtype)
++    _fp8_fallback_epilogue_kernel[(m, triton.cdiv(n, 1024))](
++        acc, x_scale, weight_scale, bias if bias is not None else acc, out,
++        n, acc.stride(0), out.stride(0),
++        0 if x_scale.numel() == 1 else 1, 0 if weight_scale.numel() == 1 else 1,
++        HAS_BIAS=bias is not None, BLOCK_N=1024, num_warps=4, enable_fp_fusion=False,
++    )
++    return out
++
++
++@triton.jit
+ def _dequant_group_fp8_kernel(
+     X, S, Y, M, K: tl.constexpr, SS: tl.constexpr, BLOCK: tl.constexpr
+ ):
+diff --git a/python/sglang/srt/layers/quantization/fp8_utils.py b/python/sglang/srt/layers/quantization/fp8_utils.py
+--- a/python/sglang/srt/layers/quantization/fp8_utils.py
++++ b/python/sglang/srt/layers/quantization/fp8_utils.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ import logging
++import os
+ from enum import Enum
+ from functools import lru_cache, partial
+ from typing import TYPE_CHECKING, Callable, List, Optional, Tuple, Union
+@@ -21,6 +22,7 @@
+ from sglang.kernels.ops.quantization.fp8_kernel import (
+     dequant_group_fp8_to_bf16,
+     fp8_dtype,
++    fp8_fallback_epilogue,
+     fp8_max,
+     fp8_min,
+     is_fp8_fnuz,
+@@ -146,6 +148,9 @@
+ _is_cuda = is_cuda()
+ _is_xpu = is_xpu()
+ _is_fp8_fnuz = is_fp8_fnuz()
++# SGLANG_HIP_FP8_FALLBACK_FUSED=0 restores the unfused per-channel FP8 fallback epilogue (bit-identical either way).
++_HIP_FP8_FALLBACK_FUSED = os.environ.get("SGLANG_HIP_FP8_FALLBACK_FUSED", "1") == "1"
++_HIP_FP8_FALLBACK_FUSED_LOGGED = False
+ _is_gfx95_supported = is_gfx95_supported()
+ _is_gfx1250_supported = is_gfx1250_supported()
+ _is_musa = is_musa()
+@@ -3104,6 +3109,19 @@
+         out_dtype=torch.float32,
+     )
+ 
++    if _is_hip and _HIP_FP8_FALLBACK_FUSED and type(output) is not tuple:
++        # One pass for the scales, bias and cast instead of four (gfx12 per-channel FP8 builds serve every dense
++        # linear here); same fp32 operations, bit-identical output.
++        fused = fp8_fallback_epilogue(
++            output, x_scale, weight_scale, bias, input_2d_shape[0], input_dtype
++        )
++        if fused is not None:
++            global _HIP_FP8_FALLBACK_FUSED_LOGGED
++            if not _HIP_FP8_FALLBACK_FUSED_LOGGED:
++                _HIP_FP8_FALLBACK_FUSED_LOGGED = True
++                logger.info("per-channel FP8 fallback: fused quantizer and epilogue (SGLANG_HIP_FP8_FALLBACK_FUSED=1)")
++            return fused.view(*output_shape)
++
+     output = _process_scaled_mm_output(output, input_2d_shape, output_shape)
+     # A single scale has no row dimension to trim, regardless of its shape.
+     if x_scale.numel() > 1:
