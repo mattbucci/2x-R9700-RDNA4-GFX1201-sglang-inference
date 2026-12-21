@@ -18,6 +18,8 @@ quality gate at depth, a safe memory configuration and image input beside the fu
 | `0008-rdna4-stable-router-fused-block-kernels-trace.patch` | The stable-sort MoE router on ROCm (`SGLANG_SHORTCUT_STABLE_ROUTER_TIES`), the per-stage checksum trace (`SGLANG_SHORTCUT_TRACE`), one-launch kernels for the wide-residual read+norm, write, clamped ReLU2 and expert activation (`SGLANG_SHORTCUT_FUSED_BLOCK_OPS`, `SGLANG_SHORTCUT_FUSED_READ`), an opt-in per-process memory cap (`SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB`). |
 | `0009-rdna4-router-kernel-expert-decode-kernel-vision-fp32.patch` | One-launch MoE router kernel (`kernels/ops/moe/shortcut_router.py`, `SGLANG_SHORTCUT_ROUTER_KERNEL`), the decode-shaped expert kernel (`SGLANG_MISTRAL5_EXPERT_GEMV_ROWS`, opt-in), the vision tower computed in FP32 from BF16 weights (`SGLANG_MISTRAL5_VISION_FP32`, opt-in), the read audit (`SGLANG_SHORTCUT_READ_AUDIT`). |
 | `0010-rdna4-matrix-read-score-buffer-memory-trace.patch` | The wide-residual read on the matrix instruction (`tl.dot`, streams in k slots 1 to 3, enabled by a startup check; `SGLANG_SHORTCUT_FUSED_READ_FP32` keeps the FP32 kernel), one persistent index-score buffer per device for prefill (`SGLANG_MISTRAL5_SCORE_SCRATCH`), the memory trace (`SGLANG_RDNA4_MEM_TRACE`). |
+| `0011-rdna4-read-startup-check-on-the-host.patch` | The read's startup check draws its random streams and builds its constants on the host: under the loader's device context the first version raised on its host generator and no server with the read on could start. |
+| `check_startup_gpu.py`, `job-sglang-matrix-read-ab.sh` | The startup check run under the loader's device context and default dtype on one card; the serving A/B of the read (identity probes, then speed arms in both orders). |
 | `dump_read_matmul_gpu.py`, `fit_read_matmul.py`, `test_read_dot_gpu.py`, `debug_read_dot_gpu.py`, `tie_family_gpu.py`, `test_matrix_read_gpu.py` | The read's arithmetic: dump of the elements where the matmul differs from an FP32 sum, the offline fit, `tl.dot` layouts against the matmul, the rounding-tie family over every slot placement, the production kernel's test. |
 | `prof_vision_fp32_gpu.py`, `rescore_ocr_probe.py`, `deep_image_probe.py` | BF16 against FP32 primitives and tower on one card; whitespace-insensitive rescoring of the fine-detail pages; a screenshot question beside a long log text with a planted fact. |
 | `test_index_score.py`, `test_index_select.py` | Both kernels against PyTorch references at 32K / 131K / 262K score widths. |
@@ -226,6 +228,23 @@ norm stays a second launch: 0 of 316 million test elements differ from the matmu
 differ on 1.4 million of the tie family), at 28 us against 45 at one row and 136 against 1,690 at 1,024 rows with
 the norm. The server enables it only when a startup check on random, near-cancelling and tie streams is bit-equal.
 
+**Served, the matrix read is the PyTorch read, 6 % faster in decode and 43 to 46 % faster in cold prefill.** Against
+the PyTorch read on one tree (stable router, fused write, ReLU2 and epilogue in every arm, no MTP, FP8 KV, 270K
+pool): tokens, logprobs and top-5 are identical over 24 positions of a 28-token prompt and 12 positions of a
+3,029-token prompt, and three greedy texts are the same. The FP32 read differs from the first position (logprobs
+by up to 0.075) and changes two of the three texts. Speed, arms in both orders
+([receipts](../../benchmarks/mistral5-nano/sglang-matrix-read-ab/)):
+
+| Read | Decode at 27 tokens | Decode at 29K | Cold prefill at 58K | Cold prefill at 117K | VRAM after |
+|---|---:|---:|---:|---:|---:|
+| PyTorch (matmul) | 41.8 / 42.2 tok/s | 41.5 / 41.8 | 1,974 / 1,973 tok/s | 1,883 / 1,897 | 31,378 / 31,149 MiB |
+| Matrix instruction | 44.4 / 44.3 | 44.2 / 44.2 | 2,890 / 2,889 | 2,694 / 2,708 | 31,378 / 31,149 MiB |
+| FP32 accumulator (not bit-equal) | 45.2 | 44.5 | 2,997 | 2,810 | 31,393 / 31,164 MiB |
+
+The startup check runs while the loader holds the model's device as the default device, so its host generator and
+host constants name the host explicitly (patch 0011; `check_startup_gpu.py` runs the check the way the server
+does). The quality gates above ran on the PyTorch read.
+
 The MoE route (sigmoid, bias, stable sort, gather, renormalization: 46 us eager at one row) has a kernel that
 selects by ten leftmost-argmax passes and renormalizes in the order of PyTorch's GPU sum, found by test (one
 accumulator per position modulo 8, then neighbours): the same ids and weight bits on every test case, 21 us at one
@@ -280,7 +299,8 @@ on the tree before the change); a card has 32,624 MiB:
   to 0.035 from the second token).
 - The other MoE routers of the tree that select with `torch.topk(sorted=False)` (`layers/moe/topk.py`): whether
   the presets that use them repeat.
-- Prefill: 1,780-2,010 tok/s cold; serving A/Bs of the matrix-instruction read, the FP8 sparse attention tile and
-  the chunk size.
+- The quality gates (needles, images at depth, cache reuse, MTP) on the matrix-instruction read.
+- Prefill: 2,690-2,890 tok/s cold with the matrix-instruction read; serving A/Bs of the FP8 sparse attention tile
+  and the chunk size.
 - Serving A/Bs of the router kernel, the decode-shaped expert kernel and the one-stage all-reduce.
 - Convert to numbered patches when v1.0.1 is promoted.

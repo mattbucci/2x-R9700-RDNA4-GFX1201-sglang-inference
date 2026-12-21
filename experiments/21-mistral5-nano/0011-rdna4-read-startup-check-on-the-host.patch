@@ -1,0 +1,60 @@
+diff --git a/python/sglang/srt/models/nemotron_shortcut.py b/python/sglang/srt/models/nemotron_shortcut.py
+index 33e88feb53f780ec0ef694bac88e4bb402be4fd1..35aa14ce59159edf10f6c483ac6ddd76d518517a 100644
+--- a/python/sglang/srt/models/nemotron_shortcut.py
++++ b/python/sglang/srt/models/nemotron_shortcut.py
+@@ -316,7 +316,9 @@ def resolve_fused_block_ops(config: PretrainedConfig) -> None:
+             second = -(first.float() * factors[0].float()) / factors[1].float()
+             parts = [first, second.to(torch.bfloat16)]
+             for _ in range(streams_n - 2):
+-                shift = torch.randint(2, 18, (tokens, hidden), generator=gen)
++                shift = torch.randint(
++                    2, 18, (tokens, hidden), generator=gen, device="cpu"
++                )
+                 small = rand(tokens, hidden, scale=scale, dtype=torch.float32)
+                 small = small * torch.exp2(-shift.to(device, torch.float32))
+                 parts.append(small.to(torch.bfloat16))
+@@ -325,7 +327,9 @@ def resolve_fused_block_ops(config: PretrainedConfig) -> None:
+         # Factors 0.75, 0.875, 0.90625: each has stream values whose product with
+         # it lies on a BF16 rounding tie of its FP32 value.
+         tie_mantissas = (192, 224, 232)
+-        tie_factors = (torch.tensor(tie_mantissas) / 256.0).to(device, torch.bfloat16)
++        tie_factors = (
++            torch.tensor(tie_mantissas, device="cpu", dtype=torch.float32) / 256.0
++        ).to(device, torch.bfloat16)
+ 
+         def tie_family(tokens, large):
+             # Stream ``large`` holds products on a rounding tie; the other two are
+@@ -334,26 +338,27 @@ def resolve_fused_block_ops(config: PretrainedConfig) -> None:
+             shape = (tokens, hidden)
+ 
+             def draw(low, high):
+-                return torch.randint(low, high, shape, generator=gen)
++                # On the host, as the generator: the model is built under its device.
++                return torch.randint(low, high, shape, generator=gen, device="cpu")
+ 
+-            mantissa = torch.arange(128, 256)
++            mantissa = torch.arange(128, 256, device="cpu")
+             product = tie_mantissas[large] * mantissa
+             on_tie = torch.where(
+                 product >= 32768, product % 256 == 128, product % 128 == 64
+             )
+             ties = mantissa[on_tie]
+             exponent = draw(-2, 11)
+-            sign = 1.0 - 2.0 * draw(0, 2)
++            sign = 1.0 - 2.0 * draw(0, 2).float()
+             parts = [
+                 (sign if i == 0 else -sign)
+-                * (draw(128, 256) / 128.0)
++                * (draw(128, 256).float() / 128.0)
+                 * torch.exp2((exponent - draw(10, 23)).float())
+                 for i in range(2)
+             ]
+             parts.insert(
+                 large,
+-                (1.0 - 2.0 * draw(0, 2))
+-                * (ties[draw(0, len(ties))] / 128.0)
++                (1.0 - 2.0 * draw(0, 2).float())
++                * (ties[draw(0, len(ties))].float() / 128.0)
+                 * torch.exp2(exponent.float()),
+             )
+             return torch.cat(parts, dim=1).to(device, torch.bfloat16).contiguous()

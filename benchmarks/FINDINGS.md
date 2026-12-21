@@ -6189,3 +6189,16 @@ cold prefill 1,955 / 1,923 / 1,805 tok/s at 7K / 58K / 146K, no re-read on a 107
 repeated turns), cards at 32,199 / 31,966 of 32,624 MiB afterwards with no out-of-memory error. Before the score
 buffer the same gate ran out of memory at 164K. Receipts:
 `benchmarks/mistral5-nano/sglang-quality-mtp3-score-buffer/`.
+
+**Mistral 5 Nano: the matrix-instruction read serves the same tokens as the PyTorch read, with decode +6 % and
+cold prefill +43 to +46 % (#82).** The wide-residual read computed with `tl.dot` on the 16x16x16 matrix instruction
+(streams in k slots 1 to 3, the norm in a second launch) was bit-equal to the BF16 matmul in the kernel test; served,
+it is too: tokens, logprobs and top-5 identical over 24 positions of a 28-token prompt and 12 positions of a
+3,029-token prompt, three greedy texts the same. Arms in both orders against the PyTorch read (no MTP, FP8 KV, 270K
+pool): decode 44.4 / 44.3 against 41.8 / 42.2 tok/s at 27 input tokens and 44.2 / 44.2 against 41.5 / 41.8 at 29K;
+cold prefill 2,890 / 2,889 against 1,974 / 1,973 tok/s at 58K and 2,694 / 2,708 against 1,883 / 1,897 at 117K; the
+same VRAM afterwards. The FP32-accumulator read is up to 2 % (decode) and 4 % (prefill) faster again and stays off:
+its logprobs differ from the first position by up to 0.075 and two of three greedy texts change. The first A/B could
+not boot its matrix arm: the read's startup check drew from a host generator while the loader held the card as the
+default device (a path the kernel test and the unit tests never run); the check now names the host for every draw and
+`check_startup_gpu.py` runs it the way the server does. Receipts: `benchmarks/mistral5-nano/sglang-matrix-read-ab/`.

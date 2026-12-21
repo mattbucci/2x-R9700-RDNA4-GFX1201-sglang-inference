@@ -1,0 +1,80 @@
+[06:52:20] huge pages reserved: 0; host memory available 55 GiB
+[06:53:14] startup check rc=0
+[06:53:14]   Failed to import amdsmi with ModuleNotFoundError("No module named 'amdsmi'")
+[06:53:14]   [RDNA4] wide-residual fused kernels: read+norm on (matrix instruction, bit-equal on 24999936 check elements; an FP32 sum differs on 19582 of them, k slots 0-2 on 4845), write on, clamped ReLU2 on, expert activation epilogue on (write, ReLU2 and epilogue bit-equal to their PyTorch chain)
+[06:53:14]   STARTUP CHECK {'read': 0, 'read_matrix': True, 'write': True, 'relu2': True, 'resolved': True}
+[06:53:14]   STARTUP CHECK PASS
+[06:53:24] huge pages reserved: 0; host memory available 55 GiB
+[06:55:35] id-noread boot ok=1 after 87 s; max_total_num_tokens=270336  available_gpu_mem=1.89 GB; fused line: 2; stable-router lines: 56; all-reduce path:       2 All-reduce call path: custom all-reduce        2 All-reduce call path: NCCL
+[06:55:48] id-noread short prompt rc=0: prompt tokens 28, 8 runs, 24 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[06:56:05] id-noread multi-chunk prompt rc=0: prompt tokens 3029, 6 runs, 12 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[06:57:51] id-noread text repeat rc=0: prompt 1: distinct 1 of 6 shas ['059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908'] | logprob spread among identical texts 0.00e+00 | |prompt 2: distinct 1 of 6 shas ['e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986'] | logprob spread among identical texts 0.00e+00 | |prompt 3: distinct 1 of 6 shas ['2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5'] | logprob spread among identical texts 0.00e+00 | |
+[06:57:51] id-noread log: faults 0, tracebacks 0, oom 0
+[06:59:02] id-noread fused line: [RDNA4] wide-residual fused kernels: read+norm off, write on, clamped ReLU2 on, expert activation epilogue on (write, ReLU2 and epilogue bit-equal to their PyTorch chain)
+[06:59:02] huge pages reserved: 0; host memory available 55 GiB
+[07:01:14] id-matrix boot ok=1 after 86 s; max_total_num_tokens=270336  available_gpu_mem=1.88 GB; fused line: 2; stable-router lines: 56; all-reduce path:       2 All-reduce call path: custom all-reduce        2 All-reduce call path: NCCL
+[07:01:27] id-matrix short prompt rc=0: prompt tokens 28, 8 runs, 24 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[07:01:41] id-matrix multi-chunk prompt rc=0: prompt tokens 3029, 6 runs, 12 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[07:03:23] id-matrix text repeat rc=0: prompt 1: distinct 1 of 6 shas ['059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908'] | logprob spread among identical texts 0.00e+00 | |prompt 2: distinct 1 of 6 shas ['e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986'] | logprob spread among identical texts 0.00e+00 | |prompt 3: distinct 1 of 6 shas ['2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5'] | logprob spread among identical texts 0.00e+00 | |
+[07:03:23] id-matrix log: faults 0, tracebacks 0, oom 0
+[07:04:33] id-matrix fused line: [RDNA4] wide-residual fused kernels: read+norm on (matrix instruction, bit-equal on 24999936 check elements; an FP32 sum differs on 19582 of them, k slots 0-2 on 4845), write on, clamped ReLU2 on, expert activation epilogue on (write, ReLU2 and epilogue bit-equal to their PyTorch chain)
+[07:04:33] huge pages reserved: 0; host memory available 55 GiB
+[07:06:51] id-fp32 boot ok=1 after 91 s; max_total_num_tokens=270336  available_gpu_mem=1.87 GB; fused line: 2; stable-router lines: 56; all-reduce path:       2 All-reduce call path: custom all-reduce        2 All-reduce call path: NCCL
+[07:07:05] id-fp32 short prompt rc=0: prompt tokens 28, 8 runs, 24 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[07:07:18] id-fp32 multi-chunk prompt rc=0: prompt tokens 3029, 6 runs, 12 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[07:08:57] id-fp32 text repeat rc=0: prompt 1: distinct 1 of 6 shas ['059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908'] | logprob spread among identical texts 0.00e+00 | |prompt 2: distinct 1 of 6 shas ['56e7216b8e', '56e7216b8e', '56e7216b8e', '56e7216b8e', '56e7216b8e', '56e7216b8e'] | logprob spread among identical texts 0.00e+00 | |prompt 3: distinct 1 of 6 shas ['54fb26555b', '54fb26555b', '54fb26555b', '54fb26555b', '54fb26555b', '54fb26555b'] | logprob spread among identical texts 0.00e+00 | |
+[07:08:57] id-fp32 log: faults 0, tracebacks 0, oom 0
+[07:10:08] id-fp32 fused line: [RDNA4] wide-residual fused kernels: read+norm on (FP32 sum, not bit-equal: 11 of 6696960 check elements differ, within the rounding of an FP32 sum), write on, clamped ReLU2 on, expert activation epilogue on (write, ReLU2 and epilogue bit-equal to their PyTorch chain)
+[07:10:08] compare: short: id-noread prompt tokens 28, own spread 0.0, own distinct texts 1
+[07:10:08] compare: short: id-matrix vs id-noread: IDENTICAL over 24 positions (tokens, logprobs and top-5); first difference at position None, max logprob difference before a token change 0, positions with another top-5 0; id-matrix own spread 0.0, own distinct texts 1
+[07:10:08] compare: short: id-fp32 vs id-noread: DIFFERENT over 24 positions (tokens, logprobs and top-5); first difference at position 0, max logprob difference before a token change 0.0719769, positions with another top-5 24; id-fp32 own spread 0.0, own distinct texts 1
+[07:10:08] compare: chunks: id-noread prompt tokens 3029, own spread 0.0, own distinct texts 1
+[07:10:08] compare: chunks: id-matrix vs id-noread: IDENTICAL over 12 positions (tokens, logprobs and top-5); first difference at position None, max logprob difference before a token change 0, positions with another top-5 0; id-matrix own spread 0.0, own distinct texts 1
+[07:10:08] compare: chunks: id-fp32 vs id-noread: DIFFERENT over 12 positions (tokens, logprobs and top-5); first difference at position 0, max logprob difference before a token change 0.0753721, positions with another top-5 12; id-fp32 own spread 0.0, own distinct texts 1
+[07:10:08] compare: text: id-matrix vs id-noread: same (1/1 distinct, 34 vs 34 tokens); same (1/1 distinct, 264 vs 264 tokens); same (1/1 distinct, 300 vs 300 tokens)
+[07:10:08] compare: text: id-fp32 vs id-noread: same (1/1 distinct, 34 vs 34 tokens); other (1/1 distinct, 264 vs 255 tokens); other (1/1 distinct, 300 vs 300 tokens)
+[07:10:08] huge pages reserved: 0; host memory available 55 GiB
+[07:12:26] noread boot ok=1 after 91 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.89 GB; graph lines: 1
+[07:12:27] noread chat1: 34 stop sha 059d13b908 content: '42'
+[07:12:34] noread chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[07:12:43] noread chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[07:13:10] noread decode rc=0:   ctx~128: MEDIAN 41.811 tok/s  input_len~27  [41.80..41.83]  sample='|  ctx~32768: MEDIAN 41.450 tok/s  input_len~29256  [41.43..41.47]  sam|
+[07:14:44] noread prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 29.62 s = 1,974 tok/s|  ctx~131072: prompt_tokens=116947 prefill 62.12 s = 1,883 tok/s|
+[07:14:44] noread VRAM after: 31378 MiB 31149 MiB ; log: faults 0, tracebacks 0, oom 0
+[07:15:55] noread fused line: [RDNA4] wide-residual fused kernels: read+norm off, write on, clamped ReLU2 on, expert activation epilogue on (write, ReLU2 and epilogue bit-equal to their PyTorch chain)
+[07:15:55] huge pages reserved: 0; host memory available 55 GiB
+[07:18:13] matrix boot ok=1 after 91 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[07:18:14] matrix chat1: 34 stop sha 059d13b908 content: '42'
+[07:18:20] matrix chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[07:18:29] matrix chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[07:18:51] matrix decode rc=0:   ctx~128: MEDIAN 44.389 tok/s  input_len~27  [44.36..44.41]  sample='|  ctx~32768: MEDIAN 44.200 tok/s  input_len~29256  [44.18..44.22]  sam|
+[07:19:56] matrix prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.24 s = 2,890 tok/s|  ctx~131072: prompt_tokens=116947 prefill 43.41 s = 2,694 tok/s|
+[07:19:56] matrix VRAM after: 31378 MiB 31149 MiB ; log: faults 0, tracebacks 0, oom 0
+[07:21:07] matrix fused line: [RDNA4] wide-residual fused kernels: read+norm on (matrix instruction, bit-equal on 24999936 check elements; an FP32 sum differs on 19582 of them, k slots 0-2 on 4845), write on, clamped ReLU2 on, expert activation epilogue on (write, ReLU2 and epilogue bit-equal to their PyTorch chain)
+[07:21:07] huge pages reserved: 0; host memory available 55 GiB
+[07:23:20] matrix2 boot ok=1 after 86 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[07:23:21] matrix2 chat1: 34 stop sha 059d13b908 content: '42'
+[07:23:27] matrix2 chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[07:23:36] matrix2 chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[07:23:57] matrix2 decode rc=0:   ctx~128: MEDIAN 44.318 tok/s  input_len~27  [44.31..44.33]  sample='|  ctx~32768: MEDIAN 44.211 tok/s  input_len~29256  [44.20..44.22]  sam|
+[07:25:03] matrix2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.24 s = 2,889 tok/s|  ctx~131072: prompt_tokens=116947 prefill 43.19 s = 2,708 tok/s|
+[07:25:03] matrix2 VRAM after: 31378 MiB 31149 MiB ; log: faults 0, tracebacks 0, oom 0
+[07:26:14] matrix2 fused line: [RDNA4] wide-residual fused kernels: read+norm on (matrix instruction, bit-equal on 24999936 check elements; an FP32 sum differs on 19582 of them, k slots 0-2 on 4845), write on, clamped ReLU2 on, expert activation epilogue on (write, ReLU2 and epilogue bit-equal to their PyTorch chain)
+[07:26:14] huge pages reserved: 0; host memory available 55 GiB
+[07:28:32] noread2 boot ok=1 after 91 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.89 GB; graph lines: 1
+[07:28:33] noread2 chat1: 34 stop sha 059d13b908 content: '42'
+[07:28:39] noread2 chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[07:28:49] noread2 chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[07:29:15] noread2 decode rc=0:   ctx~128: MEDIAN 42.181 tok/s  input_len~27  [42.18..42.18]  sample='|  ctx~32768: MEDIAN 41.765 tok/s  input_len~29256  [41.76..41.77]  sam|
+[07:30:49] noread2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 29.64 s = 1,973 tok/s|  ctx~131072: prompt_tokens=116947 prefill 61.65 s = 1,897 tok/s|
+[07:30:49] noread2 VRAM after: 31378 MiB 31149 MiB ; log: faults 0, tracebacks 0, oom 0
+[07:32:00] noread2 fused line: [RDNA4] wide-residual fused kernels: read+norm off, write on, clamped ReLU2 on, expert activation epilogue on (write, ReLU2 and epilogue bit-equal to their PyTorch chain)
+[07:32:00] huge pages reserved: 0; host memory available 55 GiB
+[07:34:13] fp32 boot ok=1 after 86 s; VRAM 31158 MiB 30929 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.87 GB; graph lines: 1
+[07:34:14] fp32 chat1: 34 stop sha 059d13b908 content: '42'
+[07:34:19] fp32 chat2: 255 stop sha 56e7216b8e content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[07:34:28] fp32 chat3: 400 length sha 5cccf72f3a content: '```python\ndef merge_sorted(a, b):\n    """Merge two sorted lists into a new sorted list."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j <'
+[07:34:51] fp32 decode rc=0:   ctx~128: MEDIAN 45.201 tok/s  input_len~27  [45.18..45.22]  sample='|  ctx~32768: MEDIAN 44.472 tok/s  input_len~29256  [44.46..44.48]  sam|
+[07:35:54] fp32 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 19.51 s = 2,997 tok/s|  ctx~131072: prompt_tokens=116947 prefill 41.62 s = 2,810 tok/s|
+[07:35:54] fp32 VRAM after: 31393 MiB 31164 MiB ; log: faults 0, tracebacks 0, oom 0
+[07:37:05] fp32 fused line: [RDNA4] wide-residual fused kernels: read+norm on (FP32 sum, not bit-equal: 11 of 6696960 check elements differ, within the rounding of an FP32 sum), write on, clamped ReLU2 on, expert activation epilogue on (write, ReLU2 and epilogue bit-equal to their PyTorch chain)
