@@ -30,7 +30,9 @@ health(){ local c; c=$(curl -s -o /dev/null -w '%{http_code}' -m 25 "http://127.
 pgrep -f 'sglang.launch_serve[r]' >/dev/null && { log "a launch_server process exists — refusing"; exit 1; }
 
 log "boot $PRESET (profiler dir $PROF_ROOT)"
-SGLANG_TORCH_PROFILER_DIR="$PROF_ROOT" setsid bash "$REPO/scripts/launch.sh" "$PRESET" > "$OUT/server.log" 2>&1 < /dev/null &
+# The profiler endpoints answer 403 without an admin key (SGLang v1.0.0 on): one made for this run.
+ADMIN_KEY="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"; AUTH="Authorization: Bearer $ADMIN_KEY"
+EXTRA_ARGS="${EXTRA_ARGS:-} --admin-api-key $ADMIN_KEY" SGLANG_TORCH_PROFILER_DIR="$PROF_ROOT" setsid bash "$REPO/scripts/launch.sh" "$PRESET" > "$OUT/server.log" 2>&1 < /dev/null &
 LAUNCH_PID=$!
 end=$(( $(date +%s) + 1200 )); ok=0
 while [ "$(date +%s)" -lt "$end" ]; do [ "$(health)" = 200 ] && { ok=1; break; }; sleep 10; done
@@ -65,11 +67,12 @@ PY
   # warm: prefill the prompt once (1 token) so the profiled request hits the radix cache and is decode-dominated
   ptoks=$(curl -s -m 1800 "http://127.0.0.1:$PORT/v1/chat/completions" -H 'content-type: application/json' -d @"$warmf" | "$PY" -c 'import sys,json; print(json.load(sys.stdin)["usage"]["prompt_tokens"])')
   log "$label: warm prefill done, actual prompt_tokens=$ptoks"
-  curl -s -X POST "http://127.0.0.1:$PORT/start_profile" -H 'content-type: application/json' -d "$START_PROFILE_BODY" >/dev/null
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/start_profile" -H "$AUTH" -H 'content-type: application/json' -d "$START_PROFILE_BODY")
+  [ "$code" = 200 ] || { log "$label: start_profile answered $code, no profile"; return; }
   t0=$(date +%s.%N)
   curl -s -m 1800 "http://127.0.0.1:$PORT/v1/chat/completions" -H 'content-type: application/json' -d @"$bodyf" -o "$respf"
   t1=$(date +%s.%N)
-  curl -s -X POST "http://127.0.0.1:$PORT/stop_profile" >/dev/null
+  curl -s -X POST "http://127.0.0.1:$PORT/stop_profile" -H "$AUTH" >/dev/null
   [ "$(health)" = 200 ] || { log "$label: the server died during the profile window or the trace export; no receipt"; exit 1; }
   "$PY" - "$respf" <<'PY'
 import sys, json; j = json.load(open(sys.argv[1])); u = j["usage"]

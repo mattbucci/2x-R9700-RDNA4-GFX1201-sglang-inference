@@ -1,0 +1,49 @@
+[10:44:35] huge pages reserved: 0; host memory available 55 GiB
+[10:45:20] boot none-v100-a: qwen4  ENV_NAME=sglang-triton36-v100 SGLANG_DIR=sglang PYTHONPATH=sglang/python QWEN4_SPEC=0
+[10:47:13] UP none-v100-a: pid 2377155 max_total_num_tokens=630208 queues GPU_MAX_HW_QUEUES=4
+[10:47:13] none-v100-a serves: QWEN4_SPEC=0 PYTHONPATH=repo/build/awq_gemv:sglang/python CONDA_DEFAULT_ENV=sglang-triton36-v100  'speculative_algorithm': None max_total_num_tokens=630208
+[10:47:13] none-v100-a state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB  |  | Memory pool end. avail mem=4.84 GB
+[10:47:21] none-v100-a identity rc=0: 8192: 8722 prompt tokens, 329 out, stop, 7.9 s, f47c3767bd|
+[10:48:36] none-v100-a cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.20 s = 6,103 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.01 s = 7,296 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.41 s = 6,635 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.40 s = 6,650 tok/s| ctx~65536: prompt_tokens=58494 prefill 9.11 s = 6,424 tok/s| ctx~65536: prompt_tokens=58494 prefill 9.08 s = 6,445 tok/s| ctx~131072: prompt_tokens=116955 prefill 18.69 s = 6,257 tok/s| ctx~131072: prompt_tokens=116955 prefill 18.55 s = 6,303 tok/s|
+[10:49:20] none-v100-a decode rc=0:   128: 68.575 tok/s @34 [68.20..68.59]|  32768: 67.391 tok/s @29263 [67.22..67.57]|  65536: 67.114 tok/s @58493 [66.92..67.28]|  196608: 66.120 tok/s @175413 [65.91..67.10]|
+[10:49:20] none-v100-a server log: faults 0, tracebacks 0, oom 0
+[10:50:08] boot none-v101-a: qwen4  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python QWEN4_SPEC=0
+[10:52:02] UP none-v101-a: pid 2380988 max_total_num_tokens=630208 queues GPU_MAX_HW_QUEUES=4
+[10:52:02] none-v101-a serves: QWEN4_SPEC=0 PYTHONPATH=repo/build/awq_gemv:sglang/python CONDA_DEFAULT_ENV=sglang-triton36-v101  'speculative_algorithm': None max_total_num_tokens=630208
+[10:52:02] none-v101-a state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB  |  | Memory pool end. avail mem=4.84 GB
+[10:52:07] none-v101-a identity rc=0: 8192: 8722 prompt tokens, 183 out, stop, 4.9 s, bdc512db96|
+[10:53:28] none-v101-a cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.33 s = 5,533 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.13 s = 6,510 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.90 s = 5,976 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.87 s = 6,013 tok/s| ctx~65536: prompt_tokens=58494 prefill 10.08 s = 5,802 tok/s| ctx~65536: prompt_tokens=58494 prefill 10.01 s = 5,843 tok/s| ctx~131072: prompt_tokens=116955 prefill 20.56 s = 5,688 tok/s| ctx~131072: prompt_tokens=116955 prefill 20.41 s = 5,729 tok/s|
+[10:54:16] none-v101-a decode rc=0:   128: 65.805 tok/s @34 [65.31..65.92]|  32768: 65.150 tok/s @29263 [64.94..65.28]|  65536: 64.778 tok/s @58493 [64.68..65.01]|  196608: 63.773 tok/s @175413 [63.77..63.93]|
+[10:54:16] none-v101-a server log: faults 0, tracebacks 0, oom 0
+[10:55:03] boot none-v101-b: qwen4  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python QWEN4_SPEC=0
+[10:56:51] UP none-v101-b: pid 2384436 max_total_num_tokens=630208 queues GPU_MAX_HW_QUEUES=4
+[10:56:51] none-v101-b serves: QWEN4_SPEC=0 PYTHONPATH=repo/build/awq_gemv:sglang/python CONDA_DEFAULT_ENV=sglang-triton36-v101  'speculative_algorithm': None max_total_num_tokens=630208
+[10:56:51] none-v101-b state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB  |  | Memory pool end. avail mem=4.84 GB
+[10:56:57] none-v101-b identity rc=0: 8192: 8722 prompt tokens, 270 out, stop, 5.7 s, 36d97b6e95|
+[10:58:18] none-v101-b cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.33 s = 5,520 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.13 s = 6,486 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.88 s = 5,993 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.86 s = 6,025 tok/s| ctx~65536: prompt_tokens=58494 prefill 10.07 s = 5,807 tok/s| ctx~65536: prompt_tokens=58494 prefill 9.98 s = 5,860 tok/s| ctx~131072: prompt_tokens=116955 prefill 20.52 s = 5,700 tok/s| ctx~131072: prompt_tokens=116955 prefill 20.34 s = 5,750 tok/s|
+[10:59:06] none-v101-b decode rc=0:   128: 65.796 tok/s @34 [65.30..65.86]|  32768: 65.173 tok/s @29263 [65.08..65.27]|  65536: 64.910 tok/s @58493 [64.73..65.10]|  196608: 64.021 tok/s @175413 [63.76..64.09]|
+[10:59:06] none-v101-b server log: faults 0, tracebacks 0, oom 0
+[10:59:55] boot none-v100-b: qwen4  ENV_NAME=sglang-triton36-v100 SGLANG_DIR=sglang PYTHONPATH=sglang/python QWEN4_SPEC=0
+[11:01:49] UP none-v100-b: pid 2387882 max_total_num_tokens=630208 queues GPU_MAX_HW_QUEUES=4
+[11:01:49] none-v100-b serves: QWEN4_SPEC=0 PYTHONPATH=repo/build/awq_gemv:sglang/python CONDA_DEFAULT_ENV=sglang-triton36-v100  'speculative_algorithm': None max_total_num_tokens=630208
+[11:01:49] none-v100-b state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB  |  | Memory pool end. avail mem=4.84 GB
+[11:01:57] none-v100-b identity rc=0: 8192: 8722 prompt tokens, 384 out, length, 8.0 s, 163b7520b9|
+[11:03:12] none-v100-b cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.21 s = 6,057 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.01 s = 7,243 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.43 s = 6,612 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.42 s = 6,619 tok/s| ctx~65536: prompt_tokens=58494 prefill 9.14 s = 6,397 tok/s| ctx~65536: prompt_tokens=58494 prefill 9.09 s = 6,432 tok/s| ctx~131072: prompt_tokens=116955 prefill 18.71 s = 6,249 tok/s| ctx~131072: prompt_tokens=116955 prefill 18.52 s = 6,316 tok/s|
+[11:03:56] none-v100-b decode rc=0:   128: 68.390 tok/s @34 [67.95..68.72]|  32768: 67.396 tok/s @29263 [67.17..67.64]|  65536: 67.057 tok/s @58493 [66.90..67.06]|  196608: 66.137 tok/s @175413 [65.71..66.18]|
+[11:03:56] none-v100-b server log: faults 0, tracebacks 0, oom 0
+[11:04:44] boot mtp-v101: qwen4  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python QWEN4_SPEC=mtp
+[11:06:43] UP mtp-v101: pid 2391031 max_total_num_tokens=452800 queues GPU_MAX_HW_QUEUES=4
+[11:06:43] mtp-v101 serves: QWEN4_SPEC=mtp PYTHONPATH=repo/build/awq_gemv:sglang/python CONDA_DEFAULT_ENV=sglang-triton36-v101  'speculative_algorithm': 'EAGLE' max_total_num_tokens=452800
+[11:06:43] mtp-v101 state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB intermediate_ssm_state_cache size: 0.00GB intermediate_conv_window_cache size: 0.01GB  | Lossless GDN tuple cache is on: (u, k, g) ring 0 | Memory pool end. avail mem=4.73 GB
+[11:06:48] mtp-v101 identity rc=0: 8192: 8722 prompt tokens, 239 out, stop, 4.0 s, a64e9a7e9e|
+[11:08:12] mtp-v101 cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.40 s = 5,259 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.18 s = 6,210 tok/s| ctx~32768: prompt_tokens=29264 prefill 5.12 s = 5,714 tok/s| ctx~32768: prompt_tokens=29264 prefill 5.10 s = 5,734 tok/s| ctx~65536: prompt_tokens=58494 prefill 10.53 s = 5,555 tok/s| ctx~65536: prompt_tokens=58494 prefill 10.49 s = 5,578 tok/s| ctx~131072: prompt_tokens=116955 prefill 21.55 s = 5,428 tok/s| ctx~131072: prompt_tokens=116955 prefill 21.38 s = 5,470 tok/s|
+[11:08:57] mtp-v101 decode rc=0:   128: 100.899 tok/s @34 [94.28..104.34]|  32768: 99.786 tok/s @29263 [97.06..100.06]|  65536: 96.942 tok/s @58493 [96.38..99.86]|  196608: 98.036 tok/s @175413 [93.12..102.11]|
+[11:08:57] mtp-v101 server log: faults 0, tracebacks 0, oom 0
+[11:09:42] boot mtp-v100: qwen4  ENV_NAME=sglang-triton36-v100 SGLANG_DIR=sglang PYTHONPATH=sglang/python QWEN4_SPEC=mtp
+[11:12:12] UP mtp-v100: pid 2394384 max_total_num_tokens=382208 queues GPU_MAX_HW_QUEUES=4
+[11:12:12] mtp-v100 serves: QWEN4_SPEC=mtp PYTHONPATH=repo/build/awq_gemv:sglang/python CONDA_DEFAULT_ENV=sglang-triton36-v100  'speculative_algorithm': 'EAGLE' max_total_num_tokens=382208
+[11:12:12] mtp-v100 state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB intermediate_ssm_state_cache size: 0.79GB intermediate_conv_window_cache size: 0.01GB  |  | Memory pool end. avail mem=4.72 GB
+[11:12:16] mtp-v100 identity rc=0: 8192: 8722 prompt tokens, 268 out, stop, 4.2 s, 47940037a8|
+[11:13:34] mtp-v100 cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.23 s = 5,993 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.03 s = 7,102 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.63 s = 6,317 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.62 s = 6,329 tok/s| ctx~65536: prompt_tokens=58494 prefill 9.56 s = 6,116 tok/s| ctx~65536: prompt_tokens=58494 prefill 9.53 s = 6,141 tok/s| ctx~131072: prompt_tokens=116955 prefill 19.64 s = 5,954 tok/s| ctx~131072: prompt_tokens=116955 prefill 19.40 s = 6,028 tok/s|
+[11:14:16] mtp-v100 decode rc=0:   128: 105.356 tok/s @34 [97.96..109.31]|  32768: 103.954 tok/s @29263 [94.69..106.62]|  65536: 96.582 tok/s @58493 [82.33..103.67]|  196608: 98.269 tok/s @175413 [93.25..99.23]|
+[11:14:16] mtp-v100 server log: faults 0, tracebacks 0, oom 0

@@ -6251,3 +6251,15 @@ reads zero until the stall, and the boot fails the same way. The device that own
 own card. The option stays off and out of the served tree; the alternative is a host-side gather with an ordinary
 copy of the rows. Receipts: `benchmarks/mistral5-nano/sglang-host-embedding/`, test
 `experiments/21-mistral5-nano/host_table_backing_gpu.py`.
+
+**SGLang v1.0.1, Qwen4: the upstream prefill hyperconnection mix costs 10 % of cold prefill on gfx1201.** Without
+the draft, v1.0.1 read 4.86-4.88 s on a cold 29,264-token prefill against 4.41-4.43 on v1.0.0 and 10.0 s against
+9.1 at 58K. The kernel-family profile of both trees names it: v1.0.1 runs `_hc_mix_up_kernel` (1.30 of 9.37 GPU-s
+at 29K) where v1.0.0 runs a GEMM plus one elementwise kernel (0.56 GPU-s). It is an upstream path tuned on gfx950
+with no switch. Behind a switch, one mechanism per arm: off 4.42-4.43 s at 29K and 9.10 at 58K (two boots, equal to
+v1.0.0), on 4.88 and 10.01. The same upstream change fuses the combine with the next norm for decode-sized row
+counts, and that one is a gain here (65.7 tok/s against 64.6 at 34 input tokens, 63.8 against 62.9 at 175K), so
+it stays on. Decode on v1.0.1 is still 4 % under v1.0.0 (65.7 against 68.6 tok/s) with the cause open. Two
+dead ends on the way: upstream's in-place split-K sparse decode is faster than this stack's packed one on v1.0.1
+(65.6 against 63.4 tok/s), and upstream's kernels carry the names of ours in the same file, so ours crashed once
+reached until renamed. Receipts: `benchmarks/rebase-v101/qwen4-hyperconnection/`.

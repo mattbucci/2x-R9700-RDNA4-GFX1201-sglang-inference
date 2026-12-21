@@ -1,0 +1,103 @@
+{
+ "profiles": {
+  "8192": {
+   "prompt_tokens": 7342,
+   "profiled_wall_s": 1.98,
+   "unprofiled_s": null,
+   "traced_gpu_s": 1.878,
+   "ranks": 2,
+   "listed_kernels_cover_pct": 99.97,
+   "families_gpu_s": {
+    "all-reduce": 0.471,
+    "other": 0.774,
+    "rocBLAS GEMM": 0.329,
+    "norm / quantiser": 0.084,
+    "DeltaNet chunk": 0.158,
+    "copies / casts / elementwise": 0.049,
+    "MLP activation": 0.011,
+    "KV store / RoPE": 0.001
+   },
+   "families_pct": {
+    "all-reduce": 25.09,
+    "other": 41.23,
+    "rocBLAS GEMM": 17.51,
+    "norm / quantiser": 4.48,
+    "DeltaNet chunk": 8.41,
+    "copies / casts / elementwise": 2.59,
+    "MLP activation": 0.6,
+    "KV store / RoPE": 0.07
+   }
+  },
+  "32768": {
+   "prompt_tokens": 29264,
+   "profiled_wall_s": 4.57,
+   "unprofiled_s": null,
+   "traced_gpu_s": 8.525,
+   "ranks": 2,
+   "listed_kernels_cover_pct": 99.97,
+   "families_gpu_s": {
+    "all-reduce": 1.9,
+    "other": 3.546,
+    "rocBLAS GEMM": 1.422,
+    "copies / casts / elementwise": 0.615,
+    "norm / quantiser": 0.344,
+    "DeltaNet chunk": 0.643,
+    "MLP activation": 0.046,
+    "KV store / RoPE": 0.005
+   },
+   "families_pct": {
+    "all-reduce": 22.29,
+    "other": 41.6,
+    "rocBLAS GEMM": 16.68,
+    "copies / casts / elementwise": 7.21,
+    "norm / quantiser": 4.03,
+    "DeltaNet chunk": 7.54,
+    "MLP activation": 0.54,
+    "KV store / RoPE": 0.06
+   }
+  }
+ },
+ "split": {
+  "other": {
+   "total_gpu_s": 3.55,
+   "depth_free_gpu_s": 3.09,
+   "depth_bound_gpu_s": 0.46
+  },
+  "all-reduce": {
+   "total_gpu_s": 1.9,
+   "depth_free_gpu_s": 1.88,
+   "depth_bound_gpu_s": 0.02
+  },
+  "rocBLAS GEMM": {
+   "total_gpu_s": 1.42,
+   "depth_free_gpu_s": 1.31,
+   "depth_bound_gpu_s": 0.11
+  },
+  "DeltaNet chunk": {
+   "total_gpu_s": 0.64,
+   "depth_free_gpu_s": 0.63,
+   "depth_bound_gpu_s": 0.01
+  },
+  "copies / casts / elementwise": {
+   "total_gpu_s": 0.61,
+   "depth_free_gpu_s": 0.19,
+   "depth_bound_gpu_s": 0.42
+  },
+  "norm / quantiser": {
+   "total_gpu_s": 0.34,
+   "depth_free_gpu_s": 0.34,
+   "depth_bound_gpu_s": 0.01
+  },
+  "MLP activation": {
+   "total_gpu_s": 0.05,
+   "depth_free_gpu_s": 0.04,
+   "depth_bound_gpu_s": 0.0
+  },
+  "KV store / RoPE": {
+   "total_gpu_s": 0.01,
+   "depth_free_gpu_s": 0.01,
+   "depth_bound_gpu_s": 0.0
+  }
+ },
+ "gate": "incomplete:prefill,curve"
+}
