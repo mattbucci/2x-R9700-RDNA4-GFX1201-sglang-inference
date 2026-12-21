@@ -1,0 +1,7 @@
+decode rows=3: finite=True tail_neg_inf=True max_abs=1.526e-05 ref_max=223 rel=6.84e-08 rows_with_topk_set_diff=0/3
+verify 2x4: finite=True tail_neg_inf=True max_abs=7.629e-06 ref_max=118.3 rel=6.45e-08 rows_with_topk_set_diff=0/8
+prefill rows=37: finite=True tail_neg_inf=True max_abs=2.289e-05 ref_max=203.9 rel=1.12e-07 rows_with_topk_set_diff=2/37
+width 32768: decode score triton 0.027 ms (len 3000: 0.022), torch 1.736 ms, topk(1 row) 0.058 ms | prefill 256 rows: triton rpt8 0.25 ms, rpt16 0.35 ms, torch 9.80 ms, topk 0.40 ms
+width 131072: decode score triton 0.023 ms (len 3000: 0.022), torch 2.479 ms, topk(1 row) 0.223 ms | prefill 128 rows: triton rpt8 0.42 ms, rpt16 0.54 ms, torch 27.69 ms, topk 0.71 ms
+width 262144: decode score triton 0.037 ms (len 3000: 0.022), torch 3.680 ms, topk(1 row) 0.259 ms | prefill 64 rows: triton rpt8 0.41 ms, rpt16 0.54 ms, torch 35.03 ms, topk 0.58 ms
+INDEX SCORE TEST PASS

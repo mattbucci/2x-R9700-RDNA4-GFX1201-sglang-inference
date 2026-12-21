@@ -1,7 +1,7 @@
 # Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on SGLang, two R9700 (#82)
 
-Work in progress: serves coherent text at TP=2 on gfx1201 with a 262K context and a decode graph; not a preset and
-not a README row yet (the quality gate at depth, MTP and image input are open).
+Work in progress: serves coherent text at TP=2 on gfx1201 with a 262K context, decode graphs and MTP; not a preset
+and not a README row yet (the quality gate at depth, greedy repeatability and image input on the GPU are open).
 
 ## What is here
 
@@ -10,11 +10,14 @@ not a README row yet (the quality gate at depth, MTP and image input are open).
 | `0001-upstream-mistral-large-5-gfx950-enablement-on-v1.0.1.patch` | The upstream SGLang `mistral_large_5` model and its AMD gfx950 enablement (open upstream pull requests, Apache-2.0), applied on our v1.0.1 patch series; five hunks resolved by hand, the bare-tekken Pixtral processor fallback is not applied. |
 | `0002-rdna4-gfx1201-paths.patch` | Our gfx1201 delta: packed MXFP4 W4A16 Triton expert kernel (`kernels/ops/moe/mistral5_mxfp4_emul.py`), a PyTorch index scorer where upstream calls AITER, the trunk served from the BF16 weights the checkpoint stores, the gfx950-only gates relaxed, `SGLANG_MISTRAL5_TEXT_ONLY=1`. |
 | `0003-rdna4-triton-index-score-select-decode-graph.patch` | Triton index scorer (`mistral5_index_score.py`: FP8 keys read in place through the page table, hardware FP8 cast, one launch per layer) and a two-pass radix top-k select (`mistral5_index_select.py`) in place of the PyTorch scorer and `torch.topk`; a fixed score width so decode captures into a graph; the eager-only and BF16-KV-only gates limited to gfx950. |
+| `0004-rdna4-mtp-gdp-triton-verify-graphs.patch` | MTP on gfx1201: the upstream fused Triton GDP kernels (open upstream pull request, Apache-2.0) with verify routed to them on ROCm, the MTP gate limited to gfx950, the draft's expert runner pinned to Triton, the sparse-attention page table widened by the speculative tail, the target embedding adopted before the KV pool is sized, and `SGLANG_GDP_ROCM_KERNELS` (FLA default, fused Triton for an A/B). |
 | `test_index_score.py`, `test_index_select.py` | Both kernels against PyTorch references at 32K / 131K / 262K score widths. |
 | `test_expert_kernel.py` | Expert kernel against a dequantized PyTorch reference at the per-rank shapes (512 experts, 768 → 2048 → 768, top 10). |
 | `launch-32k.args`, `job-sglang-32k.sh` | Launch flags and the measurement job at 32K. |
 | `launch-262k-template.args`, `job-sglang-262k-arms.sh` | The 262K launch template and the eager / graph / FP8-KV arms job. |
 | `prof_req.py`, `prof_parse.py` | Server profiler request and trace summary helpers. |
+| `job-sglang-mtp-bringup.sh`, `job-sglang-mtp-262k.sh` | MTP jobs: kernel tests + eager and graph arms; MTP at the 262K pool with a no-MTP control. |
+| `greedy_repeat_probe.py` | Repeats greedy requests on one server with logprobs and reports where two runs first differ. |
 | `job-vllm-baseline.sh` | The vLLM ROCm branch baseline on the same cards (comparison input only). |
 
 Base: SGLang v1.0.1 with the 13-patch squashed series (not promoted to `patches/` yet), env with Triton 3.6,
@@ -30,7 +33,24 @@ PyTorch 2.11 + ROCm 7.2. Receipts: [benchmarks/mistral5-nano](../../benchmarks/m
 | Decode graph, BF16 KV | 38.0 | 37.1 | 37.5 | 36.9 | 1,769 | 31.8-32.4 GiB |
 | Decode graph, FP8 KV | 37.5 | 36.3 | 36.3 | 35.7 | 1,521 | 30.9-31.7 GiB |
 
+MTP (patch 0004), decode graph for verify and draft, FP8 KV, the same input sizes:
+
+| Arm | 27 tokens | 29K | 117K | 205K | Tokens per verify | Pool |
+|---|---:|---:|---:|---:|---:|---:|
+| MTP 3 steps, eager | 31.7 tok/s | 40.6 | - | - | 1.9-2.6 | 63,424 |
+| MTP 3 steps, graphs | 49.5 | 60.3 | - | - | 2.0-2.5 | 63,424 |
+| MTP 2 steps, graphs | 54.6 | 60.0 | - | - | 1.9-2.2 | 63,424 |
+| MTP 3 steps, graphs, pool fix | 49.2 | 56.9 | 58.2 | 57.5 | 1.9-2.6 | 244,096 |
+
+A verify cycle is 40-41 ms at 3 steps and 35-36 ms at 2 (26.5 ms per token without MTP). The 63K pool of the first
+three rows came from the draft's placeholder embedding (0.75 GiB) being allocated when the pool was sized; with the
+target embedding adopted first and mem fraction 0.965 the pool is 244,096 tokens with 0.88 GiB free after capture.
+The fused Triton GDP kernel tests pass on one card (prefill, decode, decode graph bit-exact, verify).
+
 The three greedy chat probes are correct in every arm and byte-identical between the eager and graph BF16 arms.
+Greedy text is not repeatable on the FP8-KV server: with the prefix cache flushed before each request, two of three
+prompts gave two different (both correct) outputs in two repeats without MTP. The MTP server repeated itself on all
+three and each of its outputs equals one of the no-MTP outputs. Open: whether this is a numeric tie or a fault.
 After the pool and graph capture a card has 0.97 GiB free with BF16 KV and 1.93 GiB with FP8 KV.
 
 32K context, before the Triton index path (patches 0001-0002), with the vLLM baseline on the same cards:
@@ -63,6 +83,7 @@ layers, so 262K tokens is about 2 GiB per card. The recurrent state is 13.5 MB p
 
 - Quality gate at depth (needles at 32K / 131K / 229K) for the graph arms, BF16 and FP8 KV.
 - Prefill: 1,770 tok/s cold; the profile decides the next kernel.
-- MTP (gated off on ROCm upstream); the vLLM branch gains 2x from depth 3.
+- Greedy repeatability on the FP8-KV server (probe across environment, KV dtype and MTP).
+- MTP cycle time (40 ms at 3 steps) and the standard launch environment (the rows above ran without it).
 - Vision (needs about 3 GiB per card back: FP8 KV, fewer state slots, the tower split across the ranks).
 - Convert to numbered patches when v1.0.1 is promoted.

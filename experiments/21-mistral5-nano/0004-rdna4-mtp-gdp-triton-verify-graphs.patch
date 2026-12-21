@@ -1,0 +1,1526 @@
+diff --git a/python/sglang/srt/arg_groups/nemotron_shortcut_hook.py b/python/sglang/srt/arg_groups/nemotron_shortcut_hook.py
+index ca3af2bd62..1ef0de4199 100644
+--- a/python/sglang/srt/arg_groups/nemotron_shortcut_hook.py
++++ b/python/sglang/srt/arg_groups/nemotron_shortcut_hook.py
+@@ -33,7 +33,11 @@ def apply_nemotron_shortcut_launch_defaults(server_args: Any) -> None:
+             raise ValueError(
+                 "Mistral 5 on gfx950 requires --moe-runner-backend triton."
+             )
+-        if cfg.speculative_algorithm is not None:
++        if cfg.speculative_algorithm is not None and platform.is_gfx95:
++            # gfx950 keeps upstream's gate: MTP is not validated there. Other
++            # ROCm cards (RDNA4 gfx1201) run it eagerly: the Triton GDP verify
++            # kernel (linear/kernels/gdp_triton.py) and the eager sparse-MQA
++            # verify / draft rows (sparse_mqa_backend.py).
+             raise ValueError("Mistral 5 MTP is not supported on gfx950 yet.")
+     quantization = cfg.quantization
+     if quantization is None and not cfg._quantization_explicitly_unset:
+@@ -58,7 +62,12 @@ def apply_nemotron_shortcut_launch_defaults(server_args: Any) -> None:
+             defaults["kv_cache_dtype"] = "bfloat16"
+     if cfg.speculative_algorithm is not None:
+         defaults.update(
+-            _mtp_defaults(cfg, text_config, is_mistral_large_5=is_mistral_large_5)
++            _mtp_defaults(
++                cfg,
++                text_config,
++                is_mistral_large_5=is_mistral_large_5,
++                rocm=mistral_rocm,
++            )
+         )
+     if defaults:
+         declare_resolution(server_args, "nemotron_shortcut_launch_defaults", **defaults)
+@@ -96,14 +105,28 @@ def _mistral_large_5_defaults(cfg: Any, text_config: Any) -> dict:
+     return defaults
+ 
+ 
+-def _mtp_defaults(cfg: Any, text_config: Any, *, is_mistral_large_5: bool) -> dict:
++def _mtp_defaults(
++    cfg: Any, text_config: Any, *, is_mistral_large_5: bool, rocm: bool = False
++) -> dict:
+     """The MTP head ships in the target checkpoint with one repeated layer
+     trained for num_nextn_predict_layers chain steps; its experts are BF16
+     (Nemotron Shortcut) or MXFP4 (Mistral 5)."""
+     defaults = {}
+     if cfg.speculative_draft_model_path is None:
+         defaults["speculative_draft_model_path"] = cfg.model_path
+-    if cfg.speculative_moe_runner_backend is None:
++    draft_runner = cfg.speculative_moe_runner_backend
++    if rocm:
++        # ROCm has no CuTe-DSL: the draft's packed MXFP4 experts take the same
++        # Triton method as the target's (Mxfp4W4A8Gfx950MoEMethod, which
++        # rejects every other runner, "auto" included).
++        if draft_runner not in (None, "auto", "triton"):
++            raise ValueError(
++                "Mistral 5 MTP on ROCm requires --speculative-moe-runner-backend "
++                f"triton; got {draft_runner}."
++            )
++        if draft_runner != "triton":
++            defaults["speculative_moe_runner_backend"] = "triton"
++    elif draft_runner is None:
+         defaults["speculative_moe_runner_backend"] = (
+             "flashinfer_cutedsl" if is_mistral_large_5 else "triton"
+         )
+diff --git a/python/sglang/srt/environ.py b/python/sglang/srt/environ.py
+index f453a1294a..abde9cc809 100644
+--- a/python/sglang/srt/environ.py
++++ b/python/sglang/srt/environ.py
+@@ -2174,6 +2174,12 @@ class Envs:
+     # ===================================================================
+     SGLANG_MAMBA_CONV_DTYPE = EnvStr("bfloat16")
+     SGLANG_MAMBA_SSM_DTYPE = EnvStr(None)
++    # Diagnostic: run GDP speculative verify (Nemotron Shortcut, Mistral 5) as a
++    # PyTorch recurrence instead of the fused kernel. Slow; isolates the kernel.
++    SGLANG_GDP_VERIFY_REFERENCE = EnvBool(False)
++    # ROCm GDP prefill and decode kernels: "fla" (default, the chunked FLA
++    # kernels) or "triton" (the fused kernels every non-Hopper CUDA part takes).
++    SGLANG_GDP_ROCM_KERNELS = EnvStr("fla")
+     # Kill-switch for the fused per-slot conv clear/copy kernel (MambaPool);
+     # falls back to the per-conv-type Python loop.
+     SGLANG_DISABLE_FUSED_MAMBA_SLOT_OPS = EnvBool(False)
+diff --git a/python/sglang/srt/layers/attention/linear/gdp_backend.py b/python/sglang/srt/layers/attention/linear/gdp_backend.py
+index 3d7b3ad35d..c4c70faa62 100644
+--- a/python/sglang/srt/layers/attention/linear/gdp_backend.py
++++ b/python/sglang/srt/layers/attention/linear/gdp_backend.py
+@@ -30,7 +30,13 @@ from sglang.kernels.ops.mamba.causal_conv1d_triton import (
+     causal_conv1d_fn,
+     causal_conv1d_update,
+ )
++from sglang.srt.environ import envs
+ from sglang.srt.layers.attention.hybrid_linear_attn_backend import MambaAttnBackendBase
++from sglang.srt.layers.attention.linear.kernels.gdp_triton import (
++    gdp_decode_triton,
++    gdp_prefill_triton,
++    gdp_verify_triton,
++)
+ from sglang.srt.layers.attention.linear.utils import (
+     build_verify_intermediate_state_indices,
+     select_verify_intermediate_state_indices,
+@@ -219,19 +225,92 @@ def gdp_verify_flashinfer(
+     return out.view(num_tokens, num_heads, head_v_dim)
+ 
+ 
++def gdp_verify_reference(
++    *,
++    layer: RadixLinearAttention,
++    query: torch.Tensor,
++    key: torch.Tensor,
++    value: torch.Tensor,
++    a: torch.Tensor,
++    b: torch.Tensor,
++    ssm_states: torch.Tensor,
++    cache_indices: torch.Tensor,
++    scratch: torch.Tensor,
++    scratch_rows: torch.Tensor,
++    num_draft_tokens: int,
++) -> torch.Tensor:
++    """``gdp_verify_triton``'s contract as a plain PyTorch recurrence. A slow
++    diagnostic (SGLANG_GDP_VERIFY_REFERENCE=1) that isolates the fused kernel on
++    a card where it has not run yet; not a serving path."""
++    num_tokens, n, num_heads, head_k_dim = key.shape
++    head_v_dim = value.shape[-1]
++    batch = num_tokens // num_draft_tokens
++    slots = cache_indices[:batch]
++    valid = slots >= 0
++    rows = scratch_rows[:batch].long()[valid]
++    log_alpha, beta = _gdp_log_gates(
++        A_log=layer.A_log, dt_bias=layer.dt_bias, a=a, b=b, num_householder=n
++    )
++    alpha = log_alpha.exp().view(batch, num_draft_tokens, num_heads)
++    beta = beta.view(batch, num_draft_tokens, n, num_heads)
++
++    def l2norm(x):
++        x = x.float()
++        return x * torch.rsqrt((x * x).sum(-1, keepdim=True) + 1e-6)
++
++    q = l2norm(query).view(batch, num_draft_tokens, num_heads, head_k_dim)
++    q = q * head_k_dim**-0.5
++    k = l2norm(key).view(batch, num_draft_tokens, n, num_heads, head_k_dim)
++    v = value.float().view(batch, num_draft_tokens, n, num_heads, head_v_dim)
++    # The live slot is read here and never written: the accepted step is
++    # committed from the scratch after verify.
++    state = ssm_states[slots.clamp(min=0).long()].float()
++    out = query.new_zeros(batch, num_draft_tokens, num_heads, head_v_dim)
++    for t in range(num_draft_tokens):
++        state = state * alpha[:, t, :, None, None]
++        for j in range(n):
++            kj = k[:, t, j]
++            read = torch.einsum("bhvk,bhk->bhv", state, kj)
++            delta = beta[:, t, j, :, None] * (v[:, t, j] - read)
++            state = state + delta[..., None] * kj[:, :, None, :]
++        out[:, t] = torch.einsum("bhvk,bhk->bhv", state, q[:, t]).to(out.dtype)
++        scratch[rows, t] = state[valid].to(scratch.dtype)
++    # Padding rows (negative slot): zero output, no scratch write, as the kernel.
++    out = out.masked_fill(~valid[:, None, None, None], 0)
++    return out.view(num_tokens, num_heads, head_v_dim)
++
++
+ def _gdp_prefill_backend(device: torch.device) -> str:
+-    """FLA on gfx950; FlashInfer cuDNN on SM100-family parts and Cake on SM90."""
++    """The GDP prefill and decode kernels for this GPU: FLA on ROCm, FlashInfer
++    cuDNN on SM100-family parts and Cake on SM90, Triton on other CUDA parts
++    (SM80, SM89, SM120). Verify: see ``_gdp_verify_fn``."""
+     if is_hip():
+-        # FLA Triton kernels: gfx950 upstream, gfx1201 (RDNA4) here.
+-        return "fla"
++        # FLA Triton kernels: gfx950 upstream, gfx1201 (RDNA4) here. The fused
++        # Triton kernels are selectable for an A/B (SGLANG_GDP_ROCM_KERNELS).
++        kernels = envs.SGLANG_GDP_ROCM_KERNELS.get()
++        if kernels not in ("fla", "triton"):
++            raise ValueError(
++                f"SGLANG_GDP_ROCM_KERNELS must be fla or triton, got {kernels!r}."
++            )
++        return kernels
+     major, _ = torch.cuda.get_device_capability(device)
+     if major == 10:
+         return "cudnn"
+     if major == 9:
+         return "cake"
+-    raise NotImplementedError(
+-        f"Nemotron Shortcut GDP needs an SM90 or SM100-family GPU, got SM{major}x."
+-    )
++    return "triton"
++
++
++def _gdp_verify_fn(prefill_backend: str):
++    """The target-verify kernel, which keeps the state after every draft token:
++    FlashInfer's Cake kernel on SM90 / SM100 and the fused Triton kernel
++    elsewhere. ROCm ("fla") takes the Triton kernel too: FLA's recurrent kernel
++    stores only the final state, so it serves prefill and decode alone."""
++    if envs.SGLANG_GDP_VERIFY_REFERENCE.get():
++        return gdp_verify_reference
++    if prefill_backend in ("cudnn", "cake"):
++        return gdp_verify_flashinfer
++    return gdp_verify_triton
+ 
+ 
+ class GDPTrackPlan(msgspec.Struct, frozen=True):
+@@ -348,6 +427,8 @@ class GDPAttnBackend(MambaAttnBackendBase):
+             and self.state_pool.mamba_cache.temporal.dtype != torch.float32
+         ):
+             raise ValueError("ROCm GDP requires FP32 temporal state.")
++        self._use_triton = self.prefill_backend == "triton"
++        self._verify_fn = _gdp_verify_fn(self.prefill_backend)
+         # Scratch row of each verify batch row (request slot i owns row i).
+         self.verify_intermediate_state_indices = (
+             build_verify_intermediate_state_indices(
+@@ -448,7 +529,8 @@ class GDPAttnBackend(MambaAttnBackendBase):
+                 query, key, value, log_decay, beta, ssm_states, cache_indices
+             )
+         else:
+-            out = gdp_decode_flashinfer(
++            decode_fn = gdp_decode_triton if self._use_triton else gdp_decode_flashinfer
++            out = decode_fn(
+                 layer=layer,
+                 query=query,
+                 key=key,
+@@ -537,8 +619,6 @@ class GDPAttnBackend(MambaAttnBackendBase):
+         return out.unsqueeze(0)
+ 
+     def _forward_target_verify(self, layer, forward_batch, mixed_qkv, a, b):
+-        if self.prefill_backend == "fla":
+-            raise NotImplementedError("ROCm GDP does not support speculative verify.")
+         metadata = self.forward_metadata
+         if metadata.retrieve_parent_token is not None:
+             raise NotImplementedError("GDP verify supports chain drafts (topk=1) only.")
+@@ -564,7 +644,7 @@ class GDPAttnBackend(MambaAttnBackendBase):
+         )
+         mixed = mixed.transpose(1, 2).reshape(mixed_qkv.shape[0], -1)
+         query, key, value = gdp_split_conv_output(mixed, **self._layer_dims(layer))
+-        return gdp_verify_flashinfer(
++        return self._verify_fn(
+             layer=layer,
+             query=query,
+             key=key,
+@@ -589,6 +669,17 @@ class GDPAttnBackend(MambaAttnBackendBase):
+             return gdp_prefill_fla(
+                 query, key, value, decay, beta, ssm_states, cache_indices, cu_seqlens
+             )
++        if self._use_triton:
++            return gdp_prefill_triton(
++                query=query,
++                key=key,
++                value=value,
++                alpha=decay,
++                beta=beta,
++                ssm_states=ssm_states,
++                cache_indices=cache_indices,
++                query_start_loc=cu_seqlens,
++            )
+         return gdp_prefill_flashinfer(
+             query=query,
+             key=key,
+diff --git a/python/sglang/srt/layers/attention/linear/kernels/gdp_triton.py b/python/sglang/srt/layers/attention/linear/kernels/gdp_triton.py
+new file mode 100644
+index 0000000000..e92243e386
+--- /dev/null
++++ b/python/sglang/srt/layers/attention/linear/kernels/gdp_triton.py
+@@ -0,0 +1,626 @@
++# Copyright 2026 SGLang Team
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++"""Fused Triton kernels for Gated DeltaProduct (GDP) decode, verify, and prefill.
++
++Provides a portable Triton backend for GPUs without FlashInfer Cake/cuDNN GDP
++kernels (SM80, SM89, SM120, and ROCm). Keeps each V-major ``[BV, BK]`` state
++tile in FP32 registers across all ``num_householder`` updates per token, reads
++strided conv-split views directly without copies, and skips negative padding
++slots while zeroing their outputs.
++"""
++
++from __future__ import annotations
++
++from typing import Any
++
++import torch
++import triton
++import triton.language as tl
++
++
++@triton.jit
++def _softplus(x):
++    return tl.where(x > 20.0, x, tl.log(1.0 + tl.exp(x)))
++
++
++@triton.jit
++def _l2norm(x):
++    return x * tl.rsqrt(tl.sum(x * x) + 1e-6)
++
++
++@triton.jit
++def _gdp_decode_kernel(
++    q_ptr,
++    k_ptr,
++    v_ptr,
++    a_ptr,
++    b_ptr,
++    A_log_ptr,
++    dt_bias_ptr,
++    ssm_states_ptr,
++    cache_indices_ptr,
++    out_ptr,
++    scale,
++    q_s0,
++    q_s1,
++    q_s2,
++    k_s0,
++    k_s1,
++    k_s2,
++    k_s3,
++    v_s0,
++    v_s1,
++    v_s2,
++    v_s3,
++    a_s0,
++    a_s1,
++    b_s0,
++    b_s1,
++    b_s2,
++    s_s0,
++    s_s1,
++    s_s2,
++    s_s3,
++    o_s0,
++    o_s1,
++    o_s2,
++    K: tl.constexpr,
++    V: tl.constexpr,
++    BK: tl.constexpr,
++    BV: tl.constexpr,
++    NUM_HOUSEHOLDER: tl.constexpr,
++):
++    i_b = tl.program_id(0).to(tl.int64)
++    i_h = tl.program_id(1).to(tl.int64)
++    i_v = tl.program_id(2).to(tl.int64)
++
++    o_v = i_v * BV + tl.arange(0, BV)
++    m_v = o_v < V
++    slot = tl.load(cache_indices_ptr + i_b).to(tl.int64)
++    out_base = out_ptr + i_b * o_s0 + i_h * o_s1 + o_v * o_s2
++    if slot < 0:
++        tl.store(
++            out_base,
++            tl.zeros([BV], dtype=out_ptr.dtype.element_ty),
++            mask=m_v,
++        )
++        return
++
++    o_k = tl.arange(0, BK)
++    m_k = o_k < K
++    m_s = m_v[:, None] & m_k[None, :]
++
++    state_ptrs = (
++        ssm_states_ptr
++        + slot * s_s0
++        + i_h * s_s1
++        + o_v[:, None] * s_s2
++        + o_k[None, :] * s_s3
++    )
++    b_s = tl.load(state_ptrs, mask=m_s, other=0.0).to(tl.float32)
++
++    a_val = tl.load(a_ptr + i_b * a_s0 + i_h * a_s1).to(tl.float32)
++    A_val = tl.load(A_log_ptr + i_h).to(tl.float32)
++    dt_val = tl.load(dt_bias_ptr + i_h).to(tl.float32)
++    b_s *= tl.exp(-tl.exp(A_val) * _softplus(a_val + dt_val))
++
++    for j in tl.static_range(NUM_HOUSEHOLDER):
++        b_k = tl.load(
++            k_ptr + i_b * k_s0 + j * k_s1 + i_h * k_s2 + o_k * k_s3,
++            mask=m_k,
++            other=0.0,
++        ).to(tl.float32)
++        b_k = _l2norm(b_k)
++        b_v = tl.load(
++            v_ptr + i_b * v_s0 + j * v_s1 + i_h * v_s2 + o_v * v_s3,
++            mask=m_v,
++            other=0.0,
++        ).to(tl.float32)
++        b_beta = tl.sigmoid(
++            tl.load(b_ptr + i_b * b_s0 + j * b_s1 + i_h * b_s2).to(tl.float32)
++        )
++        delta = b_beta * (b_v - tl.sum(b_s * b_k[None, :], axis=1))
++        b_s += delta[:, None] * b_k[None, :]
++
++    b_q = tl.load(
++        q_ptr + i_b * q_s0 + i_h * q_s1 + o_k * q_s2,
++        mask=m_k,
++        other=0.0,
++    ).to(tl.float32)
++    b_q = _l2norm(b_q) * scale
++    b_o = tl.sum(b_s * b_q[None, :], axis=1)
++
++    tl.store(out_base, b_o.to(out_ptr.dtype.element_ty), mask=m_v)
++    tl.store(state_ptrs, b_s.to(ssm_states_ptr.dtype.element_ty), mask=m_s)
++
++
++@triton.jit(do_not_specialize=["num_draft_tokens"])
++def _gdp_verify_kernel(
++    q_ptr,
++    k_ptr,
++    v_ptr,
++    a_ptr,
++    b_ptr,
++    A_log_ptr,
++    dt_bias_ptr,
++    ssm_states_ptr,
++    cache_indices_ptr,
++    scratch_ptr,
++    scratch_rows_ptr,
++    out_ptr,
++    num_draft_tokens,
++    scale,
++    q_s0,
++    q_s1,
++    q_s2,
++    k_s0,
++    k_s1,
++    k_s2,
++    k_s3,
++    v_s0,
++    v_s1,
++    v_s2,
++    v_s3,
++    a_s0,
++    a_s1,
++    b_s0,
++    b_s1,
++    b_s2,
++    s_s0,
++    s_s1,
++    s_s2,
++    s_s3,
++    sc_s0,
++    sc_s1,
++    sc_s2,
++    sc_s3,
++    sc_s4,
++    o_s0,
++    o_s1,
++    o_s2,
++    K: tl.constexpr,
++    V: tl.constexpr,
++    BK: tl.constexpr,
++    BV: tl.constexpr,
++    NUM_HOUSEHOLDER: tl.constexpr,
++):
++    i_b = tl.program_id(0).to(tl.int64)
++    i_h = tl.program_id(1).to(tl.int64)
++    i_v = tl.program_id(2).to(tl.int64)
++
++    o_v = i_v * BV + tl.arange(0, BV)
++    m_v = o_v < V
++    slot = tl.load(cache_indices_ptr + i_b).to(tl.int64)
++    tok_base = i_b * num_draft_tokens
++    if slot < 0:
++        zeros = tl.zeros([BV], dtype=out_ptr.dtype.element_ty)
++        for t in tl.range(0, num_draft_tokens):
++            tok = tok_base + t
++            tl.store(
++                out_ptr + tok * o_s0 + i_h * o_s1 + o_v * o_s2,
++                zeros,
++                mask=m_v,
++            )
++        return
++
++    o_k = tl.arange(0, BK)
++    m_k = o_k < K
++    m_s = m_v[:, None] & m_k[None, :]
++
++    state_ptrs = (
++        ssm_states_ptr
++        + slot * s_s0
++        + i_h * s_s1
++        + o_v[:, None] * s_s2
++        + o_k[None, :] * s_s3
++    )
++    b_s = tl.load(state_ptrs, mask=m_s, other=0.0).to(tl.float32)
++
++    scratch_row = tl.load(scratch_rows_ptr + i_b).to(tl.int64)
++    scratch_base = (
++        scratch_ptr
++        + scratch_row * sc_s0
++        + i_h * sc_s2
++        + o_v[:, None] * sc_s3
++        + o_k[None, :] * sc_s4
++    )
++    neg_exp_A = -tl.exp(tl.load(A_log_ptr + i_h).to(tl.float32))
++    dt_val = tl.load(dt_bias_ptr + i_h).to(tl.float32)
++
++    for t in tl.range(0, num_draft_tokens):
++        tok = tok_base + t
++        a_val = tl.load(a_ptr + tok * a_s0 + i_h * a_s1).to(tl.float32)
++        b_s *= tl.exp(neg_exp_A * _softplus(a_val + dt_val))
++
++        for j in tl.static_range(NUM_HOUSEHOLDER):
++            b_k = tl.load(
++                k_ptr + tok * k_s0 + j * k_s1 + i_h * k_s2 + o_k * k_s3,
++                mask=m_k,
++                other=0.0,
++            ).to(tl.float32)
++            b_k = _l2norm(b_k)
++            b_v = tl.load(
++                v_ptr + tok * v_s0 + j * v_s1 + i_h * v_s2 + o_v * v_s3,
++                mask=m_v,
++                other=0.0,
++            ).to(tl.float32)
++            b_beta = tl.sigmoid(
++                tl.load(b_ptr + tok * b_s0 + j * b_s1 + i_h * b_s2).to(tl.float32)
++            )
++            delta = b_beta * (b_v - tl.sum(b_s * b_k[None, :], axis=1))
++            b_s += delta[:, None] * b_k[None, :]
++
++        b_q = tl.load(
++            q_ptr + tok * q_s0 + i_h * q_s1 + o_k * q_s2,
++            mask=m_k,
++            other=0.0,
++        ).to(tl.float32)
++        b_q = _l2norm(b_q) * scale
++        b_o = tl.sum(b_s * b_q[None, :], axis=1)
++
++        tl.store(
++            out_ptr + tok * o_s0 + i_h * o_s1 + o_v * o_s2,
++            b_o.to(out_ptr.dtype.element_ty),
++            mask=m_v,
++        )
++        tl.store(
++            scratch_base + t * sc_s1,
++            b_s.to(scratch_ptr.dtype.element_ty),
++            mask=m_s,
++        )
++
++
++@triton.jit
++def _gdp_prefill_kernel(
++    q_ptr,
++    k_ptr,
++    v_ptr,
++    alpha_ptr,
++    beta_ptr,
++    ssm_states_ptr,
++    cache_indices_ptr,
++    cu_seqlens_ptr,
++    out_ptr,
++    scale,
++    q_s0,
++    q_s1,
++    q_s2,
++    k_s0,
++    k_s1,
++    k_s2,
++    k_s3,
++    v_s0,
++    v_s1,
++    v_s2,
++    v_s3,
++    al_s0,
++    al_s1,
++    be_s0,
++    be_s1,
++    be_s2,
++    s_s0,
++    s_s1,
++    s_s2,
++    s_s3,
++    o_s0,
++    o_s1,
++    o_s2,
++    K: tl.constexpr,
++    V: tl.constexpr,
++    BK: tl.constexpr,
++    BV: tl.constexpr,
++    NUM_HOUSEHOLDER: tl.constexpr,
++):
++    i_b = tl.program_id(0).to(tl.int64)
++    i_h = tl.program_id(1).to(tl.int64)
++    i_v = tl.program_id(2).to(tl.int64)
++
++    bos = tl.load(cu_seqlens_ptr + i_b).to(tl.int64)
++    eos = tl.load(cu_seqlens_ptr + i_b + 1).to(tl.int64)
++    if eos <= bos:
++        return
++
++    o_v = i_v * BV + tl.arange(0, BV)
++    m_v = o_v < V
++    slot = tl.load(cache_indices_ptr + i_b).to(tl.int64)
++    if slot < 0:
++        zeros = tl.zeros([BV], dtype=out_ptr.dtype.element_ty)
++        for tok in tl.range(bos, eos):
++            tl.store(
++                out_ptr + tok * o_s0 + i_h * o_s1 + o_v * o_s2,
++                zeros,
++                mask=m_v,
++            )
++        return
++
++    o_k = tl.arange(0, BK)
++    m_k = o_k < K
++    m_s = m_v[:, None] & m_k[None, :]
++
++    state_ptrs = (
++        ssm_states_ptr
++        + slot * s_s0
++        + i_h * s_s1
++        + o_v[:, None] * s_s2
++        + o_k[None, :] * s_s3
++    )
++    b_s = tl.load(state_ptrs, mask=m_s, other=0.0).to(tl.float32)
++
++    for tok in tl.range(bos, eos):
++        alpha_val = tl.load(alpha_ptr + tok * al_s0 + i_h * al_s1).to(tl.float32)
++        b_s *= alpha_val
++
++        for j in tl.static_range(NUM_HOUSEHOLDER):
++            b_k = tl.load(
++                k_ptr + tok * k_s0 + j * k_s1 + i_h * k_s2 + o_k * k_s3,
++                mask=m_k,
++                other=0.0,
++            ).to(tl.float32)
++            b_k = _l2norm(b_k)
++            b_v = tl.load(
++                v_ptr + tok * v_s0 + j * v_s1 + i_h * v_s2 + o_v * v_s3,
++                mask=m_v,
++                other=0.0,
++            ).to(tl.float32)
++            b_beta = tl.load(beta_ptr + tok * be_s0 + j * be_s1 + i_h * be_s2).to(
++                tl.float32
++            )
++            delta = b_beta * (b_v - tl.sum(b_s * b_k[None, :], axis=1))
++            b_s += delta[:, None] * b_k[None, :]
++
++        b_q = tl.load(
++            q_ptr + tok * q_s0 + i_h * q_s1 + o_k * q_s2,
++            mask=m_k,
++            other=0.0,
++        ).to(tl.float32)
++        b_q = _l2norm(b_q) * scale
++        b_o = tl.sum(b_s * b_q[None, :], axis=1)
++
++        tl.store(
++            out_ptr + tok * o_s0 + i_h * o_s1 + o_v * o_s2,
++            b_o.to(out_ptr.dtype.element_ty),
++            mask=m_v,
++        )
++
++    tl.store(state_ptrs, b_s.to(ssm_states_ptr.dtype.element_ty), mask=m_s)
++
++
++def gdp_decode_triton(
++    *,
++    layer: Any,
++    query: torch.Tensor,
++    key: torch.Tensor,
++    value: torch.Tensor,
++    a: torch.Tensor,
++    b: torch.Tensor,
++    ssm_states: torch.Tensor,
++    cache_indices: torch.Tensor,
++) -> torch.Tensor:
++    """Fused single-token Triton GDP decode; skips negative slots and zeroes their outputs."""
++    batch, num_householder, num_heads, head_k_dim = key.shape
++    head_v_dim = value.shape[-1]
++    out = query.new_empty(batch, num_heads, head_v_dim)
++    if batch == 0:
++        return out
++
++    b_3d = b.reshape(batch, num_householder, num_heads)
++    a_2d = a.reshape(batch, num_heads)
++    cache_indices = cache_indices.contiguous()
++    A_log = layer.A_log.contiguous()
++    dt_bias = layer.dt_bias.contiguous()
++    BK = triton.next_power_of_2(head_k_dim)
++    BV = min(8, triton.next_power_of_2(head_v_dim))
++    grid = (batch, num_heads, triton.cdiv(head_v_dim, BV))
++    _gdp_decode_kernel[grid](
++        query,
++        key,
++        value,
++        a_2d,
++        b_3d,
++        A_log,
++        dt_bias,
++        ssm_states,
++        cache_indices,
++        out,
++        head_k_dim**-0.5,
++        query.stride(0),
++        query.stride(1),
++        query.stride(2),
++        key.stride(0),
++        key.stride(1),
++        key.stride(2),
++        key.stride(3),
++        value.stride(0),
++        value.stride(1),
++        value.stride(2),
++        value.stride(3),
++        a_2d.stride(0),
++        a_2d.stride(1),
++        b_3d.stride(0),
++        b_3d.stride(1),
++        b_3d.stride(2),
++        ssm_states.stride(0),
++        ssm_states.stride(1),
++        ssm_states.stride(2),
++        ssm_states.stride(3),
++        out.stride(0),
++        out.stride(1),
++        out.stride(2),
++        K=head_k_dim,
++        V=head_v_dim,
++        BK=BK,
++        BV=BV,
++        NUM_HOUSEHOLDER=num_householder,
++        num_warps=1,
++        num_stages=3,
++    )
++    return out
++
++
++def gdp_verify_triton(
++    *,
++    layer: Any,
++    query: torch.Tensor,
++    key: torch.Tensor,
++    value: torch.Tensor,
++    a: torch.Tensor,
++    b: torch.Tensor,
++    ssm_states: torch.Tensor,
++    cache_indices: torch.Tensor,
++    scratch: torch.Tensor,
++    scratch_rows: torch.Tensor,
++    num_draft_tokens: int,
++) -> torch.Tensor:
++    """Fused Triton target verify of ``T`` chained draft tokens per row.
++
++    Reads the live state from ``ssm_states`` without mutating it and writes
++    each post-token state directly to ``scratch[scratch_rows[b], t]``.
++    """
++    num_tokens, num_householder, num_heads, head_k_dim = key.shape
++    head_v_dim = value.shape[-1]
++    out = query.new_empty(num_tokens, num_heads, head_v_dim)
++    if num_tokens == 0 or num_draft_tokens == 0:
++        return out
++
++    batch = num_tokens // num_draft_tokens
++    b_3d = b.reshape(num_tokens, num_householder, num_heads)
++    a_2d = a.reshape(num_tokens, num_heads)
++    cache_indices = cache_indices.contiguous()
++    scratch_rows = scratch_rows.contiguous()
++    A_log = layer.A_log.contiguous()
++    dt_bias = layer.dt_bias.contiguous()
++    BK = triton.next_power_of_2(head_k_dim)
++    BV = min(8, triton.next_power_of_2(head_v_dim))
++    grid = (batch, num_heads, triton.cdiv(head_v_dim, BV))
++    _gdp_verify_kernel[grid](
++        query,
++        key,
++        value,
++        a_2d,
++        b_3d,
++        A_log,
++        dt_bias,
++        ssm_states,
++        cache_indices,
++        scratch,
++        scratch_rows,
++        out,
++        num_draft_tokens,
++        head_k_dim**-0.5,
++        query.stride(0),
++        query.stride(1),
++        query.stride(2),
++        key.stride(0),
++        key.stride(1),
++        key.stride(2),
++        key.stride(3),
++        value.stride(0),
++        value.stride(1),
++        value.stride(2),
++        value.stride(3),
++        a_2d.stride(0),
++        a_2d.stride(1),
++        b_3d.stride(0),
++        b_3d.stride(1),
++        b_3d.stride(2),
++        ssm_states.stride(0),
++        ssm_states.stride(1),
++        ssm_states.stride(2),
++        ssm_states.stride(3),
++        scratch.stride(0),
++        scratch.stride(1),
++        scratch.stride(2),
++        scratch.stride(3),
++        scratch.stride(4),
++        out.stride(0),
++        out.stride(1),
++        out.stride(2),
++        K=head_k_dim,
++        V=head_v_dim,
++        BK=BK,
++        BV=BV,
++        NUM_HOUSEHOLDER=num_householder,
++        num_warps=1,
++        num_stages=3,
++    )
++    return out
++
++
++def gdp_prefill_triton(
++    *,
++    query: torch.Tensor,
++    key: torch.Tensor,
++    value: torch.Tensor,
++    alpha: torch.Tensor,
++    beta: torch.Tensor,
++    ssm_states: torch.Tensor,
++    cache_indices: torch.Tensor,
++    query_start_loc: torch.Tensor,
++) -> torch.Tensor:
++    """Fused variable-length Triton GDP prefill; reads and writes pool slots in place."""
++    num_tokens, num_householder, num_heads, head_k_dim = key.shape
++    head_v_dim = value.shape[-1]
++    out = query.new_empty(num_tokens, num_heads, head_v_dim)
++    batch = query_start_loc.shape[0] - 1
++    if num_tokens == 0 or batch <= 0:
++        return out
++
++    beta_3d = beta.reshape(num_tokens, num_householder, num_heads)
++    cache_indices = cache_indices.contiguous()
++    query_start_loc = query_start_loc.contiguous()
++    BK = triton.next_power_of_2(head_k_dim)
++    BV = min(8, triton.next_power_of_2(head_v_dim))
++    grid = (batch, num_heads, triton.cdiv(head_v_dim, BV))
++    _gdp_prefill_kernel[grid](
++        query,
++        key,
++        value,
++        alpha,
++        beta_3d,
++        ssm_states,
++        cache_indices,
++        query_start_loc,
++        out,
++        head_k_dim**-0.5,
++        query.stride(0),
++        query.stride(1),
++        query.stride(2),
++        key.stride(0),
++        key.stride(1),
++        key.stride(2),
++        key.stride(3),
++        value.stride(0),
++        value.stride(1),
++        value.stride(2),
++        value.stride(3),
++        alpha.stride(0),
++        alpha.stride(1),
++        beta_3d.stride(0),
++        beta_3d.stride(1),
++        beta_3d.stride(2),
++        ssm_states.stride(0),
++        ssm_states.stride(1),
++        ssm_states.stride(2),
++        ssm_states.stride(3),
++        out.stride(0),
++        out.stride(1),
++        out.stride(2),
++        K=head_k_dim,
++        V=head_v_dim,
++        BK=BK,
++        BV=BV,
++        NUM_HOUSEHOLDER=num_householder,
++        num_warps=1,
++        num_stages=3,
++    )
++    return out
+diff --git a/python/sglang/srt/layers/attention/sparse_mqa_backend.py b/python/sglang/srt/layers/attention/sparse_mqa_backend.py
+index 2f8883f2a6..bc57645e52 100644
+--- a/python/sglang/srt/layers/attention/sparse_mqa_backend.py
++++ b/python/sglang/srt/layers/attention/sparse_mqa_backend.py
+@@ -26,7 +26,8 @@ short contexts are exact. Per forward and layer:
+ The Mistral 5 launch defaults pin ``--attention-backend sparse_mqa``.
+ 
+ The CUDA path supports graph, target-verify and draft forwards. The gfx950
+-path supports eager prefill and decode.
++path (every ROCm card, RDNA4 gfx1201 included) is eager: prefill, decode, and
++the MTP forwards (target verify, draft decode steps, draft extend).
+ """
+ 
+ from __future__ import annotations
+@@ -45,7 +46,12 @@ from sglang.srt.mem_cache.sparse_mqa_kv_pool import (
+     SparseMqaTokenToKVPool,
+ )
+ from sglang.srt.model_executor.forward_batch_info import ForwardBatch
+-from sglang.srt.runtime_context import get_disagg, get_memory, get_parallel
++from sglang.srt.runtime_context import (
++    get_disagg,
++    get_memory,
++    get_parallel,
++    max_speculative_num_draft_tokens,
++)
+ 
+ if TYPE_CHECKING:
+     from sglang.srt.layers.radix_attention import RadixAttention
+@@ -144,6 +150,8 @@ class SparseMqaAttnBackend(AttentionBackend):
+             if get_parallel().dcp_enabled:
+                 raise NotImplementedError("Sparse MQA on gfx950 does not support DCP.")
+             self.needs_cpu_seq_lens = True
++            # Tokens a speculative forward's rows may sit past seq_lens.
++            self.spec_tail = max_speculative_num_draft_tokens() or 0
+         else:
+             from sglang.srt.layers.attention.dsa.utils import resolve_num_sms
+ 
+@@ -282,14 +290,19 @@ class SparseMqaAttnBackend(AttentionBackend):
+         if self.kernels == "gfx950":
+             from sglang.kernels.ops.attention.dsa.sparse_mqa_hip import topk_slots
+ 
+-            seq_lens_cpu = forward_batch.seq_lens_cpu
+-            width = self.score_width
+             mode = forward_batch.forward_mode
++            # Under graphs, decode and verify rows score the full table (fixed shapes); otherwise the table is
++            # trimmed to the batch's longest row plus the speculative tail.
+             fixed = self.fixed_score_width and (
+                 not mode.is_extend() or mode.is_target_verify()
+             )
+-            if not fixed and seq_lens_cpu is not None and seq_lens_cpu.numel():
+-                width = -(-int(seq_lens_cpu.max()) // INDEX_PAGE) * INDEX_PAGE
++            width = (
++                self.score_width
++                if fixed
++                else hip_score_width(
++                    forward_batch.seq_lens_cpu, self.score_width, self.spec_tail
++                )
++            )
+             page_table = (
+                 self.req_to_token[:, :width:INDEX_PAGE][forward_batch.req_pool_indices]
+                 // INDEX_PAGE
+@@ -382,6 +395,21 @@ class SparseMqaMultiStepDraftBackend:
+         return 1
+ 
+ 
++def hip_score_width(seq_lens_cpu, full_width: int, spec_tail: int) -> int:
++    """Score columns of the gfx950-path page table: whole 64-key pages up to the
++    batch's longest row, so short contexts score a narrow table.
++
++    ``seq_lens_cpu`` is the committed length in a target verify and in the
++    draft's decode steps, whose rows sit up to ``spec_tail`` tokens past it
++    (their positions advance, seq_lens does not). Without that margin a row
++    past a page boundary maps its newest keys through a page the table does not
++    hold. Columns past a row's own length are never selected."""
++    if seq_lens_cpu is None or not seq_lens_cpu.numel():
++        return full_width
++    longest = int(seq_lens_cpu.max()) + spec_tail
++    return min(full_width, -(-longest // INDEX_PAGE) * INDEX_PAGE)
++
++
+ def query_rows(forward_batch: ForwardBatch, num_rows: int) -> SparseMqaRows:
+     """Rows of a decode, target-verify or (draft) extend forward. Positions are
+     token indices (NoPE), so a row has position + 1 causal keys; draft decode
+diff --git a/python/sglang/srt/models/mistral_large_5.py b/python/sglang/srt/models/mistral_large_5.py
+index d244e04700..a6f87284ff 100644
+--- a/python/sglang/srt/models/mistral_large_5.py
++++ b/python/sglang/srt/models/mistral_large_5.py
+@@ -459,6 +459,9 @@ class MistralLarge5MTP(nn.Module):
+     attention is sparse MQA with the layer's own indexer, as the target's."""
+ 
+     packed_modules_mapping = {"qkv_proj": ["q_proj", "k_proj", "v_proj"]}
++    # embed_tokens is a placeholder (load_weights skips it): adopt the target's table
++    # before the KV pool is sized, so the placeholder is not charged to the pool.
++    share_embed_before_pool_sizing = True
+ 
+     def __init__(
+         self,
+diff --git a/python/sglang/srt/speculative/eagle_worker_v2.py b/python/sglang/srt/speculative/eagle_worker_v2.py
+index 2bdd853848..018e622252 100644
+--- a/python/sglang/srt/speculative/eagle_worker_v2.py
++++ b/python/sglang/srt/speculative/eagle_worker_v2.py
+@@ -267,7 +267,12 @@ class EagleDraftWorker(EagleDraftWorkerBase):
+         """Under embedding replication the draft loads its own full embedding table on
+         every rank. Share the target's now, so that copy is freed before the scheduler
+         sizes the KV pool instead of after."""
+-        if envs.SGLANG_ENABLE_EMBED_REPLICATION.get():
++        if envs.SGLANG_ENABLE_EMBED_REPLICATION.get() or getattr(
++            self.draft_runner.model, "share_embed_before_pool_sizing", False
++        ):
++            # A draft whose embedding is never loaded (it only adopts the target's)
++            # asks for the same order: its placeholder table would otherwise be
++            # counted against the KV budget.
+             self._share_target_embed_and_head()
+ 
+     def _share_target_embed_and_head(self):
+diff --git a/test/registered/unit/models/test_nemotron_shortcut_backends.py b/test/registered/unit/models/test_nemotron_shortcut_backends.py
+index 1bc6065c9a..0a816a42a4 100644
+--- a/test/registered/unit/models/test_nemotron_shortcut_backends.py
++++ b/test/registered/unit/models/test_nemotron_shortcut_backends.py
+@@ -287,6 +287,96 @@ class TestSparseMqaRows(CustomTestCase):
+         self.assertEqual(self._rows(batch, 4)[0], [0, 0, 1, 1])
+ 
+ 
++class TestSparseMqaHipScoreWidth(CustomTestCase):
++    """The ROCm path scores a page table trimmed to the batch's longest row."""
++
++    FULL = 4096
++
++    def _width(self, seq_lens, spec_tail=0):
++        seq_lens_cpu = None if seq_lens is None else torch.tensor(seq_lens)
++        return sparse_mqa_backend.hip_score_width(seq_lens_cpu, self.FULL, spec_tail)
++
++    def test_plain_forwards_cover_whole_pages_up_to_seq_lens(self):
++        self.assertEqual(self._width([1, 64]), 64)
++        self.assertEqual(self._width([65, 3]), 128)
++        # No host mirror, or an empty batch: the whole table.
++        self.assertEqual(self._width(None), self.FULL)
++        self.assertEqual(self._width([]), self.FULL)
++
++    def test_speculative_rows_past_a_page_boundary_are_covered(self):
++        # Verify writes draft_token_num rows at positions seq_len .. seq_len + 3
++        # while seq_lens stays at the committed length; so do draft decode steps.
++        draft_tokens = 4
++        for seq_len in (64, 61, 127, 128):
++            longest_row = seq_len + draft_tokens  # causal keys of the last row
++            self.assertLess(self._width([seq_len]), longest_row)
++            self.assertGreaterEqual(self._width([seq_len], draft_tokens), longest_row)
++        self.assertEqual(self._width([60], draft_tokens), 64)
++        self.assertEqual(self._width([self.FULL - 1], draft_tokens), self.FULL)
++
++
++class TestSparseMqaHipVerifyRows(CustomTestCase):
++    """A target verify on the ROCm path: its rows sit past the committed
++    seq_lens and must still map through pages the table holds."""
++
++    DRAFT_TOKENS, ROW_WIDTH, TOPK = 4, 4096, 2048
++
++    def _slots(self, seq_len, spec_tail):
++        from sglang.kernels.ops.attention.dsa import sparse_mqa_hip
++
++        # Request r keeps position p in slot r * ROW_WIDTH + p.
++        req_to_token = torch.arange(2 * self.ROW_WIDTH, dtype=torch.int32).view(2, -1)
++        backend = SimpleNamespace(
++            kernels="gfx950",
++            score_width=self.ROW_WIDTH,
++            spec_tail=spec_tail,
++            req_to_token=req_to_token,
++            index_topk=self.TOPK,
++            token_to_kv_pool=SimpleNamespace(get_index_k_buffer=lambda layer_id: None),
++        )
++        batch = SimpleNamespace(
++            forward_mode=ForwardMode.TARGET_VERIFY,
++            positions=seq_len + torch.arange(self.DRAFT_TOKENS, dtype=torch.int64),
++            spec_info=SimpleNamespace(draft_token_num=self.DRAFT_TOKENS),
++            seq_lens_cpu=torch.tensor([seq_len]),
++            req_pool_indices=torch.tensor([1]),
++        )
++
++        def gather_pages(pages, logical_pages):
++            # The Triton gather reads past the row for an out-of-table page.
++            assert int(logical_pages.max()) < pages.shape[1], "page outside the table"
++            picked = pages.gather(1, logical_pages.clamp(min=0).long())
++            return torch.where(logical_pages >= 0, picked, -1)
++
++        rows = sparse_mqa_backend.query_rows(batch, self.DRAFT_TOKENS)
++        with patch.object(
++            sparse_mqa_hip, "transform_index_page_table_decode", gather_pages
++        ):
++            return sparse_mqa_backend.SparseMqaAttnBackend._topk_slots(
++                backend,
++                SimpleNamespace(layer_id=0),
++                batch,
++                rows,
++                index_q=torch.zeros(self.DRAFT_TOKENS, 4, 128),
++                index_weights=torch.zeros(self.DRAFT_TOKENS, 4),
++            )
++
++    def test_rows_past_a_page_boundary_reach_their_own_keys(self):
++        for seq_len in (64, 62, 100):
++            slots = self._slots(seq_len, spec_tail=self.DRAFT_TOKENS)
++            for step in range(self.DRAFT_TOKENS):
++                keys = seq_len + step + 1  # the row's own token is its last key
++                expected = torch.full((self.TOPK,), -1, dtype=torch.int32)
++                expected[:keys] = self.ROW_WIDTH + torch.arange(keys)
++                self.assertTrue(torch.equal(slots[step], expected), (seq_len, step))
++
++    def test_a_table_trimmed_to_seq_lens_misses_those_pages(self):
++        # Without the speculative margin the verify rows' newest keys live in
++        # a page the trimmed table does not hold.
++        with self.assertRaisesRegex(AssertionError, "page outside the table"):
++            self._slots(64, spec_tail=0)
++
++
+ class TestSparseMqaKernels(CustomTestCase):
+     def test_flashmla_when_installed_else_triton(self):
+         for installed, kernels in ((True, "flashmla"), (False, "triton")):
+@@ -541,6 +631,49 @@ class TestLaunchDefaults(CustomTestCase):
+                     **flags,
+                 )
+ 
++    def test_mistral_large_5_mtp_on_rdna4_uses_the_triton_expert_runner(self):
++        # ROCm cards other than gfx950 run MTP; no ROCm card has CuTe-DSL, so
++        # the draft's packed MXFP4 experts take the target's Triton method.
++        for draft_runner in (None, "auto", "triton"):
++            declared, _ = self._apply(
++                ckpt_quant="mistral5_mx",
++                model_type="mistral_large_5_text",
++                nextn=3,
++                hip=True,
++                gfx95=False,
++                speculative_algorithm="EAGLE",
++                speculative_moe_runner_backend=draft_runner,
++            )
++            self.assertEqual(
++                declared.get("speculative_moe_runner_backend", draft_runner), "triton"
++            )
++            self.assertEqual(declared["speculative_draft_model_path"], _MODEL_PATH)
++            self.assertEqual(
++                (
++                    declared["speculative_num_steps"],
++                    declared["speculative_eagle_topk"],
++                    declared["speculative_num_draft_tokens"],
++                ),
++                (3, 1, 4),
++            )
++        with self.assertRaisesRegex(ValueError, "speculative-moe-runner-backend"):
++            self._apply(
++                model_type="mistral_large_5_text",
++                hip=True,
++                gfx95=False,
++                speculative_algorithm="EAGLE",
++                speculative_moe_runner_backend="flashinfer_cutedsl",
++            )
++
++    def test_mistral_large_5_mtp_stays_gated_on_gfx950(self):
++        with self.assertRaisesRegex(ValueError, "MTP is not supported on gfx950"):
++            self._apply(
++                model_type="mistral_large_5_text",
++                hip=True,
++                gfx95=True,
++                speculative_algorithm="EAGLE",
++            )
++
+     def test_mistral_large_5_rejects_other_attention_backends(self):
+         # Only the sparse MQA backend reads the sparse MQA KV pool.
+         for flags in (
+diff --git a/test/registered/unit/models/test_nemotron_shortcut_gdp_kernels.py b/test/registered/unit/models/test_nemotron_shortcut_gdp_kernels.py
+index 6f6fb88400..bf0daf13a5 100644
+--- a/test/registered/unit/models/test_nemotron_shortcut_gdp_kernels.py
++++ b/test/registered/unit/models/test_nemotron_shortcut_gdp_kernels.py
+@@ -3,6 +3,7 @@ the reference mixer (FP32 state, V-major [H, V, K])."""
+ 
+ import types
+ import unittest
++from unittest.mock import patch
+ 
+ import torch
+ 
+@@ -187,5 +188,223 @@ class TestGDPKernels(CustomTestCase):
+         self.assertTrue(torch.equal(pool, self.pool))
+ 
+ 
++@unittest.skipUnless(torch.cuda.is_available(), "Triton GDP kernels need a GPU")
++class TestGDPTritonKernels(CustomTestCase):
++    @classmethod
++    def setUpClass(cls):
++        from sglang.srt.layers.attention.linear import gdp_backend
++        from sglang.srt.layers.attention.linear.kernels import gdp_triton
++
++        cls.gdp = gdp_backend
++        cls.triton = gdp_triton
++        torch.manual_seed(0)
++        a_log = torch.empty(H, device="cuda").uniform_(0.0, 16.0).clamp_min(1e-3).log()
++        dt_bias = torch.randn(H, device="cuda") * 0.5 - 3.0
++        cls.layer = types.SimpleNamespace(A_log=a_log, dt_bias=dt_bias)
++        cls.slots = torch.tensor([3, 1, 7, 5], device="cuda", dtype=torch.int32)
++        cls.pool = torch.randn(POOL, H, V, K, device="cuda") * 0.05
++        cls.pool[1] = 0
++
++    def _gates(self, a, b):
++        return self.gdp.gdp_gates(
++            A_log=self.layer.A_log,
++            dt_bias=self.layer.dt_bias,
++            a=a,
++            b=b,
++            num_householder=N,
++        )
++
++    def test_triton_prefill_matches_reference_and_leaves_other_slots(self):
++        seq_lens = [1, 7, 64, 300]
++        total = sum(seq_lens)
++        # Exercise non-contiguous conv-split views directly.
++        conv_dim = N * H * V + N * H * K + H * K
++        mixed = torch.randn(total, conv_dim, device="cuda", dtype=torch.bfloat16)
++        q, k, v = self.gdp.gdp_split_conv_output(
++            mixed,
++            num_householder=N,
++            num_heads=H,
++            head_k_dim=K,
++            head_v_dim=V,
++        )
++        _, _, _, a, b = _inputs(total)
++        alpha, beta = self._gates(a, b)
++        cu = [0]
++        for length in seq_lens:
++            cu.append(cu[-1] + length)
++        pool = self.pool.clone()
++        out = self.triton.gdp_prefill_triton(
++            query=q,
++            key=k,
++            value=v,
++            alpha=alpha,
++            beta=beta,
++            ssm_states=pool,
++            cache_indices=self.slots,
++            query_start_loc=torch.tensor(cu, device="cuda", dtype=torch.int32),
++        )
++        for i, slot in enumerate(self.slots.tolist()):
++            s, e = cu[i], cu[i + 1]
++            ref_out, ref_state = _reference(
++                q[s:e],
++                k[s:e],
++                v[s:e],
++                alpha[s:e],
++                beta.view(total, N, H)[s:e],
++                self.pool[slot],
++            )
++            self.assertLess(_rel(out[s:e], ref_out), TOL)
++            self.assertLess(_rel(pool[slot], ref_state), TOL)
++        untouched = [i for i in range(POOL) if i not in self.slots.tolist()]
++        self.assertTrue(torch.equal(pool[untouched], self.pool[untouched]))
++
++    def test_triton_decode_matches_reference_and_skips_padding_rows(self):
++        rows = self.slots.numel()
++        q, k, v, a, b = _inputs(rows)
++        pad = lambda x: torch.cat([x, x[:1]])  # noqa: E731
++        slots = torch.cat(
++            [self.slots, torch.tensor([-1], device="cuda", dtype=torch.int32)]
++        )
++        pool = self.pool.clone()
++        out = self.triton.gdp_decode_triton(
++            layer=self.layer,
++            query=pad(q),
++            key=pad(k),
++            value=pad(v),
++            a=pad(a),
++            b=pad(b),
++            ssm_states=pool,
++            cache_indices=slots,
++        )
++        alpha, beta = self._gates(a, b)
++        for i, slot in enumerate(self.slots.tolist()):
++            ref_out, ref_state = _reference(
++                q[i : i + 1],
++                k[i : i + 1],
++                v[i : i + 1],
++                alpha[i : i + 1],
++                beta.view(rows, N, H)[i : i + 1],
++                self.pool[slot],
++            )
++            self.assertLess(_rel(out[i], ref_out[0]), TOL)
++            self.assertLess(_rel(pool[slot], ref_state), TOL)
++        self.assertEqual(out[rows].abs().max().item(), 0.0)
++        untouched = [i for i in range(POOL) if i not in self.slots.tolist()]
++        self.assertTrue(torch.equal(pool[untouched], self.pool[untouched]))
++
++    def test_triton_decode_cuda_graph_bit_exact(self):
++        rows = self.slots.numel()
++        q, k, v, a, b = _inputs(rows)
++        pool_eager = self.pool.clone()
++        out_eager = self.triton.gdp_decode_triton(
++            layer=self.layer,
++            query=q,
++            key=k,
++            value=v,
++            a=a,
++            b=b,
++            ssm_states=pool_eager,
++            cache_indices=self.slots,
++        )
++        pool_graph = self.pool.clone()
++        # Warmup before capture.
++        self.triton.gdp_decode_triton(
++            layer=self.layer,
++            query=q,
++            key=k,
++            value=v,
++            a=a,
++            b=b,
++            ssm_states=pool_graph.clone(),
++            cache_indices=self.slots,
++        )
++        torch.cuda.synchronize()
++        graph = torch.cuda.CUDAGraph()
++        with torch.cuda.graph(graph):
++            out_graph = self.triton.gdp_decode_triton(
++                layer=self.layer,
++                query=q,
++                key=k,
++                value=v,
++                a=a,
++                b=b,
++                ssm_states=pool_graph,
++                cache_indices=self.slots,
++            )
++        pool_graph.copy_(self.pool)
++        graph.replay()
++        torch.cuda.synchronize()
++        self.assertTrue(torch.equal(out_graph, out_eager))
++        self.assertTrue(torch.equal(pool_graph, pool_eager))
++
++    def test_triton_verify_writes_every_draft_state_to_scratch_only(self):
++        rows, steps = self.slots.numel(), 3
++        q, k, v, a, b = _inputs(rows * steps)
++        pad_toks = lambda x: torch.cat([x, x[:steps]])  # noqa: E731
++        slots = torch.cat(
++            [self.slots, torch.tensor([-1], device="cuda", dtype=torch.int32)]
++        )
++        scratch = torch.zeros(POOL + 1, steps, H, V, K, device="cuda")
++        scratch_rows = torch.tensor(
++            [2, 0, 6, 4, POOL], device="cuda", dtype=torch.int32
++        )
++        pool = self.pool.clone()
++        out = self.triton.gdp_verify_triton(
++            layer=self.layer,
++            query=pad_toks(q),
++            key=pad_toks(k),
++            value=pad_toks(v),
++            a=pad_toks(a),
++            b=pad_toks(b),
++            ssm_states=pool,
++            cache_indices=slots,
++            scratch=scratch,
++            scratch_rows=scratch_rows,
++            num_draft_tokens=steps,
++        )
++        alpha, beta = self._gates(a, b)
++        beta = beta.view(rows * steps, N, H)
++        for i, slot in enumerate(self.slots.tolist()):
++            state = self.pool[slot]
++            for t in range(steps):
++                j = i * steps + t
++                ref_out, state = _reference(
++                    q[j : j + 1],
++                    k[j : j + 1],
++                    v[j : j + 1],
++                    alpha[j : j + 1],
++                    beta[j : j + 1],
++                    state,
++                )
++                self.assertLess(_rel(out[j], ref_out[0]), TOL)
++                self.assertLess(_rel(scratch[scratch_rows[i], t], state), TOL)
++        self.assertEqual(out[rows * steps :].abs().max().item(), 0.0)
++        self.assertEqual(scratch[POOL].abs().max().item(), 0.0)
++        # The accepted prefix is committed after verify, not by the kernel.
++        self.assertTrue(torch.equal(pool, self.pool))
++
++    def test_backend_selection_routes_non_hopper_blackwell_to_triton(self):
++        with patch.object(self.gdp, "is_hip", return_value=False):
++            for cap, expected in (
++                ((8, 0), "triton"),
++                ((8, 9), "triton"),
++                ((9, 0), "cake"),
++                ((10, 0), "cudnn"),
++                ((12, 0), "triton"),
++            ):
++                with patch("torch.cuda.get_device_capability", return_value=cap):
++                    self.assertEqual(
++                        self.gdp._gdp_prefill_backend(torch.device("cuda")), expected
++                    )
++        # ROCm keeps FLA for prefill and decode; only its verify is Triton.
++        with (
++            patch.object(self.gdp, "is_hip", return_value=True),
++            patch("torch.cuda.get_device_properties") as props,
++        ):
++            props.return_value.gcnArchName = "gfx1201"
++            self.assertEqual(self.gdp._gdp_prefill_backend(torch.device("cuda")), "fla")
++        self.assertIs(self.gdp._gdp_verify_fn("fla"), self.triton.gdp_verify_triton)
++
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/test/registered/unit/models/test_nemotron_shortcut_model.py b/test/registered/unit/models/test_nemotron_shortcut_model.py
+index 328064b732..4a8dd76281 100644
+--- a/test/registered/unit/models/test_nemotron_shortcut_model.py
++++ b/test/registered/unit/models/test_nemotron_shortcut_model.py
+@@ -26,6 +26,7 @@ from sglang.srt.configs.nemotron_shortcut import (  # noqa: E402
+     gdp_conv_dim,
+     sdsa_index_head_dim,
+ )
++from sglang.srt.layers.attention.linear import gdp_backend  # noqa: E402
+ from sglang.srt.layers.attention.linear.gdp_backend import (  # noqa: E402
+     build_gdp_track_plan,
+ )
+@@ -419,6 +420,128 @@ class TestGDPTrackPlan(CustomTestCase):
+         self.assertEqual((_list(plan.post_src), _list(plan.post_dst)), ([4], [8]))
+ 
+ 
++def _gdp_step(state, q, k, v, alpha, beta):
++    """One token of the reference mixer: decay, n Householder updates, read.
++    state [H, V, K], q [H, K], k [n, H, K], v [n, H, V], alpha [H], beta [n, H]."""
++
++    def l2norm(x):
++        return x * torch.rsqrt((x * x).sum(-1, keepdim=True) + 1e-6)
++
++    state = state * alpha[:, None, None]
++    for j in range(k.shape[0]):
++        kj = l2norm(k[j])
++        read = torch.einsum("hvk,hk->hv", state, kj)
++        state = state + (beta[j][:, None] * (v[j] - read))[:, :, None] * kj[:, None, :]
++    out = torch.einsum("hvk,hk->hv", state, l2norm(q) * q.shape[-1] ** -0.5)
++    return out, state
++
++
++class TestGDPVerify(CustomTestCase):
++    """Target verify of an MTP chain on CPU: the PyTorch form of the verify
++    kernel's contract, and which kernel each GPU family gets."""
++
++    H, K, V, N, POOL = 2, 8, 4, 3, 6
++
++    def _verify(self, slots, scratch_rows, steps):
++        torch.manual_seed(0)
++        H, K, V, N = self.H, self.K, self.V, self.N
++        rows = len(slots) * steps
++        layer = SimpleNamespace(A_log=torch.randn(H) * 0.3, dt_bias=torch.randn(H))
++        inputs = dict(
++            query=torch.randn(rows, H, K),
++            key=torch.randn(rows, N, H, K),
++            value=torch.randn(rows, N, H, V),
++            a=torch.randn(rows, H),
++            b=torch.randn(rows, N * H),
++        )
++        pool = torch.randn(self.POOL, H, V, K) * 0.1
++        scratch = torch.zeros(self.POOL + 1, steps, H, V, K)
++        out = gdp_backend.gdp_verify_reference(
++            layer=layer,
++            ssm_states=pool.clone(),
++            cache_indices=torch.tensor(slots, dtype=torch.int32),
++            scratch=scratch,
++            scratch_rows=torch.tensor(scratch_rows, dtype=torch.int32),
++            num_draft_tokens=steps,
++            **inputs,
++        )
++        alpha, beta = gdp_backend.gdp_gates(
++            A_log=layer.A_log,
++            dt_bias=layer.dt_bias,
++            a=inputs["a"],
++            b=inputs["b"],
++            num_householder=N,
++        )
++        return out, scratch, pool, inputs, alpha, beta.view(rows, N, H)
++
++    def test_reference_chains_draft_tokens_into_the_scratch_rows(self):
++        slots, scratch_rows, steps = [3, 1, 5], [2, 0, 4], 4
++        out, scratch, pool, inputs, alpha, beta = self._verify(
++            slots, scratch_rows, steps
++        )
++        for i, slot in enumerate(slots):
++            state = pool[slot]
++            for t in range(steps):
++                j = i * steps + t
++                ref, state = _gdp_step(
++                    state,
++                    inputs["query"][j],
++                    inputs["key"][j],
++                    inputs["value"][j],
++                    alpha[j],
++                    beta[j],
++                )
++                # Token t reads the state left by tokens 0..t of its own row.
++                self.assertTrue(torch.allclose(out[j], ref, atol=1e-5))
++                self.assertTrue(
++                    torch.allclose(scratch[scratch_rows[i], t], state, atol=1e-5)
++                )
++        untouched = [r for r in range(self.POOL + 1) if r not in scratch_rows]
++        self.assertEqual(scratch[untouched].abs().max().item(), 0.0)
++
++    def test_reference_skips_padding_rows(self):
++        steps = 2
++        out, scratch, *_ = self._verify([3, -1], [0, self.POOL], steps)
++        self.assertEqual(out[steps:].abs().max().item(), 0.0)
++        self.assertEqual(scratch[self.POOL].abs().max().item(), 0.0)
++        self.assertGreater(scratch[0].abs().max().item(), 0.0)
++
++    def test_rocm_verifies_with_the_triton_kernel(self):
++        # FLA serves ROCm prefill and decode, and has no per-token state kernel.
++        device = torch.device("cuda")
++        with (
++            patch.object(gdp_backend, "is_hip", return_value=True),
++            patch.object(torch.cuda, "get_device_properties") as props,
++        ):
++            for arch in ("gfx950:sramecc+:xnack-", "gfx1201"):
++                props.return_value.gcnArchName = arch
++                self.assertEqual(gdp_backend._gdp_prefill_backend(device), "fla")
++        with patch.object(gdp_backend, "is_hip", return_value=False):
++            for capability, backend in (
++                ((8, 9), "triton"),
++                ((9, 0), "cake"),
++                ((10, 0), "cudnn"),
++                ((12, 0), "triton"),
++            ):
++                with patch.object(
++                    torch.cuda, "get_device_capability", return_value=capability
++                ):
++                    self.assertEqual(gdp_backend._gdp_prefill_backend(device), backend)
++        for backend, verify in (
++            ("fla", gdp_backend.gdp_verify_triton),
++            ("triton", gdp_backend.gdp_verify_triton),
++            ("cake", gdp_backend.gdp_verify_flashinfer),
++            ("cudnn", gdp_backend.gdp_verify_flashinfer),
++        ):
++            self.assertIs(gdp_backend._gdp_verify_fn(backend), verify)
++        with patch.object(
++            gdp_backend.envs.SGLANG_GDP_VERIFY_REFERENCE, "get", return_value=True
++        ):
++            self.assertIs(
++                gdp_backend._gdp_verify_fn("fla"), gdp_backend.gdp_verify_reference
++            )
++
++
+ # (width, height) -> rows of image tokens, as the checkpoint's own processor
+ # emits them (row breaks plus the end token) for a 1036 longest edge and
+ # 28-pixel merged patches.

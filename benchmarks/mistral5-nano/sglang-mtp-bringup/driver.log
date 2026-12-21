@@ -1,0 +1,24 @@
+[00:47:55] huge pages reserved: 0; host memory available 55 GiB
+[00:48:47] kernel tests [TestGDPTritonKernels and not cuda_graph] rc=0: 4 passed, 4 deselected, 14 warnings in 8.03s
+[00:48:54] kernel tests [TestGDPTritonKernels and cuda_graph] rc=0: 1 passed, 7 deselected, 14 warnings in 5.83s
+[00:50:45] mtp3-eager-fp8 boot ok=1 after 101 s; VRAM 31048 MiB 30818 MiB ; max_total_num_tokens=63424  available_gpu_mem=2.34 GB; mamba: Mamba Cache is allocated. max_mamba_cache_size: 24, conv_state size: 0.04GB, ssm_state size: 0.29GB inte; graph lines: 0
+[00:50:47] mtp3-eager-fp8 chat1: 36 stop sha 27993d15e7 content: '42'
+[00:50:52] mtp3-eager-fp8 chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[00:51:01] mtp3-eager-fp8 chat3: 400 length sha 5f426bdf97 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[00:51:44] mtp3-eager-fp8 decode rc=1:   ctx~128: MEDIAN 31.714 tok/s  input_len~27  [30.45..33.09]  sample='|  ctx~32768: MEDIAN 40.551 tok/s  input_len~29256  [40.37..40.73]  sam|
+[00:51:44] mtp3-eager-fp8 accept: mean 2.50 over 14 lines
+[00:51:44] mtp3-eager-fp8 VRAM after: 31566 MiB 31337 MiB ; log: faults 0, tracebacks 0, oom 0
+[00:54:25] mtp3-graph-fp8 boot ok=1 after 111 s; VRAM 31174 MiB 30945 MiB ; max_total_num_tokens=63424  available_gpu_mem=1.90 GB; mamba: Mamba Cache is allocated. max_mamba_cache_size: 24, conv_state size: 0.04GB, ssm_state size: 0.29GB inte; graph lines: 3
+[00:54:26] mtp3-graph-fp8 chat1: 34 stop sha 059d13b908 content: '42'
+[00:54:31] mtp3-graph-fp8 chat2: 264 stop sha a24979f12c content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[00:54:37] mtp3-graph-fp8 chat3: 400 length sha 3b3d2120b6 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[00:55:33] mtp3-graph-fp8 decode rc=1:   ctx~128: MEDIAN 49.514 tok/s  input_len~27  [47.77..51.39]  sample='|  ctx~32768: MEDIAN 60.346 tok/s  input_len~29256  [59.79..60.91]  sam|
+[00:55:33] mtp3-graph-fp8 accept: mean 2.44 over 16 lines
+[00:55:33] mtp3-graph-fp8 VRAM after: 31709 MiB 31479 MiB ; log: faults 0, tracebacks 0, oom 0
+[00:57:55] mtp2-graph-fp8 boot ok=1 after 91 s; VRAM 31170 MiB 30941 MiB ; max_total_num_tokens=67328  available_gpu_mem=1.91 GB; mamba: Mamba Cache is allocated. max_mamba_cache_size: 24, conv_state size: 0.04GB, ssm_state size: 0.29GB inte; graph lines: 3
+[00:57:56] mtp2-graph-fp8 chat1: 36 stop sha 27993d15e7 content: '42'
+[00:58:00] mtp2-graph-fp8 chat2: 264 stop sha a24979f12c content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[00:58:06] mtp2-graph-fp8 chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[00:58:42] mtp2-graph-fp8 decode rc=1:   ctx~128: MEDIAN 54.642 tok/s  input_len~27  [54.26..55.03]  sample='|  ctx~32768: MEDIAN 59.972 tok/s  input_len~29256  [59.01..60.97]  sam|
+[00:58:42] mtp2-graph-fp8 accept: mean 2.19 over 18 lines
+[00:58:42] mtp2-graph-fp8 VRAM after: 31705 MiB 31475 MiB ; log: faults 0, tracebacks 0, oom 0

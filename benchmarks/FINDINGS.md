@@ -6077,3 +6077,15 @@ decode graph BF16 KV 38.0 / 37.1 / 37.5 / 36.9; decode graph FP8 KV 37.5 / 36.3 
 1,762 / 1,769 / 1,521 tok/s. Greedy chat probes are byte-identical between the eager and graph BF16 arms. FP8 KV
 frees about 1 GiB per card (1.93 against 0.97 GiB free after graph capture) and costs 14 % of prefill speed. The upstream ROCm path refuses graphs and FP8 KV on
 every ROCm card; both gates now apply to gfx950 only. Needle recall at depth is not measured yet.
+
+**Mistral 5 Nano MTP on gfx1201 (#82).** The checkpoint's MTP head runs on two R9700 with verify and draft decode
+captured into graphs: the upstream fused Triton GDP kernels serve verify (their tests pass on one card), the
+upstream MTP gate is limited to gfx950, and the sparse-attention page table is widened by the speculative tail
+([patch 0004](../experiments/21-mistral5-nano/), [receipts](mistral5-nano/sglang-mtp-262k/)). TP=2, FP8 KV, 262K
+context, single stream, 3 steps, at 27 / 29K / 117K / 205K input tokens: 49.2 / 56.9 / 58.2 / 57.5 tok/s against
+37.5 / 36.3 / 36.3 / 35.7 without MTP; 1.9-2.6 tokens per verify, a 40 ms cycle. Two steps: 54.6 / 60.0 at 27 / 29K
+(36 ms cycle). Eager MTP: 31.7 / 40.6. The first boots had a 63K pool: the draft's placeholder embedding was still
+allocated when the pool was sized; adopting the target embedding first gives 244,096 tokens at mem fraction 0.965.
+Greedy text is not repeatable on the FP8-KV server without MTP (two outputs in two flushed repeats for two of three
+prompts, all correct); the MTP outputs each equal one of them. These rows ran without the standard launch
+environment of `scripts/common.sh`; the A/B is queued.
