@@ -6218,6 +6218,12 @@ prompt / 29K / 59K / 176K input tokens: North-Mini 87.2 / 78.7 / 76.6 / 67.5, 86
 and of four head tiles; one v1.0.0 run at 29K stalled, and the token gap there is 16.2-16.3 ms on both v1.0.0 boots
 against 16.7 with the loop). The loop costs 1.3-2.9 % at 29K (Gemma by token gap), 2.0-3.6 % at 59K and 5.3-9.4 % at
 176K, and the greedy text is the same on every arm at every depth. The series keeps one block per split on gfx12
-(`SGLANG_RDNA4_DECODE_SPLIT_LOOP=1` restores the loop) and the server logs the stage-1 grid it launched. A 29K row
-on single boots had read the loss as 1-3 %; a rebase gate needs the 176K row in both orders. Receipts:
-`benchmarks/rebase-v101/decode-split-grid/`, bench `scripts/bench/decode_split_loop_bench.py`.
+(`SGLANG_RDNA4_DECODE_SPLIT_LOOP=1` restores the loop) and the server logs the stage-1 grid it launched. The
+installed series with no switch set reads 87.0 / 79.3 / 76.9 / 67.7 tok/s on North-Mini against v1.0.0's 87.0 /
+79.1 / 76.9 / 67.4 (both orders, same text). At 2, 4 and 8 requests per step the loop is never more than 3 % faster
+and is up to 1.23x slower, so the default holds at every batch size. A 29K row on single boots had read the loss
+as 1-3 %; a rebase gate needs the 176K row in both orders. Split budgets on the same kernel at one request: 128
+splits take 0.81-0.88x the time of 64 at 197K on a one-tile rank (Nemotron-Omni, Qwen3.6 MoE) but 1.06-1.07x at
+29K and 1.19-1.29x at 4K, and 0.98-1.11x from 29K up on a two-tile rank; 256 is slower than 128 from 29K up and 32
+is 1.1-1.55x slower than 64 from 65K up. The budget stays 64. Receipts: `benchmarks/rebase-v101/decode-split-grid/`, bench
+`scripts/bench/decode_split_loop_bench.py`.

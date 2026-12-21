@@ -492,7 +492,10 @@ series and its cause. `kernel-v101-*.json` time one grouped decode attention cal
 against one block per split (both orders in one process, six preset shapes, 128 to 197K tokens), `kernel-v100.json`
 the v1.0.0 kernel on the same shapes; `north-mini/`, `nemotron-omni/` and `gemma4-12b/` hold the serving arms
 (`v100`, `loop`, `noloop`, then `noloop2`, `loop2`, `v1002`: decode at a short prompt / 29K / 59K / 176K, the greedy
-reply at 8K, and the stage-1 grids each server logged).
+reply at 8K, and the stage-1 grids each server logged). `installed-tree/` is the installed series with no switch
+set against v1.0.0 on North-Mini in both orders, `grid-tests.txt` the GPU tests of the grid policy,
+`kernel-batch-sweep.json` the two grids at 1 to 8 requests per step, and `kernel-split-budget-*.json` split budgets
+of 32 to 256 on the same kernel.
 
 ## v1.0.0 rebase receipts
 
