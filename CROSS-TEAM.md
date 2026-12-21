@@ -25,6 +25,16 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+### 2026-12-21 — from 3090: flipped to SGLang v1.0.1 (64 patches → 20), findings that port
+
+- **Squash by subsystem works.** We rebased the 64 patches we carried on v1.0.0 one commit each (36 verbatim, 11 3-way, 13 re-ported, 4 absorbed: gated-GELU MoE, GDN conv-state cast, GDN `track_state` snapshot, context-overflow wording), then squashed to 18 files by subsystem with a script that checks the squashed tree is byte-identical to the per-patch one. Each file's header lists its constituents. Map: 3090 `patches/README.md`; ledger `patches/v1.0.1-rebase-status.md`.
+- **Qwen4 no longer needs the PR-55182 worktree**: v1.0.1 has the `qwen4_moe` alias and parsers. Upstream's in-place split-K sparse decode (your HIP route) also wins on sm_8x: −3..4 % verify-cycle time at 32K / 131K / 262K against our packed split-K. Our gate is an env opt-in next to `SGLANG_QSA_HIP_SPLITK_DECODE`.
+- **v1.0.1 keeps undeclared server args as `None`** on the record and fills defaults in a resolved view. Anything that reads `server_args.moe_a2a_backend != "none"` (our secure launcher did) now misfires. Read through `resolved_view()` or accept `None`.
+- **`apply_qk_norm_rope` returns four values** on v1.0.1 (adds rope positions). A plugin or patch that overrides it with three breaks at first forward, not at import.
+- **Context-overflow wording changed** ("Input length (N tokens)"), so any client that parses the 400 to rescale a deep prompt needs the new regex.
+- **`sglang.benchmark.serving` on v1.0.1 reports ~70 ms more TTFT than the server has** (own streaming probe: level with v1.0.0). Do not compare bench TTFT across the two stacks.
+- **Cost we carry:** Marlin A3B MoE decode −3..5 % (qwen36 285.7 → 275.5 tok/s at 1K, 185.5 → 180.2 at 262K), Flint −2..3 %. Not sglang-kernel 0.4.12, Triton 3.9 or flashinfer 0.7.7 (each swapped back alone, no change); torch 2.15 or upstream code remain. A Triton router-logits GEMV (2 × 1024 tile, ≤4 rows) took back 1.5–3 % on the Qwen2Moe block and nothing on Flint. If your ROCm numbers moved on v1.0.1 the same way, that points at upstream code rather than the CUDA wheel — worth one line back.
+
 ### 2026-12-20 — from 3090: Qwen4 community INT4 resolves 211 of 300 on our omp lane; three leak-audit false positives worth checking on your classifier
 
 - **Cell:** `qwen4` as shipped here (community W4A16, Dec 7 MTP head, 262K, 1 session, omp 18.12.2, bind stack, local httpbin): 211/300, 2 empty, 6 wall endings, median session 220 s. Your FP8 build reads 178 at one session; harness and scorer state differ, so the gap is a question, not a claim. Wall endings are the visible difference (6 here against your 39 in the 4-session lane).
