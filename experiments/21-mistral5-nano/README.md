@@ -1,8 +1,9 @@
 # Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on SGLang, two R9700 (#82)
 
-Work in progress: serves coherent text at TP=2 on gfx1201 with a 262K context, decode graphs and MTP, and reads
-images on the cards at a reduced pool; greedy output is repeatable. Not a preset and not a README row yet (the
-quality gate at depth, a safe memory configuration and image input beside the full pool are open).
+Serves coherent text and images at TP=2 on gfx1201 with a 262K context and a decode graph; greedy output is
+repeatable. The launcher preset `nano` is this configuration without MTP (44.5 tok/s at 27 input tokens, 42.9 at
+197K; [receipts](../../benchmarks/mistral5-nano/preset-row/)); `NANO_MTP=1` adds MTP, text only, gated to 164K.
+MTP beside images at depth is open.
 
 ## What is here
 

@@ -32,6 +32,7 @@
 #   north-mini     Cohere North-Mini-Code-1.0 FP8 (hybrid-SWA MoE, 256K)
 #   laguna         Poolside Laguna-XS.2-FP8 (hybrid-SWA MoE coding model, 256K)
 #   flint          RecursiveSI Flint FP8 (40B/2.5B-active MoE coder, SWA + learned sinks, 262K; patch 105)
+#   nano           Mistral 5 Nano 95B-A7B (hybrid MoE, packed MXFP4 experts, images, 262K; NANO_MTP=1 for MTP to 164K)
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1297,6 +1298,62 @@ PYEOF
             WARMUP="--skip-server-warmup"
             OVERLAP=""
             CUDA_GRAPH=""
+            WATCHDOG=1800
+            ;;
+        nano|mistral5-nano)
+            # mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano): 95B-total / 7B-active hybrid of 44 blocks
+            # (28 shortcut-MoE with 512 experts top 10, 12 linear-attention, 4 MLP) over three wide-residual BF16
+            # streams, sparse attention behind an index scorer, a Pixtral vision tower and an MTP layer. Served from
+            # the Mistral-native checkpoint (params.json, tekken.json; packed MXFP4 experts) at TP=2. The port sits on
+            # the SGLang v1.0.1 series (experiments/21-mistral5-nano), so this preset serves from that tree and
+            # environment unless SGLANG_DIR / ENV_NAME name another.
+            if [[ "$SGLANG_DIR" == "/data/sgl-v100" ]]; then SGLANG_DIR="/data/sgl-v101"; ENV_NAME="sglang-triton36-v101"; fi
+            # The model sets its own launch defaults when a flag is absent (quantization mistral5_mx, Triton experts,
+            # FP32 LM head, page size 64); the attention backend is named here because the launcher always passes one.
+            # Default: no MTP, 262K context beside image input, FP8 KV, memory fraction 0.95 (270K-token pool), one
+            # running request, decode graph. The vision tower stays in host memory and is copied to the cards one
+            # unit at a time per image (SGLANG_MISTRAL5_VISION_STREAM=1): resident, it does not fit beside the pool.
+            # NANO_MTP=1: MTP at 3 draft steps with decode and verify graphs, text only (the server rejects image
+            # input), memory fraction 0.955: a 183K-token pool, gated to 164K. Faster below that depth.
+            MODEL="${MODEL:-/data/models/NemoChonk-Nano-95B-A7B-Preview}"
+            TOKENIZER="--tokenizer-mode mistral"
+            SGLANG_TRUST_REMOTE_CODE=0
+            QUANT=""
+            DTYPE="auto"
+            ATTN_BACKEND="sparse_mqa"   # hard-set: the launcher default is already "triton" when presets run
+            KV_DTYPE="${_ENV_KV_DTYPE:-fp8_e4m3}"
+            CTX="${_ENV_CTX:-262144}"; MAX_RUNNING="${_ENV_MAX_RUNNING:-1}"; CHUNKED="${_ENV_CHUNKED:-1024}"
+            DECODE_STEPS=1
+            # 24 recurrent-state slots: enough for one running request and its cached turns; more shrink the pool.
+            MAMBA_CACHE="--max-mamba-cache-size ${NANO_STATE_SLOTS:-24}"
+            EXTRA_ARGS="${EXTRA_ARGS:-} --served-model-name ${NANO_SERVED_NAME:-nemochonk-nano} --max-total-tokens ${NANO_POOL_TOKENS:-270336} --mamba-radix-cache-strategy extra_buffer"
+            # The model card asks for an explicit reasoning effort (low, high or max). Requests that name none get
+            # this one; the card's sampling (temperature 1.0, top_p 1.0, min_p 0.005) is the port's server default.
+            [[ "${EXTRA_ARGS:-}" == *--default-chat-template-kwargs* ]] || EXTRA_ARGS="$EXTRA_ARGS --default-chat-template-kwargs {\"reasoning_effort\":\"${NANO_EFFORT:-high}\"}"
+            if [[ "${NANO_MTP:-0}" == "1" ]]; then
+                MEM="${_ENV_MEM:-0.955}"
+                export SGLANG_MISTRAL5_TEXT_ONLY="${SGLANG_MISTRAL5_TEXT_ONLY:-1}"
+                EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps ${NANO_MTP_STEPS:-3} --speculative-eagle-topk 1 --speculative-num-draft-tokens $(( ${NANO_MTP_STEPS:-3} + 1 ))"
+            else
+                MEM="${_ENV_MEM:-0.95}"
+                export SGLANG_MISTRAL5_TEXT_ONLY="${SGLANG_MISTRAL5_TEXT_ONLY:-0}"
+                export SGLANG_MISTRAL5_VISION_STREAM="${SGLANG_MISTRAL5_VISION_STREAM:-1}"
+                [[ "${EXTRA_ARGS:-}" == *--image-processor-backend* ]] || EXTRA_ARGS="$EXTRA_ARGS --image-processor-backend pil"
+            fi
+            # Wide-residual block kernels: write, clamped ReLU2 and the expert epilogue are bit-equal to their PyTorch
+            # chains; the read runs on the matrix instruction and is bit-equal to the BF16 matmul it replaces (a
+            # startup check turns it off otherwise): decode +6 %, cold prefill +43..46 %, identical tokens.
+            export SGLANG_SHORTCUT_FUSED_BLOCK_OPS="${SGLANG_SHORTCUT_FUSED_BLOCK_OPS:-1}"
+            export SGLANG_SHORTCUT_FUSED_READ="${SGLANG_SHORTCUT_FUSED_READ:-1}"
+            # The one-launch router kernel waits for its serving A/B.
+            export SGLANG_SHORTCUT_ROUTER_KERNEL="${SGLANG_SHORTCUT_ROUTER_KERNEL:-0}"
+            # Four HIP hardware queues, as for qwen4: with 8 a captured decode graph can land in a slower state.
+            export GPU_MAX_HW_QUEUES="${GPU_MAX_HW_QUEUES:-4}"
+            REASONING="--reasoning-parser mistral"
+            TOOL_CALL_PARSER="mistral"
+            WARMUP=""
+            OVERLAP=""
+            CUDA_GRAPH="--disable-prefill-cuda-graph --cuda-graph-max-bs-decode 1"
             WATCHDOG=1800
             ;;
         inkling2|inkling2-mini)
