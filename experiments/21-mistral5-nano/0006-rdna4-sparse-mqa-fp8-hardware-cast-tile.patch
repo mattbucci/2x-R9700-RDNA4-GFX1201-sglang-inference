@@ -1,0 +1,186 @@
+diff --git a/python/sglang/kernels/ops/attention/dsa/triton_sparse_mqa.py b/python/sglang/kernels/ops/attention/dsa/triton_sparse_mqa.py
+index 66be2d1a18..b8014c89d6 100644
+--- a/python/sglang/kernels/ops/attention/dsa/triton_sparse_mqa.py
++++ b/python/sglang/kernels/ops/attention/dsa/triton_sparse_mqa.py
+@@ -31,6 +31,40 @@ _MAX_NUM_HEADS = 128
+ 
+ _BLOCK_N = 64
+ _MERGE_BLOCK_DV = 128
++# FP8 row kernels on ROCm (RDNA4 gfx120x; upstream serves BF16 rows only there): the
++# key tile and tile options of the BF16 kernels, and the card's FP8 convert
++# instruction where it has one (Triton 3.6 lowers the E4M3 cast to integer code).
++# A dict so a kernel bench can sweep it.
++_HIP_FP8_TUNE = {"block_n": 32, "hw_cvt": None, "num_stages": 1, "matrix_instr_nonkdim": 16}
++
++
++def _hip_fp8_hw_cvt() -> bool:
++    if _HIP_FP8_TUNE["hw_cvt"] is None:
++        _HIP_FP8_TUNE["hw_cvt"] = torch.version.hip is not None and (
++            torch.cuda.get_device_properties(0).gcnArchName.startswith("gfx120")
++        )
++    return _HIP_FP8_TUNE["hw_cvt"]
++
++
++@triton.jit
++def _load_e4m3_as_bf16(fp8_ptrs, u8_ptrs, mask, HW_CVT: tl.constexpr):
++    """A masked tile of E4M3 bytes as BF16 (every E4M3 value is exact in BF16)."""
++    if HW_CVT:
++        x = tl.load(u8_ptrs, mask=mask, other=0)
++        f = tl.inline_asm_elementwise(
++            "v_cvt_f32_fp8_e64 $0, $1",
++            "=v,v",
++            [x.to(tl.uint32)],
++            dtype=tl.float32,
++            is_pure=True,
++            pack=1,
++        )
++        return (
++            (f.to(tl.uint32, bitcast=True) >> 16)
++            .to(tl.uint16)
++            .to(tl.bfloat16, bitcast=True)
++        )
++    return tl.load(fp8_ptrs, mask=mask, other=0.0).to(tl.bfloat16)
+ _KV_SPLITS_CANDIDATES = (1, 2, 4, 8, 16)
+ _MIN_TOPK_PER_SPLIT = 128
+ _MIN_TOPK_PER_EXTRA_SPLIT = 256
+@@ -140,6 +174,7 @@ def _compute_fp8_tile(
+     BLOCK_H: tl.constexpr,
+     BLOCK_N: tl.constexpr,
+     GROUP_SIZE: tl.constexpr,
++    HW_CVT: tl.constexpr,
+ ) -> tuple[tl.tensor, tl.tensor, tl.tensor, tl.tensor]:
+     """Direct FP8 `fp8_ds_mla` sparse MQA loop.
+ 
+@@ -182,16 +217,18 @@ def _compute_fp8_tile(
+             (scale_base + 12).to(tl.pointer_type(tl.float32)), mask=mask_kv, other=0.0
+         )
+ 
+-        k0 = tl.load(
++        k0 = _load_e4m3_as_bf16(
+             kv_fp8_ptr + row_offs[None, :] + offs_g[:, None],
+-            mask=mask_kv[None, :],
+-            other=0.0,
+-        ).to(q0.dtype)
+-        k1 = tl.load(
++            kv_u8_ptr + row_offs[None, :] + offs_g[:, None],
++            mask_kv[None, :],
++            HW_CVT,
++        )
++        k1 = _load_e4m3_as_bf16(
+             kv_fp8_ptr + row_offs[None, :] + (GROUP_SIZE + offs_g)[:, None],
+-            mask=mask_kv[None, :],
+-            other=0.0,
+-        ).to(q0.dtype)
++            kv_u8_ptr + row_offs[None, :] + (GROUP_SIZE + offs_g)[:, None],
++            mask_kv[None, :],
++            HW_CVT,
++        )
+         qk = (tl.dot(q0, k0) * sk0[None, :] + tl.dot(q1, k1) * sk1[None, :]) * (
+             sm_scale_log2
+         )
+@@ -199,16 +236,18 @@ def _compute_fp8_tile(
+             qk, mask_h, mask_kv, e_max, e_sum
+         )
+ 
+-        v0 = tl.load(
++        v0 = _load_e4m3_as_bf16(
+             kv_fp8_ptr + row_offs[:, None] + (2 * GROUP_SIZE + offs_g)[None, :],
+-            mask=mask_kv[:, None],
+-            other=0.0,
+-        ).to(q0.dtype)
+-        v1 = tl.load(
++            kv_u8_ptr + row_offs[:, None] + (2 * GROUP_SIZE + offs_g)[None, :],
++            mask_kv[:, None],
++            HW_CVT,
++        )
++        v1 = _load_e4m3_as_bf16(
+             kv_fp8_ptr + row_offs[:, None] + (3 * GROUP_SIZE + offs_g)[None, :],
+-            mask=mask_kv[:, None],
+-            other=0.0,
+-        ).to(q0.dtype)
++            kv_u8_ptr + row_offs[:, None] + (3 * GROUP_SIZE + offs_g)[None, :],
++            mask_kv[:, None],
++            HW_CVT,
++        )
+         acc0 = acc0 * re_scale[:, None] + tl.dot((p * sv0[None, :]).to(q0.dtype), v0)
+         acc1 = acc1 * re_scale[:, None] + tl.dot((p * sv1[None, :]).to(q0.dtype), v1)
+ 
+@@ -419,6 +458,7 @@ def _sparse_mqa_fp8_final_kernel(
+     BLOCK_H: tl.constexpr,
+     BLOCK_N: tl.constexpr,
+     GROUP_SIZE: tl.constexpr,
++    HW_CVT: tl.constexpr,
+     HAS_TOPK_LENGTH: tl.constexpr,
+     LOGE2_VAL: tl.constexpr,
+ ) -> None:
+@@ -450,6 +490,7 @@ def _sparse_mqa_fp8_final_kernel(
+         BLOCK_H=BLOCK_H,
+         BLOCK_N=BLOCK_N,
+         GROUP_SIZE=GROUP_SIZE,
++        HW_CVT=HW_CVT,
+     )
+ 
+     has_valid = e_sum > 0.0
+@@ -513,6 +554,7 @@ def _sparse_mqa_fp8_split_kernel(
+     BLOCK_H: tl.constexpr,
+     BLOCK_N: tl.constexpr,
+     GROUP_SIZE: tl.constexpr,
++    HW_CVT: tl.constexpr,
+     HAS_TOPK_LENGTH: tl.constexpr,
+     LOGE2_VAL: tl.constexpr,
+ ) -> None:
+@@ -550,6 +592,7 @@ def _sparse_mqa_fp8_split_kernel(
+         BLOCK_H=BLOCK_H,
+         BLOCK_N=BLOCK_N,
+         GROUP_SIZE=GROUP_SIZE,
++        HW_CVT=HW_CVT,
+     )
+ 
+     has_valid = e_sum > 0.0
+@@ -833,6 +876,14 @@ def _run_sparse_mqa(
+     bf16_options = (
+         {"num_stages": 1, "matrix_instr_nonkdim": 16} if is_hip else {"num_stages": 2}
+     )
++    # FP8 rows: upstream's tile off ROCm; on ROCm the tile of _HIP_FP8_TUNE.
++    fp8_block_n, fp8_hw_cvt, fp8_options = _BLOCK_N, False, {"num_stages": 2}
++    if is_hip and is_fp8:
++        fp8_block_n = _HIP_FP8_TUNE["block_n"]
++        fp8_hw_cvt = _hip_fp8_hw_cvt()
++        fp8_options = {"num_stages": _HIP_FP8_TUNE["num_stages"]}
++        if _HIP_FP8_TUNE["matrix_instr_nonkdim"]:
++            fp8_options["matrix_instr_nonkdim"] = _HIP_FP8_TUNE["matrix_instr_nonkdim"]
+ 
+     if num_splits == 1:
+         grid = (s_q, num_head_groups)
+@@ -859,12 +910,13 @@ def _run_sparse_mqa(
+                 lse.stride(1),
+                 sm_scale_log2,
+                 BLOCK_H=block_h,
+-                BLOCK_N=_BLOCK_N,
++                BLOCK_N=fp8_block_n,
+                 GROUP_SIZE=_GROUP_SIZE,
++                HW_CVT=fp8_hw_cvt,
+                 HAS_TOPK_LENGTH=has_topk_length,
+                 LOGE2_VAL=LOGE2,
+                 num_warps=num_warps,
+-                num_stages=2,
++                **fp8_options,
+             )
+         else:
+             _sparse_mqa_bf16_final_kernel[grid](
+@@ -929,12 +981,13 @@ def _run_sparse_mqa(
+             sm_scale_log2,
+             NUM_KV_SPLITS=num_splits,
+             BLOCK_H=block_h,
+-            BLOCK_N=_BLOCK_N,
++            BLOCK_N=fp8_block_n,
+             GROUP_SIZE=_GROUP_SIZE,
++            HW_CVT=fp8_hw_cvt,
+             HAS_TOPK_LENGTH=has_topk_length,
+             LOGE2_VAL=LOGE2,
+             num_warps=num_warps,
+-            num_stages=2,
++            **fp8_options,
+         )
+     else:
+         _sparse_mqa_bf16_split_kernel[split_grid](

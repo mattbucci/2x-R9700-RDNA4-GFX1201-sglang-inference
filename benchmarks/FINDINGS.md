@@ -6113,3 +6113,18 @@ wide-residual reads are 164 ms (101 batched BF16 matmuls of 1,024 one-row produc
 single-launch kernels for the read, write, clamped ReLU2 and expert activation are written and gated on bit
 equality; the first GPU run passed the ReLU2 (all 65,536 BF16 inputs) and the expert epilogue (4.9 to 2.8 ms and
 240 to 75 MiB of transients per 1,024-token call) and failed the read and write, which are being corrected.
+
+**Mistral 5 Nano: the unsorted router top-k made greedy output non-repeatable; a stable sort fixes it (#82).**
+A bit checksum of every stage of the forward pass, compared between identical flushed requests on an eager server,
+puts the first difference at the first MoE layer: identical router logits, the same ten experts in another order
+([bisect](mistral5-nano/sglang-greedy-repeat/bisect/)). `torch.topk(sorted=False)` on gfx1201 returns its
+selection in an order that changes between identical calls, and the order is the order of the FP32 sum over the
+expert outputs. It is not the all-reduce (RCCL shows the same spread), not the graph and not the KV dtype. With a
+stable argsort in the router ([receipts](mistral5-nano/sglang-greedy-repeat/stable-router/)) 8 runs x 24 positions
+at 28 prompt tokens and 6 x 12 at 3,029 have zero logprob spread, three prompts give one output each of 6, the
+eager trace is identical stage by stage, eager and graph agree bit for bit, and the MTP server repeats too; the
+control arm on the same tree with `torch.topk` has a spread of 0.05 / 0.27 and 2 / 4 / 5 distinct outputs. Upstream
+has the stable sort for gfx950 on the logit-space route only; Nano routes in score space, so a switch on that
+route alone changed nothing. MTP output is repeatable but not the output without MTP: logprobs differ by up to
+0.035 from the second token on (the verify pass is not numerically the single-row decode pass). Five more
+`torch.topk(sorted=False)` routers in `layers/moe/topk.py` serve other presets and are untested for this.

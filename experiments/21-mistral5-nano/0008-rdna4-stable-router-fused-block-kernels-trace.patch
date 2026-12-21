@@ -1,0 +1,1161 @@
+diff --git a/python/sglang/kernels/ops/elementwise/shortcut_residual.py b/python/sglang/kernels/ops/elementwise/shortcut_residual.py
+new file mode 100644
+index 0000000000..b17ccd6fe8
+--- /dev/null
++++ b/python/sglang/kernels/ops/elementwise/shortcut_residual.py
+@@ -0,0 +1,208 @@
++# SPDX-License-Identifier: Apache-2.0
++"""One-launch kernels for the wide-residual blocks of Nemotron Shortcut and Mistral 5.
++
++A block reads its branch input as a weighted sum of the residual streams, norms it,
++and writes the branch update back into every stream. In PyTorch that is four launches
++per read (sigmoid, cast, a three-term GEMM, RMSNorm) and ten per write, on parameters
++that never change; a decode step of Mistral 5 Nano does 100 reads and 72 writes. The
++kernels here take the coefficients precomputed and round where the PyTorch chain
++rounds:
++
++* write: out_s = bf16(bf16(x_s * r_s) + u * w_s), the BF16 ``mul`` followed by the
++  GPU ``addcmul`` (which does its math in FP32 and rounds once). Bit-equal.
++* read:  y = bf16(sum_s f_s * x_s) with an FP32 accumulator in stream order (BF16
++  products are exact in FP32), then the RMSNorm of
++  ``minimax_m3_rmsnorm._gemma_rmsnorm_kernel`` on y. Not bit-equal to the BLAS
++  matmul it replaces: that matmul follows none of the three FP32 summation orders
++  nor the exact sum (a few of 10^8 elements differ from each, all of them sums
++  whose addends nearly cancel).
++* clamped ReLU2: bf16(relu(bf16(c * tanh(x / c)))^2), the soft clamp in FP32.
++  Bit-equal on every BF16 input.
++"""
++
++import torch
++import triton
++import triton.language as tl
++from triton.language.extra import libdevice
++
++# Order in which the three stream products are summed (S == 3): the pair first, then
++# the remaining one. rocBLAS's three-term BF16 GEMM is matched by one of them on a
++# given part; test_shortcut_fused_gpu.py finds it.
++READ_ORDERS = ((0, 1, 2), (1, 2, 0), (0, 2, 1))
++
++
++@triton.jit
++def _wide_read_norm_kernel(
++    x_ptr,
++    f_ptr,
++    w_ptr,
++    out_ptr,
++    n_cols,
++    eps,
++    S: tl.constexpr,
++    A: tl.constexpr,
++    B: tl.constexpr,
++    C: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++    NORM: tl.constexpr,
++):
++    row = tl.program_id(0)
++    cols = tl.arange(0, BLOCK_N)
++    mask = cols < n_cols
++    base = x_ptr + row * (S * n_cols) + cols
++    if S == 3:
++        pa = tl.load(f_ptr + A).to(tl.float32) * tl.load(
++            base + A * n_cols, mask=mask, other=0.0
++        ).to(tl.float32)
++        pb = tl.load(f_ptr + B).to(tl.float32) * tl.load(
++            base + B * n_cols, mask=mask, other=0.0
++        ).to(tl.float32)
++        pc = tl.load(f_ptr + C).to(tl.float32) * tl.load(
++            base + C * n_cols, mask=mask, other=0.0
++        ).to(tl.float32)
++        acc = (pa + pb) + pc
++    else:
++        acc = tl.zeros((BLOCK_N,), tl.float32)
++        for s in tl.static_range(S):
++            acc += tl.load(f_ptr + s).to(tl.float32) * tl.load(
++                base + s * n_cols, mask=mask, other=0.0
++            ).to(tl.float32)
++    y = acc.to(tl.bfloat16)
++    if NORM:
++        x = y.to(tl.float32)
++        var = tl.sum(x * x, axis=0) / n_cols
++        rstd = 1.0 / tl.sqrt(var + eps)
++        w = tl.load(w_ptr + cols, mask=mask, other=0.0).to(tl.float32)
++        out = x * rstd * w
++        tl.store(
++            out_ptr + row * n_cols + cols, out.to(out_ptr.dtype.element_ty), mask=mask
++        )
++    else:
++        tl.store(out_ptr + row * n_cols + cols, y, mask=mask)
++
++
++@triton.jit
++def _wide_write_kernel(
++    x_ptr,
++    u_ptr,
++    r_ptr,
++    w_ptr,
++    out_ptr,
++    n_cols,
++    S: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++):
++    row = tl.program_id(0)
++    cols = tl.program_id(1) * BLOCK_N + tl.arange(0, BLOCK_N)
++    mask = cols < n_cols
++    u = tl.load(u_ptr + row * n_cols + cols, mask=mask, other=0.0).to(tl.float32)
++    for s in tl.static_range(S):
++        r = tl.load(r_ptr + s).to(tl.float32)
++        w = tl.load(w_ptr + s).to(tl.float32)
++        at = row * (S * n_cols) + s * n_cols + cols
++        x = tl.load(x_ptr + at, mask=mask, other=0.0).to(tl.float32)
++        # torch.mul rounds the retained stream to BF16; torch.addcmul then does its
++        # math in FP32 (the BF16 x BF16 product is exact there) and rounds once.
++        kept = (x * r).to(tl.bfloat16).to(tl.float32)
++        tl.store(out_ptr + at, (kept + u * w).to(tl.bfloat16), mask=mask)
++
++
++@triton.jit
++def _clamped_relu2_kernel(
++    x_ptr, out_ptr, n, clamp, inv_clamp, BLOCK: tl.constexpr
++):
++    at = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
++    mask = at < n
++    x = tl.load(x_ptr + at, mask=mask, other=0.0).to(tl.float32)
++    c = (clamp * libdevice.tanh(x * inv_clamp)).to(tl.bfloat16).to(tl.float32)
++    # relu that keeps a NaN, as torch.relu does.
++    c = tl.where(c < 0.0, 0.0, c)
++    tl.store(out_ptr + at, (c * c).to(tl.bfloat16), mask=mask)
++
++
++def _num_warps(block_n: int) -> int:
++    # As minimax_m3_rmsnorm._num_warps: the row reduction must take the same tree.
++    return 8 if block_n >= 1024 else 4
++
++
++def wide_read(
++    streams: torch.Tensor,
++    factors: torch.Tensor,
++    num_streams: int,
++    *,
++    norm_weight: torch.Tensor = None,
++    eps: float = 0.0,
++    order: int = 0,
++) -> torch.Tensor:
++    """sum_s factors[s] * stream_s over BF16 [tokens, num_streams * hidden] streams,
++    then RMSNorm with ``norm_weight`` when given. BF16 [tokens, hidden]."""
++    tokens, width = streams.shape
++    hidden = width // num_streams
++    out = torch.empty((tokens, hidden), dtype=streams.dtype, device=streams.device)
++    if not tokens:
++        return out
++    a, b, c = READ_ORDERS[order]
++    block_n = triton.next_power_of_2(hidden)
++    _wide_read_norm_kernel[(tokens,)](
++        streams,
++        factors,
++        norm_weight if norm_weight is not None else factors,
++        out,
++        hidden,
++        eps,
++        S=num_streams,
++        A=a,
++        B=b,
++        C=c,
++        BLOCK_N=block_n,
++        NORM=norm_weight is not None,
++        num_warps=_num_warps(block_n),
++    )
++    return out
++
++
++def wide_write(
++    streams: torch.Tensor,
++    update: torch.Tensor,
++    retention: torch.Tensor,
++    write: torch.Tensor,
++    num_streams: int,
++) -> torch.Tensor:
++    """stream_s * retention[s] + update * write[s] for every stream, with the BF16
++    rounding points of ``mul`` then ``addcmul``. BF16 [tokens, num_streams * hidden]."""
++    tokens, width = streams.shape
++    hidden = width // num_streams
++    out = torch.empty_like(streams)
++    if not tokens:
++        return out
++    block_n = 1024
++    _wide_write_kernel[(tokens, triton.cdiv(hidden, block_n))](
++        streams,
++        update,
++        retention,
++        write,
++        out,
++        hidden,
++        S=num_streams,
++        BLOCK_N=block_n,
++        num_warps=4,
++    )
++    return out
++
++
++def clamped_relu2(x: torch.Tensor, clamp: float) -> torch.Tensor:
++    """relu(clamp * tanh(x / clamp))^2 on a contiguous BF16 tensor, the soft clamp
++    in FP32 and rounded to BF16 before the square."""
++    out = torch.empty_like(x)
++    n = x.numel()
++    if not n:
++        return out
++    block = 1024
++    # torch divides a tensor by a Python scalar as a multiplication by 1 / scalar.
++    inv = torch.tensor(1.0, dtype=torch.float32) / torch.tensor(
++        clamp, dtype=torch.float32
++    )
++    _clamped_relu2_kernel[(triton.cdiv(n, block),)](
++        x, out, n, float(clamp), float(inv), BLOCK=block, num_warps=4
++    )
++    return out
+diff --git a/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py b/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py
+index c17695052c..b7bd7b78cf 100644
+--- a/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py
++++ b/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py
+@@ -11,11 +11,18 @@ Every MXFP4 weight value is exact in BF16, and the activations are not quantized
+ import torch
+ import triton
+ import triton.language as tl
++from triton.language.extra import libdevice
+ 
+ from sglang.srt.layers.moe.moe_runner.triton_utils.moe_align_block_size import (
+     moe_align_block_size,
+ )
+ 
++# The first GEMM applies the clamped ReLU2 in its epilogue (nine PyTorch launches and
++# five FP32 copies of [routes, intermediate] less per layer). Set by
++# nemotron_shortcut.resolve_fused_block_ops once verify_fused_activation() found the
++# epilogue bit-equal to the PyTorch chain on this device.
++FUSE_ACTIVATION = False
++
+ 
+ @triton.jit
+ def _e2m1(code):
+@@ -45,6 +52,9 @@ def _expert_gemm_w4a16(
+     BM: tl.constexpr,
+     BN: tl.constexpr,
+     BK: tl.constexpr,
++    ACT: tl.constexpr = False,
++    ACT_CLAMP: tl.constexpr = 1.0,
++    ACT_INV: tl.constexpr = 1.0,
+ ):
+     pm, pn = tl.program_id(0), tl.program_id(1)
+     if pm * BM >= tl.load(NUM_PADDED):
+@@ -87,6 +97,12 @@ def _expert_gemm_w4a16(
+         p = tl.load(ROUTE_WEIGHTS + r, live, other=0.0)
+         route = tl.load(ROUTE_IDS + r, live, other=-1)
+         acc = tl.where(route[:, None] >= 0, acc * p[:, None], 0.0)
++    if ACT:
++        # relu(bf16(c * tanh(g / c)))^2 on the BF16-rounded gate, as the PyTorch chain.
++        g = acc.to(tl.bfloat16).to(tl.float32)
++        c = (ACT_CLAMP * libdevice.tanh(g * ACT_INV)).to(tl.bfloat16).to(tl.float32)
++        c = tl.where(c < 0.0, 0.0, c)
++        acc = c * c
+     tl.store(
+         OUT + r[:, None] * N + n[None, :],
+         acc.to(OUT.dtype.element_ty),
+@@ -103,8 +119,11 @@ def fused_mxfp4_experts(
+     topk_ids: torch.Tensor,
+     topk_weights: torch.Tensor,
+     clamp: float,
++    fuse_activation: bool = None,
+ ) -> torch.Tensor:
+     """Run one TP shard. The caller does the TP reduction."""
++    if fuse_activation is None:
++        fuse_activation = FUSE_ACTIVATION
+     tokens, hidden = x.shape
+     if not tokens:
+         return torch.empty_like(x)
+@@ -118,7 +137,7 @@ def fused_mxfp4_experts(
+         topk_ids.clamp_min(0), block_m, num_experts
+     )
+ 
+-    def gemm(a, w, scale, n, k, a_div, apply_weights, out_dtype):
++    def gemm(a, w, scale, n, k, a_div, apply_weights, out_dtype, act=False):
+         out = torch.empty((routes, n), dtype=out_dtype, device=a.device)
+         block_n, block_k = 64, 128
+         _expert_gemm_w4a16[(expert_ids.numel(), triton.cdiv(n, block_n))](
+@@ -139,19 +158,67 @@ def fused_mxfp4_experts(
+             block_m,
+             block_n,
+             block_k,
++            ACT=act,
++            ACT_CLAMP=float(clamp) if act else 1.0,
++            # torch divides by a Python scalar as a multiplication by 1 / scalar.
++            ACT_INV=float(
++                torch.tensor(1.0, dtype=torch.float32)
++                / torch.tensor(clamp, dtype=torch.float32)
++            )
++            if act
++            else 1.0,
+             num_warps=4,
+             num_stages=0,
+         )
+         return out
+ 
+-    gate = gemm(x, w1, s1, intermediate, hidden, topk, False, x.dtype)
+-    # Preserve the routed experts' BF16 rounding point before squaring.
+-    clamped = (clamp * torch.tanh(gate.float() / clamp)).to(x.dtype)
+-    act = clamped.float().relu().square().to(x.dtype)
++    if fuse_activation:
++        act = gemm(x, w1, s1, intermediate, hidden, topk, False, x.dtype, act=True)
++    else:
++        gate = gemm(x, w1, s1, intermediate, hidden, topk, False, x.dtype)
++        # Preserve the routed experts' BF16 rounding point before squaring.
++        clamped = (clamp * torch.tanh(gate.float() / clamp)).to(x.dtype)
++        act = clamped.float().relu().square().to(x.dtype)
+     down = gemm(act, w2, s2, hidden, intermediate, 1, True, torch.float32)
+     return down.view(tokens, topk, hidden).sum(dim=1).to(x.dtype)
+ 
+ 
++def verify_fused_activation(device: torch.device, clamp: float) -> bool:
++    """True when the fused activation epilogue returns the bits of the PyTorch chain
++    on random packed experts, for a decode-sized and a prefill-sized batch."""
++    gen = torch.Generator(device="cpu").manual_seed(20261221)
++    # The caller may run under a device and default dtype: pin both for the draws.
++    cpu = {"device": "cpu", "dtype": torch.float32}
++    experts, hidden, intermediate, topk = 12, 256, 512, 4
++
++    def packed(rows, cols):
++        shape = (experts, rows, cols // 2)
++        codes = torch.randint(0, 256, shape, generator=gen, device="cpu")
++        shape = (experts, rows, cols // 32)
++        scales = torch.randint(122, 131, shape, generator=gen, device="cpu")
++        return codes.to(device, torch.uint8), scales.to(device, torch.uint8)
++
++    w1, s1 = packed(intermediate, hidden)
++    w2, s2 = packed(hidden, intermediate)
++    same = True
++    for tokens in (1, 4, 200):
++        x = torch.randn(tokens, hidden, generator=gen, **cpu) * 3.0
++        x = x.to(device, torch.bfloat16)
++        ids = torch.stack(
++            [
++                torch.randperm(experts, generator=gen, device="cpu")[:topk]
++                for _ in range(tokens)
++            ]
++        ).to(device, torch.int32)
++        weights = torch.rand(tokens, topk, generator=gen, **cpu).to(device)
++        args = (x, w1, s1, w2, s2, ids, weights, clamp)
++        same &= torch.equal(
++            fused_mxfp4_experts(*args, fuse_activation=True),
++            fused_mxfp4_experts(*args, fuse_activation=False),
++        )
++    return bool(same)
++
++
+ def reference_mxfp4_experts(x, w1, s1, w2, s2, topk_ids, topk_weights, clamp):
+     """Plain PyTorch reference (dequantize the routed experts to FP32): test use only."""
+     lut = torch.tensor(
+diff --git a/python/sglang/srt/environ.py b/python/sglang/srt/environ.py
+index abde9cc809..5630472151 100644
+--- a/python/sglang/srt/environ.py
++++ b/python/sglang/srt/environ.py
+@@ -1638,6 +1638,9 @@ class Envs:
+     SGLANG_CRASH_ON_TRITON_LOAD_AFTER_READY = EnvBool(False)
+     SGLANG_TRITON_SLOW_COMPILE_THRESHOLD_SECS = EnvFloat(1.0)
+     SGLANG_TRITON_LOAD_WARNING_THRESHOLD_GB = EnvFloat(1.0)
++    # ROCm: device memory (MiB) kept out of PyTorch's reach after engine init, so its
++    # allocator fails or trims its cache before the device itself is full. 0 = off.
++    SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB = EnvInt(0)
+     # gfx950 MLA decode stage-1: pick the launch geometry and split count per batch.
+     # Reorders the fp32 accumulation, so off by default.
+     SGLANG_MLA_DECODE_TUNE = EnvBool(False)
+@@ -2180,6 +2183,17 @@ class Envs:
+     # ROCm GDP prefill and decode kernels: "fla" (default, the chunked FLA
+     # kernels) or "triton" (the fused kernels every non-Hopper CUDA part takes).
+     SGLANG_GDP_ROCM_KERNELS = EnvStr("fla")
++    # ROCm: wide-residual read+norm, write and clamped ReLU2 of Nemotron Shortcut /
++    # Mistral 5 as one launch each, enabled per kernel after a bit-equality check
++    # against the PyTorch chain at model construction. 0 keeps the PyTorch chains.
++    SGLANG_SHORTCUT_FUSED_BLOCK_OPS = EnvBool(True)
++    # The fused read is not bit-equal to the BLAS matmul it replaces (sums whose
++    # addends nearly cancel round differently, a few elements in 10^8). 0 keeps the
++    # matmul and leaves the other fused kernels on.
++    SGLANG_SHORTCUT_FUSED_READ = EnvBool(True)
++    # ROCm: route the shortcut MoE with a stable sort instead of torch.topk(sorted=False),
++    # whose output order is not repeatable there. 0 restores torch.topk (for an A/B).
++    SGLANG_SHORTCUT_STABLE_ROUTER_TIES = EnvBool(True)
+     # Kill-switch for the fused per-slot conv clear/copy kernel (MambaPool);
+     # falls back to the per-conv-type Python loop.
+     SGLANG_DISABLE_FUSED_MAMBA_SLOT_OPS = EnvBool(False)
+diff --git a/python/sglang/srt/layers/layernorm.py b/python/sglang/srt/layers/layernorm.py
+index 5b0f529819..f4df8a9b76 100644
+--- a/python/sglang/srt/layers/layernorm.py
++++ b/python/sglang/srt/layers/layernorm.py
+@@ -467,6 +467,30 @@ def _is_static_per_tensor_fp8_linear(quant_method, linear) -> bool:
+     return False
+ 
+ 
++def triton_hip_rmsnorm_args(norm: nn.Module) -> Optional[Tuple[torch.Tensor, float]]:
++    """(weight, eps) when ``norm(x)`` on a contiguous BF16 [rows, hidden] tensor is
++    the one-launch Triton RMSNorm of RMSNorm.forward_hip, so a caller's kernel can
++    apply the same norm in its own launch; None for every other configuration.
++    Keep in step with the conditions of RMSNorm.forward_hip."""
++    if type(norm) is not RMSNorm or _has_vllm_rms_norm or not _use_triton_hip_rmsnorm:
++        return None
++    if norm._forward_method is None:
++        norm._forward_method = norm._resolve_forward_method()
++    if (
++        norm._forward_method != norm.forward_hip
++        or not norm.has_weight
++        or norm._quant_linear is not None
++        or norm.variance_size_override is not None
++        or norm.cast_x_before_out_mul
++        or norm.fp32_residual
++        or norm.override_orig_dtype is not None
++        or norm.weight.dtype != torch.bfloat16
++        or is_batch_invariant_mode_enabled()
++    ):
++        return None
++    return norm.weight.data, norm.variance_epsilon
++
++
+ class RMSNorm(BaseFusedOp):
+     # Explicit opt-in: implementations must honor use_attn_tp_group=False.
+     supports_non_attn_tp_allreduce = True
+diff --git a/python/sglang/srt/managers/scheduler.py b/python/sglang/srt/managers/scheduler.py
+index 71dd503d9b..116af57465 100644
+--- a/python/sglang/srt/managers/scheduler.py
++++ b/python/sglang/srt/managers/scheduler.py
+@@ -476,6 +476,7 @@ from sglang.srt.utils import (
+ )
+ from sglang.srt.utils.common import TypeBasedDispatcher
+ from sglang.srt.utils.device import is_confidential_compute, is_npu
++from sglang.srt.utils.device_memory_reserve import reserve_device_memory
+ from sglang.srt.utils.foundry_adapter import activate_foundry, get_foundry_adapter
+ from sglang.srt.utils.numa_utils import get_numa_node_if_available, numa_bind_to_node
+ from sglang.srt.utils.torch_memory_saver_adapter import TorchMemorySaverAdapter
+@@ -2397,6 +2398,7 @@ class Scheduler(
+         # Triton kernel device-load is a lazy first-use at serving time.
+         triton_load_watch.install()
+         triton_load_watch.mark_serving_started()
++        reserve_device_memory(get_device().gpu_id)
+ 
+         if use_mlx():
+             # MLX overlap uses mx.async_eval for CPU/GPU overlap,
+diff --git a/python/sglang/srt/models/nemotron_shortcut.py b/python/sglang/srt/models/nemotron_shortcut.py
+index bff2502c49..dcf5f89cb4 100644
+--- a/python/sglang/srt/models/nemotron_shortcut.py
++++ b/python/sglang/srt/models/nemotron_shortcut.py
+@@ -21,7 +21,9 @@ shard over the attention-TP group, and the MoE gathers every DP rank's tokens.
+ from __future__ import annotations
+ 
+ import functools
++import json
+ import logging
++import os
+ from array import array
+ from collections.abc import Iterable
+ from typing import List, Optional
+@@ -32,6 +34,7 @@ from torch import nn
+ from transformers import PretrainedConfig
+ 
+ from sglang.kernels.ops.attention.fla.layernorm_gated import RMSNorm as RMSNormGated
++from sglang.kernels.ops.elementwise import shortcut_residual
+ from sglang.srt.configs.mistral_large_5 import is_mistral_large_5_text_config
+ from sglang.srt.configs.nemotron_shortcut import (
+     GDP_LAYER_TYPES,
+@@ -48,7 +51,8 @@ from sglang.srt.layers.dp_attention import (
+     get_local_dp_buffer,
+     is_dp_attention_enabled,
+ )
+-from sglang.srt.layers.layernorm import RMSNorm
++from sglang.srt.environ import envs
++from sglang.srt.layers.layernorm import RMSNorm, triton_hip_rmsnorm_args
+ from sglang.srt.layers.linear import (
+     ColumnParallelLinear,
+     QKVParallelLinear,
+@@ -83,15 +87,228 @@ from sglang.srt.models.nemotron_shortcut_vision import (
+ )
+ from sglang.srt.models.pixtral import PixtralHFVisionModel
+ from sglang.srt.runtime_context import get_parallel, get_platform
++from sglang.srt.utils import is_hip
+ 
+ logger = logging.getLogger(__name__)
+ 
++# ROCm: the wide-residual read (with its RMSNorm), the write and the clamped ReLU2 as
++# one launch each (kernels/ops/elementwise/shortcut_residual.py). Each kernel is used
++# only after resolve_fused_block_ops() found it bit-equal to the PyTorch chain on this
++# device; "read" holds the summation order that matches the BLAS read.
++_FUSED_BLOCK_OPS: dict = {"read": None, "write": False, "relu2": False}
++
++
++# Diagnostic (eager only; it synchronizes): SGLANG_SHORTCUT_TRACE=<path prefix> appends
++# one JSON line per traced tensor to <prefix>.<pid>.jsonl: forward index, mode, layer,
++# stage and two integer checksums of the tensor's bits. Two identical requests whose
++# lines differ name the first stage that is not repeatable.
++_TRACE_PATH = os.environ.get("SGLANG_SHORTCUT_TRACE", "")
++_TRACE = {"forward": 0, "layer": -1, "mode": "", "file": None}
++
++
++def _trace(stage: str, tensor: Optional[torch.Tensor]) -> None:
++    if tensor is None or not tensor.numel():
++        return
++    if _TRACE["file"] is None:
++        _TRACE["file"] = open(f"{_TRACE_PATH}.{os.getpid()}.jsonl", "a")
++    flat = tensor.detach().contiguous().view(-1)
++    if flat.dtype.is_floating_point:
++        raw = {1: torch.uint8, 2: torch.int16, 4: torch.int32, 8: torch.int64}
++        bits = flat.view(raw[flat.dtype.itemsize]).to(torch.int64)
++    else:
++        bits = flat.to(torch.int64)
++    weights = torch.arange(bits.numel(), device=bits.device) % 65521 + 1
++    _TRACE["file"].write(
++        json.dumps(
++            {
++                "f": _TRACE["forward"],
++                "mode": _TRACE["mode"],
++                "layer": _TRACE["layer"],
++                "stage": stage,
++                "shape": list(tensor.shape),
++                "s1": int(bits.sum().item()),
++                "s2": int((bits * weights).sum().item()),
++            }
++        )
++        + "\n"
++    )
++
++
++def _trace_forward(forward_batch: ForwardBatch) -> None:
++    _TRACE["forward"] += 1
++    _TRACE["layer"] = -1
++    _TRACE["mode"] = forward_batch.forward_mode.name
++    if _TRACE["file"] is not None:
++        _TRACE["file"].flush()
++
++
++def _clamped_relu2_reference(x: torch.Tensor, clamp_value: float) -> torch.Tensor:
++    x = (clamp_value * torch.tanh(x.float() / clamp_value)).to(x.dtype)
++    return torch.square(F.relu(x))
++
+ 
+ def clamped_relu2(x: torch.Tensor, clamp_value: float) -> torch.Tensor:
+     """Soft-clamped squared ReLU, relu(c * tanh(x / c))^2, with the soft clamp
+     taken in FP32 as in the reference."""
+-    x = (clamp_value * torch.tanh(x.float() / clamp_value)).to(x.dtype)
+-    return torch.square(F.relu(x))
++    if (
++        _FUSED_BLOCK_OPS["relu2"]
++        and x.dtype == torch.bfloat16
++        and x.is_cuda
++        and x.is_contiguous()
++    ):
++        return shortcut_residual.clamped_relu2(x, clamp_value)
++    return _clamped_relu2_reference(x, clamp_value)
++
++
++def _fused_read_args(streams: torch.Tensor, out_dtype, norm) -> Optional[tuple]:
++    """(norm weight, eps) when the read of these streams followed by ``norm`` can
++    run as the one fused launch, else None."""
++    if (
++        _FUSED_BLOCK_OPS["read"] is None
++        or norm is None
++        or streams.dtype != torch.bfloat16
++        or out_dtype != torch.bfloat16
++        or streams.dim() != 2
++        or not streams.is_cuda
++        or not streams.is_contiguous()
++    ):
++        return None
++    return triton_hip_rmsnorm_args(norm)
++
++
++def _bf16_steps(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
++    """Distance between two BF16 tensors in representable values (0 = same bits,
++    1 = neighbours), for finite inputs."""
++
++    def ordinal(x):
++        bits = x.contiguous().view(torch.int16).to(torch.int32)
++        magnitude = bits & 0x7FFF
++        return torch.where(bits < 0, -magnitude, magnitude)
++
++    return (ordinal(a) - ordinal(b)).abs()
++
++
++def _read_differs(got: torch.Tensor, want: torch.Tensor, bound: torch.Tensor):
++    """(elements that differ, whether any differs by more than one BF16 step and
++    by more than ``bound``)."""
++    steps = _bf16_steps(got, want)
++    far = (steps > 1) & ((got.float() - want.float()).abs() > bound)
++    return int((steps > 0).sum()), bool(far.any())
++
++
++def resolve_fused_block_ops(config: PretrainedConfig) -> None:
++    """Enable the fused block kernels on this device, at the model's stream count
++    and hidden size. Write, clamped ReLU2 and the expert activation must reproduce
++    their PyTorch chain bit for bit. The read cannot: the BLAS matmul it replaces
++    is no fixed-order FP32 sum (on gfx1201 it differs from each of the three
++    orders, and from the exact sum, in a few of 10^8 elements, all of them sums
++    whose addends nearly cancel). The read (products exact in FP32, summed in
++    stream order, rounded once) is accepted when it differs from the chain on a
++    small share of elements and never by more than one BF16 step or the rounding
++    of an FP32 sum, 2^-21 of the largest addend. Runs once, at model construction
++    (outside any graph capture). SGLANG_SHORTCUT_FUSED_BLOCK_OPS=0 keeps the
++    PyTorch chains; SGLANG_SHORTCUT_FUSED_READ=0 keeps only the read."""
++    if not is_hip() or not envs.SGLANG_SHORTCUT_FUSED_BLOCK_OPS.get():
++        return
++    # The loader builds the model under its device: a model built on the CPU (a
++    # unit test, a dry run) resolves nothing.
++    device = torch.empty(0).device
++    if _FUSED_BLOCK_OPS.get("resolved") or device.type != "cuda":
++        return
++    _FUSED_BLOCK_OPS["resolved"] = True
++    if config.residual_in_fp32 or torch.get_default_dtype() != torch.bfloat16:
++        return
++    streams_n, hidden = config.wide_residual_num_streams, config.hidden_size
++    gen = torch.Generator(device="cpu").manual_seed(20261221)
++
++    def rand(*shape, scale=1.0, dtype=torch.bfloat16):
++        # The model is built under its device and default dtype: pin both here.
++        draw = torch.randn(*shape, generator=gen, device="cpu", dtype=torch.float32)
++        return (draw * scale).to(device, dtype)
++
++    with torch.no_grad():
++        norm = RMSNorm(hidden, eps=config.rms_norm_eps).to(device)
++        norm.weight.data.copy_(rand(hidden, scale=0.5) + 1.0)
++        norm_args = triton_hip_rmsnorm_args(norm)
++        logits = [rand(streams_n, scale=2.0, dtype=torch.float32) for _ in range(3)]
++        factors = torch.sigmoid(logits[0]).to(torch.bfloat16)
++        write = (2.0 * torch.sigmoid(logits[1])).to(torch.bfloat16)
++        retention = (
++            1.0 - config.wide_residual_retention_max_forget * torch.sigmoid(-logits[2])
++        ).to(torch.bfloat16)
++        read_ok = norm_args is not None and envs.SGLANG_SHORTCUT_FUSED_READ.get()
++        read_differ = read_total = 0
++        write_ok = relu2_ok = True
++        for tokens in (1, 4, 61, 1024):
++            for scale in (1.0, 37.0):
++                streams = rand(tokens, streams_n * hidden, scale=scale)
++                update = rand(tokens, hidden, scale=scale)
++                split = _split_streams(streams, streams_n)
++                if read_ok:
++                    plain = torch.matmul(factors, split)
++                    addend = (split.float() * factors.float().view(1, -1, 1)).abs()
++                    bound = addend.amax(dim=1) * 2.0**-21
++                    differ, far = _read_differs(
++                        shortcut_residual.wide_read(streams, factors, streams_n),
++                        plain,
++                        bound,
++                    )
++                    read_ok &= not far and differ <= max(1, plain.numel() // 10000)
++                    # After the norm the same elements differ, scaled by weight / rms.
++                    rms = plain.float().square().mean(dim=-1, keepdim=True).sqrt()
++                    gain = 2.0 * norm_args[0].float().abs() / rms.clamp_min(1e-30)
++                    differ, far = _read_differs(
++                        shortcut_residual.wide_read(
++                            streams,
++                            factors,
++                            streams_n,
++                            norm_weight=norm_args[0],
++                            eps=norm_args[1],
++                        ),
++                        norm(plain),
++                        bound * gain,
++                    )
++                    read_ok &= not far and differ <= max(2, plain.numel() // 1000)
++                    read_differ += differ
++                    read_total += plain.numel()
++                want = torch.addcmul(
++                    split * retention.view(1, -1, 1),
++                    update.unsqueeze(1),
++                    write.view(1, -1, 1),
++                ).view(streams.shape)
++                got = shortcut_residual.wide_write(
++                    streams, update, retention, write, streams_n
++                )
++                write_ok &= torch.equal(got, want)
++                wide = rand(tokens, hidden, scale=scale)
++                clamp = config.activation_clamp_value
++                relu2_ok &= torch.equal(
++                    shortcut_residual.clamped_relu2(wide, clamp),
++                    _clamped_relu2_reference(wide, clamp),
++                )
++        expert_ok = False
++        if relu2_ok and is_mistral_large_5_text_config(config):
++            from sglang.kernels.ops.moe import mistral5_mxfp4_emul
++
++            expert_ok = mistral5_mxfp4_emul.verify_fused_activation(
++                device, config.activation_clamp_value
++            )
++            mistral5_mxfp4_emul.FUSE_ACTIVATION = expert_ok
++    _FUSED_BLOCK_OPS["read"] = 0 if read_ok else None
++    _FUSED_BLOCK_OPS["write"] = bool(write_ok)
++    _FUSED_BLOCK_OPS["relu2"] = bool(relu2_ok)
++    logger.info(
++        "[RDNA4] wide-residual fused kernels: read+norm %s, write %s, clamped ReLU2 "
++        "%s, expert activation epilogue %s (the last three bit-equal to their "
++        "PyTorch chain)",
++        f"on (not bit-equal: {read_differ} of {read_total} check elements differ, "
++        "within the rounding of an FP32 sum)"
++        if read_ok
++        else "off",
++        "on" if write_ok else "off",
++        "on" if relu2_ok else "off",
++        "on" if expert_ok else "off",
++    )
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -114,11 +331,29 @@ class NemotronShortcutWideResidualRead(nn.Module):
+         self.logit = nn.Parameter(torch.empty(self.num_streams, dtype=torch.float32))
+         # Branches run in the model dtype also when the streams are FP32.
+         self.out_dtype = torch.get_default_dtype()
++        # sigmoid(logit) in the stream dtype, kept for the fused read.
++        self._factors: Optional[torch.Tensor] = None
+ 
+-    def forward(self, streams: torch.Tensor) -> torch.Tensor:
++    def forward(
++        self, streams: torch.Tensor, norm: Optional[nn.Module] = None
++    ) -> torch.Tensor:
++        """The read, passed through ``norm`` when one is given."""
++        fused = _fused_read_args(streams, self.out_dtype, norm)
++        if fused is not None:
++            if self._factors is None:
++                self._factors = torch.sigmoid(self.logit).to(streams.dtype)
++            return shortcut_residual.wide_read(
++                streams,
++                self._factors,
++                self.num_streams,
++                norm_weight=fused[0],
++                eps=fused[1],
++                order=_FUSED_BLOCK_OPS["read"],
++            )
+         factors = torch.sigmoid(self.logit).to(streams.dtype)
+         read = torch.matmul(factors, _split_streams(streams, self.num_streams))
+-        return read.to(self.out_dtype)
++        read = read.to(self.out_dtype)
++        return read if norm is None else norm(read)
+ 
+ 
+ class NemotronShortcutWideResidualConnection(nn.Module):
+@@ -133,13 +368,52 @@ class NemotronShortcutWideResidualConnection(nn.Module):
+         self.write_logit = nn.Parameter(torch.empty(shape, dtype=torch.float32))
+         self.retention_logit = nn.Parameter(torch.empty(shape, dtype=torch.float32))
+         self.out_dtype = torch.get_default_dtype()
++        # Read, retention and write coefficients in the stream dtype, kept for the
++        # fused kernels.
++        self._factors: Optional[torch.Tensor] = None
++        self._write_coefficients: Optional[tuple[torch.Tensor, torch.Tensor]] = None
+ 
+-    def read(self, streams: torch.Tensor) -> torch.Tensor:
++    def read(
++        self, streams: torch.Tensor, norm: Optional[nn.Module] = None
++    ) -> torch.Tensor:
++        """The branch read, passed through ``norm`` when one is given."""
++        fused = _fused_read_args(streams, self.out_dtype, norm)
++        if fused is not None:
++            if self._factors is None:
++                self._factors = torch.sigmoid(self.read_logit).to(streams.dtype)
++            return shortcut_residual.wide_read(
++                streams,
++                self._factors,
++                self.num_streams,
++                norm_weight=fused[0],
++                eps=fused[1],
++                order=_FUSED_BLOCK_OPS["read"],
++            )
+         factors = torch.sigmoid(self.read_logit).to(streams.dtype)
+         read = torch.matmul(factors, _split_streams(streams, self.num_streams))
+-        return read.to(self.out_dtype)
++        read = read.to(self.out_dtype)
++        return read if norm is None else norm(read)
+ 
+     def write(self, streams: torch.Tensor, update: torch.Tensor) -> torch.Tensor:
++        if (
++            _FUSED_BLOCK_OPS["write"]
++            and streams.dtype == torch.bfloat16
++            and update.dtype == torch.bfloat16
++            and streams.dim() == 2
++            and streams.is_cuda
++            and streams.is_contiguous()
++            and update.is_contiguous()
++        ):
++            if self._write_coefficients is None:
++                retention = 1.0 - self.max_forget * torch.sigmoid(-self.retention_logit)
++                self._write_coefficients = (
++                    retention.to(streams.dtype),
++                    (2.0 * torch.sigmoid(self.write_logit)).to(streams.dtype),
++                )
++            retention, write = self._write_coefficients
++            return shortcut_residual.wide_write(
++                streams, update, retention, write, self.num_streams
++            )
+         split = _split_streams(streams, self.num_streams)
+         write = (2.0 * torch.sigmoid(self.write_logit)).to(streams.dtype)
+         retention = 1.0 - self.max_forget * torch.sigmoid(-self.retention_logit)
+@@ -276,8 +550,13 @@ class NemotronShortcutGDPMixer(nn.Module):
+             a = self._clamp_decay_input(a)
+         core = self.attn(forward_batch, mixed_qkv=mixed_vkq.contiguous(), a=a, b=b)
+         core = core.reshape(-1, self.value_dim)
++        if _TRACE_PATH:
++            _trace("gdp.projected", projected)
++            _trace("gdp.core", core)
+         core = self.norm(core, z.contiguous())
+         out, _ = self.out_proj(core)
++        if _TRACE_PATH:
++            _trace("gdp.normed", core)
+         return out
+ 
+     def _clamp_decay_input(self, a: torch.Tensor) -> torch.Tensor:
+@@ -391,7 +670,15 @@ class NemotronShortcutAttention(nn.Module):
+         if self.indexer is None:
+             out = self.attn(q, k, v, forward_batch)
+         else:
+-            out = self.attn(q, k, v, forward_batch, **self.indexer(hidden_states))
++            index_inputs = self.indexer(hidden_states)
++            out = self.attn(q, k, v, forward_batch, **index_inputs)
++            if _TRACE_PATH:
++                for name, value in index_inputs.items():
++                    if isinstance(value, torch.Tensor):
++                        _trace(f"attn.indexer.{name}", value)
++        if _TRACE_PATH:
++            _trace("attn.qkv", qkv)
++            _trace("attn.core", out)
+         out, _ = self.o_proj(out)
+         return out
+ 
+@@ -455,11 +742,16 @@ def route_score_space(
+     topk: int,
+     renormalize: bool,
+     bias: torch.Tensor,
++    stable_ties: bool = False,
+ ) -> tuple[torch.Tensor, torch.Tensor]:
+     """Select topk(sigmoid(logits) + bias), weight by the unbiased sigmoid
+     scores (routed_scaling_factor is applied by the caller)."""
+     scores = gating_output.float().sigmoid()
+-    topk_ids = torch.topk(scores + bias, k=topk, dim=-1, sorted=False)[1]
++    keys = scores + bias
++    if stable_ties:
++        topk_ids = keys.argsort(dim=-1, descending=True, stable=True)[:, :topk]
++    else:
++        topk_ids = torch.topk(keys, k=topk, dim=-1, sorted=False)[1]
+     topk_weights = scores.gather(1, topk_ids)
+     if renormalize:
+         topk_weights = topk_weights / (topk_weights.sum(dim=-1, keepdim=True) + 1e-20)
+@@ -522,12 +814,23 @@ class NemotronShortcutMoE(nn.Module):
+             routed_scaling_factor=self.routed_scaling_factor,
+         )
+         route = _ROUTE_BY_BIAS_SPACE[config.moe_router_bias_space]
+-        if (
+-            route is route_logit_space
+-            and is_mistral_large_5_text_config(config)
+-            and get_platform().is_gfx95
++        # torch.topk(sorted=False) on ROCm returns the selected experts in an order
++        # that changes between identical calls (seen on gfx1201 with bit-identical
++        # router logits): the expert sum and the renormalization then round
++        # differently and a greedy request stops being repeatable. The stable sort
++        # fixes the order and the choice among tied keys.
++        # Upstream sorts only the logit-space route on gfx950; the score-space route
++        # (Mistral 5 Nano) needs it as much.
++        if is_mistral_large_5_text_config(config) and (
++            (route is route_logit_space and get_platform().is_gfx95)
++            or (is_hip() and envs.SGLANG_SHORTCUT_STABLE_ROUTER_TIES.get())
+         ):
+-            route = functools.partial(route_logit_space, stable_ties=True)
++            route = functools.partial(route, stable_ties=True)
++            logger.info(
++                "[RDNA4] shortcut MoE router: stable sort (layer %d, %s space)",
++                layer_id,
++                config.moe_router_bias_space,
++            )
+         self.topk = TopK(
+             top_k=config.num_experts_per_tok,
+             layer_id=layer_id,
+@@ -603,10 +906,21 @@ class NemotronShortcutMoE(nn.Module):
+         topk_output = self.topk(routed_input, router_logits)
+         latent, _ = self.fc1_latent_proj(routed_input)
+         routed = self.experts(latent, topk_output)
++        if _TRACE_PATH:
++            _trace("moe.router_logits", router_logits)
++            _trace("moe.topk_weights", getattr(topk_output, "topk_weights", None))
++            _trace("moe.topk_ids", getattr(topk_output, "topk_ids", None))
++            _trace("moe.latent", latent)
++            _trace("moe.routed_local", routed)
+         if self.reduce_routed:
+             routed = tensor_model_parallel_all_reduce(routed)
+         out, _ = self.fc2_latent_proj(self.fc2_norm(routed))
+-        return out + self.shared_experts(shared_input)
++        shared = self.shared_experts(shared_input)
++        if _TRACE_PATH:
++            _trace("moe.routed", routed)
++            _trace("moe.fc2_out", out)
++            _trace("moe.shared", shared)
++        return out + shared
+ 
+ 
+ def _gather_dp_tokens(
+@@ -663,12 +977,17 @@ class NemotronShortcutSingleBranchLayer(nn.Module):
+     ) -> torch.Tensor:
+         if forward_batch.forward_mode.is_idle():
+             return streams
+-        branch_input = self.input_layernorm(self.residual_connection.read(streams))
++        branch_input = self.residual_connection.read(streams, self.input_layernorm)
+         if self.is_mlp:
+             update = self.mlp(branch_input)
+         else:
+             update = self.mixer(branch_input, forward_batch)
+-        return self.residual_connection.write(streams, update)
++        out = self.residual_connection.write(streams, update)
++        if _TRACE_PATH:
++            _trace("branch_input", branch_input)
++            _trace("update", update)
++            _trace("streams_out", out)
++        return out
+ 
+ 
+ class ShortcutMoELayer(nn.Module):
+@@ -699,19 +1018,28 @@ class ShortcutMoELayer(nn.Module):
+     def forward(
+         self, streams: torch.Tensor, forward_batch: ForwardBatch
+     ) -> torch.Tensor:
+-        routed_input = self.shortcut_input_layernorm(self.shortcut_read(streams))
+-        mixer_input = self.input_layernorm(self.mixer_residual_connection.read(streams))
++        routed_input = self.shortcut_read(streams, self.shortcut_input_layernorm)
++        mixer_input = self.mixer_residual_connection.read(streams, self.input_layernorm)
+         mixer = self.mixer if self.uses_gdp else self.self_attn
+         # An idle attention-DP rank has no tokens, but joins the MoE gather.
+         if not forward_batch.forward_mode.is_idle():
+-            streams = self.mixer_residual_connection.write(
+-                streams, mixer(mixer_input, forward_batch)
+-            )
+-        shared_input = self.pre_moe_layernorm(
+-            self.moe_residual_connection.read(streams)
++            mixed = mixer(mixer_input, forward_batch)
++            streams = self.mixer_residual_connection.write(streams, mixed)
++            if _TRACE_PATH:
++                _trace("routed_input", routed_input)
++                _trace("mixer_input", mixer_input)
++                _trace("mixer_out", mixed)
++                _trace("streams_mixed", streams)
++        shared_input = self.moe_residual_connection.read(
++            streams, self.pre_moe_layernorm
+         )
+         update = self.moe(routed_input, shared_input, forward_batch)
+-        return self.moe_residual_connection.write(streams, update)
++        out = self.moe_residual_connection.write(streams, update)
++        if _TRACE_PATH:
++            _trace("shared_input", shared_input)
++            _trace("moe_update", update)
++            _trace("streams_out", out)
++        return out
+ 
+ 
+ class NemotronShortcutMoEAttentionLayer(nn.Module):
+@@ -795,6 +1123,7 @@ class NemotronShortcutTextModel(nn.Module):
+         self.residual_dtype = (
+             torch.float32 if config.residual_in_fp32 else torch.get_default_dtype()
+         )
++        resolve_fused_block_ops(config)
+ 
+     def get_input_embeddings(self) -> VocabParallelEmbedding:
+         return self.embed_tokens
+@@ -808,9 +1137,19 @@ class NemotronShortcutTextModel(nn.Module):
+         if input_embeds is None:
+             input_embeds = self.embed_tokens(input_ids)
+         streams = input_embeds.repeat(1, self.num_streams).to(self.residual_dtype)
++        if _TRACE_PATH:
++            _trace_forward(forward_batch)
++            _trace("embeds", input_embeds)
++            for layer_id, layer in enumerate(self.layers):
++                _TRACE["layer"] = layer_id
++                streams = layer(streams, forward_batch)
++            _TRACE["layer"] = len(self.layers)
++            out = self.residual_readout(streams, self.norm)
++            _trace("final", out)
++            return out
+         for layer in self.layers:
+             streams = layer(streams, forward_batch)
+-        return self.norm(self.residual_readout(streams))
++        return self.residual_readout(streams, self.norm)
+ 
+ 
+ class NemotronShortcutModel(nn.Module):
+diff --git a/python/sglang/srt/utils/device_memory_reserve.py b/python/sglang/srt/utils/device_memory_reserve.py
+new file mode 100644
+index 0000000000..3bb2b528f4
+--- /dev/null
++++ b/python/sglang/srt/utils/device_memory_reserve.py
+@@ -0,0 +1,45 @@
++"""Keep a slice of device memory out of PyTorch's reach on ROCm.
++
++At the true device ceiling PyTorch's out-of-memory recovery (release the cached blocks,
++then retry) does not return on RDNA4: the rank spins inside ``hipFree`` with the card
++idle, the peer rank waits for it, and the scheduler watchdog is the only exit. A
++per-process cap below the ceiling turns that into PyTorch's own bookkeeping: the cache
++is released while the device still has room, or the request fails with an ordinary
++``OutOfMemoryError``.
++
++``SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB`` (0 = off) is the room kept back for what
++PyTorch does not account for: lazily loaded kernels, runtime buffers, the other rank's
++shared pools. The cap is set once, after engine init, from what is free at that point.
++"""
++
++import logging
++
++import torch
++
++from sglang.srt.environ import envs
++from sglang.srt.utils.device import is_hip
++
++logger = logging.getLogger(__name__)
++
++_MIB = 1 << 20
++
++
++def reserve_device_memory(gpu_id: int) -> None:
++    reserve = envs.SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB.get() * _MIB
++    if reserve <= 0 or not is_hip() or not torch.cuda.is_available():
++        return
++    free, total = torch.cuda.mem_get_info(gpu_id)
++    held = torch.cuda.memory_reserved(gpu_id)
++    # PyTorch may grow by what is free now less the reserve; never below what it holds.
++    cap = max(held, held + free - reserve)
++    torch.cuda.set_per_process_memory_fraction(min(1.0, cap / total), gpu_id)
++    log = logger.warning if free < reserve else logger.info
++    log(
++        "[RDNA4] device memory reserve: PyTorch holds %d MiB and may grow to %d MiB "
++        "of %d MiB (%d MiB free now, %d MiB kept back)",
++        held // _MIB,
++        cap // _MIB,
++        total // _MIB,
++        free // _MIB,
++        reserve // _MIB,
++    )
+diff --git a/test/registered/unit/models/test_mistral_large_5_model.py b/test/registered/unit/models/test_mistral_large_5_model.py
+index f7a7ee4ffc..90390820d8 100644
+--- a/test/registered/unit/models/test_mistral_large_5_model.py
++++ b/test/registered/unit/models/test_mistral_large_5_model.py
+@@ -203,8 +203,18 @@ def _load(params=PARAMS, checkpoint=CHECKPOINT) -> MistralLarge5Config:
+         return load_mistral_config(path)
+ 
+ 
+-def _map_all(config: MistralLarge5Config, *, mtp: bool, checkpoint=CHECKPOINT):
+-    quant = Mistral5MxConfig.from_config(config.quantization_config)
++_MX = "sglang.srt.layers.quantization.mistral5_mx"
++
++
++def _map_all(
++    config: MistralLarge5Config, *, mtp: bool, checkpoint=CHECKPOINT, hip_arch=None
++):
++    # The trunk's MXFP8 pairing depends on the build: pin it, so the test reads the
++    # same on a CUDA host, a ROCm host and a CPU runner.
++    with patch(f"{_MX}.is_hip", return_value=hip_arch is not None), patch(
++        f"{_MX}._hip_arch", return_value=hip_arch
++    ):
++        quant = Mistral5MxConfig.from_config(config.quantization_config)
+     mapper = MistralLarge5WeightMapper(config.text_config, quant, mtp=mtp)
+     out = []
+     # quantize_mxfp8 runs on the GPU; the pairing, not the cast, is under test.
+@@ -365,6 +375,31 @@ class TestWeightMapper(CustomTestCase):
+         # The draft's sparse attention runs its own indexer.
+         self.assertIn("mtp.block.self_attn.indexer.wq_b.weight", draft)
+ 
++    def test_rdna4_serves_the_trunk_from_its_bf16_weights(self):
++        # gfx1201 has no MXFP8 trunk path: every qscale_weight is consumed, no trunk
++        # module gets a weight_scale, and the weights map as they do with the scales.
++        config = _load()
++        reference = _map_all(config, mtp=False)[0] + _map_all(config, mtp=True)[0]
++        names = []
++        for mtp in (False, True):
++            mapped, mapper = _map_all(config, mtp=mtp, hip_arch="gfx1201")
++            mapper.finish()
++            names += mapped
++        self.assertEqual(len(names), len(set(names)))
++
++        def trunk_scale(name: str) -> bool:
++            return name.endswith(".weight_scale") and ".experts." not in name
++
++        self.assertFalse([n for n in names if trunk_scale(n)])
++        self.assertTrue([n for n in reference if trunk_scale(n)])
++        self.assertEqual(
++            sorted(names), sorted(n for n in reference if not trunk_scale(n))
++        )
++
++    def test_gfx950_rejects_a_checkpoint_with_trunk_scales(self):
++        with self.assertRaises(NotImplementedError):
++            _map_all(_load(), mtp=False, hip_arch="gfx950")
++
+     def test_missing_or_unknown_tensors_fail_loudly(self):
+         config = _load()
+         missing = [n for n in CHECKPOINT if n != "layers.2.attention.wk.weight"]
+diff --git a/test/registered/unit/models/test_nemotron_shortcut_model.py b/test/registered/unit/models/test_nemotron_shortcut_model.py
+index 4a8dd76281..38f1fbc398 100644
+--- a/test/registered/unit/models/test_nemotron_shortcut_model.py
++++ b/test/registered/unit/models/test_nemotron_shortcut_model.py
+@@ -31,9 +31,11 @@ from sglang.srt.layers.attention.linear.gdp_backend import (  # noqa: E402
+     build_gdp_track_plan,
+ )
+ from sglang.srt.layers.moe.utils import MoeA2ABackend  # noqa: E402
++from sglang.srt.models import nemotron_shortcut  # noqa: E402
+ from sglang.srt.models.nemotron_shortcut import (  # noqa: E402
+     NemotronShortcutGDPMixer,
+     NemotronShortcutWideResidualConnection,
++    NemotronShortcutWideResidualRead,
+     _check_parallel_layout,
+     _fp8_linear_scale_name,
+     gdp_in_proj_blocks,
+@@ -328,6 +330,59 @@ class TestIdleRank(CustomTestCase):
+         self.assertEqual(out.shape, (0, 8))
+ 
+ 
++class TestResidualReadWithNorm(CustomTestCase):
++    """read(streams, norm) is norm(read(streams)); the fused ROCm kernels stay off
++    until resolve_fused_block_ops() has checked them on a ROCm device."""
++
++    def _config(self):
++        return SimpleNamespace(
++            wide_residual_num_streams=3, wide_residual_retention_max_forget=0.1
++        )
++
++    def test_read_with_norm_is_norm_of_read(self):
++        torch.manual_seed(0)
++        norm = lambda x: x * 2.0 + 1.0  # noqa: E731
++        streams = torch.randn(5, 3 * 16)
++        for module, read in (
++            (NemotronShortcutWideResidualConnection(self._config()), "read"),
++            (NemotronShortcutWideResidualRead(self._config()), "forward"),
++        ):
++            for param in module.parameters():
++                torch.nn.init.normal_(param)
++            call = getattr(module, read)
++            torch.testing.assert_close(
++                call(streams, norm), norm(call(streams)), rtol=0, atol=0
++            )
++
++    def test_write_matches_the_formula(self):
++        torch.manual_seed(1)
++        connection = NemotronShortcutWideResidualConnection(self._config())
++        for param in connection.parameters():
++            torch.nn.init.normal_(param)
++        streams, update = torch.randn(4, 3 * 16), torch.randn(4, 16)
++        retention = 1.0 - 0.1 * torch.sigmoid(-connection.retention_logit)
++        write = 2.0 * torch.sigmoid(connection.write_logit)
++        want = streams.view(4, 3, 16) * retention.view(1, 3, 1) + update.unsqueeze(
++            1
++        ) * write.view(1, 3, 1)
++        torch.testing.assert_close(
++            connection.write(streams, update), want.view(4, 48), rtol=1e-6, atol=1e-6
++        )
++
++    def test_fused_kernels_are_off_without_a_rocm_device(self):
++        self.assertEqual(
++            (
++                nemotron_shortcut._FUSED_BLOCK_OPS["read"],
++                nemotron_shortcut._FUSED_BLOCK_OPS["write"],
++                nemotron_shortcut._FUSED_BLOCK_OPS["relu2"],
++            ),
++            (None, False, False),
++        )
++        x = torch.linspace(-40, 40, 401, dtype=torch.bfloat16)
++        want = torch.square(F.relu((16.0 * torch.tanh(x.float() / 16.0)).to(x.dtype)))
++        self.assertTrue(torch.equal(nemotron_shortcut.clamped_relu2(x, 16.0), want))
++
++
+ class TestDecayClamp(CustomTestCase):
+     def test_log_decay_is_bounded_and_otherwise_unchanged(self):
+         clamp = 20.0

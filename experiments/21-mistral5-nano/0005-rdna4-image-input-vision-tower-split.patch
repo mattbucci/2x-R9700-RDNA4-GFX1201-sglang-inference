@@ -1,0 +1,821 @@
+diff --git a/python/sglang/srt/hf_transformers/mistral_utils.py b/python/sglang/srt/hf_transformers/mistral_utils.py
+index 1d2aef19cb..6ef2e092f9 100644
+--- a/python/sglang/srt/hf_transformers/mistral_utils.py
++++ b/python/sglang/srt/hf_transformers/mistral_utils.py
+@@ -811,7 +811,7 @@ def load_mistral_config(
+     return loaded_config
+ 
+ 
+-def wrap_as_pixtral(processor, config):
++def wrap_as_pixtral(processor, config, spatial_merge_size: Optional[int] = None):
+     """Wrap a tokenizer as a PixtralProcessor for Mistral vision models."""
+     from transformers.models.pixtral.image_processing_pixtral import (
+         PixtralImageProcessor,
+@@ -823,7 +823,8 @@ def wrap_as_pixtral(processor, config):
+     vision_config = config.vision_config
+     patch_size = vision_config.patch_size
+     image_size = vision_config.image_size
+-    spatial_merge_size = getattr(vision_config, "spatial_merge_size", 1)
++    if spatial_merge_size is None:
++        spatial_merge_size = getattr(vision_config, "spatial_merge_size", 1)
+ 
+     effective_patch = patch_size * spatial_merge_size
+     image_processor = PixtralImageProcessor(
+diff --git a/python/sglang/srt/hf_transformers/processor.py b/python/sglang/srt/hf_transformers/processor.py
+index 8fb44c2d2c..abf0a143fc 100644
+--- a/python/sglang/srt/hf_transformers/processor.py
++++ b/python/sglang/srt/hf_transformers/processor.py
+@@ -41,6 +41,7 @@ from .common import (
+     resolve_runai_obj_uri,
+ )
+ from .mistral_utils import (
++    is_bare_tekken_checkpoint,
+     is_mistral_common_tokenizer,
+     is_mistral_model,
+     load_mistral_config,
+@@ -537,6 +538,29 @@ def _get_processor(
+             )
+         else:
+             raise
++    except OSError:
++        # Native Mistral vision checkpoints can ship without HF processor files.
++        if config.model_type not in (
++            "mistral3",
++            MISTRAL_LARGE_5_MODEL_TYPE,
++        ) or not is_bare_tekken_checkpoint(tokenizer_name, revision):
++            raise
++        logger.info(
++            "No HF processor files for bare-tekken %s; building PixtralProcessor "
++            "from the model config",
++            tokenizer_name,
++        )
++        processor = wrap_as_pixtral(
++            get_tokenizer(
++                tokenizer_name,
++                tokenizer_mode=tokenizer_mode,
++                trust_remote_code=trust_remote_code,
++                tokenizer_revision=revision,
++                tokenizer_backend=tokenizer_backend,
++            ),
++            config,
++            spatial_merge_size=getattr(config, "spatial_merge_size", None),
++        )
+ 
+     processor = _apply_image_processor_backend(
+         processor,
+diff --git a/python/sglang/srt/models/mistral_large_5.py b/python/sglang/srt/models/mistral_large_5.py
+index a6f87284ff..68e7b5c9b9 100644
+--- a/python/sglang/srt/models/mistral_large_5.py
++++ b/python/sglang/srt/models/mistral_large_5.py
+@@ -27,12 +27,13 @@ import logging
+ import os
+ from array import array
+ from collections.abc import Iterable
+-from dataclasses import fields
++from dataclasses import fields, replace
+ from typing import List, Optional
+ 
+ import torch
+ from torch import nn
+ from transformers import PretrainedConfig
++from transformers.models.pixtral.modeling_pixtral import generate_block_attention_mask
+ 
+ from sglang.srt.configs.mistral_large_5 import (
+     TEXT_PREFIX,
+@@ -65,9 +66,12 @@ from sglang.srt.models.nemotron_shortcut_mtp import NemotronShortcutMTPLayer
+ from sglang.srt.models.pixtral import (
+     PATCH_MERGE,
+     PatchMerger,
++    TransformerBlock,
+     VisionEncoderArgs,
+     VisionLanguageAdapter,
+     VisionTransformer,
++    position_meshgrid,
++    precompute_freqs_cis_2d,
+ )
+ from sglang.srt.runtime_context import get_parallel
+ 
+@@ -79,6 +83,9 @@ _VISION_PREFIXES = (
+     "pre_mm_projector_norm.",
+     "vision_language_adapter.",
+ )
++_VISION_SPLIT_ENV = "SGLANG_MISTRAL5_VISION_SPLIT"
++# "device" (default): the TP group's device broadcast. "host": through host memory.
++_VISION_SPLIT_EXCHANGE_ENV = "SGLANG_MISTRAL5_VISION_SPLIT_EXCHANGE"
+ _MTP_NAMES = {
+     "mtp_norm_e.weight": "mtp.enorm.weight",
+     "mtp_norm_h.weight": "mtp.hnorm.weight",
+@@ -280,11 +287,86 @@ def _vision_encoder_args(vision_config: PretrainedConfig) -> VisionEncoderArgs:
+     return VisionEncoderArgs(**{k: v for k, v in config.items() if k in names})
+ 
+ 
++def vision_split_rank() -> Optional[int]:
++    """Which part of the vision tower this process holds: None for all of it, or
++    this TP rank (0 or 1) when the tower is split across a two-rank TP group.
++
++    SGLANG_MISTRAL5_VISION_SPLIT=1/0 forces the split on or off; unset, it is on
++    exactly where it applies (two TP ranks that all see every request)."""
++    parallel = get_parallel()
++    splittable = (
++        parallel.tp_size == 2 and parallel.attn_tp_size == 2 and parallel.pp_size == 1
++    )
++    setting = os.environ.get(_VISION_SPLIT_ENV)
++    if setting not in (None, "0", "1"):
++        raise ValueError(f"{_VISION_SPLIT_ENV} must be 0 or 1, got {setting!r}")
++    if setting == "0" or (setting is None and not splittable):
++        return None
++    if not splittable:
++        raise ValueError(
++            f"{_VISION_SPLIT_ENV}=1 needs two tensor-parallel ranks that share every "
++            f"request: tp_size={parallel.tp_size}, attn_tp_size={parallel.attn_tp_size}, "
++            f"pp_size={parallel.pp_size}."
++        )
++    return parallel.tp_rank
++
++
++class MistralLarge5VisionTail(nn.Module):
++    """The last layers of the Pixtral encoder under their checkpoint indices; the
++    TP rank holding the second half of a split tower has it as ``vision_encoder``."""
++
++    def __init__(self, args: VisionEncoderArgs, layer_ids: range):
++        super().__init__()
++        self.args = args
++        self.transformer = nn.Module()
++        self.transformer.layers = nn.ModuleDict(
++            {str(layer_id): TransformerBlock(args) for layer_id in layer_ids}
++        )
++        self._freqs_cis: Optional[torch.Tensor] = None
++
++    def forward(
++        self, hidden: torch.Tensor, grids: list[tuple[int, int]]
++    ) -> torch.Tensor:
++        """``hidden`` is the first half's output, [batch, patches, dim]; ``grids``
++        the (rows, columns) of patches of each image. Positions and the block mask
++        are rebuilt as VisionTransformer.forward builds them."""
++        if self._freqs_cis is None or self._freqs_cis.device != hidden.device:
++            side = self.args.image_size // self.args.patch_size
++            self._freqs_cis = precompute_freqs_cis_2d(
++                dim=self.args.hidden_size // self.args.num_attention_heads,
++                height=side,
++                width=side,
++                theta=self.args.rope_theta,
++            ).to(hidden.device)
++        # position_meshgrid reads only the two grid dimensions of each entry.
++        positions = position_meshgrid(
++            [torch.empty(0, rows, cols) for rows, cols in grids]
++        ).to(hidden.device)
++        freqs_cis = self._freqs_cis[positions[:, 0], positions[:, 1]]
++        mask = generate_block_attention_mask(
++            [rows * cols for rows, cols in grids], hidden
++        )
++        for layer in self.transformer.layers.values():
++            hidden = layer(hidden, mask=mask, freqs_cis=freqs_cis)
++        return hidden
++
++
+ class MistralLarge5Vision(nn.Module):
+     """Pixtral encoder, pre-projector RMSNorm, 2x2 patch merger and the
+-    two-layer GELU adapter, under the checkpoint's top-level names."""
++    two-layer GELU adapter, under the checkpoint's top-level names.
++
++    ``split_rank`` None holds the whole tower. With a two-rank TP group the tower
++    is split so that each rank allocates and loads half of it: rank 0 holds the
++    patch stem and the first half of the transformer layers, rank 1 the second
++    half and the projector. Rank 0 broadcasts its hidden states, rank 1 finishes
++    and broadcasts the features back, so both ranks return the same tensor."""
+ 
+-    def __init__(self, vision_config: PretrainedConfig, text_hidden: int):
++    def __init__(
++        self,
++        vision_config: PretrainedConfig,
++        text_hidden: int,
++        split_rank: Optional[int] = None,
++    ):
+         super().__init__()
+         self.args = _vision_encoder_args(vision_config)
+         if (
+@@ -294,7 +376,51 @@ class MistralLarge5Vision(nn.Module):
+             raise NotImplementedError(
+                 f"Unsupported Mistral 5 vision projector: {self.args}"
+             )
+-        self.vision_encoder = VisionTransformer(self.args)
++        if split_rank not in (None, 0, 1):
++            raise ValueError(f"The vision tower splits over two ranks: {split_rank}")
++        self.split_rank = split_rank
++        self.text_hidden = text_hidden
++        layers = self.args.num_hidden_layers
++        first = layers // 2
++        layer_prefix = "vision_encoder.transformer.layers."
++        projector = (
++            "pre_mm_projector_norm.",
++            "patch_merger.",
++            "vision_language_adapter.",
++        )
++        # Checkpoint tensors under these prefixes belong to the other rank.
++        self.peer_weight_prefixes: tuple[str, ...] = ()
++        if split_rank is None:
++            self.vision_encoder = VisionTransformer(self.args)
++        elif split_rank == 0:
++            self.vision_encoder = VisionTransformer(
++                replace(self.args, num_hidden_layers=first)
++            )
++            self.peer_weight_prefixes = projector + tuple(
++                f"{layer_prefix}{layer_id}." for layer_id in range(first, layers)
++            )
++            logger.info(
++                "Mistral 5 vision tower split: TP rank 0 holds the patch stem and "
++                "layers 0-%d of %d",
++                first - 1,
++                layers,
++            )
++            return
++        else:
++            self.vision_encoder = MistralLarge5VisionTail(
++                self.args, range(first, layers)
++            )
++            self.peer_weight_prefixes = (
++                "vision_encoder.patch_conv.",
++                "vision_encoder.ln_pre.",
++            ) + tuple(f"{layer_prefix}{layer_id}." for layer_id in range(first))
++            logger.info(
++                "Mistral 5 vision tower split: TP rank 1 holds layers %d-%d of %d "
++                "and the projector",
++                first,
++                layers - 1,
++                layers,
++            )
+         self.pre_mm_projector_norm = RMSNorm(self.args.hidden_size, eps=1e-5)
+         self.patch_merger = PatchMerger(
+             vision_encoder_dim=self.args.hidden_size,
+@@ -308,17 +434,63 @@ class MistralLarge5Vision(nn.Module):
+ 
+     def forward(self, items: List[MultimodalDataItem]) -> torch.Tensor:
+         images = [item.feature for item in items]
+-        features = self.vision_encoder(images)
+-        features = self.pre_mm_projector_norm(features.view(-1, features.shape[-1]))
+         patch = self.args.patch_size
++        image_grids = [
++            (image.shape[-2] // patch, image.shape[-1] // patch) for image in images
++        ]
+         grids = [
+-            (image.shape[-2] // patch, image.shape[-1] // patch)
+-            for image in images
++            grid
++            for grid, image in zip(image_grids, images)
+             for _ in range(image.shape[0])
+         ]
++        if self.split_rank is None:
++            return self._project(self.vision_encoder(images), grids)
++
++        param = next(self.parameters())
++        if self.split_rank == 0:
++            hidden = self.vision_encoder(images).contiguous()
++            self._broadcast(hidden, src=0)
++            merge = self.args.spatial_merge_size
++            merged = sum((rows // merge) * (cols // merge) for rows, cols in grids)
++            features = torch.empty(
++                (merged, self.text_hidden), dtype=param.dtype, device=param.device
++            )
++        else:
++            hidden = torch.empty(
++                (
++                    images[0].shape[0],
++                    sum(rows * cols for rows, cols in image_grids),
++                    self.args.hidden_size,
++                ),
++                dtype=param.dtype,
++                device=param.device,
++            )
++            self._broadcast(hidden, src=0)
++            hidden = self.vision_encoder(hidden, image_grids)
++            features = self._project(hidden, grids).contiguous()
++        self._broadcast(features, src=1)
++        return features
++
++    def _project(
++        self, hidden: torch.Tensor, grids: list[tuple[int, int]]
++    ) -> torch.Tensor:
++        features = self.pre_mm_projector_norm(hidden.view(-1, hidden.shape[-1]))
+         features = self.patch_merger(features, image_sizes=grids)
+         return self.vision_language_adapter(features)
+ 
++    def _broadcast(self, tensor: torch.Tensor, src: int) -> None:
++        """Fill ``tensor`` on both ranks with TP rank ``src``'s copy."""
++        group = get_parallel().tp_group
++        if os.environ.get(_VISION_SPLIT_EXCHANGE_ENV, "device") != "host":
++            group.broadcast(tensor, src=src)
++            return
++        # Through host memory on the CPU group, the channel requests arrive on.
++        sender = group.rank_in_group == src
++        host = tensor.cpu() if sender else torch.empty(tensor.shape, dtype=tensor.dtype)
++        torch.distributed.broadcast(host, src=group.ranks[src], group=group.cpu_group)
++        if not sender:
++            tensor.copy_(host)
++
+ 
+ # ---------------------------------------------------------------------------
+ # Target model
+@@ -350,9 +522,12 @@ class MistralLarge5ForConditionalGeneration(nn.Module):
+             and os.environ.get("SGLANG_MISTRAL5_TEXT_ONLY", "0") != "1"
+         )
+         if self.has_vision:
+-            # The vision tower runs unsharded, outside the quantized trunk.
++            # The vision tower runs unsharded, outside the quantized trunk; two
++            # TP ranks hold half of it each (SGLANG_MISTRAL5_VISION_SPLIT).
+             self.vision = MistralLarge5Vision(
+-                config.vision_config, text_config.hidden_size
++                config.vision_config,
++                text_config.hidden_size,
++                split_rank=vision_split_rank(),
+             )
+         self.lm_head = ParallelLMHead(
+             text_config.vocab_size,
+@@ -413,6 +588,9 @@ class MistralLarge5ForConditionalGeneration(nn.Module):
+                 for name, param in params_dict.items()
+                 if name.startswith("vision.")
+             },
++            vision_peer_prefixes=(
++                self.vision.peer_weight_prefixes if self.has_vision else ()
++            ),
+         )
+ 
+ 
+@@ -423,6 +601,7 @@ def _load_mistral_large_5_weights(
+     params_dict: dict[str, nn.Parameter],
+     mapper: MistralLarge5WeightMapper,
+     vision_params: dict[str, nn.Parameter],
++    vision_peer_prefixes: tuple[str, ...] = (),
+ ) -> None:
+     text_config = mapper.config
+     expert_params_mapping = nemotron_shortcut_expert_params_mapping(
+@@ -432,7 +611,13 @@ def _load_mistral_large_5_weights(
+     loaded: set[str] = set()
+     for name, tensor in weights:
+         if name.startswith(_VISION_PREFIXES):
+-            if vision_params and "fake_quantizer" not in name:
++            # Tensors of the half of a split tower that the other TP rank holds
++            # have no parameter here.
++            if (
++                vision_params
++                and "fake_quantizer" not in name
++                and not name.startswith(vision_peer_prefixes)
++            ):
+                 default_weight_loader(vision_params[name], tensor)
+                 loaded.add("vision." + name)
+             continue
+diff --git a/python/sglang/srt/models/pixtral.py b/python/sglang/srt/models/pixtral.py
+index 50eb1ba996..4d37109020 100644
+--- a/python/sglang/srt/models/pixtral.py
++++ b/python/sglang/srt/models/pixtral.py
+@@ -17,6 +17,7 @@ Using mistral-community/pixtral-12b as reference.
+ """
+ 
+ import itertools
++import os
+ from array import array
+ from dataclasses import dataclass, fields
+ from typing import Iterable, List, Optional, Set, Tuple, Union
+@@ -749,6 +750,39 @@ class FeedForward(nn.Module):
+         return self.w2(F.silu(self.w1(x)) * self.w3(x))
+ 
+ 
++def _attention_budget_bytes() -> int:
++    """Largest attention matrix one call may materialise; 0 leaves SDPA unchunked."""
++    return int(os.environ.get("SGLANG_PIXTRAL_ATTN_BUDGET_MB", "256")) << 20
++
++
++def _attention_in_query_chunks(
++    q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, mask: Optional[torch.Tensor]
++) -> torch.Tensor:
++    """scaled_dot_product_attention over [batch, heads, patches, head_dim], run in
++    chunks of query rows when the whole attention matrix would exceed the budget.
++
++    A row's softmax does not depend on the other rows, so the result is the one
++    unchunked SDPA gives. Without a fused kernel SDPA materialises
++    [batch, heads, patches, patches]: 1.4 GiB in BF16 for a 1080p image
++    (6820 patches), next to a serving engine's weights and pools."""
++    batch, heads, patches, _ = q.shape
++    budget = _attention_budget_bytes()
++    per_row = batch * heads * patches * q.element_size()
++    if budget <= 0 or per_row * patches <= budget:
++        return nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=mask)
++    rows = max(1, budget // per_row)
++    out = torch.empty_like(q)
++    for start in range(0, patches, rows):
++        stop = min(start + rows, patches)
++        out[:, :, start:stop] = nn.functional.scaled_dot_product_attention(
++            q[:, :, start:stop],
++            k,
++            v,
++            attn_mask=None if mask is None else mask[..., start:stop, :],
++        )
++    return out
++
++
+ class Attention(nn.Module):
+     def __init__(self, args: VisionEncoderArgs):
+         super().__init__()
+@@ -780,7 +814,7 @@ class Attention(nn.Module):
+         q = q.transpose(1, 2)
+         k = k.transpose(1, 2)
+         v = v.transpose(1, 2)
+-        out = nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=mask)
++        out = _attention_in_query_chunks(q, k, v, mask)
+         out = out.transpose(1, 2)
+ 
+         out = out.reshape(batch, patches, self.n_heads * self.head_dim)
+diff --git a/test/registered/unit/models/test_mistral_large_5_vision_split.py b/test/registered/unit/models/test_mistral_large_5_vision_split.py
+new file mode 100644
+index 0000000000..9f9d3b725a
+--- /dev/null
++++ b/test/registered/unit/models/test_mistral_large_5_vision_split.py
+@@ -0,0 +1,264 @@
++"""Mistral 5 vision tower split across two TP ranks, on CPU with random weights:
++each rank builds and loads half of the tower, and both ranks return the features
++of the whole tower bit for bit."""
++
++import os
++import queue
++import threading
++import unittest
++from types import SimpleNamespace
++from unittest.mock import patch
++
++import torch
++from torch import nn
++from transformers import PixtralVisionConfig
++
++from sglang.test.ci.ci_register import register_cpu_ci
++from sglang.test.test_utils import CustomTestCase, maybe_stub_sgl_kernel
++
++maybe_stub_sgl_kernel()
++
++from sglang.kernels.fused_op import (  # noqa: E402
++    get_fused_op_backend,
++    set_fused_op_backend,
++)
++from sglang.kernels.spec import KernelBackend  # noqa: E402
++from sglang.srt.configs.mistral_large_5 import _vision_config_dict  # noqa: E402
++from sglang.srt.managers.req_types import MultimodalDataItem  # noqa: E402
++from sglang.srt.models import mistral_large_5 as ml5  # noqa: E402
++from sglang.srt.multimodal.modality import Modality  # noqa: E402
++from sglang.srt.runtime_context import get_parallel  # noqa: E402
++
++register_cpu_ci(est_time=10, suite="base-a-test-cpu")
++
++# The checkpoint's params.json "vision_encoder" section with shrunk dimensions.
++# Five layers: rank 0 holds layers 0-1, rank 1 holds layers 2-4.
++VISION = {
++    "image_token_id": 10,
++    "image_break_token_id": 12,
++    "image_end_token_id": 13,
++    "intermediate_size": 48,
++    "num_hidden_layers": 5,
++    "num_attention_heads": 2,
++    "mm_projector_id": "patch_merge",
++    "spatial_merge_size": 2,
++    "hidden_size": 32,
++    "num_channels": 3,
++    "image_size": 32,
++    "max_image_size": 32,
++    "patch_size": 4,
++    "rope_theta": 10000.0,
++    "add_pre_mm_projector_layer_norm": True,
++    "adapter_bias": False,
++    "projector_gelu_tanh_approximate": True,
++}
++TEXT_HIDDEN = 24
++SPLIT_ENV = "SGLANG_MISTRAL5_VISION_SPLIT"
++EXCHANGE_ENV = "SGLANG_MISTRAL5_VISION_SPLIT_EXCHANGE"
++
++
++def _vision_config() -> PixtralVisionConfig:
++    return PixtralVisionConfig(**_vision_config_dict(VISION))
++
++
++def _items(images):
++    return [MultimodalDataItem(modality=Modality.IMAGE, feature=i) for i in images]
++
++
++class _TwoRankGroup:
++    """The part of the TP group the split tower uses, between two threads."""
++
++    world_size = 2
++    ranks = [0, 1]
++
++    def __init__(self):
++        self.me = threading.local()
++        self.wire = {0: queue.Queue(), 1: queue.Queue()}
++        self.sent = []
++
++    @property
++    def rank_in_group(self):
++        return self.me.rank
++
++    def broadcast(self, tensor, src=0):
++        if self.me.rank == src:
++            self.sent.append((src, tuple(tensor.shape)))
++            self.wire[src].put(tensor.clone())
++        else:
++            tensor.copy_(self.wire[src].get(timeout=60))
++        return tensor
++
++
++def _load(vision: nn.Module, checkpoint: dict) -> set:
++    """Load ``checkpoint`` (every vision tensor) through the model's loader;
++    returns the names of the parameters it left unloaded."""
++    holder = nn.Module()
++    holder.vision = vision
++    params = dict(holder.named_parameters())
++    for param in params.values():
++        param.data.fill_(float("nan"))
++    unloaded = set()
++    mapper = SimpleNamespace(
++        config=SimpleNamespace(n_routed_experts=0), finish=lambda: None
++    )
++    with (
++        patch.object(ml5, "nemotron_shortcut_expert_params_mapping", lambda n: []),
++        patch.object(ml5, "gdp_head_sharded_params", lambda model, config: {}),
++        patch.object(
++            ml5,
++            "warn_unloaded_params",
++            lambda params_dict, loaded: unloaded.update(set(params_dict) - loaded),
++        ),
++    ):
++        ml5._load_mistral_large_5_weights(
++            holder,
++            checkpoint.items(),
++            params_dict=params,
++            mapper=mapper,
++            vision_params={n.removeprefix("vision."): p for n, p in params.items()},
++            vision_peer_prefixes=vision.peer_weight_prefixes,
++        )
++    return unloaded
++
++
++class TestVisionSplit(CustomTestCase):
++    def setUp(self):
++        # RMSNorm and the patch convolution dispatch by platform; keep them on
++        # their torch implementation for CPU tensors.
++        self.addCleanup(set_fused_op_backend, get_fused_op_backend())
++        set_fused_op_backend(KernelBackend.TORCH)
++        torch.manual_seed(0)
++        self.whole = ml5.MistralLarge5Vision(_vision_config(), TEXT_HIDDEN).eval()
++        self.checkpoint = {
++            name: torch.randn_like(param)
++            for name, param in self.whole.named_parameters()
++        }
++        self.assertEqual(_load(self.whole, self.checkpoint), set())
++        self.halves = {
++            rank: ml5.MistralLarge5Vision(
++                _vision_config(), TEXT_HIDDEN, split_rank=rank
++            ).eval()
++            for rank in (0, 1)
++        }
++
++    def _run_split(self, images):
++        group = _TwoRankGroup()
++        out, errors = {}, []
++
++        def run(rank):
++            group.me.rank = rank
++            # Rank 1 may only use the shape of the pixels.
++            feed = images if rank == 0 else [torch.zeros_like(i) for i in images]
++            try:
++                with torch.no_grad():
++                    out[rank] = self.halves[rank](_items(feed))
++            except BaseException as error:  # noqa: BLE001
++                errors.append((rank, repr(error)))
++
++        threads = [threading.Thread(target=run, args=(rank,)) for rank in (0, 1)]
++        with (
++            get_parallel().override(tp_group=group),
++            patch.dict(os.environ, {EXCHANGE_ENV: "device"}),
++        ):
++            for thread in threads:
++                thread.start()
++            for thread in threads:
++                thread.join(timeout=120)
++        self.assertEqual(errors, [])
++        return out, group.sent
++
++    def test_each_rank_holds_and_loads_its_half(self):
++        names = {
++            rank: set(dict(half.named_parameters()))
++            for rank, half in self.halves.items()
++        }
++        self.assertEqual(names[0] & names[1], set())
++        self.assertEqual(names[0] | names[1], set(self.checkpoint))
++        layers = {
++            rank: sorted(
++                {
++                    int(name.split(".")[3])
++                    for name in names[rank]
++                    if name.startswith("vision_encoder.transformer.layers.")
++                }
++            )
++            for rank in names
++        }
++        self.assertEqual(layers, {0: [0, 1], 1: [2, 3, 4]})
++        self.assertTrue(
++            any(n.startswith("vision_encoder.patch_conv") for n in names[0])
++        )
++        self.assertTrue(any(n.startswith("patch_merger.") for n in names[1]))
++        for rank, half in self.halves.items():
++            # The loader is offered the whole checkpoint and skips the peer's half.
++            self.assertEqual(_load(half, self.checkpoint), set())
++            for name, param in half.named_parameters():
++                self.assertTrue(torch.equal(param, self.checkpoint[name]), name)
++
++    def test_unknown_vision_tensor_still_fails(self):
++        checkpoint = dict(self.checkpoint)
++        checkpoint["vision_encoder.transformer.layers.9.ffn_norm.weight"] = torch.zeros(
++            VISION["hidden_size"]
++        )
++        for half in self.halves.values():
++            with self.assertRaises(KeyError):
++                _load(half, checkpoint)
++
++    def test_both_ranks_return_the_whole_tower_features(self):
++        for half in self.halves.values():
++            _load(half, self.checkpoint)
++        requests = {
++            "one image": [torch.randn(1, 3, 16, 24)],
++            "two images": [torch.randn(1, 3, 16, 24), torch.randn(1, 3, 8, 16)],
++        }
++        for name, images in requests.items():
++            with self.subTest(name):
++                with torch.no_grad():
++                    expected = self.whole(_items(images))
++                patches = sum(i.shape[-2] * i.shape[-1] for i in images) // 16
++                self.assertEqual(expected.shape, (patches // 4, TEXT_HIDDEN))
++                self.assertTrue(torch.isfinite(expected).all())
++                out, sent = self._run_split(images)
++                self.assertTrue(torch.equal(out[0], expected))
++                self.assertTrue(torch.equal(out[1], expected))
++                self.assertEqual(
++                    sent,
++                    [
++                        (0, (1, patches, VISION["hidden_size"])),
++                        (1, (patches // 4, TEXT_HIDDEN)),
++                    ],
++                )
++
++
++class TestVisionSplitRank(CustomTestCase):
++    def _rank(self, setting, **layout):
++        env = {} if setting is None else {SPLIT_ENV: setting}
++        with patch.dict(os.environ, env), get_parallel().override(**layout):
++            if setting is None:
++                os.environ.pop(SPLIT_ENV, None)
++            return ml5.vision_split_rank()
++
++    def test_default_is_on_for_two_tp_ranks_only(self):
++        two = dict(tp_size=2, attn_tp_size=2, pp_size=1)
++        self.assertEqual(self._rank(None, tp_rank=0, **two), 0)
++        self.assertEqual(self._rank(None, tp_rank=1, **two), 1)
++        self.assertEqual(self._rank("1", tp_rank=1, **two), 1)
++        self.assertIsNone(self._rank("0", tp_rank=1, **two))
++        self.assertIsNone(
++            self._rank(None, tp_rank=0, tp_size=1, attn_tp_size=1, pp_size=1)
++        )
++        self.assertIsNone(
++            self._rank(None, tp_rank=3, tp_size=4, attn_tp_size=4, pp_size=1)
++        )
++
++    def test_forcing_it_on_elsewhere_fails(self):
++        with self.assertRaises(ValueError):
++            self._rank("1", tp_rank=0, tp_size=1, attn_tp_size=1, pp_size=1)
++        with self.assertRaises(ValueError):
++            self._rank("1", tp_rank=3, tp_size=4, attn_tp_size=4, pp_size=1)
++        with self.assertRaises(ValueError):
++            self._rank("on", tp_rank=0, tp_size=2, attn_tp_size=2, pp_size=1)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/test/registered/unit/multimodal/test_mistral3_bare_tekken_processor.py b/test/registered/unit/multimodal/test_mistral3_bare_tekken_processor.py
+new file mode 100644
+index 0000000000..e9a7d93a0a
+--- /dev/null
++++ b/test/registered/unit/multimodal/test_mistral3_bare_tekken_processor.py
+@@ -0,0 +1,119 @@
++"""Bare-tekken Mistral3 checkpoints get a PixtralProcessor built from config.json.
++
++Repos such as ``mistralai/Mistral-Small-3.2-24B-Instruct-2506`` ship tekken.json
++and params.json but no preprocessor_config.json / processor_config.json, so
++``AutoProcessor.from_pretrained`` raises OSError ("Can't load image processor")
++and the server never starts. The fallback wraps the tokenizer as a
++PixtralProcessor using the vision patch/image size and the top-level
++``spatial_merge_size`` from config.json.
++"""
++
++import json
++import tempfile
++import unittest
++from pathlib import Path
++from types import SimpleNamespace
++from unittest import mock
++
++from tokenizers import Tokenizer
++from tokenizers.models import WordLevel
++from transformers import PreTrainedTokenizerFast
++
++from sglang.srt.hf_transformers import processor as processor_mod
++from sglang.test.ci.ci_register import register_cpu_ci
++from sglang.test.test_utils import CustomTestCase
++
++register_cpu_ci(est_time=10, suite="base-a-test-cpu")
++
++PATCH_SIZE = 14
++IMAGE_SIZE = 1540
++SPATIAL_MERGE_SIZE = 2
++
++
++def _mistral3_config(model_type="mistral3"):
++    return {
++        "architectures": ["Mistral3ForConditionalGeneration"],
++        "model_type": model_type,
++        "spatial_merge_size": SPATIAL_MERGE_SIZE,
++        "image_token_index": 10,
++        "text_config": {"model_type": "mistral", "vocab_size": 32},
++        "vision_config": {
++            "model_type": "pixtral",
++            "patch_size": PATCH_SIZE,
++            "image_size": IMAGE_SIZE,
++        },
++    }
++
++
++def _tiny_tokenizer():
++    vocab = {"[UNK]": 0, "[IMG]": 10, "[IMG_BREAK]": 12, "[IMG_END]": 13}
++    tok = PreTrainedTokenizerFast(
++        tokenizer_object=Tokenizer(WordLevel(vocab, unk_token="[UNK]")),
++        unk_token="[UNK]",
++    )
++    tok.chat_template = "{{ messages }}"
++    return tok
++
++
++class TestMistral3BareTekkenProcessor(CustomTestCase):
++    def _load(self, config, files=("tekken.json",)):
++        with tempfile.TemporaryDirectory() as d:
++            (Path(d) / "config.json").write_text(json.dumps(config))
++            for name in files:
++                (Path(d) / name).write_text("{}")
++            with (
++                mock.patch.object(
++                    processor_mod.AutoProcessor,
++                    "from_pretrained",
++                    side_effect=OSError("Can't load image processor"),
++                ),
++                mock.patch.object(
++                    processor_mod, "get_tokenizer", return_value=_tiny_tokenizer()
++                ),
++            ):
++                return processor_mod._get_processor(d)
++
++    def test_bare_tekken_mistral3_builds_pixtral_processor(self):
++        processor = self._load(_mistral3_config())
++        self.assertEqual(type(processor).__name__, "PixtralProcessor")
++        # The top-level spatial_merge_size (Mistral3) is used, not vision_config's default 1.
++        self.assertEqual(processor.spatial_merge_size, SPATIAL_MERGE_SIZE)
++        self.assertEqual(processor.patch_size, PATCH_SIZE)
++        effective = PATCH_SIZE * SPATIAL_MERGE_SIZE
++        self.assertEqual(
++            processor.image_processor.patch_size,
++            {"height": effective, "width": effective},
++        )
++        self.assertEqual(processor.image_processor.size["longest_edge"], IMAGE_SIZE)
++
++    def test_other_model_types_still_raise(self):
++        config = _mistral3_config(model_type="llava")
++        with self.assertRaises(OSError):
++            self._load(config)
++
++    def test_native_mistral5_uses_vision_merge_size(self):
++        config = SimpleNamespace(
++            model_type=processor_mod.MISTRAL_LARGE_5_MODEL_TYPE,
++            vision_config=SimpleNamespace(
++                patch_size=PATCH_SIZE,
++                image_size=IMAGE_SIZE,
++                spatial_merge_size=SPATIAL_MERGE_SIZE,
++            ),
++        )
++        with (
++            mock.patch.object(processor_mod, "is_mistral_model", return_value=True),
++            mock.patch.object(
++                processor_mod, "load_mistral_config", return_value=config
++            ),
++        ):
++            processor = self._load({})
++        self.assertEqual(type(processor).__name__, "PixtralProcessor")
++        self.assertEqual(processor.spatial_merge_size, SPATIAL_MERGE_SIZE)
++
++    def test_mistral3_with_tokenizer_json_still_raises(self):
++        with self.assertRaises(OSError):
++            self._load(_mistral3_config(), files=("tekken.json", "tokenizer.json"))
++
++
++if __name__ == "__main__":
++    unittest.main()

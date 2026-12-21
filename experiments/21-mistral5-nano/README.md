@@ -1,8 +1,8 @@
 # Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on SGLang, two R9700 (#82)
 
 Work in progress: serves coherent text at TP=2 on gfx1201 with a 262K context, decode graphs and MTP, and reads
-images on the cards at a reduced pool; not a preset and not a README row yet (the quality gate at depth, greedy
-repeatability, a safe memory configuration and image input beside the full pool are open).
+images on the cards at a reduced pool; greedy output is repeatable. Not a preset and not a README row yet (the
+quality gate at depth, a safe memory configuration and image input beside the full pool are open).
 
 ## What is here
 
@@ -12,13 +12,19 @@ repeatability, a safe memory configuration and image input beside the full pool 
 | `0002-rdna4-gfx1201-paths.patch` | Our gfx1201 delta: packed MXFP4 W4A16 Triton expert kernel (`kernels/ops/moe/mistral5_mxfp4_emul.py`), a PyTorch index scorer where upstream calls AITER, the trunk served from the BF16 weights the checkpoint stores, the gfx950-only gates relaxed, `SGLANG_MISTRAL5_TEXT_ONLY=1`. |
 | `0003-rdna4-triton-index-score-select-decode-graph.patch` | Triton index scorer (`mistral5_index_score.py`: FP8 keys read in place through the page table, hardware FP8 cast, one launch per layer) and a two-pass radix top-k select (`mistral5_index_select.py`) in place of the PyTorch scorer and `torch.topk`; a fixed score width so decode captures into a graph; the eager-only and BF16-KV-only gates limited to gfx950. |
 | `0004-rdna4-mtp-gdp-triton-verify-graphs.patch` | MTP on gfx1201: the upstream fused Triton GDP kernels (open upstream pull request, Apache-2.0) with verify routed to them on ROCm, the MTP gate limited to gfx950, the draft's expert runner pinned to Triton, the sparse-attention page table widened by the speculative tail, the target embedding adopted before the KV pool is sized, and `SGLANG_GDP_ROCM_KERNELS` (FLA default, fused Triton for an A/B). |
+| `0005-rdna4-image-input-vision-tower-split.patch` | Image input: the bare-tekken Pixtral processor, the vision tower split across the two TP ranks, Pixtral attention in query chunks. |
+| `0006-rdna4-sparse-mqa-fp8-hardware-cast-tile.patch` | FP8 rows of the sparse attention kernel: the hardware E4M3 cast on gfx120x and the tile options of the BF16 kernels. |
+| `0007-rdna4-vision-stream-pixtral-slices.patch` | `SGLANG_MISTRAL5_VISION_STREAM` (the tower stays in host memory and is copied one unit at a time per image), the Pixtral rotary step in patch slices, no all-zero block mask for a single image. |
+| `0008-rdna4-stable-router-fused-block-kernels-trace.patch` | The stable-sort MoE router on ROCm (`SGLANG_SHORTCUT_STABLE_ROUTER_TIES`), the per-stage checksum trace (`SGLANG_SHORTCUT_TRACE`), one-launch kernels for the wide-residual read+norm, write, clamped ReLU2 and expert activation (`SGLANG_SHORTCUT_FUSED_BLOCK_OPS`, `SGLANG_SHORTCUT_FUSED_READ`), an opt-in per-process memory cap (`SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB`). |
 | `test_index_score.py`, `test_index_select.py` | Both kernels against PyTorch references at 32K / 131K / 262K score widths. |
 | `test_expert_kernel.py` | Expert kernel against a dequantized PyTorch reference at the per-rank shapes (512 experts, 768 → 2048 → 768, top 10). |
 | `launch-32k.args`, `job-sglang-32k.sh` | Launch flags and the measurement job at 32K. |
 | `launch-262k-template.args`, `job-sglang-262k-arms.sh` | The 262K launch template and the eager / graph / FP8-KV arms job. |
 | `prof_req.py`, `prof_parse.py` | Server profiler request and trace summary helpers. |
 | `job-sglang-mtp-bringup.sh`, `job-sglang-mtp-262k.sh` | MTP jobs: kernel tests + eager and graph arms; MTP at the 262K pool with a no-MTP control. |
-| `greedy_repeat_probe.py` | Repeats greedy requests on one server with logprobs and reports where two runs first differ. |
+| `greedy_repeat_probe.py`, `logprob_repeat_probe.py` | Repeat greedy requests on one server with logprobs: text hashes over three prompts, and per-position logprob spread (position 0 isolates the prefill). |
+| `trace_diff.py`, `arm_compare.py` | First stage of the forward pass that differs between identical requests (from the checksum trace); token-by-token comparison of two serving arms. |
+| `job-sglang-stable-router-repeat.sh` | The repeatability job: stable router, `torch.topk` control, eager trace, MTP. |
 | `step_census.py` | Per-step kernel census of a profiler trace (launch counts and times between two marker kernels). |
 | `job-vllm-baseline.sh` | The vLLM ROCm branch baseline on the same cards (comparison input only). |
 
@@ -63,14 +69,31 @@ KV, three boots): 37.8 / 36.8 and 37.7 / 36.7 tok/s at 27 / 29K against 37.3 / 3
 
 The three greedy chat probes are correct in every arm and byte-identical between the eager and graph BF16 arms.
 
-**Greedy output is not repeatable, in any configuration.** Six flushed repeats of three prompts with logprobs
-([receipts](../../benchmarks/mistral5-nano/sglang-greedy-repeat/)): the eager FP8-KV server gave 1 / 3 / 6 distinct
-outputs of 6 for the three prompts, the graph server without the launch environment 3 / 2 / 5; the BF16-KV, the
-launch-environment and the MTP arms differ on the first prompt already or show the same spread (their probe
-stopped after one prompt: `/flush_cache` answers 400 while the previous request is being retired; the probe retries
-now). It is not a tie between two equally likely tokens: runs that produce the same text differ by 0.06-0.11 in
-token logprob, and the logprobs have drifted by 0.03-0.2 before the first differing token. The cause is in the
-forward pass itself (eager included) and is being bisected stage by stage.
+**Greedy output is repeatable once the MoE router sorts its experts with a stable sort.** Before the fix six
+flushed repeats of three prompts gave 1 to 6 distinct outputs of 6 in every configuration (eager and graph, BF16
+and FP8 KV, custom all-reduce and RCCL, with and without MTP), and runs with the same text differed by 0.06-0.11
+in token logprob ([receipts](../../benchmarks/mistral5-nano/sglang-greedy-repeat/)). A bit checksum of every stage
+of the forward pass (`SGLANG_SHORTCUT_TRACE`, eager) put the first difference between identical requests at the
+first MoE layer: the router logits are bit-identical and the selected experts are the same set in another order
+([bisect](../../benchmarks/mistral5-nano/sglang-greedy-repeat/bisect/)). `torch.topk(sorted=False)` on gfx1201
+returns its selection in an order that changes between identical calls; the order is the order of the FP32 sum
+over the ten expert outputs, a BF16 rounding flips, and 44 layers amplify it to 0.5 on runner-up logits. Upstream
+sorts with a stable argsort on gfx950 only, and only on the logit-space route; Nano routes in score space (a first
+version of the switch that covered the logit-space route changed nothing). With the stable sort on both routes
+(`SGLANG_SHORTCUT_STABLE_ROUTER_TIES`, default on for ROCm,
+[receipts](../../benchmarks/mistral5-nano/sglang-greedy-repeat/stable-router/)):
+
+| Arm | 28-token prompt, 8 runs x 24 positions | 3,029-token prompt, 6 runs x 12 positions | Three prompts, distinct outputs of 6 |
+|---|---|---|---|
+| stable sort, graph | logprob spread 0.0 | 0.0 | 1 / 1 / 1 |
+| `torch.topk`, graph (control, same tree) | 0.051 | 0.267 | 2 / 4 / 5 |
+| stable sort, eager with the trace (4 runs x 8 positions) | 0.0, every stage identical | 0.0, every stage identical | not run |
+| stable sort, MTP at 3 draft steps, graph | 0.0 | 0.0 | 1 / 1 / 1 |
+
+The eager and the graph server give the same tokens, logprobs and top-5 at every compared position. The MTP
+server does not match the server without MTP: the first token (prefill only) is identical, from the second on the
+logprobs differ by up to 0.035 and the texts diverge, so the verify pass (several rows per step) is not
+numerically the single-row decode pass.
 After the pool and graph capture a card has 0.97 GiB free with BF16 KV and 1.93 GiB with FP8 KV.
 
 32K context, before the Triton index path (patches 0001-0002), with the vLLM baseline on the same cards:
@@ -143,7 +166,10 @@ layers, so 262K tokens is about 2 GiB per card. The recurrent state is 13.5 MB p
 - Quality gate at depth (needles at 32K / 131K / 229K) for the graph arms, BF16 and FP8 KV, and with MTP.
 - A memory configuration with margin: MTP at a smaller pool, no MTP at the 270K pool, and whether the per-process
   cap prevents the stall at the ceiling.
-- Greedy repeatability: the first stage of the forward pass that differs between identical requests.
+- MTP against no MTP: which stage of the verify pass differs from the single-row decode pass (logprobs differ by up
+  to 0.035 from the second token).
+- The other MoE routers of the tree that select with `torch.topk(sorted=False)` (`layers/moe/topk.py`): whether
+  the presets that use them repeat.
 - Prefill: 1,520-1,770 tok/s cold; fused block kernels, the FP8 sparse attention tile and the chunk size.
 - Images beside the full pool (streamed tower), and which of the masked and unmasked attention calls of the vision
   tower is the accurate one on the GPU (they differ with the checkpoint's weights).

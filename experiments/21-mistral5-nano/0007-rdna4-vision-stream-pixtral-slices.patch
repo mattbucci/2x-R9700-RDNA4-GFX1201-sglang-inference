@@ -1,0 +1,491 @@
+diff --git a/python/sglang/srt/models/mistral_large_5.py b/python/sglang/srt/models/mistral_large_5.py
+index 68e7b5c9b9..8b4f645101 100644
+--- a/python/sglang/srt/models/mistral_large_5.py
++++ b/python/sglang/srt/models/mistral_large_5.py
+@@ -33,7 +33,6 @@ from typing import List, Optional
+ import torch
+ from torch import nn
+ from transformers import PretrainedConfig
+-from transformers.models.pixtral.modeling_pixtral import generate_block_attention_mask
+ 
+ from sglang.srt.configs.mistral_large_5 import (
+     TEXT_PREFIX,
+@@ -70,6 +69,7 @@ from sglang.srt.models.pixtral import (
+     VisionEncoderArgs,
+     VisionLanguageAdapter,
+     VisionTransformer,
++    block_attention_mask,
+     position_meshgrid,
+     precompute_freqs_cis_2d,
+ )
+@@ -86,6 +86,9 @@ _VISION_PREFIXES = (
+ _VISION_SPLIT_ENV = "SGLANG_MISTRAL5_VISION_SPLIT"
+ # "device" (default): the TP group's device broadcast. "host": through host memory.
+ _VISION_SPLIT_EXCHANGE_ENV = "SGLANG_MISTRAL5_VISION_SPLIT_EXCHANGE"
++# 1: the tower's weights stay in host memory and are copied to the device one
++# unit (a transformer layer, the stem, the projector parts) at a time per image.
++_VISION_STREAM_ENV = "SGLANG_MISTRAL5_VISION_STREAM"
+ _MTP_NAMES = {
+     "mtp_norm_e.weight": "mtp.enorm.weight",
+     "mtp_norm_h.weight": "mtp.hnorm.weight",
+@@ -311,6 +314,49 @@ def vision_split_rank() -> Optional[int]:
+     return parallel.tp_rank
+ 
+ 
++def vision_streamed() -> bool:
++    """SGLANG_MISTRAL5_VISION_STREAM=1 keeps the vision tower out of device memory
++    between images; unset or 0 holds it on the device."""
++    setting = os.environ.get(_VISION_STREAM_ENV, "0")
++    if setting not in ("0", "1"):
++        raise ValueError(f"{_VISION_STREAM_ENV} must be 0 or 1, got {setting!r}")
++    return setting == "1"
++
++
++class _HostResidentUnit:
++    """Keeps one module's weights in page-locked host memory. Each forward copies
++    them to the serving device and drops the copies when it returns, so the device
++    holds one unit of the tower at a time instead of all of it for the whole run.
++
++    The copies are the same values, so the unit computes what it would with its
++    weights on the device throughout."""
++
++    def __init__(self, module: nn.Module, owner: "MistralLarge5Vision"):
++        self.owner = owner
++        self.host: list[tuple[nn.Parameter, torch.Tensor]] = []
++        module.register_forward_pre_hook(self._to_device)
++        module.register_forward_hook(self._to_host, always_call=True)
++
++    def _to_device(self, module: nn.Module, args) -> None:
++        device = self.owner.serving_device
++        self._to_host(module, args, None)
++        for param in module.parameters():
++            host = param.data
++            if device.type != "cpu" and not host.is_pinned():
++                host = host.pin_memory()
++            self.host.append((param, host))
++            param.data = self._on_device(host, device)
++
++    @staticmethod
++    def _on_device(host: torch.Tensor, device: torch.device) -> torch.Tensor:
++        return host.to(device, non_blocking=True)
++
++    def _to_host(self, module: nn.Module, args, output) -> None:
++        for param, host in self.host:
++            param.data = host
++        self.host = []
++
++
+ class MistralLarge5VisionTail(nn.Module):
+     """The last layers of the Pixtral encoder under their checkpoint indices; the
+     TP rank holding the second half of a split tower has it as ``vision_encoder``."""
+@@ -343,9 +389,7 @@ class MistralLarge5VisionTail(nn.Module):
+             [torch.empty(0, rows, cols) for rows, cols in grids]
+         ).to(hidden.device)
+         freqs_cis = self._freqs_cis[positions[:, 0], positions[:, 1]]
+-        mask = generate_block_attention_mask(
+-            [rows * cols for rows, cols in grids], hidden
+-        )
++        mask = block_attention_mask([rows * cols for rows, cols in grids], hidden)
+         for layer in self.transformer.layers.values():
+             hidden = layer(hidden, mask=mask, freqs_cis=freqs_cis)
+         return hidden
+@@ -380,6 +424,23 @@ class MistralLarge5Vision(nn.Module):
+             raise ValueError(f"The vision tower splits over two ranks: {split_rank}")
+         self.split_rank = split_rank
+         self.text_hidden = text_hidden
++        self.streamed = vision_streamed()
++        # Where the tower computes; forward() sets it for a streamed tower.
++        self.serving_device: Optional[torch.device] = None
++        self._units: list[_HostResidentUnit] = []
++        if self.streamed:
++            with torch.device("cpu"):
++                self._build(vision_config, text_hidden, split_rank)
++            self._stream_units()
++        else:
++            self._build(vision_config, text_hidden, split_rank)
++
++    def _build(
++        self,
++        vision_config: PretrainedConfig,
++        text_hidden: int,
++        split_rank: Optional[int],
++    ) -> None:
+         layers = self.args.num_hidden_layers
+         first = layers // 2
+         layer_prefix = "vision_encoder.transformer.layers."
+@@ -432,8 +493,49 @@ class MistralLarge5Vision(nn.Module):
+             self.args, dim=text_hidden, gelu_approximate="tanh" if tanh else "none"
+         )
+ 
+-    def forward(self, items: List[MultimodalDataItem]) -> torch.Tensor:
++    def _stream_units(self) -> None:
++        """Make every part of this rank's share of the tower host-resident."""
++        encoder = self.vision_encoder
++        units: list[nn.Module] = []
++        if isinstance(encoder, VisionTransformer):
++            units += [encoder.patch_conv, encoder.ln_pre]
++            units += list(encoder.transformer.layers)
++        else:
++            units += list(encoder.transformer.layers.values())
++        if self.split_rank != 0:
++            units += [
++                self.pre_mm_projector_norm,
++                self.patch_merger,
++                self.vision_language_adapter,
++            ]
++        self._units = [_HostResidentUnit(unit, self) for unit in units]
++        held = sum(p.numel() * p.element_size() for p in self.parameters())
++        largest = max(
++            sum(p.numel() * p.element_size() for p in unit.parameters())
++            for unit in units
++        )
++        logger.info(
++            "Mistral 5 vision tower streamed from host memory: %d units, %.2f GiB "
++            "held on the host, at most %.0f MiB of weights on the device per unit",
++            len(units),
++            held / 2**30,
++            largest / 2**20,
++        )
++
++    def forward(
++        self,
++        items: List[MultimodalDataItem],
++        device: Optional[torch.device] = None,
++    ) -> torch.Tensor:
++        """``device``: where a streamed tower computes (the text model's device)."""
+         images = [item.feature for item in items]
++        if self.streamed:
++            if device is None:
++                device = images[0].device
++            self.serving_device = torch.device(device)
++            if isinstance(self.vision_encoder, VisionTransformer):
++                self.vision_encoder.serving_device = self.serving_device
++            images = [image.to(self.serving_device) for image in images]
+         patch = self.args.patch_size
+         image_grids = [
+             (image.shape[-2] // patch, image.shape[-1] // patch) for image in images
+@@ -447,13 +549,14 @@ class MistralLarge5Vision(nn.Module):
+             return self._project(self.vision_encoder(images), grids)
+ 
+         param = next(self.parameters())
++        exchange_device = self.serving_device if self.streamed else param.device
+         if self.split_rank == 0:
+             hidden = self.vision_encoder(images).contiguous()
+             self._broadcast(hidden, src=0)
+             merge = self.args.spatial_merge_size
+             merged = sum((rows // merge) * (cols // merge) for rows, cols in grids)
+             features = torch.empty(
+-                (merged, self.text_hidden), dtype=param.dtype, device=param.device
++                (merged, self.text_hidden), dtype=param.dtype, device=exchange_device
+             )
+         else:
+             hidden = torch.empty(
+@@ -463,7 +566,7 @@ class MistralLarge5Vision(nn.Module):
+                     self.args.hidden_size,
+                 ),
+                 dtype=param.dtype,
+-                device=param.device,
++                device=exchange_device,
+             )
+             self._broadcast(hidden, src=0)
+             hidden = self.vision_encoder(hidden, image_grids)
+@@ -548,7 +651,7 @@ class MistralLarge5ForConditionalGeneration(nn.Module):
+         return pad_mm_tokens(input_ids, mm_inputs)
+ 
+     def get_image_feature(self, items: List[MultimodalDataItem]) -> torch.Tensor:
+-        return self.vision(items)
++        return self.vision(items, device=self.lm_head.weight.device)
+ 
+     @torch.no_grad()
+     def forward(
+diff --git a/python/sglang/srt/models/pixtral.py b/python/sglang/srt/models/pixtral.py
+index 4d37109020..6fef458eaf 100644
+--- a/python/sglang/srt/models/pixtral.py
++++ b/python/sglang/srt/models/pixtral.py
+@@ -454,6 +454,11 @@ class VisionTransformer(nn.Module):
+ 
+     @property
+     def device(self) -> torch.types.Device:
++        # A tower whose weights are copied to the device per call (they rest in
++        # host memory) names the device it computes on.
++        serving_device = getattr(self, "serving_device", None)
++        if serving_device is not None:
++            return serving_device
+         return next(self.parameters()).device
+ 
+     @property
+@@ -502,12 +507,26 @@ class VisionTransformer(nn.Module):
+         freqs_cis = self.freqs_cis[positions[:, 0], positions[:, 1]]
+ 
+         # pass through Transformer with a block diagonal mask delimiting images
+-        mask = _get_pixtral_attention_mask(
++        mask = block_attention_mask(
+             [p.shape[-2] * p.shape[-1] for p in patch_embeds_list], patch_embeds
+         )
+         return self.transformer(patch_embeds, mask=mask, freqs_cis=freqs_cis)
+ 
+ 
++def block_attention_mask(
++    patches_per_image: list[int], hidden: torch.Tensor
++) -> Optional[torch.Tensor]:
++    """The block diagonal mask that keeps each image's patches to themselves, or
++    None for one image: its mask is all zeros ([patches, patches], 93 MiB in BF16
++    for a 1080p image) and adding zeros changes no attention score. On a GPU the
++    unmasked SDPA call takes another fused kernel than the masked one, so the
++    features agree in value but not bit for bit;
++    SGLANG_PIXTRAL_SINGLE_IMAGE_MASK=1 builds the mask."""
++    if _SKIP_SINGLE_IMAGE_MASK and len(patches_per_image) == 1:
++        return None
++    return _get_pixtral_attention_mask(patches_per_image, hidden)
++
++
+ def position_meshgrid(
+     patch_embeds_list: list[torch.Tensor],
+ ) -> torch.Tensor:
+@@ -724,10 +743,41 @@ def precompute_freqs_cis_2d(
+     return torch.polar(torch.ones_like(freqs_2d), freqs_2d)
+ 
+ 
++# Bytes of FP32 and complex copies one rotary call may hold (0: no limit).
++_ROTARY_BUDGET_BYTES = 32 << 20
++# A request with one image has an all-zero block mask; it is not built unless
++# SGLANG_PIXTRAL_SINGLE_IMAGE_MASK=1.
++_SKIP_SINGLE_IMAGE_MASK = os.environ.get("SGLANG_PIXTRAL_SINGLE_IMAGE_MASK", "0") != "1"
++
++
+ def apply_rotary_emb_vit(
+     xq: torch.Tensor,
+     xk: torch.Tensor,
+     freqs_cis: torch.Tensor,
++) -> tuple[torch.Tensor, torch.Tensor]:
++    """Rotate [batch, patches, heads, head_dim] queries and keys. The rotation is
++    elementwise, so running the patches in slices gives the same values while the
++    FP32 and complex copies (eight times a BF16 input, for q and k) stay small."""
++    patches = xq.shape[1]
++    per_patch = 16 * (xq.numel() // max(patches, 1))
++    step = patches
++    if _ROTARY_BUDGET_BYTES > 0 and per_patch * patches > _ROTARY_BUDGET_BYTES:
++        step = max(1, _ROTARY_BUDGET_BYTES // per_patch)
++    if step >= patches:
++        return _apply_rotary_emb_vit(xq, xk, freqs_cis)
++    q_out, k_out = torch.empty_like(xq), torch.empty_like(xk)
++    for start in range(0, patches, step):
++        stop = min(start + step, patches)
++        q_out[:, start:stop], k_out[:, start:stop] = _apply_rotary_emb_vit(
++            xq[:, start:stop], xk[:, start:stop], freqs_cis[start:stop]
++        )
++    return q_out, k_out
++
++
++def _apply_rotary_emb_vit(
++    xq: torch.Tensor,
++    xk: torch.Tensor,
++    freqs_cis: torch.Tensor,
+ ) -> tuple[torch.Tensor, torch.Tensor]:
+     xq_ = torch.view_as_complex(xq.float().reshape(*xq.shape[:-1], -1, 2))
+     xk_ = torch.view_as_complex(xk.float().reshape(*xk.shape[:-1], -1, 2))
+@@ -747,7 +797,23 @@ class FeedForward(nn.Module):
+         self.w3 = nn.Linear(args.hidden_size, args.intermediate_size, bias=False)
+ 
+     def forward(self, x: torch.Tensor) -> torch.Tensor:
+-        return self.w2(F.silu(self.w1(x)) * self.w3(x))
++        # SGLANG_PIXTRAL_FFN_BUDGET_MB > 0 bounds the two [patches, intermediate]
++        # activations by running the patches in chunks (each row is independent).
++        budget = int(os.environ.get("SGLANG_PIXTRAL_FFN_BUDGET_MB", "0")) << 20
++        patches = x.shape[-2]
++        per_patch = (
++            3 * self.w1.out_features * x.element_size() * (x.numel() // x.shape[-1])
++        ) // max(patches, 1)
++        if budget <= 0 or per_patch * patches <= budget:
++            return self.w2(F.silu(self.w1(x)) * self.w3(x))
++        step = max(1, budget // per_patch)
++        out = torch.empty_like(x)
++        for start in range(0, patches, step):
++            part = x[..., start : start + step, :]
++            out[..., start : start + step, :] = self.w2(
++                F.silu(self.w1(part)) * self.w3(part)
++            )
++        return out
+ 
+ 
+ def _attention_budget_bytes() -> int:
+diff --git a/test/registered/unit/models/test_mistral_large_5_vision_split.py b/test/registered/unit/models/test_mistral_large_5_vision_split.py
+index 9f9d3b725a..d8e34020fc 100644
+--- a/test/registered/unit/models/test_mistral_large_5_vision_split.py
++++ b/test/registered/unit/models/test_mistral_large_5_vision_split.py
+@@ -55,6 +55,7 @@ VISION = {
+ TEXT_HIDDEN = 24
+ SPLIT_ENV = "SGLANG_MISTRAL5_VISION_SPLIT"
+ EXCHANGE_ENV = "SGLANG_MISTRAL5_VISION_SPLIT_EXCHANGE"
++STREAM_ENV = "SGLANG_MISTRAL5_VISION_STREAM"
+ 
+ 
+ def _vision_config() -> PixtralVisionConfig:
+@@ -230,6 +231,167 @@ class TestVisionSplit(CustomTestCase):
+                 )
+ 
+ 
++class TestVisionStreamed(TestVisionSplit):
++    """SGLANG_MISTRAL5_VISION_STREAM=1: the weights rest in host memory and each
++    unit runs on copies of its own; the features are those of the resident tower."""
++
++    def setUp(self):
++        super().setUp()
++        self.resident = self.whole
++        with patch.dict(os.environ, {STREAM_ENV: "1"}):
++            self.whole = ml5.MistralLarge5Vision(_vision_config(), TEXT_HIDDEN).eval()
++            self.halves = {
++                rank: ml5.MistralLarge5Vision(
++                    _vision_config(), TEXT_HIDDEN, split_rank=rank
++                ).eval()
++                for rank in (0, 1)
++            }
++        self.assertEqual(_load(self.whole, self.checkpoint), set())
++
++    def test_units_cover_every_weight(self):
++        # stem (2) + 5 layers + projector (3); rank 0: stem + 2 layers; rank 1: 3 + 3.
++        self.assertEqual(len(self.whole._units), 10)
++        self.assertEqual(len(self.halves[0]._units), 4)
++        self.assertEqual(len(self.halves[1]._units), 6)
++        for tower in (self.whole, *self.halves.values()):
++            self.assertTrue(tower.streamed)
++            hooked = [m for m in tower.modules() if m._forward_pre_hooks]
++            covered = {id(p) for module in hooked for p in module.parameters()}
++            self.assertEqual(covered, {id(p) for p in tower.parameters()})
++
++    def test_weights_are_copied_per_unit_and_return_to_the_host(self):
++        images = [torch.randn(1, 3, 16, 24)]
++        with torch.no_grad():
++            expected = self.resident(_items(images))
++        host = {name: p.data_ptr() for name, p in self.whole.named_parameters()}
++        copies, live = [], []
++
++        def copy(tensor, device):
++            copies.append(tensor)
++            # Every earlier unit has handed its copies back by now.
++            live.append(
++                sum(
++                    p.data_ptr() != host[name]
++                    for name, p in self.whole.named_parameters()
++                )
++            )
++            return tensor.clone()
++
++        with patch.object(ml5._HostResidentUnit, "_on_device", staticmethod(copy)):
++            with torch.no_grad():
++                out = self.whole(_items(images), device=torch.device("cpu"))
++        self.assertTrue(torch.equal(out, expected))
++        self.assertEqual(len(copies), len(host))
++        # At most one unit's weights are away from the host at a time: a layer
++        # has 9 tensors (4 attention, 3 feed-forward, 2 norms).
++        self.assertLessEqual(max(live), 8)
++        for name, param in self.whole.named_parameters():
++            self.assertEqual(param.data_ptr(), host[name], name)
++
++    def test_a_failing_unit_returns_its_weights(self):
++        host = {name: p.data_ptr() for name, p in self.whole.named_parameters()}
++        layer = self.whole.vision_encoder.transformer.layers[1]
++        with (
++            patch.object(
++                ml5._HostResidentUnit,
++                "_on_device",
++                staticmethod(lambda tensor, device: tensor.clone()),
++            ),
++            patch.object(type(layer.feed_forward), "forward", side_effect=MemoryError),
++        ):
++            with self.assertRaises(MemoryError), torch.no_grad():
++                self.whole(_items([torch.randn(1, 3, 16, 24)]))
++        for name, param in self.whole.named_parameters():
++            self.assertEqual(param.data_ptr(), host[name], name)
++
++    def test_setting_must_be_0_or_1(self):
++        with patch.dict(os.environ, {STREAM_ENV: "yes"}):
++            with self.assertRaises(ValueError):
++                ml5.vision_streamed()
++
++
++class TestPixtralEncodeMemory(TestVisionSplit):
++    """The rotary step in patch slices and the skipped single-image mask leave the
++    features of the whole tower unchanged, bit for bit."""
++
++    def test_rotary_slices_and_no_single_image_mask_match(self):
++        from sglang.srt.models import pixtral
++
++        requests = {
++            "one image": [torch.randn(1, 3, 16, 24)],
++            "two images": [torch.randn(1, 3, 16, 24), torch.randn(1, 3, 8, 16)],
++        }
++        for name, images in requests.items():
++            with self.subTest(name):
++                with (
++                    patch.object(pixtral, "_ROTARY_BUDGET_BYTES", 0),
++                    patch.object(pixtral, "_SKIP_SINGLE_IMAGE_MASK", False),
++                    torch.no_grad(),
++                ):
++                    expected = self.whole(_items(images))
++                calls = []
++                rotate = pixtral._apply_rotary_emb_vit
++
++                def counted(xq, xk, freqs_cis):
++                    calls.append(xq.shape[1])
++                    return rotate(xq, xk, freqs_cis)
++
++                # 16 bytes * 2 heads * 16 dims per patch: 2 KiB holds 4 patches.
++                with (
++                    patch.object(pixtral, "_ROTARY_BUDGET_BYTES", 2048),
++                    patch.object(pixtral, "_apply_rotary_emb_vit", counted),
++                    torch.no_grad(),
++                ):
++                    out = self.whole(_items(images))
++                patches = sum(i.shape[-2] * i.shape[-1] for i in images) // 16
++                self.assertEqual(max(calls), 4)
++                self.assertEqual(sum(calls), patches * VISION["num_hidden_layers"])
++                self.assertTrue(torch.equal(out, expected))
++
++    def test_mask_is_built_only_for_several_images(self):
++        from sglang.srt.models import pixtral
++
++        hidden = torch.zeros(1, 10, 4)
++        self.assertIsNone(pixtral.block_attention_mask([10], hidden))
++        mask = pixtral.block_attention_mask([6, 4], hidden)
++        self.assertEqual(mask.shape[-2:], (10, 10))
++        self.assertEqual(mask[..., 0, 5].item(), 0)
++        self.assertLess(mask[..., 0, 6].item(), 0)
++
++
++class TestPixtralFeedForwardChunks(CustomTestCase):
++    def test_chunked_feed_forward_matches(self):
++        from sglang.srt.models.pixtral import FeedForward
++
++        torch.manual_seed(0)
++        args = SimpleNamespace(hidden_size=32, intermediate_size=8192)
++        for dtype in (torch.float32, torch.bfloat16):
++            with self.subTest(str(dtype)):
++                ffn = FeedForward(args).to(dtype)
++                x = torch.randn(1, 37, 32, dtype=dtype)
++                # 3 * 8192 * element size per patch: 1 MiB holds 10 (FP32) or 21 patches.
++                self.assertGreater(3 * 8192 * x.element_size() * 37, 1 << 20)
++                calls = []
++                w1 = ffn.w1.forward
++                with torch.no_grad():
++                    expected = ffn(x)
++                    with (
++                        patch.dict(os.environ, {"SGLANG_PIXTRAL_FFN_BUDGET_MB": "1"}),
++                        patch.object(
++                            ffn.w1,
++                            "forward",
++                            lambda part: (calls.append(part.shape[-2]), w1(part))[1],
++                        ),
++                    ):
++                        out = ffn(x)
++                self.assertEqual(sum(calls), 37)
++                self.assertGreater(len(calls), 1)
++                self.assertEqual(out.shape, expected.shape)
++                torch.testing.assert_close(
++                    out.float(), expected.float(), rtol=2e-2, atol=1e-3
++                )
++
++
+ class TestVisionSplitRank(CustomTestCase):
+     def _rank(self, setting, **layout):
+         env = {} if setting is None else {SPLIT_ENV: setting}
