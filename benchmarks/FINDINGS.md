@@ -6143,3 +6143,36 @@ pool, memory fraction 0.95: needles at 10 / 50 / 90 % of 32K, 131K and 229K prom
 2,008 / 1,974 / 1,799 tok/s at 7K / 58K / 197K, cached turns on a 107K prefix re-read nothing, text capabilities
 pass. Both cards end within 0.12 GiB of their memory; nothing stalled. Receipts:
 `benchmarks/mistral5-nano/sglang-262k-quality/`.
+
+**Mistral 5 Nano: a BF16 matmul on gfx1201 is a matrix-instruction sum; a bit-equal read kernel (#82).** rocBLAS
+runs the wide-residual read (a batched BF16 matmul with three addends) on the 16x16x16 matrix instruction. Its sum
+is not an FP32 sum in any order: exact products, aligned to 2^-24 of the largest operand-exponent sum, cut toward
+minus infinity, summed, rounded to FP32 and then BF16 (all 98 elements of 8.4e8 where it differs from the FP32
+sum, and 3.2e8 near-cancelling elements). The instruction is not symmetric in k: products in slots 2r and 2r+1 are
+added before the cut. The matmul pairs streams 1 and 2; of the 3,360 placements of three streams into the 16 slots
+32 equal it on a family built to show the pairing (a large product on a BF16 rounding tie beside two small ones of
+opposite sign). The read kernel uses `tl.dot` with the streams in slots 1 to 3 and a second launch for the norm (a
+store followed by a load in one Triton program races across warps): 0 of 316 million test elements differ, 136 us
+against 1,690 at 1,024 rows. This replaces the FP32-accumulator read of the entry above as the default. Receipts:
+`benchmarks/mistral5-nano/kernel-tests/read-matmul/`.
+
+**Mistral 5 Nano: the BF16 vision tower reads as well as the FP32 one; image input beside MTP (#82).** On the
+served model both towers pass the five content probes and read all 392 strings of 16 fine-detail pages (codes and
+table cells at 10 to 18 px); verbatim both score 212 because the model writes codes of 14 px and above with spaces
+around the hyphen and spends its output budget on the format. The FP32 tower costs 8.9 s per screenshot against
+0.33 s: FP32 GEMMs are 36 to 43 times slower than BF16 ones on this card (no matrix instruction for FP32). With the
+tower streamed from host memory, image requests work beside MTP at 3 draft steps (content probes pass, 4.3 s for a
+1,432-token screenshot request). The checkpoint has no video input; the capability validator passed a hallucinated
+answer on a substring and now matches whole words and needs the object named. Receipts:
+`benchmarks/mistral5-nano/sglang-vision-fp32-ab/`, `benchmarks/mistral5-nano/sglang-image-stream/`.
+
+**Mistral 5 Nano: the allocator filled the cards at depth; a persistent score buffer returns 1.2 GiB (#82).**
+`expandable_segments` is not supported by the ROCm build of PyTorch, although the launch environment of every
+preset sets it. The prefill index-score buffer grew with the context, the allocator took a new device block every
+few chunks and cached every outgrown one: reserved memory rose from 128 MiB to 1.7 GiB above allocated between 32K
+and 65K while the live tensors peaked 130 MiB above idle, and the device went to 12 MiB free. That is the stall at
+the memory ceiling and the out-of-memory error of the MTP quality gate at 164K. With one persistent buffer per
+device a 197K-token prefill ends at 31,390 / 31,161 MiB instead of 32,415 / 32,490 (no MTP, 270K pool) and the MTP
+configuration keeps 422 MiB free at 146K instead of 2, at unchanged prefill speed. Receipts:
+`benchmarks/mistral5-nano/sglang-memory-trace/`, `benchmarks/mistral5-nano/sglang-score-scratch-ab/`,
+`benchmarks/mistral5-nano/sglang-262k-quality-mtp3/`.

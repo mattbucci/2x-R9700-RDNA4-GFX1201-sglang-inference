@@ -1,0 +1,494 @@
+diff --git a/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py b/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py
+index 1b9031a8c5..405b270c4a 100644
+--- a/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py
++++ b/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py
+@@ -11,6 +11,7 @@ from sglang.kernels.ops.attention.dsa.transform_index import (
+ )
+ from sglang.srt.layers.attention.dsa.dsa_topk_backend import DSATopKBackend
+ from sglang.srt.mem_cache.sparse_mqa_kv_pool import INDEX_PAGE
++from sglang.srt.utils import rdna4_memtrace
+ 
+ 
+ def _paged_logits_torch(
+@@ -106,6 +107,27 @@ def _score_rows(index_q, weights, index_keys, page_table, requests, lens, scores
+         g0 = g1
+ 
+ 
++_SCORE_SCRATCH = {}
++_SCORE_SCRATCH_BYTES = 64 << 20
++
++
++def _score_buffer(device, rows, width, persistent):
++    """FP32 [rows, width] for one chunk of index scores. A prefill chunk's buffer
++    grows with the context (a page per 64 tokens), and PyTorch's allocator keeps
++    every outgrown block cached: 1.4 GiB between 32K and 65K of context on a card
++    with 1.6 GiB free, after which each new size is an out-of-memory retry. One
++    persistent buffer per device (the chunk bound, 64 MiB) is reused instead.
++    SGLANG_MISTRAL5_SCORE_SCRATCH=0 allocates per chunk."""
++    need = rows * width
++    if not persistent or need * 4 > _SCORE_SCRATCH_BYTES:
++        return torch.empty((rows, width), device=device, dtype=torch.float32)
++    buf = _SCORE_SCRATCH.get(device)
++    if buf is None:
++        buf = torch.empty(_SCORE_SCRATCH_BYTES // 4, device=device, dtype=torch.float32)
++        _SCORE_SCRATCH[device] = buf
++    return buf[:need].view(rows, width)
++
++
+ def _topk_slots_triton(
+     index_q, weights, index_keys, page_table, requests, context_lens, topk, slots, *, n_heads, grouped
+ ):
+@@ -113,14 +135,20 @@ def _topk_slots_triton(
+     num_rows = index_q.shape[0]
+     score_width = page_table.shape[1] * INDEX_PAGE
+     select = os.environ.get("SGLANG_MISTRAL5_INDEX_SELECT", "triton") == "triton"
+-    chunk_rows = min(256, max(1, (64 << 20) // (4 * score_width)))
++    chunk_rows = min(256, max(1, _SCORE_SCRATCH_BYTES // (4 * score_width)))
++    # Prefill batches only: a decode row under a captured graph keeps its own buffer.
++    persistent = (
++        grouped
++        and not torch.cuda.is_current_stream_capturing()
++        and os.environ.get("SGLANG_MISTRAL5_SCORE_SCRATCH", "1") == "1"
++    )
++    if rdna4_memtrace.ENABLED and grouped:
++        rdna4_memtrace.trace(f"prefill index scoring, {num_rows} rows", score_width)
+     for start in range(0, num_rows, chunk_rows):
+         end = min(start + chunk_rows, num_rows)
+         lens = context_lens[start:end]
+         reqs = requests[start:end]
+-        scores = torch.empty(
+-            (end - start, score_width), device=index_q.device, dtype=torch.float32
+-        )
++        scores = _score_buffer(index_q.device, end - start, score_width, persistent)
+         score_lens = lens.masked_fill(lens <= topk, 0)
+         if score_width > topk:
+             _score_rows(
+diff --git a/python/sglang/kernels/ops/elementwise/shortcut_residual.py b/python/sglang/kernels/ops/elementwise/shortcut_residual.py
+index b17ccd6fe8..7729b9429b 100644
+--- a/python/sglang/kernels/ops/elementwise/shortcut_residual.py
++++ b/python/sglang/kernels/ops/elementwise/shortcut_residual.py
+@@ -10,12 +10,26 @@ rounds:
+ 
+ * write: out_s = bf16(bf16(x_s * r_s) + u * w_s), the BF16 ``mul`` followed by the
+   GPU ``addcmul`` (which does its math in FP32 and rounds once). Bit-equal.
+-* read:  y = bf16(sum_s f_s * x_s) with an FP32 accumulator in stream order (BF16
+-  products are exact in FP32), then the RMSNorm of
+-  ``minimax_m3_rmsnorm._gemma_rmsnorm_kernel`` on y. Not bit-equal to the BLAS
+-  matmul it replaces: that matmul follows none of the three FP32 summation orders
+-  nor the exact sum (a few of 10^8 elements differ from each, all of them sums
+-  whose addends nearly cancel).
++* read:  y = bf16(sum_s f_s * x_s), then the RMSNorm of
++  ``minimax_m3_rmsnorm._gemma_rmsnorm_kernel`` on y. The BLAS matmul it replaces
++  runs on the card's 16x16x16 matrix instruction, whose sum is not a sequence of
++  IEEE FP32 adds: the exact products are aligned to the largest operand-exponent
++  sum at 2^-24 of it, truncated toward minus infinity, summed, and the sum is
++  rounded to FP32 and then to BF16 (fitted on gfx1201: every one of 98 elements of
++  8.4e8 where it differs from the FP32 stream-order sum). Two kernels:
++  ``matrix=True`` computes the three-term sums with ``tl.dot`` on the same
++  instruction (the arithmetic of the matmul; the norm is a second launch); the
++  default one uses an FP32 accumulator in stream order and norms in the same
++  launch (the exact sum rounded once on nearly every element, not the matmul's
++  bits where two addends nearly cancel).
++  The instruction is not symmetric in k: the products in slots 2r and 2r+1 are
++  added before they are cut to the alignment unit, others are cut on their own
++  (visible when a large product lies on a BF16 rounding tie beside two small
++  ones that nearly cancel). The matmul of three streams adds streams 1 and 2
++  first; of the 3,360 placements of three streams into the 16 slots, the 32 that
++  put streams 1 and 2 in one pair and stream 0 in the other pair of the same
++  four slots equal it on every element of that family. The kernel uses slots
++  1, 2, 3 and serves three streams only.
+ * clamped ReLU2: bf16(relu(bf16(c * tanh(x / c)))^2), the soft clamp in FP32.
+   Bit-equal on every BF16 input.
+ """
+@@ -29,6 +43,11 @@ from triton.language.extra import libdevice
+ # the remaining one. rocBLAS's three-term BF16 GEMM is matched by one of them on a
+ # given part; test_shortcut_fused_gpu.py finds it.
+ READ_ORDERS = ((0, 1, 2), (1, 2, 0), (0, 2, 1))
++# Columns per program of the matrix-instruction read.
++MATRIX_READ_BLOCK = 256
++# k slot of stream 0 in the matrix-instruction read (streams 1, 2 follow): 1 is the
++# BLAS matmul's arithmetic for three streams, 0 is not (see the module docstring).
++MATRIX_READ_SLOT0 = 1
+ 
+ 
+ @triton.jit
+@@ -81,6 +100,35 @@ def _wide_read_norm_kernel(
+         tl.store(out_ptr + row * n_cols + cols, y, mask=mask)
+ 
+ 
++@triton.jit
++def _wide_read_matrix_kernel(
++    x_ptr,
++    f_ptr,
++    out_ptr,
++    n_cols,
++    S: tl.constexpr,
++    K0: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++):
++    # A = the factors along k in every row, B = the streams of one token along k
++    # (stream s in slot K0 + s, zeros elsewhere): every row of A x B is the read,
++    # so the column maximum returns it unchanged. No norm here: a load of the
++    # stored read in the same program would race with the other warps' stores.
++    row = tl.program_id(0)
++    cols = tl.program_id(1) * BLOCK_N + tl.arange(0, BLOCK_N)
++    c_mask = cols < n_cols
++    s = tl.arange(0, 16) - K0
++    k_mask = (s >= 0) & (s < S)
++    f = tl.load(f_ptr + s, mask=k_mask, other=0.0)
++    b = tl.load(
++        x_ptr + row * (S * n_cols) + s[:, None] * n_cols + cols[None, :],
++        mask=k_mask[:, None] & c_mask[None, :],
++        other=0.0,
++    )
++    y = tl.max(tl.dot(tl.broadcast_to(f[None, :], (16, 16)), b), axis=0)
++    tl.store(out_ptr + row * n_cols + cols, y.to(tl.bfloat16), mask=c_mask)
++
++
+ @triton.jit
+ def _wide_write_kernel(
+     x_ptr,
+@@ -133,16 +181,38 @@ def wide_read(
+     norm_weight: torch.Tensor = None,
+     eps: float = 0.0,
+     order: int = 0,
++    matrix: bool = False,
++    matrix_slot0: int = MATRIX_READ_SLOT0,
+ ) -> torch.Tensor:
+     """sum_s factors[s] * stream_s over BF16 [tokens, num_streams * hidden] streams,
+-    then RMSNorm with ``norm_weight`` when given. BF16 [tokens, hidden]."""
++    then RMSNorm with ``norm_weight`` when given. BF16 [tokens, hidden].
++    ``matrix``: sum on the 16x16x16 matrix instruction, stream s in k slot
++    ``matrix_slot0 + s`` (the caller applies the norm)."""
+     tokens, width = streams.shape
+     hidden = width // num_streams
+     out = torch.empty((tokens, hidden), dtype=streams.dtype, device=streams.device)
+     if not tokens:
+         return out
+-    a, b, c = READ_ORDERS[order]
+     block_n = triton.next_power_of_2(hidden)
++    if matrix:
++        if norm_weight is not None:
++            raise ValueError("the matrix-instruction read has no fused norm")
++        if not 0 <= matrix_slot0 <= 16 - num_streams:
++            raise ValueError("the streams do not fit the 16 k slots")
++        _wide_read_matrix_kernel[(tokens, triton.cdiv(hidden, MATRIX_READ_BLOCK))](
++            streams,
++            factors,
++            out,
++            hidden,
++            S=num_streams,
++            K0=matrix_slot0,
++            BLOCK_N=MATRIX_READ_BLOCK,
++            num_warps=4,
++            num_stages=1,
++            matrix_instr_nonkdim=16,
++        )
++        return out
++    a, b, c = READ_ORDERS[order]
+     _wide_read_norm_kernel[(tokens,)](
+         streams,
+         factors,
+diff --git a/python/sglang/srt/environ.py b/python/sglang/srt/environ.py
+index 1b62a02d31..c79b0a84ce 100644
+--- a/python/sglang/srt/environ.py
++++ b/python/sglang/srt/environ.py
+@@ -2187,10 +2187,13 @@ class Envs:
+     # Mistral 5 as one launch each, enabled per kernel after a bit-equality check
+     # against the PyTorch chain at model construction. 0 keeps the PyTorch chains.
+     SGLANG_SHORTCUT_FUSED_BLOCK_OPS = EnvBool(True)
+-    # The fused read is not bit-equal to the BLAS matmul it replaces (sums whose
+-    # addends nearly cancel round differently, a few elements in 10^8). 0 keeps the
+-    # matmul and leaves the other fused kernels on.
++    # The fused read runs on the matrix instruction of the BLAS matmul it replaces and
++    # is enabled when a startup check finds it bit-equal. 0 keeps the matmul and
++    # leaves the other fused kernels on.
+     SGLANG_SHORTCUT_FUSED_READ = EnvBool(True)
++    # Use the FP32 stream-order read instead: the exact sum rounded once on nearly
++    # every element, not the matmul's bits where two addends nearly cancel.
++    SGLANG_SHORTCUT_FUSED_READ_FP32 = EnvBool(False)
+     # ROCm: route the shortcut MoE with a stable sort instead of torch.topk(sorted=False),
+     # whose output order is not repeatable there. 0 restores torch.topk (for an A/B).
+     SGLANG_SHORTCUT_STABLE_ROUTER_TIES = EnvBool(True)
+diff --git a/python/sglang/srt/models/nemotron_shortcut.py b/python/sglang/srt/models/nemotron_shortcut.py
+index 070a3c7066..33e88feb53 100644
+--- a/python/sglang/srt/models/nemotron_shortcut.py
++++ b/python/sglang/srt/models/nemotron_shortcut.py
+@@ -96,7 +96,12 @@ logger = logging.getLogger(__name__)
+ # one launch each (kernels/ops/elementwise/shortcut_residual.py). Write and ReLU2 are
+ # used only after resolve_fused_block_ops() found them bit-equal to the PyTorch chain
+ # on this device; "read" is 0 (stream order) once the read passed its error bound.
+-_FUSED_BLOCK_OPS: dict = {"read": None, "write": False, "relu2": False}
++_FUSED_BLOCK_OPS: dict = {
++    "read": None,
++    "read_matrix": False,
++    "write": False,
++    "relu2": False,
++}
+ # The one-launch router (kernels/ops/moe/shortcut_router.py) in place of the stable
+ # sort route. "renorm": None = PyTorch route; 0 = ids and scores from the kernel,
+ # renormalization in PyTorch; 1..5 = everything in the kernel, with the sum order
+@@ -257,16 +262,19 @@ def _read_differs(got: torch.Tensor, want: torch.Tensor, bound: torch.Tensor):
+ 
+ def resolve_fused_block_ops(config: PretrainedConfig) -> None:
+     """Enable the fused block kernels on this device, at the model's stream count
+-    and hidden size. Write, clamped ReLU2 and the expert activation must reproduce
+-    their PyTorch chain bit for bit. The read cannot: the BLAS matmul it replaces
+-    is no fixed-order FP32 sum (on gfx1201 it differs from each of the three
+-    orders, and from the exact sum, in a few of 10^8 elements, all of them sums
+-    whose addends nearly cancel). The read (products exact in FP32, summed in
+-    stream order, rounded once) is accepted when it differs from the chain on a
+-    small share of elements and never by more than one BF16 step or the rounding
+-    of an FP32 sum, 2^-21 of the largest addend. Runs once, at model construction
+-    (outside any graph capture). SGLANG_SHORTCUT_FUSED_BLOCK_OPS=0 keeps the
+-    PyTorch chains; SGLANG_SHORTCUT_FUSED_READ=0 keeps only the read."""
++    and hidden size. Write, clamped ReLU2, the expert activation and the read must
++    reproduce their PyTorch chain bit for bit. The BLAS matmul of the read runs on
++    the card's matrix instruction, which is no fixed-order FP32 sum (it truncates
++    the aligned products): the read uses the same instruction, and is checked on
++    random streams and on streams whose first two products nearly cancel, where
++    an FP32 sum differs from the matmul on about 1 element in 400.
++    SGLANG_SHORTCUT_FUSED_READ_FP32=1 selects the FP32 stream-order read instead
++    (the exact sum rounded once on nearly every element, not the matmul's bits):
++    it is accepted when it differs from the chain on a small share of elements
++    and never by more than one BF16 step or the rounding of an FP32 sum, 2^-21 of
++    the largest addend. Runs once, at model construction (outside any graph
++    capture). SGLANG_SHORTCUT_FUSED_BLOCK_OPS=0 keeps the PyTorch chains;
++    SGLANG_SHORTCUT_FUSED_READ=0 keeps only the read."""
+     if not is_hip() or not envs.SGLANG_SHORTCUT_FUSED_BLOCK_OPS.get():
+         return
+     # The loader builds the model under its device: a model built on the CPU (a
+@@ -295,9 +303,86 @@ def resolve_fused_block_ops(config: PretrainedConfig) -> None:
+         retention = (
+             1.0 - config.wide_residual_retention_max_forget * torch.sigmoid(-logits[2])
+         ).to(torch.bfloat16)
+-        read_ok = norm_args is not None and envs.SGLANG_SHORTCUT_FUSED_READ.get()
+-        read_differ = read_total = 0
++        read_on = norm_args is not None and envs.SGLANG_SHORTCUT_FUSED_READ.get()
++        read_ok = read_on and envs.SGLANG_SHORTCUT_FUSED_READ_FP32.get()
++        # The slot layout of the matrix read is the matmul's for three streams only.
++        matrix_ok = read_on and not read_ok and streams_n == 3
++        read_differ = read_total = matrix_total = matrix_apart = matrix_layout = 0
+         write_ok = relu2_ok = True
++
++        def near_cancel(tokens, scale):
++            # Products 0 and 1 nearly cancel; the others are 2^-2..2^-17 of them.
++            first = rand(tokens, hidden, scale=scale)
++            second = -(first.float() * factors[0].float()) / factors[1].float()
++            parts = [first, second.to(torch.bfloat16)]
++            for _ in range(streams_n - 2):
++                shift = torch.randint(2, 18, (tokens, hidden), generator=gen)
++                small = rand(tokens, hidden, scale=scale, dtype=torch.float32)
++                small = small * torch.exp2(-shift.to(device, torch.float32))
++                parts.append(small.to(torch.bfloat16))
++            return torch.cat(parts, dim=1).contiguous()
++
++        # Factors 0.75, 0.875, 0.90625: each has stream values whose product with
++        # it lies on a BF16 rounding tie of its FP32 value.
++        tie_mantissas = (192, 224, 232)
++        tie_factors = (torch.tensor(tie_mantissas) / 256.0).to(device, torch.bfloat16)
++
++        def tie_family(tokens, large):
++            # Stream ``large`` holds products on a rounding tie; the other two are
++            # 2^-10..2^-23 of it and of opposite sign. The read then shows which
++            # products the instruction adds before it cuts them to its unit.
++            shape = (tokens, hidden)
++
++            def draw(low, high):
++                return torch.randint(low, high, shape, generator=gen)
++
++            mantissa = torch.arange(128, 256)
++            product = tie_mantissas[large] * mantissa
++            on_tie = torch.where(
++                product >= 32768, product % 256 == 128, product % 128 == 64
++            )
++            ties = mantissa[on_tie]
++            exponent = draw(-2, 11)
++            sign = 1.0 - 2.0 * draw(0, 2)
++            parts = [
++                (sign if i == 0 else -sign)
++                * (draw(128, 256) / 128.0)
++                * torch.exp2((exponent - draw(10, 23)).float())
++                for i in range(2)
++            ]
++            parts.insert(
++                large,
++                (1.0 - 2.0 * draw(0, 2))
++                * (ties[draw(0, len(ties))] / 128.0)
++                * torch.exp2(exponent.float()),
++            )
++            return torch.cat(parts, dim=1).to(device, torch.bfloat16).contiguous()
++
++        def matrix_check(streams, f):
++            nonlocal matrix_ok, matrix_total, matrix_apart, matrix_layout
++            plain = torch.matmul(f, _split_streams(streams, streams_n))
++            matrix_ok &= torch.equal(
++                shortcut_residual.wide_read(streams, f, streams_n, matrix=True), plain
++            )
++            matrix_total += plain.numel()
++            matrix_apart += int(
++                (shortcut_residual.wide_read(streams, f, streams_n) != plain).sum()
++            )
++            matrix_layout += int(
++                (
++                    shortcut_residual.wide_read(
++                        streams, f, streams_n, matrix=True, matrix_slot0=0
++                    )
++                    != plain
++                ).sum()
++            )
++
++        for tokens in (1, 4, 61, 1024) if matrix_ok else ():
++            for scale in (1e-3, 1.0, 37.0, 3e4):
++                matrix_check(rand(tokens, streams_n * hidden, scale=scale), factors)
++                matrix_check(near_cancel(min(tokens, 61), scale), factors)
++            for large in range(streams_n):
++                matrix_check(tie_family(tokens, large), tie_factors)
+         for tokens in (1, 4, 61, 1024):
+             for scale in (1.0, 37.0):
+                 streams = rand(tokens, streams_n * hidden, scale=scale)
+@@ -372,17 +457,28 @@ def resolve_fused_block_ops(config: PretrainedConfig) -> None:
+                     total,
+                     worst,
+                 )
+-    _FUSED_BLOCK_OPS["read"] = 0 if read_ok else None
++    _FUSED_BLOCK_OPS["read"] = 0 if (read_ok or matrix_ok) else None
++    _FUSED_BLOCK_OPS["read_matrix"] = bool(matrix_ok)
+     _FUSED_BLOCK_OPS["write"] = bool(write_ok)
+     _FUSED_BLOCK_OPS["relu2"] = bool(relu2_ok)
++    if matrix_ok:
++        read_state = (
++            f"on (matrix instruction, bit-equal on {matrix_total} check elements; "
++            f"an FP32 sum differs on {matrix_apart} of them, k slots 0-2 on "
++            f"{matrix_layout})"
++        )
++    elif read_ok:
++        read_state = (
++            f"on (FP32 sum, not bit-equal: {read_differ} of {read_total} check "
++            "elements differ, within the rounding of an FP32 sum)"
++        )
++    else:
++        read_state = "off"
+     logger.info(
+         "[RDNA4] wide-residual fused kernels: read+norm %s, write %s, clamped ReLU2 "
+-        "%s, expert activation epilogue %s (the last three bit-equal to their "
+-        "PyTorch chain)",
+-        f"on (not bit-equal: {read_differ} of {read_total} check elements differ, "
+-        "within the rounding of an FP32 sum)"
+-        if read_ok
+-        else "off",
++        "%s, expert activation epilogue %s (write, ReLU2 and epilogue bit-equal to "
++        "their PyTorch chain)",
++        read_state,
+         "on" if write_ok else "off",
+         "on" if relu2_ok else "off",
+         "on" if expert_ok else "off",
+@@ -420,6 +516,12 @@ class NemotronShortcutWideResidualRead(nn.Module):
+         if fused is not None:
+             if self._factors is None:
+                 self._factors = torch.sigmoid(self.logit).to(streams.dtype)
++            if _FUSED_BLOCK_OPS["read_matrix"]:
++                return norm(
++                    shortcut_residual.wide_read(
++                        streams, self._factors, self.num_streams, matrix=True
++                    )
++                )
+             return shortcut_residual.wide_read(
+                 streams,
+                 self._factors,
+@@ -461,6 +563,12 @@ class NemotronShortcutWideResidualConnection(nn.Module):
+         if fused is not None:
+             if self._factors is None:
+                 self._factors = torch.sigmoid(self.read_logit).to(streams.dtype)
++            if _FUSED_BLOCK_OPS["read_matrix"]:
++                return norm(
++                    shortcut_residual.wide_read(
++                        streams, self._factors, self.num_streams, matrix=True
++                    )
++                )
+             return shortcut_residual.wide_read(
+                 streams,
+                 self._factors,
+diff --git a/python/sglang/srt/utils/rdna4_memtrace.py b/python/sglang/srt/utils/rdna4_memtrace.py
+new file mode 100644
+index 0000000000..280a71714f
+--- /dev/null
++++ b/python/sglang/srt/utils/rdna4_memtrace.py
+@@ -0,0 +1,77 @@
++"""RDNA4 diagnostic: what holds device memory at a point of the forward pass.
++
++``SGLANG_RDNA4_MEM_TRACE=1`` logs, each time ``trace`` is reached with a width one
++``step`` beyond the last logged one, PyTorch's allocated / peak / reserved bytes,
++the device's free memory, the allocator's device allocation / free / retry counts,
++and the live CUDA storages grouped by shape and dtype (largest first). Eager paths
++only; off by default.
++"""
++
++import gc
++import logging
++import os
++import warnings
++
++import torch
++
++logger = logging.getLogger(__name__)
++
++ENABLED = os.environ.get("SGLANG_RDNA4_MEM_TRACE", "") == "1"
++_last = {"step": -1}
++
++
++def live_cuda_storages(top: int = 24) -> list:
++    """[(bytes, count, shape, dtype)] of live CUDA storages, grouped by the shape
++    and dtype of the first tensor seen on each storage."""
++    groups, seen = {}, set()
++    with warnings.catch_warnings():
++        # isinstance() on arbitrary live objects trips deprecation shims.
++        warnings.simplefilter("ignore")
++        for obj in gc.get_objects():
++            try:
++                if not (isinstance(obj, torch.Tensor) and obj.is_cuda):
++                    continue
++                storage = obj.untyped_storage()
++                key = storage.data_ptr()
++                if key in seen:
++                    continue
++                seen.add(key)
++                entry = groups.setdefault((tuple(obj.shape), str(obj.dtype)), [0, 0])
++                entry[0] += storage.nbytes()
++                entry[1] += 1
++            except Exception:
++                continue
++    ranked = sorted(groups.items(), key=lambda kv: -kv[1][0])[:top]
++    return [(v[0], v[1], k[0], k[1]) for k, v in ranked]
++
++
++def trace(tag: str, width: int, step: int = 32768) -> None:
++    if not ENABLED or width // step <= _last["step"]:
++        return
++    _last["step"] = width // step
++    mib = 1048576.0
++    free, total = torch.cuda.mem_get_info()
++    storages = live_cuda_storages()
++    stats = torch.cuda.memory_stats()
++    logger.info(
++        "[RDNA4] memory trace %s width %d: allocated %.0f MiB (peak %.0f), reserved "
++        "%.0f, device free %.0f of %.0f MiB; allocator: %d device allocations, %d "
++        "device frees, %d out-of-memory retries, %.0f MiB free in split blocks; live "
++        "storages: %s",
++        tag,
++        width,
++        torch.cuda.memory_allocated() / mib,
++        torch.cuda.max_memory_allocated() / mib,
++        torch.cuda.memory_reserved() / mib,
++        free / mib,
++        total / mib,
++        stats.get("num_device_alloc", -1),
++        stats.get("num_device_free", -1),
++        stats.get("num_alloc_retries", -1),
++        stats.get("inactive_split_bytes.all.current", 0) / mib,
++        "; ".join(
++            f"{b / mib:.0f} MiB x{n} {list(shape)} {dtype.replace('torch.', '')}"
++            for b, n, shape, dtype in storages
++        ),
++    )
++    torch.cuda.reset_peak_memory_stats()

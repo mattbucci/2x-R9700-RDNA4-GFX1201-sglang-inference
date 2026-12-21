@@ -1,0 +1,44 @@
+[2026-12-21 04:58:55 TP0] Load weight end. elapsed=63.82 s, type=MistralLarge5ForConditionalGeneration, quant=mistral5_mx, avail mem=4.08 GB, mem usage=27.36 GB.
+[2026-12-21 04:59:06 TP0] Load weight end. elapsed=7.35 s, type=MistralLarge5MTP, quant=mistral5_mx, avail mem=2.44 GB, mem usage=1.64 GB.
+[2026-12-21 04:59:06 TP0] Mamba Cache is allocated. max_mamba_cache_size: 24, conv_state size: 0.04GB, ssm_state size: 0.29GB intermediate_ssm_state_cache size: 0.09GB intermediate_conv_window_cache size: 0.01GB
+[2026-12-21 04:59:07 TP0] Memory pool end. avail mem=1.80 GB
+[2026-12-21 04:59:07 TP0] Memory pool end. avail mem=1.68 GB
+[2026-12-21 04:59:09 TP0] Capture target verify CUDA graph end. bs=[1], elapsed=2.23 s, mem usage=0.33 GB, avail mem=1.21 GB.
+[2026-12-21 04:59:10 TP0] Capture draft decode CUDA graph end. elapsed=1.06 s, mem usage=0.05 GB, avail mem=1.17 GB.
+[2026-12-21 04:59:10 TP0] max_total_num_tokens=183104, chunked_prefill_size=1024, max_prefill_tokens=16384, max_running_requests=1, context_len=262144, available_gpu_mem=1.17 GB
+--- out of memory, first traceback ---
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "work/snap/4855b633b8/python/sglang/srt/models/nemotron_shortcut.py", line 701, in forward
+    out = self.attn(q, k, v, forward_batch, **index_inputs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/miniforge3/envs/sglang-triton36-v101/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/miniforge3/envs/sglang-triton36-v101/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "work/snap/4855b633b8/python/sglang/srt/layers/radix_attention.py", line 256, in forward
+    return get_attn_backend().forward(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "work/snap/4855b633b8/python/sglang/srt/layers/attention/hybrid_linear_attn_backend.py", line 1929, in forward
+    return self.forward_extend(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "work/snap/4855b633b8/python/sglang/srt/layers/attention/hybrid_linear_attn_backend.py", line 1870, in forward_extend
+    return self.full_attn_backend.forward_extend(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "work/snap/4855b633b8/python/sglang/srt/layers/attention/sparse_mqa_backend.py", line 230, in forward_extend
+    return self._forward(
+           ^^^^^^^^^^^^^^
+  File "work/snap/4855b633b8/python/sglang/srt/layers/attention/sparse_mqa_backend.py", line 259, in _forward
+    slots = self._topk_slots(
+            ^^^^^^^^^^^^^^^^^
+  File "work/snap/4855b633b8/python/sglang/srt/layers/attention/sparse_mqa_backend.py", line 310, in _topk_slots
+    return topk_slots(
+           ^^^^^^^^^^^
+  File "work/snap/4855b633b8/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py", line 185, in topk_slots
+    return _topk_slots_triton(
+           ^^^^^^^^^^^^^^^^^^^
+  File "work/snap/4855b633b8/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py", line 121, in _topk_slots_triton
+    scores = torch.empty(
+             ^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 54.00 MiB. GPU 0 has a total capacity of 31.86 GiB of which 0 bytes is free. Of the allocated memory 29.86 GiB is allocated by PyTorch, with 22.98 MiB allocated in private pools (e.g., CUDA Graphs), and 120.72 MiB is reserved by PyTorch but unallocated. If reserved bu

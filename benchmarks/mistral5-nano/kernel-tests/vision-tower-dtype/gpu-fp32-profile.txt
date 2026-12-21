@@ -1,0 +1,18 @@
+[05:07:27] huge pages reserved: 0; host memory available 55 GiB
+[05:08:52] vision fp32 profile rc=0
+[05:08:52]   primitive, ms per call: BF16 / FP32 / ratio
+[05:08:52]     linear 1024->1024 [1,P,H]: 0.118 / 4.307 / 36.6x
+[05:08:52]     linear 1024->4096 [1,P,H]: 0.410 / 16.347 / 39.9x
+[05:08:52]     linear 4096->1024 [1,P,I]: 0.344 / 14.706 / 42.7x
+[05:08:52]     linear 1024->1024 [P,H] (2-D): 0.100 / 3.669 / 36.5x
+[05:08:52]     mm [P,H] x [H,H]: 0.098 / 3.675 / 37.6x
+[05:08:52]     sdpa in query chunks: 2.932 / 35.579 / 12.1x
+[05:08:52]     matmul q k^T [16,1024,64]x[16,64,P]: 0.333 / 3.884 / 11.7x
+[05:08:52]     softmax [16,1024,P]: 0.571 / 1.121 / 2.0x
+[05:08:52]     matmul p v [16,1024,P]x[16,P,64]: 0.350 / 3.871 / 11.1x
+[05:08:52]     silu * mul [1,P,I]: 0.352 / 0.689 / 2.0x
+[05:08:52]     add [1,P,H]: 0.027 / 0.031 / 1.1x
+[05:08:52]     rms norm (PyTorch chain) [P,H]: 0.121 / 0.086 / 0.7x
+[05:08:52]   tower, BF16: 0.329 s unhooked; inclusive seconds per class (hooked, synchronized): TransformerBlock 0.343, Linear 0.139, RMSNorm 0.006, PatchMerger 0.002, VisionLanguageAdapter 0.001, Conv2dLayer 0.000; weight casts 0.000
+[05:08:52]   tower, FP32 compute: 8.886 s unhooked; inclusive seconds per class (hooked, synchronized): TransformerBlock 8.890, Linear 6.152, RMSNorm 0.028, PatchMerger 0.017, VisionLanguageAdapter 0.014, Conv2dLayer 0.005; weight casts 0.023
+[05:08:52]   VISION FP32 PROFILE DONE

@@ -17,6 +17,9 @@ quality gate at depth, a safe memory configuration and image input beside the fu
 | `0007-rdna4-vision-stream-pixtral-slices.patch` | `SGLANG_MISTRAL5_VISION_STREAM` (the tower stays in host memory and is copied one unit at a time per image), the Pixtral rotary step in patch slices, no all-zero block mask for a single image. |
 | `0008-rdna4-stable-router-fused-block-kernels-trace.patch` | The stable-sort MoE router on ROCm (`SGLANG_SHORTCUT_STABLE_ROUTER_TIES`), the per-stage checksum trace (`SGLANG_SHORTCUT_TRACE`), one-launch kernels for the wide-residual read+norm, write, clamped ReLU2 and expert activation (`SGLANG_SHORTCUT_FUSED_BLOCK_OPS`, `SGLANG_SHORTCUT_FUSED_READ`), an opt-in per-process memory cap (`SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB`). |
 | `0009-rdna4-router-kernel-expert-decode-kernel-vision-fp32.patch` | One-launch MoE router kernel (`kernels/ops/moe/shortcut_router.py`, `SGLANG_SHORTCUT_ROUTER_KERNEL`), the decode-shaped expert kernel (`SGLANG_MISTRAL5_EXPERT_GEMV_ROWS`, opt-in), the vision tower computed in FP32 from BF16 weights (`SGLANG_MISTRAL5_VISION_FP32`, opt-in), the read audit (`SGLANG_SHORTCUT_READ_AUDIT`). |
+| `0010-rdna4-matrix-read-score-buffer-memory-trace.patch` | The wide-residual read on the matrix instruction (`tl.dot`, streams in k slots 1 to 3, enabled by a startup check; `SGLANG_SHORTCUT_FUSED_READ_FP32` keeps the FP32 kernel), one persistent index-score buffer per device for prefill (`SGLANG_MISTRAL5_SCORE_SCRATCH`), the memory trace (`SGLANG_RDNA4_MEM_TRACE`). |
+| `dump_read_matmul_gpu.py`, `fit_read_matmul.py`, `test_read_dot_gpu.py`, `debug_read_dot_gpu.py`, `tie_family_gpu.py`, `test_matrix_read_gpu.py` | The read's arithmetic: dump of the elements where the matmul differs from an FP32 sum, the offline fit, `tl.dot` layouts against the matmul, the rounding-tie family over every slot placement, the production kernel's test. |
+| `prof_vision_fp32_gpu.py`, `rescore_ocr_probe.py`, `deep_image_probe.py` | BF16 against FP32 primitives and tower on one card; whitespace-insensitive rescoring of the fine-detail pages; a screenshot question beside a long log text with a planted fact. |
 | `test_index_score.py`, `test_index_select.py` | Both kernels against PyTorch references at 32K / 131K / 262K score widths. |
 | `test_shortcut_fused_gpu.py`, `test_shortcut_router_gpu.py`, `test_expert_gemv_gpu.py` | One-card tests of the fused block kernels, the router kernel and the decode-shaped expert kernel against their PyTorch chains (bit equality where it holds, an error bound where the order of a sum differs), with time per call. |
 | `test_vision_stream_gpu.py`, `vision_bf16_cpu_trace.py`, `vision_fp32_compute_cpu_check.py` | The vision tower: streamed against resident, BF16 and FP32 on the GPU against FP32 on the CPU; the per-layer BF16 against FP32 trace on the CPU; the FP32-compute option against the FP32 tower. |
@@ -132,31 +135,39 @@ kernel: bit-exact at 1 token, within one BF16 step at 4 and 33, 0.136 ms per sin
 
 ## Images
 
-With the vision tower split across the two ranks and resident on the cards (FP8 KV, mem fraction 0.95, 98,368-token
-pool) every content probe passes ([receipts](../../benchmarks/mistral5-nano/sglang-image/)): 3 purple circles and
-2 orange squares; the code word, heading and 12 slanted lines of a 1024x768 card and of a 1080p card; all 8 fields
-of a rendered settings dialog (window title, red banner text, region, replica count, the checked box, both buttons
-and their colors). A 1,432-token screenshot request with 211 output tokens takes 7.2 s. Each image left more
-memory in the allocator's cache (31,773 to 32,404 MiB over five images), and the two-image request stalled at
-32,512 of 32,624 MiB on the second card: the rank spins inside `hipFree` while PyTorch's out-of-memory recovery releases cached blocks
-(`stall-stack.txt`), the other rank waits for it, and the scheduler watchdog ends the server after 300 s. This is
-the same stall as the MTP run at mem fraction 0.965. One process filling one card to 88 MiB free gets an ordinary
-`OutOfMemoryError` instead, so the hang needs the serving setup; a per-process cap below the device ceiling
-(`SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB`) is written and not yet shown to prevent it. The tower streamed from host
-memory per request (nothing resident) is the path for images beside the full pool; it is bit-equal to the resident
-tower on one card and adds about 0.2 s per request
-([test log](../../benchmarks/mistral5-nano/kernel-tests/vision-tower-gpu.txt)). In BF16 the masked and the unmasked attention call of
-the tower differ from each other as much as each differs from the FP32 tower; in FP32 they agree (cosine 0.999997).
+Image input works with the vision tower streamed from host memory per request (nothing resident; bit-equal to the
+resident tower on one card, about 0.2 s per request,
+[test log](../../benchmarks/mistral5-nano/kernel-tests/vision-tower-gpu.txt)). Beside MTP at 3 draft steps (FP8 KV,
+mem fraction 0.93, 66,880-token pool) every content probe passes
+([receipts](../../benchmarks/mistral5-nano/sglang-image-stream/)): 3 purple circles and 2 orange squares; the code
+word, heading and 12 slanted lines of a 1024x768 card and of a 1080p card; all 8 fields of a rendered settings
+dialog (window title, red banner text, region, replica count, the checked box, both buttons and their colors); two
+images in one request. A 1,432-token screenshot request with 186 output tokens takes 4.3 s, and decode beside it is
+59.4 tok/s at 27 and 65.0 at 29K input tokens. The cards peak at 32,263 of 32,624 MiB during the two-image request,
+about 0.9 GiB above idle: images need that much room below the pool. The tower split across the ranks and the
+whole tower on each rank read the same (one count of 13 for 12 lines in the second). The checkpoint has no video
+input: a video request is answered from nothing ("a woman and a man dance together in a ballroom"), which the
+capability validator passed on the substring "ball" and now fails.
 
-The tower computed in BF16 is not the tower computed in FP32: on the two probe images 43 of 374 and 213 of 1,260
-output tokens have a cosine below 0.98 to the FP32 features (minimum 0.28 and 0.02), on a CPU as on the cards
-([per-layer traces](../../benchmarks/mistral5-nano/kernel-tests/vision-tower-dtype/)). The FP32 tower on the GPU
-matches the FP32 tower on the CPU (cosine at least 0.99999), so this is BF16 arithmetic and not a GPU operator:
-token norms reach 1e3 from layer 19 and 1e5 in the last layer. `SGLANG_MISTRAL5_VISION_FP32=1` computes the tower in
-FP32 from the BF16 weights (cast per unit; bit-equal to the FP32 tower rounded to BF16) at 9.2 s per 1280x800
-screenshot against 0.42 s in BF16 on one card. An FP32 residual stream with BF16 branches does not recover it (26 of
-374 tokens still below 0.98). Whether the model reads fine detail better with the FP32 tower is not measured yet;
-the content probes above ran with the BF16 tower.
+The resident tower (split across the ranks, 98,368-token pool) passes the same probes
+([receipts](../../benchmarks/mistral5-nano/sglang-image/)), but each image left more memory in the allocator's
+cache and the two-image request stalled at 32,512 of 32,624 MiB on the second card: the rank spins inside `hipFree`
+while PyTorch's out-of-memory recovery releases cached blocks (`stall-stack.txt`), the other rank waits for it, and
+the scheduler watchdog ends the server after 300 s. One process filling one card to 88 MiB free gets an ordinary
+`OutOfMemoryError` instead, so the hang needs the serving setup.
+
+**The BF16 tower is the tower of record.** It is not the FP32 tower: on two probe images 43 of 374 and 213 of 1,260
+output tokens have a cosine below 0.98 to the FP32 features, on a CPU as on the cards
+([per-layer traces](../../benchmarks/mistral5-nano/kernel-tests/vision-tower-dtype/)); token norms reach 1e3 from
+layer 19 and 1e5 in the last layer, and an FP32 residual stream with BF16 branches does not recover it. The served
+model reads the same with either ([receipts](../../benchmarks/mistral5-nano/sglang-vision-fp32-ab/)): the five
+content probes pass with both, and on 16 pages of random codes and table cells at 10 to 18 px (392 strings, light
+and dark) both read every string. Verbatim in the answer both score 212: at 14 px and above the model writes the
+codes with spaces around the hyphen ("NH98 - ML 88") and deliberates about the format until the 700-token budget
+ends, with every character right in its reasoning. `SGLANG_MISTRAL5_VISION_FP32=1` (FP32 from the BF16 weights) costs
+8.9 s per 1280x800 screenshot against 0.33 s: an FP32 GEMM is 36 to 43 times slower than a BF16 one on this card,
+which has a matrix instruction for BF16 and none for FP32
+([profile](../../benchmarks/mistral5-nano/kernel-tests/vision-tower-dtype/gpu-fp32-profile.txt)).
 
 ## Where the time goes
 
@@ -175,11 +186,30 @@ read with its norm takes 18.6 us against 1,680, the write 30.8 against 187, the 
 activation as the expert GEMM's epilogue takes a 1,024-token expert call from 4.9 to 2.8 ms. Write, ReLU2 and the
 epilogue are bit-equal to their PyTorch chains (ReLU2 on all 65,536 BF16 inputs) and the served output with them is
 identical token by token, logprobs included
-([receipts](../../benchmarks/mistral5-nano/sglang-fused-ops/identity/)). The read is not bit-equal to the BLAS matmul
-it replaces: over 70 million test elements the kernel returns the exact sum of the three products rounded once on
-every element, the matmul differs from that on 22. With the fused read the served logprobs move by up to 0.075 at
-the first position and two of three greedy texts change; each configuration repeats bit for bit. Its speed in
-serving is not measured yet.
+([receipts](../../benchmarks/mistral5-nano/sglang-fused-ops/identity/)).
+
+**The read runs on the card's matrix instruction, and so does its kernel.** The read is a batched BF16 matmul with
+three addends; rocBLAS computes it with the 16x16x16 matrix instruction, whose sum is not a sequence of FP32 adds
+([dump, fit and tests](../../benchmarks/mistral5-nano/kernel-tests/read-matmul/)):
+
+- The products are exact, aligned to 2^-24 of the largest operand-exponent sum, cut toward minus infinity, summed,
+  and the sum is rounded to FP32 and then to BF16. This reproduces all 98 elements of 8.4e8 where the matmul
+  differs from the FP32 stream-order sum, and 3.2e8 elements whose first two products nearly cancel (an FP32 sum
+  differs on 0.33 % of those). An FP32 batched matmul does equal the FP32 sum.
+- The instruction is not symmetric in k: the products in slots 2r and 2r+1 are added before the cut, the others
+  are cut on their own. It shows when a large product lies on a BF16 rounding tie beside two small ones of opposite
+  sign, 1 element of 3.2e8 near-cancelling ones. A family built on purpose (1.9 million such elements) separates
+  the 3,360 placements of three streams into the 16 slots: the matmul pairs streams 1 and 2, and the 32 placements
+  with streams 1 and 2 in one pair and stream 0 in the other pair of the same four slots equal it everywhere.
+- A kernel with an FP32 accumulator is therefore not bit-equal (served logprobs move by up to 0.075 at the first
+  position and two of three greedy texts change), and a store followed by a load of the same memory inside one
+  Triton program races across warps (1.1 million wrong elements), so a read and its norm cannot share a launch
+  that way.
+
+The read kernel computes the three-term sum with `tl.dot` on the same instruction, streams in slots 1 to 3, and the
+norm stays a second launch: 0 of 316 million test elements differ from the matmul at 1 to 1,024 rows (slots 0 to 2
+differ on 1.4 million of the tie family), at 28 us against 45 at one row and 136 against 1,690 at 1,024 rows with
+the norm. The server enables it only when a startup check on random, near-cancelling and tie streams is bit-equal.
 
 The MoE route (sigmoid, bias, stable sort, gather, renormalization: 46 us eager at one row) has a kernel that
 selects by ten leftmost-argmax passes and renormalizes in the order of PyTorch's GPU sum, found by test (one
@@ -204,18 +234,38 @@ does not fit; text-only leaves 4.2 GiB. KV is one head: about 7.6 KB per token i
 layers, so 262K tokens is about 2 GiB per card. The recurrent state is 13.5 MB per slot: the default 88 slots take
 1.17 GiB, 24 slots 0.33 GiB, which is what lets a 270K-token pool fit.
 
+**The allocator, not the model, filled the cards at depth.** A memory trace (`SGLANG_RDNA4_MEM_TRACE=1`,
+[receipts](../../benchmarks/mistral5-nano/sglang-memory-trace/)) shows the live tensors of a deep prefill peaking
+130 MiB above their idle level while PyTorch's reserved memory grows from 128 MiB to 1.7 GiB above allocated between
+32K and 65K of context, and the device goes from 1.6 GiB free to 12 MiB. Each prefill chunk allocated an index-score
+buffer a little larger than the last (the page table grows a page per 64 tokens); the allocator took a new device
+block every few chunks (28 between 32K and 65K) and kept every outgrown one cached. `expandable_segments`, which the
+launch environment sets, is not supported by the ROCm build of PyTorch, so free blocks of different device
+allocations never merge. From there every new size is an out-of-memory retry: the stall inside `hipFree` at the
+ceiling, and with MTP an out-of-memory error at 164K in the quality gate
+([receipts](../../benchmarks/mistral5-nano/sglang-262k-quality-mtp3/)). One persistent 64 MiB score buffer per
+device (`SGLANG_MISTRAL5_SCORE_SCRATCH`, default on) removes it
+([A/B on one tree](../../benchmarks/mistral5-nano/sglang-score-scratch-ab/); the MTP control row is the trace job
+on the tree before the change); a card has 32,624 MiB:
+
+| Configuration | Score buffer | Cards after the prefill | Free on a card at depth | Cold prefill |
+|---|---|---:|---:|---:|
+| No MTP, mem fraction 0.95, 270K pool, 197K tokens | per chunk | 32,415 / 32,490 MiB | 12 MiB | 1,780 tok/s |
+| the same | persistent | 31,390 / 31,161 MiB | 1,164 MiB | 1,797 tok/s |
+| MTP 3 steps, mem fraction 0.955, 183K pool, 146K tokens | per chunk | 32,400 / 32,122 MiB | 2 MiB | 1,782 tok/s |
+| the same (117K, then 146K tokens) | persistent | 32,113 / 31,884 MiB | 422 MiB | 1,838 / 1,807 tok/s |
+
 ## Open
 
-- Quality gate at depth with MTP; a memory margin below the device ceiling for the 262K configuration.
-- A memory configuration with margin: MTP at a smaller pool, no MTP at the 270K pool, and whether the per-process
-  cap prevents the stall at the ceiling.
+- Quality gate at depth with MTP on the persistent score buffer (the first run ran out of memory at 164K).
+- Images beside the 270K pool without MTP (1.2 GiB is now free at depth; an image request needs about 0.9).
+- MTP beside a 262K pool needs about 0.8 GiB more per card (candidates: the embedding table on the host, FP8 KV for
+  the MTP layer).
 - MTP against no MTP: which stage of the verify pass differs from the single-row decode pass (logprobs differ by up
   to 0.035 from the second token).
 - The other MoE routers of the tree that select with `torch.topk(sorted=False)` (`layers/moe/topk.py`): whether
   the presets that use them repeat.
-- Prefill: 1,520-1,770 tok/s cold; fused block kernels, the FP8 sparse attention tile and the chunk size.
-- Images beside the full pool (streamed tower); whether the FP32 tower reads fine detail better than the BF16
-  tower on the served model, and why FP32 is 20 times slower than BF16 on the card.
-- Serving A/Bs of the fused read, the router kernel, the decode-shaped expert kernel and the one-stage all-reduce.
-- Vision (needs about 3 GiB per card back: FP8 KV, fewer state slots, the tower split across the ranks).
+- Prefill: 1,780-2,010 tok/s cold; serving A/Bs of the matrix-instruction read, the FP8 sparse attention tile and
+  the chunk size.
+- Serving A/Bs of the router kernel, the decode-shaped expert kernel and the one-stage all-reduce.
 - Convert to numbered patches when v1.0.1 is promoted.

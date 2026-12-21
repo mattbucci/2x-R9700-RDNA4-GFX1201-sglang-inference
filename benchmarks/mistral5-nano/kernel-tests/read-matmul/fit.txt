@@ -1,0 +1,66 @@
+totals: {"elements": 841236480, "differ_order0": 98, "kernel_order0_equals_torch_fp32": 288, "tensors": 288, "fp32_matmul_rounded_equals_bf16_matmul": 239, "fp32_matmul_equals_order": [288, 7, 4], "folded_mm_equals_bmm": 144, "fp32_matmul_differs_from_every_order_elements": 0}
+cases 98; my FP32 order-0 emulation equals the GPU's on 98
+  exact sum, one rounding: reproduces the BF16 matmul on 70 of 98
+  FP32 order (0, 1, 2), rne: reproduces the BF16 matmul on 0 of 98
+  FP32 order (1, 2, 0), rne: reproduces the BF16 matmul on 62 of 98
+  FP32 order (0, 2, 1), rne: reproduces the BF16 matmul on 50 of 98
+  FP32 order (0, 1, 2), trunc: reproduces the BF16 matmul on 50 of 98
+  FP32 order (1, 2, 0), trunc: reproduces the BF16 matmul on 51 of 98
+  FP32 order (0, 2, 1), trunc: reproduces the BF16 matmul on 50 of 98
+  FP32 order (0, 1, 2), half_up: reproduces the BF16 matmul on 39 of 98
+  FP32 order (1, 2, 0), half_up: reproduces the BF16 matmul on 59 of 98
+  FP32 order (0, 2, 1), half_up: reproduces the BF16 matmul on 56 of 98
+  FP32 matmul's bits, rne: reproduces the BF16 matmul on 0 of 98
+  FP32 matmul's bits, trunc: reproduces the BF16 matmul on 50 of 98
+  FP32 matmul's bits, half_up: reproduces the BF16 matmul on 39 of 98
+FP32 matmul's bits equal FP32 order(s) [index list]: cases {'(0,)': 35, '(0, 1, 2)': 8, '(0, 2)': 33, '(0, 1)': 22}
+position: same result for the row alone / moved one position / through the folded mm path: {'alone_same': 98, 'moved_same': 98, 'folded_same': 19}
+  rows 513 row 393 col 1845 (mod 8 5, mod 32 21): []
+  rows 513 row 488 col 2944 (mod 8 0, mod 32 0): ['exact sum, one rounding', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 513 row 144 col 2853 (mod 8 5, mod 32 5): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 1024 row 918 col 2492 (mod 8 4, mod 32 28): ['exact sum, one rounding', 'FP32 order (0, 1, 2), half_up', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 1024 row 330 col 379 (mod 8 3, mod 32 27): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 1024 row 614 col 2699 (mod 8 3, mod 32 11): ['FP32 order (0, 1, 2), half_up']
+  rows 4096 row 509 col 2451 (mod 8 3, mod 32 19): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 1215 col 1801 (mod 8 1, mod 32 9): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 2103 col 196 (mod 8 4, mod 32 4): ['exact sum, one rounding', 'FP32 order (0, 1, 2), half_up', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 2202 col 20 (mod 8 4, mod 32 20): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 212 col 574 (mod 8 6, mod 32 30): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 376 col 2696 (mod 8 0, mod 32 8): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 1175 col 2822 (mod 8 6, mod 32 6): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 2977 col 42 (mod 8 2, mod 32 10): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 167 col 541 (mod 8 5, mod 32 29): ['FP32 order (0, 1, 2), half_up']
+  rows 4096 row 1523 col 2318 (mod 8 6, mod 32 14): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 2333 col 2031 (mod 8 7, mod 32 15): ['exact sum, one rounding', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 2679 col 792 (mod 8 0, mod 32 24): []
+  rows 4096 row 3015 col 2294 (mod 8 6, mod 32 22): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 3294 col 1217 (mod 8 1, mod 32 1): ['FP32 order (0, 1, 2), trunc']
+  rows 4096 row 3560 col 51 (mod 8 3, mod 32 19): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 3791 col 2216 (mod 8 0, mod 32 8): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 390 col 2533 (mod 8 5, mod 32 5): ['exact sum, one rounding', 'FP32 order (0, 1, 2), half_up', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 518 col 1527 (mod 8 7, mod 32 23): ['exact sum, one rounding', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 1057 col 683 (mod 8 3, mod 32 11): ['FP32 order (0, 1, 2), half_up']
+  rows 4096 row 2320 col 68 (mod 8 4, mod 32 4): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 2594 col 670 (mod 8 6, mod 32 30): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 2698 col 526 (mod 8 6, mod 32 14): ['FP32 order (1, 2, 0), rne', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc']
+  rows 4096 row 3019 col 902 (mod 8 6, mod 32 6): ['exact sum, one rounding', 'FP32 order (1, 2, 0), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc', 'FP32 order (1, 2, 0), half_up']
+  rows 513 row 104 col 878 (mod 8 6, mod 32 14): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc', 'FP32 order (0, 2, 1), half_up']
+  rows 513 row 309 col 1523 (mod 8 3, mod 32 19): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc', 'FP32 order (0, 2, 1), half_up']
+  rows 513 row 98 col 2046 (mod 8 6, mod 32 30): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc', 'FP32 order (0, 2, 1), half_up']
+  rows 513 row 175 col 2567 (mod 8 7, mod 32 7): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc', 'FP32 order (0, 2, 1), half_up']
+  rows 1024 row 800 col 2323 (mod 8 3, mod 32 19): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), half_up', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 1569 col 1655 (mod 8 7, mod 32 23): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), half_up', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 3844 col 2569 (mod 8 1, mod 32 9): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 3874 col 403 (mod 8 3, mod 32 19): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), half_up', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 1102 col 1652 (mod 8 4, mod 32 20): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), half_up', 'FP32 order (1, 2, 0), half_up', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 2111 col 776 (mod 8 0, mod 32 8): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc', 'FP32 order (0, 2, 1), half_up']
+  rows 4096 row 3440 col 2541 (mod 8 5, mod 32 13): ['exact sum, one rounding', 'FP32 order (0, 2, 1), rne', 'FP32 order (0, 1, 2), trunc', 'FP32 order (1, 2, 0), trunc', 'FP32 order (0, 2, 1), trunc', 'FP32 order (0, 2, 1), half_up']
+fused-adder models (exponent from, guard bits, cut, final rounding): cases reproduced
+  ('operands', 1, 'floor', 'via_fp32'): 98 of 98
+  ('operands', 1, 'floor', 'direct'): 96 of 98
+  ('product', 1, 'floor', 'direct'): 90 of 98
+  ('product', 1, 'floor', 'via_fp32'): 90 of 98
+  ('product', 2, 'floor', 'direct'): 79 of 98
+  ('operands', 1, 'rne', 'direct'): 79 of 98
+  ('operands', 1, 'rne', 'via_fp32'): 79 of 98
+  ('operands', 2, 'floor', 'direct'): 77 of 98
