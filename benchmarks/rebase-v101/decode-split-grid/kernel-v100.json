@@ -1,0 +1,464 @@
+{
+ "what": "grouped Triton decode attention, split loop against one block per split, batch 1, fp8 pool",
+ "module": "sglang/python/sglang/kernels/ops/attention/decode_attention.py",
+ "arms": [
+  "asis"
+ ],
+ "splits": 64,
+ "cores": 32,
+ "device": "AMD Radeon AI PRO R9700",
+ "torch": "2.11.0+rocm7.2",
+ "rows": [
+  {
+   "shape": "north-mini",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 128,
+   "arms": {
+    "asis": {
+     "median_us": 34.6,
+     "gb_s": 1.9,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 16
+  },
+  {
+   "shape": "north-mini",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 4096,
+   "arms": {
+    "asis": {
+     "median_us": 47.6,
+     "gb_s": 44.0,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "north-mini",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 29357,
+   "arms": {
+    "asis": {
+     "median_us": 70.3,
+     "gb_s": 213.8,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "north-mini",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 65536,
+   "arms": {
+    "asis": {
+     "median_us": 99.3,
+     "gb_s": 337.9,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "north-mini",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 196608,
+   "arms": {
+    "asis": {
+     "median_us": 227.2,
+     "gb_s": 443.1,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "gemma4-12b",
+   "q_heads": 8,
+   "kv_heads": 4,
+   "head_dim": 256,
+   "depth": 128,
+   "arms": {
+    "asis": {
+     "median_us": 36.1,
+     "gb_s": 7.3,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 8
+  },
+  {
+   "shape": "gemma4-12b",
+   "q_heads": 8,
+   "kv_heads": 4,
+   "head_dim": 256,
+   "depth": 4096,
+   "arms": {
+    "asis": {
+     "median_us": 60.2,
+     "gb_s": 139.3,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 48
+  },
+  {
+   "shape": "gemma4-12b",
+   "q_heads": 8,
+   "kv_heads": 4,
+   "head_dim": 256,
+   "depth": 29357,
+   "arms": {
+    "asis": {
+     "median_us": 149.1,
+     "gb_s": 403.2,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "gemma4-12b",
+   "q_heads": 8,
+   "kv_heads": 4,
+   "head_dim": 256,
+   "depth": 65536,
+   "arms": {
+    "asis": {
+     "median_us": 271.3,
+     "gb_s": 494.6,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "gemma4-12b",
+   "q_heads": 8,
+   "kv_heads": 4,
+   "head_dim": 256,
+   "depth": 196608,
+   "arms": {
+    "asis": {
+     "median_us": 706.9,
+     "gb_s": 569.6,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "flint",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 128,
+   "arms": {
+    "asis": {
+     "median_us": 42.2,
+     "gb_s": 1.6,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 16
+  },
+  {
+   "shape": "flint",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 4096,
+   "arms": {
+    "asis": {
+     "median_us": 51.5,
+     "gb_s": 40.8,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "flint",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 29357,
+   "arms": {
+    "asis": {
+     "median_us": 68.7,
+     "gb_s": 218.9,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "flint",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 65536,
+   "arms": {
+    "asis": {
+     "median_us": 99.1,
+     "gb_s": 338.8,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "flint",
+   "q_heads": 16,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "depth": 196608,
+   "arms": {
+    "asis": {
+     "median_us": 225.3,
+     "gb_s": 446.8,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "qwen36-27b",
+   "q_heads": 12,
+   "kv_heads": 2,
+   "head_dim": 256,
+   "depth": 128,
+   "arms": {
+    "asis": {
+     "median_us": 35.4,
+     "gb_s": 3.7,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 16
+  },
+  {
+   "shape": "qwen36-27b",
+   "q_heads": 12,
+   "kv_heads": 2,
+   "head_dim": 256,
+   "depth": 4096,
+   "arms": {
+    "asis": {
+     "median_us": 53.4,
+     "gb_s": 78.6,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "qwen36-27b",
+   "q_heads": 12,
+   "kv_heads": 2,
+   "head_dim": 256,
+   "depth": 29357,
+   "arms": {
+    "asis": {
+     "median_us": 98.1,
+     "gb_s": 306.5,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "qwen36-27b",
+   "q_heads": 12,
+   "kv_heads": 2,
+   "head_dim": 256,
+   "depth": 65536,
+   "arms": {
+    "asis": {
+     "median_us": 158.4,
+     "gb_s": 423.5,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "qwen36-27b",
+   "q_heads": 12,
+   "kv_heads": 2,
+   "head_dim": 256,
+   "depth": 196608,
+   "arms": {
+    "asis": {
+     "median_us": 381.2,
+     "gb_s": 528.1,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "nemotron-omni",
+   "q_heads": 16,
+   "kv_heads": 1,
+   "head_dim": 128,
+   "depth": 128,
+   "arms": {
+    "asis": {
+     "median_us": 33.9,
+     "gb_s": 1.0,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 32
+  },
+  {
+   "shape": "nemotron-omni",
+   "q_heads": 16,
+   "kv_heads": 1,
+   "head_dim": 128,
+   "depth": 4096,
+   "arms": {
+    "asis": {
+     "median_us": 46.6,
+     "gb_s": 22.5,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "nemotron-omni",
+   "q_heads": 16,
+   "kv_heads": 1,
+   "head_dim": 128,
+   "depth": 29357,
+   "arms": {
+    "asis": {
+     "median_us": 59.8,
+     "gb_s": 125.8,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "nemotron-omni",
+   "q_heads": 16,
+   "kv_heads": 1,
+   "head_dim": 128,
+   "depth": 65536,
+   "arms": {
+    "asis": {
+     "median_us": 84.5,
+     "gb_s": 198.5,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "nemotron-omni",
+   "q_heads": 16,
+   "kv_heads": 1,
+   "head_dim": 128,
+   "depth": 196608,
+   "arms": {
+    "asis": {
+     "median_us": 165.9,
+     "gb_s": 303.3,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "qwen36-moe",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 256,
+   "depth": 128,
+   "arms": {
+    "asis": {
+     "median_us": 35.6,
+     "gb_s": 1.8,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 32
+  },
+  {
+   "shape": "qwen36-moe",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 256,
+   "depth": 4096,
+   "arms": {
+    "asis": {
+     "median_us": 51.3,
+     "gb_s": 40.9,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "qwen36-moe",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 256,
+   "depth": 29357,
+   "arms": {
+    "asis": {
+     "median_us": 77.3,
+     "gb_s": 194.5,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "qwen36-moe",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 256,
+   "depth": 65536,
+   "arms": {
+    "asis": {
+     "median_us": 110.0,
+     "gb_s": 305.0,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  },
+  {
+   "shape": "qwen36-moe",
+   "q_heads": 8,
+   "kv_heads": 1,
+   "head_dim": 256,
+   "depth": 196608,
+   "arms": {
+    "asis": {
+     "median_us": 251.0,
+     "gb_s": 401.1,
+     "max_abs_diff_vs_first": 0.0
+    }
+   },
+   "served_splits": 64
+  }
+ ],
+ "stage1_grids": []
+}

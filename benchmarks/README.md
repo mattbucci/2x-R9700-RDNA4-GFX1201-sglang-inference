@@ -485,6 +485,15 @@ null means unmeasured, never a stand-in. `scripts/bench/migrate_results_schema.p
 - Benchmark and diagnostic harnesses live in `scripts/bench/`, `scripts/eval/`, `scripts/debug/`, and
   `scripts/test/`.
 
+## v1.0.1 rebase receipts
+
+[`rebase-v101/decode-split-grid/`](rebase-v101/decode-split-grid/): the decode slowdown at depth found on the v1.0.1
+series and its cause. `kernel-v101-*.json` time one grouped decode attention call with upstream's split loop
+against one block per split (both orders in one process, six preset shapes, 128 to 197K tokens), `kernel-v100.json`
+the v1.0.0 kernel on the same shapes; `north-mini/`, `nemotron-omni/` and `gemma4-12b/` hold the serving arms
+(`v100`, `loop`, `noloop`, then `noloop2`, `loop2`, `v1002`: decode at a short prompt / 29K / 59K / 176K, the greedy
+reply at 8K, and the stage-1 grids each server logged).
+
 ## v1.0.0 rebase receipts
 
 [`rebase-v100/`](rebase-v100/) holds the promotion A/B against v0.5.23 (`promotion-ab.json`, every boot of every

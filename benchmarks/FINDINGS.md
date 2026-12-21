@@ -6202,3 +6202,22 @@ its logprobs differ from the first position by up to 0.075 and two of three gree
 not boot its matrix arm: the read's startup check drew from a host generator while the loader held the card as the
 default device (a path the kernel test and the unit tests never run); the check now names the host for every draw and
 `check_startup_gpu.py` runs it the way the server does. Receipts: `benchmarks/mistral5-nano/sglang-matrix-read-ab/`.
+
+**SGLang v1.0.1: upstream's decode split loop halves the stage-1 grid on gfx1201; one block per split restores
+v1.0.0 (series patch 005).** v1.0.1's grouped Triton decode attention caps stage 1 at
+max(32, cores / (requests x head tiles)) programs per request and head tile once the split budget exceeds 32, and
+walks the remaining splits inside each program. The R9700 reports 32 cores and this stack runs a 64-split budget, so
+a single-request step launched half the blocks it did on v1.0.0. One attention call on an fp8 pool at one request,
+the two grids interleaved in one process: the loop takes 1.1-1.3x as long at 29K tokens and 1.2-1.6x at 197K for a
+rank with one or two head tiles (North-Mini, Flint, Qwen3.6 27B and MoE, Nemotron-Omni shapes), the same time with
+four, and the outputs are bit-equal; one block per split reads v1.0.0's times from 29K up. Serving, three arms in
+both orders per preset (v1.0.0, v1.0.1 with the loop, v1.0.1 with one block per split), decode tok/s at a short
+prompt / 29K / 59K / 176K input tokens: North-Mini 87.2 / 78.7 / 76.6 / 67.5, 86.7 / 77.6 / 74.2 / 62.6 and 87.0 / 79.0 / 76.8 /
+67.4; Nemotron-Omni 94.8 / 91.8 / 90.2 / 85.7, 94.5 / 90.5 / 88.4 / 81.1 and 94.6 / 91.8 / 90.1 / 85.4; Gemma 4 12B
+67.0 / 60.8 / 59.8 / 54.4, 66.8 / 59.9 / 57.6 / 49.3 and 66.9 / 61.6 / 60.0 / 54.3 (its server launches grids of one
+and of four head tiles; one v1.0.0 run at 29K stalled, and the token gap there is 16.2-16.3 ms on both v1.0.0 boots
+against 16.7 with the loop). The loop costs 1.3-2.9 % at 29K (Gemma by token gap), 2.0-3.6 % at 59K and 5.3-9.4 % at
+176K, and the greedy text is the same on every arm at every depth. The series keeps one block per split on gfx12
+(`SGLANG_RDNA4_DECODE_SPLIT_LOOP=1` restores the loop) and the server logs the stage-1 grid it launched. A 29K row
+on single boots had read the loss as 1-3 %; a rebase gate needs the 176K row in both orders. Receipts:
+`benchmarks/rebase-v101/decode-split-grid/`, bench `scripts/bench/decode_split_loop_bench.py`.
