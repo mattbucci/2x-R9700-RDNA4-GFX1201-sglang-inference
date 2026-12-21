@@ -1,0 +1,11 @@
+  ctx~128 run1: pt=27 ct=240 verify=121 49.49 tok/s (20.2ms)
+  ctx~128 run2: pt=27 ct=240 verify=118 51.92 tok/s (19.3ms)
+  ctx~128: MEDIAN 50.673 tok/s  input_len~27  [49.49..51.92]  sample='I need respond to user: "Write a long detailed essay about G'
+  ctx~32768 run1: pt=29256 ct=149 verify=57 64.07 tok/s (15.6ms)
+  ctx~32768 run2: pt=29256 ct=152 verify=60 62.29 tok/s (16.1ms)
+  ctx~32768: MEDIAN 63.164 tok/s  input_len~29256  [62.29..64.07]  sample='I need respond to user. Should summarize repeated sentence i'
+  ctx~131072 run1: pt=116947 ct=236 verify=97 58.85 tok/s (17.0ms)
+    raise ProtocolError("Response ended prematurely") from None
+urllib3.exceptions.ProtocolError: Response ended prematurely
+    raise ChunkedEncodingError(e)
+requests.exceptions.ChunkedEncodingError: Response ended prematurely

@@ -6087,5 +6087,11 @@ context, single stream, 3 steps, at 27 / 29K / 117K / 205K input tokens: 49.2 / 
 (36 ms cycle). Eager MTP: 31.7 / 40.6. The first boots had a 63K pool: the draft's placeholder embedding was still
 allocated when the pool was sized; adopting the target embedding first gives 244,096 tokens at mem fraction 0.965.
 Greedy text is not repeatable on the FP8-KV server without MTP (two outputs in two flushed repeats for two of three
-prompts, all correct); the MTP outputs each equal one of them. These rows ran without the standard launch
-environment of `scripts/common.sh`; the A/B is queued.
+prompts, all correct), and it differs between boots and on a second MTP boot as well; cause open. The standard
+launch environment of `scripts/common.sh` changes nothing measurable (37.8 / 36.8 and 37.7 / 36.7 tok/s at 27 / 29K
+against 37.3 / 36.8 without it; prefill 1,517 / 1,516 / 1,516 tok/s at 58K;
+[receipts](mistral5-nano/sglang-env-ab/)). **Mem fraction 0.965 with MTP has no margin**: at 117K input and deeper
+the second card ends within 0.1 GiB of its memory (32,505 and 32,537 of 32,624 MiB in two runs). The first run
+finished; the repeat stalled both ranks in its second 117K request with no kernel message and no out-of-memory
+error, and the card stayed unusable for user space until `scripts/gpu_recover.sh`. The MTP rows at depth need a
+lower memory fraction and a re-measurement before they describe a serving setting.

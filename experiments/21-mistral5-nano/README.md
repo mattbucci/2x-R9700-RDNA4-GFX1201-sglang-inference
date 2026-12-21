@@ -47,10 +47,23 @@ three rows came from the draft's placeholder embedding (0.75 GiB) being allocate
 target embedding adopted first and mem fraction 0.965 the pool is 244,096 tokens with 0.88 GiB free after capture.
 The fused Triton GDP kernel tests pass on one card (prefill, decode, decode graph bit-exact, verify).
 
+**Mem fraction 0.965 with MTP has no margin and is not a serving setting.** At 117K input and deeper the second
+card ends within 0.1 GiB of its memory in both runs (32,505 and 32,537 of 32,624 MiB). The run above finished; the
+repeat ([receipts](../../benchmarks/mistral5-nano/sglang-env-ab/)) measured 50.7 / 63.2 tok/s at 27 / 29K and 58.9 on
+the first 117K request, then both ranks stalled in the second one: no kernel message, no out-of-memory error, the
+scheduler watchdog after 300 s. The second card stayed unusable for user space (the next boot hung in its first
+kernel for the whole boot timeout) until `scripts/gpu_recover.sh` reset it. The MTP rows at depth are to be
+re-measured at a lower memory fraction.
+
+The standard launch environment of `scripts/common.sh` changes nothing measurable on this model (decode graph, FP8
+KV, three boots): 37.8 / 36.8 and 37.7 / 36.7 tok/s at 27 / 29K against 37.3 / 36.8 without it, cold prefill 1,517 /
+1,516 / 1,516 tok/s at 58K. The rows above ran without it.
+
 The three greedy chat probes are correct in every arm and byte-identical between the eager and graph BF16 arms.
 Greedy text is not repeatable on the FP8-KV server: with the prefix cache flushed before each request, two of three
-prompts gave two different (both correct) outputs in two repeats without MTP. The MTP server repeated itself on all
-three and each of its outputs equals one of the no-MTP outputs. Open: whether this is a numeric tie or a fault.
+prompts gave two different (both correct) outputs in two repeats without MTP. It also differs between two boots of
+one configuration, and a second MTP boot gave two outputs for each of the three prompts (the first MTP boot had
+repeated itself). Open: whether this is a numeric tie or a fault.
 After the pool and graph capture a card has 0.97 GiB free with BF16 KV and 1.93 GiB with FP8 KV.
 
 32K context, before the Triton index path (patches 0001-0002), with the vLLM baseline on the same cards:

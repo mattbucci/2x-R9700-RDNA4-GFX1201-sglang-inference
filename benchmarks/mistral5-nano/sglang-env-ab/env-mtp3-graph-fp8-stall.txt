@@ -1,0 +1,40 @@
+# Excerpt of the MTP arm's server log: the last prefill lines, the scheduler watchdog and the main thread of each rank.
+608:[2026-12-21 01:34:03 TP0 PID1942644] Prefill batch, #new-seq: 1, #new-token: 1024, #cached-token: 0, full token usage: 0.48, mamba usage: 0.17, #running-req: 0, #queue-req: 0, #pending-token: 1747, cuda graph: False, input thr
+609:[2026-12-21 01:34:04 TP0 PID1942644] Prefill batch, #new-seq: 1, #new-token: 1024, #cached-token: 0, full token usage: 0.48, mamba usage: 0.17, #running-req: 0, #queue-req: 0, #pending-token: 723, cuda graph: False, input thro
+610:[2026-12-21 01:34:04 TP0 PID1942644] Prefill batch, #new-seq: 1, #new-token: 723, #cached-token: 0, full token usage: 0.48, mamba usage: 0.17, #running-req: 0, #queue-req: 0, #pending-token: 0, cuda graph: False, input through
+611:[2026-12-21 01:34:04] INFO:     127.0.0.1:55368 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+[full] total=244096, available=126336, evictable=768, protected=116928, session_held=0, uncached=0
+[2026-12-21 01:40:26 TP0 PID1942644] Scheduler watchdog timeout (self.watchdog_timeout=300, self.soft=False)
+[2026-12-21 01:40:26 TP0 PID1942644] Pyspy dump for PID 1942644 (py-spy dump --native --pid 1942644):
+Process 1942644: sglang::scheduler_TP0
+Python v3.12.13 ($HOME/miniforge3/envs/sglang-triton36-v101/bin/python3.12)
+
+Thread 1942644 (active): "MainThread"
+    0x7f2117e5da57 (libhsa-runtime64.so)
+    0x7f2117e5d7da (libhsa-runtime64.so)
+    0x7f2117e61321 (libhsa-runtime64.so)
+    0x7f2235b7c61c (libroctracer64.so)
+    0x7f219ede4b1a (libamdhip64.so)
+    0x7f219ea959a5 (libamdhip64.so)
+    0x7f219ea96a04 (libamdhip64.so)
+    THCPEvent_synchronize (libtorch_python.so)
+    Event.synchronize (torch/cuda/streams.py:254)
+    FutureMap.resolve_seq_lens_cpu (overlap_utils.py:722)
+    ...
+[2026-12-21 01:40:36] Pyspy dump for PID 1942645 (py-spy dump --native --pid 1942645):
+Process 1942645: sglang::scheduler_TP1
+Python v3.12.13 ($HOME/miniforge3/envs/sglang-triton36-v101/bin/python3.12)
+
+Thread 1942645 (active): "MainThread"
+    0x7f3c0c85da5d (libhsa-runtime64.so)
+    0x7f3c0c85d7da (libhsa-runtime64.so)
+    0x7f3c0c861321 (libhsa-runtime64.so)
+    0x7f3d2a57c61c (libroctracer64.so)
+    0x7f3c937e4b1a (libamdhip64.so)
+    0x7f3c934959a5 (libamdhip64.so)
+    0x7f3c93496a04 (libamdhip64.so)
+    THCPEvent_synchronize (libtorch_python.so)
+    Event.synchronize (torch/cuda/streams.py:254)
+    FutureMap.resolve_seq_lens_cpu (overlap_utils.py:722)
+    ...
+[2026-12-21 01:40:36] kill_process_tree called: parent_pid=1942505, include_parent=True, pid=1942505
