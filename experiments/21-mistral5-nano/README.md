@@ -243,7 +243,18 @@ by up to 0.075) and changes two of the three texts. Speed, arms in both orders
 
 The startup check runs while the loader holds the model's device as the default device, so its host generator and
 host constants name the host explicitly (patch 0011; `check_startup_gpu.py` runs the check the way the server
-does). The quality gates above ran on the PyTorch read.
+does).
+
+**The gates pass with the matrix read on** (no MTP, FP8 KV, memory fraction 0.95, 270,336-token pool, streamed
+tower; [receipts](../../benchmarks/mistral5-nano/sglang-262k-read-on/)). Needles at 10 %, 50 % and 90 % of a 32K,
+131K and 229K prompt: 9 of 9. Cold prefill 2,962 / 2,871 / 2,515 tok/s at 7K / 58K / 197K (2,008 / 1,974 / 1,799 on
+the PyTorch read). Decode 44.5 / 44.0 / 43.4 tok/s at 27 / 29K / 117K tokens. On a 107K prefix an appended turn, a
+branched turn and a repeat re-read nothing (0 of 4 each, first token after 0.09-0.29 s). The screenshot question
+inside a long log text is answered at 61K, 124K, 197K and 249K prompt tokens with the screenshot after the text and
+at 197K with it first, and the image probes pass again afterwards. Of the eight content probes one misses one item:
+the 1920x1080 probe counts 13 slanted lines for 12. That request is sampled, and the same item was missed once in
+six runs before the read. Device memory free at 230K of context is 1,072 and 108 MiB (1,084 and 120 on the PyTorch
+read), with no allocator retry, fault or out-of-memory error.
 
 The MoE route (sigmoid, bias, stable sort, gather, renormalization: 46 us eager at one row) has a kernel that
 selects by ten leftmost-argmax passes and renormalizes in the order of PyTorch's GPU sum, found by test (one
@@ -299,7 +310,7 @@ on the tree before the change); a card has 32,624 MiB:
   to 0.035 from the second token).
 - The other MoE routers of the tree that select with `torch.topk(sorted=False)` (`layers/moe/topk.py`): whether
   the presets that use them repeat.
-- The quality gates (needles, images at depth, cache reuse, MTP) on the matrix-instruction read.
+- The MTP quality gate on the matrix-instruction read.
 - Prefill: 2,690-2,890 tok/s cold with the matrix-instruction read; serving A/Bs of the FP8 sparse attention tile
   and the chunk size.
 - Serving A/Bs of the router kernel, the decode-shaped expert kernel and the one-stage all-reduce.

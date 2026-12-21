@@ -6227,3 +6227,12 @@ splits take 0.81-0.88x the time of 64 at 197K on a one-tile rank (Nemotron-Omni,
 29K and 1.19-1.29x at 4K, and 0.98-1.11x from 29K up on a two-tile rank; 256 is slower than 128 from 29K up and 32
 is 1.1-1.55x slower than 64 from 65K up. The budget stays 64. Receipts: `benchmarks/rebase-v101/decode-split-grid/`, bench
 `scripts/bench/decode_split_loop_bench.py`.
+
+**Mistral 5 Nano: the 262K gates pass with the matrix-instruction read on (#82).** No MTP, FP8 KV, memory fraction
+0.95, 270,336-token pool, streamed tower: needles at 32K, 131K and 229K found 9 of 9; cold prefill 2,962 / 2,871 /
+2,515 tok/s at 7K / 58K / 197K against 2,008 / 1,974 / 1,799 on the PyTorch read; decode 44.5 / 44.0 / 43.4 tok/s at
+27 / 29K / 117K tokens; no re-read on a 107K prefix (appended, branched and repeated turns); the screenshot question
+inside a long log text answered at 61K, 124K, 197K and 249K prompt tokens and at 197K with the screenshot first. One
+of eight sampled content probes misses one item (13 slanted lines counted for 12; the same item was missed once in
+six runs before the read). Device memory free at 230K of context is 1,072 and 108 MiB, as on the PyTorch read.
+Receipts: `benchmarks/mistral5-nano/sglang-262k-read-on/`.
