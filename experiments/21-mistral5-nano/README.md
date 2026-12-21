@@ -90,6 +90,11 @@ version of the switch that covered the logit-space route changed nothing). With 
 | stable sort, eager with the trace (4 runs x 8 positions) | 0.0, every stage identical | 0.0, every stage identical | not run |
 | stable sort, MTP at 3 draft steps, graph | 0.0 | 0.0 | 1 / 1 / 1 |
 
+The stable sort costs about 1 % of decode and nothing at prefill (decode graph, FP8 KV, two boots per side in
+both orders, [receipt](../../benchmarks/mistral5-nano/sglang-greedy-repeat/stable-router/speed-ab-driver.log)):
+38.17 / 38.04 tok/s with `torch.topk` against 37.37 / 37.72 at 27 input tokens, 37.81 / 37.77 against 37.46 / 37.42
+at 29K, cold prefill at 58K 1,741 / 1,732 against 1,740 / 1,742 tok/s.
+
 The eager and the graph server give the same tokens, logprobs and top-5 at every compared position. The MTP
 server does not match the server without MTP: the first token (prefill only) is identical, from the second on the
 logprobs differ by up to 0.035 and the texts diverge, so the verify pass (several rows per step) is not
