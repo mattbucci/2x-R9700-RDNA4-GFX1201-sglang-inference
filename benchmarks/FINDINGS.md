@@ -6137,3 +6137,9 @@ matmul it replaces is not (22 of 70 million test elements differ), and swapping 
 tower in FP32 on 11-17 % of the output tokens (cosine below 0.98) on a CPU as on the cards: BF16 arithmetic on
 activations of 1e3 to 1e5, not a GPU operator. Receipts: `benchmarks/mistral5-nano/kernel-tests/`,
 `benchmarks/mistral5-nano/sglang-fused-ops/identity/`.
+
+**Mistral 5 Nano: 262K context passes the quality gate without MTP (#82).** Decode graph, FP8 KV, 270,336-token
+pool, memory fraction 0.95: needles at 10 / 50 / 90 % of 32K, 131K and 229K prompts found 9 of 9, cold prefill
+2,008 / 1,974 / 1,799 tok/s at 7K / 58K / 197K, cached turns on a 107K prefix re-read nothing, text capabilities
+pass. Both cards end within 0.12 GiB of their memory; nothing stalled. Receipts:
+`benchmarks/mistral5-nano/sglang-262k-quality/`.

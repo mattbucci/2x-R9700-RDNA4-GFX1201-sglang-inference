@@ -45,6 +45,13 @@ PyTorch 2.11 + ROCm 7.2. Receipts: [benchmarks/mistral5-nano](../../benchmarks/m
 | Decode graph, BF16 KV | 38.0 | 37.1 | 37.5 | 36.9 | 1,769 | 31.8-32.4 GiB |
 | Decode graph, FP8 KV | 37.5 | 36.3 | 36.3 | 35.7 | 1,521 | 30.9-31.7 GiB |
 
+**262K is usable without MTP** (decode graph, FP8 KV, memory fraction 0.95, stable router, fused write, ReLU2 and
+expert epilogue; [receipts](../../benchmarks/mistral5-nano/sglang-262k-quality/)): a needle at 10 %, 50 % and 90 %
+of a 32K, 131K and 229K prompt is found 9 times of 9; cold prefill is 2,008 / 1,974 / 1,799 tok/s at 7K / 58K /
+197K; on a 107K prefix the later turns re-read nothing (0 of 4 for an appended turn, a branched turn and a repeat;
+first token after 0.09-0.32 s); basic, tool call and thinking pass. The cards end at 32,605 and 32,509 of 32,624
+MiB with no fault, stall or out-of-memory error in the log: the configuration runs at the device ceiling.
+
 MTP (patch 0004), decode graph for verify and draft, FP8 KV, the same input sizes:
 
 | Arm | 27 tokens | 29K | 117K | 205K | Tokens per verify | Pool |
@@ -199,7 +206,7 @@ layers, so 262K tokens is about 2 GiB per card. The recurrent state is 13.5 MB p
 
 ## Open
 
-- Quality gate at depth (needles at 32K / 131K / 229K) for the graph arms, BF16 and FP8 KV, and with MTP.
+- Quality gate at depth with MTP; a memory margin below the device ceiling for the 262K configuration.
 - A memory configuration with margin: MTP at a smaller pool, no MTP at the 270K pool, and whether the per-process
   cap prevents the stall at the ceiling.
 - MTP against no MTP: which stage of the verify pass differs from the single-row decode pass (logprobs differ by up
