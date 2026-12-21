@@ -1,0 +1,837 @@
+diff --git a/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py b/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py
+index b7bd7b78cf..2bcbf29057 100644
+--- a/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py
++++ b/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py
+@@ -110,6 +110,116 @@ def _expert_gemm_w4a16(
+     )
+ 
+ 
++@triton.jit
++def _expert_gemv_w4a16(
++    A,
++    W,
++    W_SCALE,
++    OUT,
++    ROUTE_IDS,
++    ROUTE_WEIGHTS,
++    N: tl.constexpr,
++    K: tl.constexpr,
++    A_DIV: tl.constexpr,
++    APPLY_WEIGHTS: tl.constexpr,
++    BN: tl.constexpr,
++    BK: tl.constexpr,
++    ACT: tl.constexpr = False,
++    ACT_CLAMP: tl.constexpr = 1.0,
++    ACT_INV: tl.constexpr = 1.0,
++):
++    """One route (token, slot) per program row: OUT[r] = W[expert(r)] @ A[r // A_DIV].
++    The decode shape of _expert_gemm_w4a16: no route sorting, no padded route rows in
++    the tile (a 16-row tile computes 15 dead rows per expert at one token)."""
++    r, pn = tl.program_id(0), tl.program_id(1)
++    e = tl.load(ROUTE_IDS + r).to(tl.int64)
++    live = e >= 0
++    e = tl.maximum(e, 0)
++    n = pn * BN + tl.arange(0, BN)
++    ak = tl.arange(0, BK)
++    wk = tl.arange(0, BK // 2)
++    sk = tl.arange(0, BK // 32)
++    wr = e * N + n
++    acc = tl.zeros((BN,), tl.float32)
++    for k in range(tl.cdiv(K, BK)):
++        ka = k * BK + ak
++        kw = k * (BK // 2) + wk
++        ks = k * (BK // 32) + sk
++        a = tl.load(A + (r // A_DIV) * K + ka, ka < K, other=0.0).to(tl.float32)
++        w = tl.load(
++            W + wr[:, None] * (K // 2) + kw[None, :],
++            (n[:, None] < N) & (kw[None, :] < K // 2),
++            other=0,
++        ).to(tl.int32)
++        w_s = tl.load(
++            W_SCALE + wr[:, None] * (K // 32) + ks[None, :],
++            (n[:, None] < N) & (ks[None, :] < K // 32),
++            other=127,
++        )
++        wf = tl.interleave(_e2m1(w & 15), _e2m1((w >> 4) & 15))
++        scale = tl.exp2(w_s.to(tl.float32) - 127.0)
++        # E2M1 times a BF16 activation is exact in FP32; the block scale is a power
++        # of two, applied to the block's partial sum.
++        part = tl.sum(tl.reshape(wf * a[None, :], (BN, BK // 32, 32)), axis=2)
++        acc += tl.sum(part * scale, axis=1)
++
++    if APPLY_WEIGHTS:
++        acc = tl.where(live, acc * tl.load(ROUTE_WEIGHTS + r), 0.0)
++    if ACT:
++        g = acc.to(tl.bfloat16).to(tl.float32)
++        c = (ACT_CLAMP * libdevice.tanh(g * ACT_INV)).to(tl.bfloat16).to(tl.float32)
++        c = tl.where(c < 0.0, 0.0, c)
++        acc = c * c
++    tl.store(OUT + r * N + n, acc.to(OUT.dtype.element_ty), n < N)
++
++
++# Decode-shaped path (_expert_gemv_w4a16) for batches of at most this many tokens;
++# 0 keeps the tiled GEMM for every batch. Its sums take another order than the tiled
++# GEMM (same products), so it is opt-in: SGLANG_MISTRAL5_EXPERT_GEMV_ROWS.
++GEMV_MAX_TOKENS = 0
++GEMV_TILE = (64, 128)  # (BN, BK)
++
++
++def _experts_gemv(x, w1, s1, w2, s2, topk_ids, topk_weights, clamp):
++    tokens, hidden = x.shape
++    _, intermediate, _ = w1.shape
++    topk = topk_ids.shape[1]
++    routes = tokens * topk
++    block_n, block_k = GEMV_TILE
++
++    def gemv(a, w, scale, n, k, a_div, apply_weights, out_dtype, act=False):
++        out = torch.empty((routes, n), dtype=out_dtype, device=a.device)
++        _expert_gemv_w4a16[(routes, triton.cdiv(n, block_n))](
++            a.contiguous(),
++            w,
++            scale,
++            out,
++            topk_ids,
++            topk_weights,
++            n,
++            k,
++            a_div,
++            apply_weights,
++            block_n,
++            block_k,
++            ACT=act,
++            ACT_CLAMP=float(clamp) if act else 1.0,
++            ACT_INV=float(
++                torch.tensor(1.0, dtype=torch.float32)
++                / torch.tensor(clamp, dtype=torch.float32)
++            )
++            if act
++            else 1.0,
++            num_warps=4,
++            num_stages=0,
++        )
++        return out
++
++    act = gemv(x, w1, s1, intermediate, hidden, topk, False, x.dtype, act=True)
++    down = gemv(act, w2, s2, hidden, intermediate, 1, True, torch.float32)
++    return down.view(tokens, topk, hidden).sum(dim=1).to(x.dtype)
++
++
+ def fused_mxfp4_experts(
+     x: torch.Tensor,
+     w1: torch.Tensor,
+@@ -120,10 +230,13 @@ def fused_mxfp4_experts(
+     topk_weights: torch.Tensor,
+     clamp: float,
+     fuse_activation: bool = None,
++    gemv_max_tokens: int = None,
+ ) -> torch.Tensor:
+     """Run one TP shard. The caller does the TP reduction."""
+     if fuse_activation is None:
+         fuse_activation = FUSE_ACTIVATION
++    if gemv_max_tokens is None:
++        gemv_max_tokens = GEMV_MAX_TOKENS
+     tokens, hidden = x.shape
+     if not tokens:
+         return torch.empty_like(x)
+@@ -132,6 +245,13 @@ def fused_mxfp4_experts(
+     routes = tokens * topk
+     topk_ids = topk_ids.contiguous()
+     topk_weights = topk_weights.contiguous()
++    if (
++        tokens <= gemv_max_tokens
++        and fuse_activation
++        and topk_ids.dtype == torch.int32
++        and topk_weights.dtype == torch.float32
++    ):
++        return _experts_gemv(x, w1, s1, w2, s2, topk_ids, topk_weights, clamp)
+     block_m = 16 if tokens <= 64 else 32
+     sorted_ids, expert_ids, num_padded = moe_align_block_size(
+         topk_ids.clamp_min(0), block_m, num_experts
+@@ -213,12 +333,55 @@ def verify_fused_activation(device: torch.device, clamp: float) -> bool:
+         weights = torch.rand(tokens, topk, generator=gen, **cpu).to(device)
+         args = (x, w1, s1, w2, s2, ids, weights, clamp)
+         same &= torch.equal(
+-            fused_mxfp4_experts(*args, fuse_activation=True),
+-            fused_mxfp4_experts(*args, fuse_activation=False),
++            fused_mxfp4_experts(*args, fuse_activation=True, gemv_max_tokens=0),
++            fused_mxfp4_experts(*args, fuse_activation=False, gemv_max_tokens=0),
+         )
+     return bool(same)
+ 
+ 
++def compare_gemv(device: torch.device, clamp: float) -> tuple[int, int, float]:
++    """(elements that differ, elements, largest difference in units of the output
++    row's RMS) between the decode-shaped path and the tiled GEMM on random packed
++    experts at 1 and 4 tokens. The two sum the same exact products in another
++    order; BF16 steps are no measure of that near zero."""
++    gen = torch.Generator(device="cpu").manual_seed(20261222)
++    cpu = {"device": "cpu", "dtype": torch.float32}
++    experts, hidden, intermediate, topk = 12, 256, 512, 4
++
++    def packed(rows, cols):
++        shape = (experts, rows, cols // 2)
++        codes = torch.randint(0, 256, shape, generator=gen, device="cpu")
++        shape = (experts, rows, cols // 32)
++        scales = torch.randint(122, 131, shape, generator=gen, device="cpu")
++        return codes.to(device, torch.uint8), scales.to(device, torch.uint8)
++
++    w1, s1 = packed(intermediate, hidden)
++    w2, s2 = packed(hidden, intermediate)
++    differ = total = 0
++    worst = 0.0
++    for tokens in (1, 4):
++        x = (torch.randn(tokens, hidden, generator=gen, **cpu) * 3.0).to(
++            device, torch.bfloat16
++        )
++        ids = torch.stack(
++            [
++                torch.randperm(experts, generator=gen, device="cpu")[:topk]
++                for _ in range(tokens)
++            ]
++        ).to(device, torch.int32)
++        weights = torch.rand(tokens, topk, generator=gen, **cpu).to(device)
++        tiled = fused_mxfp4_experts(
++            x, w1, s1, w2, s2, ids, weights, clamp, True, gemv_max_tokens=0
++        )
++        gemv = _experts_gemv(x, w1, s1, w2, s2, ids, weights, clamp)
++        tiled, gemv = tiled.float(), gemv.float()
++        rms = tiled.square().mean(dim=-1, keepdim=True).sqrt().clamp_min(1e-30)
++        differ += int((tiled != gemv).sum())
++        total += tiled.numel()
++        worst = max(worst, float(((tiled - gemv).abs() / rms).max()))
++    return differ, total, worst
++
++
+ def reference_mxfp4_experts(x, w1, s1, w2, s2, topk_ids, topk_weights, clamp):
+     """Plain PyTorch reference (dequantize the routed experts to FP32): test use only."""
+     lut = torch.tensor(
+diff --git a/python/sglang/kernels/ops/moe/shortcut_router.py b/python/sglang/kernels/ops/moe/shortcut_router.py
+new file mode 100644
+index 0000000000..ffd0353512
+--- /dev/null
++++ b/python/sglang/kernels/ops/moe/shortcut_router.py
+@@ -0,0 +1,164 @@
++# SPDX-License-Identifier: Apache-2.0
++"""One-launch MoE router for Nemotron Shortcut and Mistral 5 on ROCm.
++
++The PyTorch route is sigmoid, bias add, a stable descending sort of every row, a
++gather and the renormalization: about ten launches per MoE layer, and the sort of
++[rows, experts] keys only to keep the first ``topk`` of them. The kernel here does
++the same per row in one launch:
++
++* key = sigmoid(logit) + bias (score space) or logit + bias (logit space),
++* ids = the ``topk`` largest keys in descending order, an equal key going to the
++  lower expert id (the order of ``argsort(descending=True, stable=True)``), by
++  ``topk`` passes of a leftmost argmax,
++* weight = sigmoid(logit) of each selected expert, divided by (their sum + 1e-20)
++  when renormalized.
++
++The order is fixed by construction, unlike ``torch.topk(sorted=False)`` on ROCm.
++
++The sigmoid is 1 / (1 + exp(-x)) on the device library's exp, as PyTorch computes
++it; ``scores`` passes PyTorch's own sigmoid in where that is not the same bits.
++The sum of the weights is taken in the order named by ``renorm`` (RENORM_ORDERS);
++nemotron_shortcut.resolve_router_kernel picks what returns the bits of the PyTorch
++route on this device, or leaves the renormalization to PyTorch.
++"""
++
++import torch
++import triton
++import triton.language as tl
++from triton.language.extra import libdevice
++
++# How the ``topk`` selected scores are summed: 1 one accumulator in selection order,
++# 2 four accumulators over the positions modulo 4 then combined in order, 3 the
++# tree of a Triton block reduction, 4 and 5 the block reduction of a PyTorch GPU
++# sum over the last dimension (one thread per position modulo T, the largest power
++# of two up to topk, then a tree over the T threads: 4 joins the halves, 5 the
++# neighbours). 0 leaves the weights unnormalized.
++RENORM_ORDERS = (1, 2, 3, 4, 5)
++
++
++@triton.jit
++def _route_kernel(
++    logit_ptr,
++    score_ptr,
++    bias_ptr,
++    ids_ptr,
++    w_ptr,
++    n_experts,
++    E_BLOCK: tl.constexpr,
++    K: tl.constexpr,
++    K_BLOCK: tl.constexpr,
++    T: tl.constexpr,
++    LOG_T: tl.constexpr,
++    SCORE_SPACE: tl.constexpr,
++    SCORE_IN: tl.constexpr,
++    RENORM: tl.constexpr,
++):
++    row = tl.program_id(0)
++    cols = tl.arange(0, E_BLOCK)
++    mask = cols < n_experts
++    x = tl.load(logit_ptr + row * n_experts + cols, mask=mask, other=0.0)
++    if SCORE_IN:
++        score = tl.load(score_ptr + row * n_experts + cols, mask=mask, other=0.0)
++    else:
++        score = 1.0 / (1.0 + libdevice.exp(-x))
++    b = tl.load(bias_ptr + cols, mask=mask, other=0.0)
++    if SCORE_SPACE:
++        key = score + b
++    else:
++        key = x + b
++    key = tl.where(mask, key, float("-inf"))
++
++    ks = tl.arange(0, K_BLOCK)
++    ids = tl.zeros([K_BLOCK], dtype=tl.int32)
++    w = tl.zeros([K_BLOCK], dtype=tl.float32)
++    seq = 0.0
++    a0 = 0.0
++    a1 = 0.0
++    a2 = 0.0
++    a3 = 0.0
++    for k in tl.static_range(K):
++        idx = tl.argmax(key, axis=0, tie_break_left=True)
++        hit = cols == idx
++        # One non-zero term: the sum is that score, exactly.
++        wk = tl.sum(tl.where(hit, score, 0.0), axis=0)
++        ids = tl.where(ks == k, idx.to(tl.int32), ids)
++        w = tl.where(ks == k, wk, w)
++        key = tl.where(hit, float("-inf"), key)
++        seq = seq + wk
++        if k % 4 == 0:
++            a0 = a0 + wk
++        elif k % 4 == 1:
++            a1 = a1 + wk
++        elif k % 4 == 2:
++            a2 = a2 + wk
++        else:
++            a3 = a3 + wk
++    if RENORM == 1:
++        w = w / (seq + 1e-20)
++    elif RENORM == 2:
++        w = w / ((((a0 + a1) + a2) + a3) + 1e-20)
++    elif RENORM == 3:
++        w = w / (tl.sum(w, axis=0) + 1e-20)
++    elif RENORM == 4 or RENORM == 5:
++        # Every sum below has two terms (positions past topk hold 0.0), so each is
++        # one addition and the order is the written one.
++        t = w
++        if K_BLOCK > T:
++            t = tl.sum(tl.reshape(w, (2, T)), axis=0)
++        for level in tl.static_range(LOG_T - 1):
++            if RENORM == 4:
++                t = tl.sum(tl.reshape(t, (2, T >> (level + 1))), axis=0)
++            else:
++                t = tl.sum(tl.reshape(t, (T >> (level + 1), 2)), axis=1)
++        w = w / (tl.sum(t, axis=0) + 1e-20)
++    tl.store(ids_ptr + row * K + ks, ids, mask=ks < K)
++    tl.store(w_ptr + row * K + ks, w, mask=ks < K)
++
++
++def usable(logits: torch.Tensor, bias: torch.Tensor) -> bool:
++    return (
++        logits.is_cuda
++        and logits.dim() == 2
++        and logits.dtype == torch.float32
++        and logits.is_contiguous()
++        and bias.dtype == torch.float32
++        and bias.is_contiguous()
++        and bias.device == logits.device
++    )
++
++
++def route(
++    logits: torch.Tensor,
++    bias: torch.Tensor,
++    topk: int,
++    *,
++    score_space: bool,
++    renorm: int = 0,
++    scores: torch.Tensor = None,
++) -> tuple[torch.Tensor, torch.Tensor]:
++    """(weights FP32 [rows, topk], ids int32 [rows, topk]) of FP32 [rows, experts]
++    router logits; see the module docstring. ``scores``: sigmoid(logits) computed
++    by the caller, FP32 and contiguous; None computes it in the kernel."""
++    rows, experts = logits.shape
++    ids = torch.empty((rows, topk), dtype=torch.int32, device=logits.device)
++    weights = torch.empty((rows, topk), dtype=torch.float32, device=logits.device)
++    threads = 1 << (topk.bit_length() - 1)
++    if rows:
++        _route_kernel[(rows,)](
++            logits,
++            logits if scores is None else scores,
++            bias,
++            ids,
++            weights,
++            experts,
++            E_BLOCK=triton.next_power_of_2(experts),
++            K=topk,
++            K_BLOCK=triton.next_power_of_2(topk),
++            T=threads,
++            LOG_T=threads.bit_length() - 1,
++            SCORE_SPACE=score_space,
++            SCORE_IN=scores is not None,
++            RENORM=renorm,
++            num_warps=4,
++        )
++    return weights, ids
+diff --git a/python/sglang/srt/environ.py b/python/sglang/srt/environ.py
+index 5630472151..1b62a02d31 100644
+--- a/python/sglang/srt/environ.py
++++ b/python/sglang/srt/environ.py
+@@ -2194,6 +2194,13 @@ class Envs:
+     # ROCm: route the shortcut MoE with a stable sort instead of torch.topk(sorted=False),
+     # whose output order is not repeatable there. 0 restores torch.topk (for an A/B).
+     SGLANG_SHORTCUT_STABLE_ROUTER_TIES = EnvBool(True)
++    # One-launch router kernel in place of the stable-sort route, when it returns
++    # the same ids and weight bits on this device.
++    SGLANG_SHORTCUT_ROUTER_KERNEL = EnvBool(True)
++    # Mistral 5 routed experts on ROCm: batches of at most this many tokens take the
++    # decode-shaped kernel (no padded route rows). 0 = the tiled GEMM for every batch.
++    # Not bit-equal to the tiled GEMM (another summation order).
++    SGLANG_MISTRAL5_EXPERT_GEMV_ROWS = EnvInt(0)
+     # Kill-switch for the fused per-slot conv clear/copy kernel (MambaPool);
+     # falls back to the per-conv-type Python loop.
+     SGLANG_DISABLE_FUSED_MAMBA_SLOT_OPS = EnvBool(False)
+diff --git a/python/sglang/srt/models/mistral_large_5.py b/python/sglang/srt/models/mistral_large_5.py
+index 8b4f645101..74f3d75bd9 100644
+--- a/python/sglang/srt/models/mistral_large_5.py
++++ b/python/sglang/srt/models/mistral_large_5.py
+@@ -89,6 +89,7 @@ _VISION_SPLIT_EXCHANGE_ENV = "SGLANG_MISTRAL5_VISION_SPLIT_EXCHANGE"
+ # 1: the tower's weights stay in host memory and are copied to the device one
+ # unit (a transformer layer, the stem, the projector parts) at a time per image.
+ _VISION_STREAM_ENV = "SGLANG_MISTRAL5_VISION_STREAM"
++_VISION_FP32_ENV = "SGLANG_MISTRAL5_VISION_FP32"
+ _MTP_NAMES = {
+     "mtp_norm_e.weight": "mtp.enorm.weight",
+     "mtp_norm_h.weight": "mtp.hnorm.weight",
+@@ -314,6 +315,19 @@ def vision_split_rank() -> Optional[int]:
+     return parallel.tp_rank
+ 
+ 
++def vision_compute_dtype() -> Optional[torch.dtype]:
++    """SGLANG_MISTRAL5_VISION_FP32=1 computes the vision tower in FP32 from its
++    BF16 weights (cast per unit as it runs; the cast is exact). The tower's last
++    layers carry activations of 1e3 to 1e5 on part of the tokens, where BF16 keeps
++    8 bits of each sum: the BF16 tower's features differ from the FP32 tower's on
++    11-17 % of the tokens of a probe image (cosine below 0.98, on a CPU as on the
++    cards). Unset or 0 computes in the weights' dtype."""
++    setting = os.environ.get(_VISION_FP32_ENV, "0")
++    if setting not in ("0", "1"):
++        raise ValueError(f"{_VISION_FP32_ENV} must be 0 or 1, got {setting!r}")
++    return torch.float32 if setting == "1" else None
++
++
+ def vision_streamed() -> bool:
+     """SGLANG_MISTRAL5_VISION_STREAM=1 keeps the vision tower out of device memory
+     between images; unset or 0 holds it on the device."""
+@@ -329,7 +343,11 @@ class _HostResidentUnit:
+     holds one unit of the tower at a time instead of all of it for the whole run.
+ 
+     The copies are the same values, so the unit computes what it would with its
+-    weights on the device throughout."""
++    weights on the device throughout.
++
++    With a compute dtype (vision_compute_dtype) the copies are cast to it, also for
++    weights that rest on the device: the unit then computes as a tower stored in
++    that dtype would, and holds the wider copy of one unit at a time."""
+ 
+     def __init__(self, module: nn.Module, owner: "MistralLarge5Vision"):
+         self.owner = owner
+@@ -339,17 +357,26 @@ class _HostResidentUnit:
+ 
+     def _to_device(self, module: nn.Module, args) -> None:
+         device = self.owner.serving_device
++        dtype = self.owner.compute_dtype
+         self._to_host(module, args, None)
+         for param in module.parameters():
+             host = param.data
+-            if device.type != "cpu" and not host.is_pinned():
++            if device is None:
++                device = host.device
++            if (
++                host.device.type == "cpu"
++                and device.type != "cpu"
++                and not host.is_pinned()
++            ):
+                 host = host.pin_memory()
+             self.host.append((param, host))
+-            param.data = self._on_device(host, device)
++            param.data = self._on_device(host, device, dtype)
+ 
+     @staticmethod
+-    def _on_device(host: torch.Tensor, device: torch.device) -> torch.Tensor:
+-        return host.to(device, non_blocking=True)
++    def _on_device(
++        host: torch.Tensor, device: torch.device, dtype: Optional[torch.dtype] = None
++    ) -> torch.Tensor:
++        return host.to(device, dtype=dtype or host.dtype, non_blocking=True)
+ 
+     def _to_host(self, module: nn.Module, args, output) -> None:
+         for param, host in self.host:
+@@ -425,6 +452,8 @@ class MistralLarge5Vision(nn.Module):
+         self.split_rank = split_rank
+         self.text_hidden = text_hidden
+         self.streamed = vision_streamed()
++        # The dtype the tower computes in when it is not its weights' dtype.
++        self.compute_dtype = vision_compute_dtype()
+         # Where the tower computes; forward() sets it for a streamed tower.
+         self.serving_device: Optional[torch.device] = None
+         self._units: list[_HostResidentUnit] = []
+@@ -434,6 +463,20 @@ class MistralLarge5Vision(nn.Module):
+             self._stream_units()
+         else:
+             self._build(vision_config, text_hidden, split_rank)
++            if self.compute_dtype is not None:
++                self._stream_units()
++        if self.compute_dtype is not None:
++            if isinstance(self.vision_encoder, VisionTransformer):
++                self.vision_encoder.compute_dtype = self.compute_dtype
++            # The norms' PyTorch path: the one checked against the FP32 reference.
++            for module in self.modules():
++                if isinstance(module, RMSNorm):
++                    module._forward_method = module.forward_native
++            logger.info(
++                "Mistral 5 vision tower computes in %s from %s weights, cast per unit",
++                self.compute_dtype,
++                next(self.parameters()).dtype,
++            )
+ 
+     def _build(
+         self,
+@@ -514,6 +557,8 @@ class MistralLarge5Vision(nn.Module):
+             sum(p.numel() * p.element_size() for p in unit.parameters())
+             for unit in units
+         )
++        if not self.streamed:
++            return
+         logger.info(
+             "Mistral 5 vision tower streamed from host memory: %d units, %.2f GiB "
+             "held on the host, at most %.0f MiB of weights on the device per unit",
+@@ -536,6 +581,8 @@ class MistralLarge5Vision(nn.Module):
+             if isinstance(self.vision_encoder, VisionTransformer):
+                 self.vision_encoder.serving_device = self.serving_device
+             images = [image.to(self.serving_device) for image in images]
++        param = next(self.parameters())
++        compute_dtype = self.compute_dtype or param.dtype
+         patch = self.args.patch_size
+         image_grids = [
+             (image.shape[-2] // patch, image.shape[-1] // patch) for image in images
+@@ -546,9 +593,8 @@ class MistralLarge5Vision(nn.Module):
+             for _ in range(image.shape[0])
+         ]
+         if self.split_rank is None:
+-            return self._project(self.vision_encoder(images), grids)
++            return self._project(self.vision_encoder(images), grids).to(param.dtype)
+ 
+-        param = next(self.parameters())
+         exchange_device = self.serving_device if self.streamed else param.device
+         if self.split_rank == 0:
+             hidden = self.vision_encoder(images).contiguous()
+@@ -565,12 +611,12 @@ class MistralLarge5Vision(nn.Module):
+                     sum(rows * cols for rows, cols in image_grids),
+                     self.args.hidden_size,
+                 ),
+-                dtype=param.dtype,
++                dtype=compute_dtype,
+                 device=exchange_device,
+             )
+             self._broadcast(hidden, src=0)
+             hidden = self.vision_encoder(hidden, image_grids)
+-            features = self._project(hidden, grids).contiguous()
++            features = self._project(hidden, grids).to(param.dtype).contiguous()
+         self._broadcast(features, src=1)
+         return features
+ 
+diff --git a/python/sglang/srt/models/nemotron_shortcut.py b/python/sglang/srt/models/nemotron_shortcut.py
+index dcf5f89cb4..070a3c7066 100644
+--- a/python/sglang/srt/models/nemotron_shortcut.py
++++ b/python/sglang/srt/models/nemotron_shortcut.py
+@@ -35,6 +35,7 @@ from transformers import PretrainedConfig
+ 
+ from sglang.kernels.ops.attention.fla.layernorm_gated import RMSNorm as RMSNormGated
+ from sglang.kernels.ops.elementwise import shortcut_residual
++from sglang.kernels.ops.moe import shortcut_router
+ from sglang.srt.configs.mistral_large_5 import is_mistral_large_5_text_config
+ from sglang.srt.configs.nemotron_shortcut import (
+     GDP_LAYER_TYPES,
+@@ -92,10 +93,17 @@ from sglang.srt.utils import is_hip
+ logger = logging.getLogger(__name__)
+ 
+ # ROCm: the wide-residual read (with its RMSNorm), the write and the clamped ReLU2 as
+-# one launch each (kernels/ops/elementwise/shortcut_residual.py). Each kernel is used
+-# only after resolve_fused_block_ops() found it bit-equal to the PyTorch chain on this
+-# device; "read" holds the summation order that matches the BLAS read.
++# one launch each (kernels/ops/elementwise/shortcut_residual.py). Write and ReLU2 are
++# used only after resolve_fused_block_ops() found them bit-equal to the PyTorch chain
++# on this device; "read" is 0 (stream order) once the read passed its error bound.
+ _FUSED_BLOCK_OPS: dict = {"read": None, "write": False, "relu2": False}
++# The one-launch router (kernels/ops/moe/shortcut_router.py) in place of the stable
++# sort route. "renorm": None = PyTorch route; 0 = ids and scores from the kernel,
++# renormalization in PyTorch; 1..5 = everything in the kernel, with the sum order
++# that resolve_router_kernel() found bit-equal to PyTorch's on this device.
++# "sigmoid": True = the kernel's own sigmoid returns PyTorch's bits; False = the
++# kernel reads PyTorch's.
++_ROUTER_KERNEL: dict = {"renorm": None, "sigmoid": True}
+ 
+ 
+ # Diagnostic (eager only; it synchronizes): SGLANG_SHORTCUT_TRACE=<path prefix> appends
+@@ -142,6 +150,57 @@ def _trace_forward(forward_batch: ForwardBatch) -> None:
+         _TRACE["file"].flush()
+ 
+ 
++# Diagnostic (eager only; it synchronizes): SGLANG_SHORTCUT_READ_AUDIT=<path prefix>
++# compares every wide-residual read taken by the BLAS matmul with the exact sum of
++# its three products (float64) rounded once to BF16, and with the fused read kernel
++# on the same inputs; running totals go to <prefix>.<pid>.json.
++_READ_AUDIT_PATH = os.environ.get("SGLANG_SHORTCUT_READ_AUDIT", "")
++_READ_AUDIT: dict = {}
++
++
++def _audit_read(
++    streams: torch.Tensor, factors: torch.Tensor, num_streams: int, read: torch.Tensor
++) -> None:
++    if (
++        not streams.numel()
++        or streams.dtype != torch.bfloat16
++        or read.dtype != torch.bfloat16
++        or streams.dim() != 2
++        or not streams.is_cuda
++    ):
++        return
++    addends = _split_streams(streams, num_streams).double() * factors.double().view(
++        1, -1, 1
++    )
++    exact = addends.sum(dim=1)
++    once = exact.float().to(torch.bfloat16)
++    fused = shortcut_residual.wide_read(streams.contiguous(), factors, num_streams)
++    rms = exact.square().mean(dim=-1, keepdim=True).sqrt().clamp_min(1e-300)
++    largest = addends.abs().amax(dim=1)
++    error = (read.double() - exact).abs()
++    totals = _READ_AUDIT
++    for key, value in (
++        ("reads", 1),
++        ("elements", read.numel()),
++        ("matmul_differs_from_exact", int((read != once).sum())),
++        ("fused_differs_from_exact", int((fused != once).sum())),
++        ("matmul_differs_from_fused", int((read != fused).sum())),
++        ("matmul_beyond_one_bf16_step", int((_bf16_steps(read, once) > 1).sum())),
++        ("result_below_largest_addend_by_4_bits", int((exact.abs() < largest * 2.0**-4).sum())),
++        ("result_below_largest_addend_by_8_bits", int((exact.abs() < largest * 2.0**-8).sum())),
++    ):
++        totals[key] = totals.get(key, 0) + value
++    for key, value in (
++        ("matmul_max_error_in_row_rms", float((error / rms).max())),
++        ("fused_max_error_in_row_rms", float(((fused.double() - exact).abs() / rms).max())),
++        ("matmul_max_error_in_largest_addend", float((error / largest.clamp_min(1e-300)).max())),
++    ):
++        totals[key] = max(totals.get(key, 0.0), value)
++    if totals["reads"] % 100 == 0:
++        with open(f"{_READ_AUDIT_PATH}.{os.getpid()}.json", "w") as out:
++            json.dump(totals, out)
++
++
+ def _clamped_relu2_reference(x: torch.Tensor, clamp_value: float) -> torch.Tensor:
+     x = (clamp_value * torch.tanh(x.float() / clamp_value)).to(x.dtype)
+     return torch.square(F.relu(x))
+@@ -294,6 +353,25 @@ def resolve_fused_block_ops(config: PretrainedConfig) -> None:
+                 device, config.activation_clamp_value
+             )
+             mistral5_mxfp4_emul.FUSE_ACTIVATION = expert_ok
++            gemv_rows = envs.SGLANG_MISTRAL5_EXPERT_GEMV_ROWS.get()
++            if expert_ok and gemv_rows > 0:
++                differ, total, worst = mistral5_mxfp4_emul.compare_gemv(
++                    device, config.activation_clamp_value
++                )
++                # Same products in another order: a rare one-step flip of a gate
++                # moves a few outputs by a step. More than that is a defect.
++                gemv_ok = worst <= 2.0**-6 and differ * 5 <= total
++                mistral5_mxfp4_emul.GEMV_MAX_TOKENS = gemv_rows if gemv_ok else 0
++                logger.info(
++                    "[RDNA4] Mistral 5 experts: decode-shaped kernel for up to %d "
++                    "tokens %s (%d of %d check elements differ from the tiled GEMM, "
++                    "by at most %.1e of the output row's RMS)",
++                    gemv_rows,
++                    "on" if gemv_ok else "off",
++                    differ,
++                    total,
++                    worst,
++                )
+     _FUSED_BLOCK_OPS["read"] = 0 if read_ok else None
+     _FUSED_BLOCK_OPS["write"] = bool(write_ok)
+     _FUSED_BLOCK_OPS["relu2"] = bool(relu2_ok)
+@@ -352,6 +430,8 @@ class NemotronShortcutWideResidualRead(nn.Module):
+             )
+         factors = torch.sigmoid(self.logit).to(streams.dtype)
+         read = torch.matmul(factors, _split_streams(streams, self.num_streams))
++        if _READ_AUDIT_PATH:
++            _audit_read(streams, factors, self.num_streams, read)
+         read = read.to(self.out_dtype)
+         return read if norm is None else norm(read)
+ 
+@@ -391,6 +471,8 @@ class NemotronShortcutWideResidualConnection(nn.Module):
+             )
+         factors = torch.sigmoid(self.read_logit).to(streams.dtype)
+         read = torch.matmul(factors, _split_streams(streams, self.num_streams))
++        if _READ_AUDIT_PATH:
++            _audit_read(streams, factors, self.num_streams, read)
+         read = read.to(self.out_dtype)
+         return read if norm is None else norm(read)
+ 
+@@ -712,6 +794,113 @@ class NemotronShortcutIndexer(nn.Module):
+         return {"sdsa_index_q": index_q, "sdsa_index_k": index_k}
+ 
+ 
++def _route_in_kernel(gating_output: torch.Tensor, bias: torch.Tensor) -> bool:
++    return _ROUTER_KERNEL["renorm"] is not None and shortcut_router.usable(
++        gating_output, bias
++    )
++
++
++def _kernel_route(gating_output, bias, topk, renormalize, score_space):
++    renorm = _ROUTER_KERNEL["renorm"] if renormalize else 0
++    weights, ids = shortcut_router.route(
++        gating_output,
++        bias,
++        topk,
++        score_space=score_space,
++        renorm=renorm,
++        scores=None if _ROUTER_KERNEL["sigmoid"] else gating_output.sigmoid(),
++    )
++    if renormalize and renorm == 0:
++        weights = weights / (weights.sum(dim=-1, keepdim=True) + 1e-20)
++    return weights, ids
++
++
++def resolve_router_kernel(config: PretrainedConfig) -> None:
++    """Enable the one-launch router where it returns the ids and the weight bits of
++    the stable-sort route on this device: random logits, logits on a coarse grid
++    (many equal keys, with and without a bias) and extreme logits, at decode and
++    prefill row counts. Runs once, at model construction, on the model's device.
++    SGLANG_SHORTCUT_ROUTER_KERNEL=0 keeps the PyTorch route."""
++    if _ROUTER_KERNEL.get("resolved") or not is_hip():
++        return
++    device = torch.empty(0).device
++    if device.type != "cuda":
++        return
++    _ROUTER_KERNEL["resolved"] = True
++    if not envs.SGLANG_SHORTCUT_ROUTER_KERNEL.get():
++        return
++    experts, topk = config.n_routed_experts, config.num_experts_per_tok
++    score_space = config.moe_router_bias_space == "score"
++    reference = _ROUTE_BY_BIAS_SPACE[config.moe_router_bias_space]
++    gen = torch.Generator(device="cpu").manual_seed(20261221)
++
++    def rand(*shape, scale=1.0):
++        draw = torch.randn(*shape, generator=gen, device="cpu", dtype=torch.float32)
++        return (draw * scale).to(device)
++
++    cases = []
++    for rows in (1, 4, 61, 1024):
++        cases.append((rand(rows, experts, scale=3.0), rand(experts, scale=0.02)))
++        coarse = torch.round(rand(rows, experts, scale=2.0) * 2.0) / 2.0
++        zero_bias = torch.zeros(experts, device=device, dtype=torch.float32)
++        cases.append((coarse, zero_bias))
++        cases.append((coarse, rand(experts, scale=0.02)))
++        cases.append((rand(rows, experts, scale=40.0), rand(experts, scale=0.02)))
++    def check(kernel_sigmoid: bool) -> tuple[bool, bool, set]:
++        ids_ok = scores_ok = True
++        orders = set(shortcut_router.RENORM_ORDERS)
++        for logits, bias in cases:
++            scores = None if kernel_sigmoid else logits.sigmoid()
++            for renormalize in (False, True):
++                want_w, want_ids = reference(
++                    hidden_states=None,
++                    gating_output=logits,
++                    topk=topk,
++                    renormalize=renormalize,
++                    bias=bias,
++                    stable_ties=True,
++                )
++                got_w, got_ids = shortcut_router.route(
++                    logits, bias, topk, score_space=score_space, scores=scores
++                )
++                ids_ok &= torch.equal(got_ids, want_ids)
++                if not renormalize:
++                    scores_ok &= torch.equal(got_w, want_w)
++                    continue
++                torch_renorm = got_w / (got_w.sum(dim=-1, keepdim=True) + 1e-20)
++                scores_ok &= torch.equal(torch_renorm, want_w)
++                for order in tuple(orders):
++                    got_w, _ = shortcut_router.route(
++                        logits,
++                        bias,
++                        topk,
++                        score_space=score_space,
++                        renorm=order,
++                        scores=scores,
++                    )
++                    if not torch.equal(got_w, want_w):
++                        orders.discard(order)
++        return ids_ok, scores_ok, orders
++
++    with torch.no_grad():
++        # The kernel's own sigmoid first; PyTorch's passed in where that differs.
++        for kernel_sigmoid in (True, False):
++            ids_ok, scores_ok, orders = check(kernel_sigmoid)
++            if ids_ok and scores_ok:
++                _ROUTER_KERNEL["renorm"] = min(orders) if orders else 0
++                _ROUTER_KERNEL["sigmoid"] = kernel_sigmoid
++                break
++    logger.info(
++        "[RDNA4] shortcut MoE router kernel: %s (ids %s, scores %s, sigmoid %s, "
++        "in-kernel renormalization %s)",
++        "on" if _ROUTER_KERNEL["renorm"] is not None else "off",
++        "equal" if ids_ok else "DIFFER",
++        "bit-equal" if scores_ok else "DIFFER",
++        "in the kernel" if kernel_sigmoid else "from PyTorch",
++        f"order {min(orders)}" if orders else "not bit-equal, left to PyTorch",
++    )
++
++
+ def route_logit_space(
+     *,
+     hidden_states: torch.Tensor,
+@@ -723,6 +912,8 @@ def route_logit_space(
+ ) -> tuple[torch.Tensor, torch.Tensor]:
+     """Select topk(logits + bias), weight by the unbiased sigmoid scores
+     (routed_scaling_factor is applied by the caller)."""
++    if stable_ties and _route_in_kernel(gating_output, bias):
++        return _kernel_route(gating_output, bias, topk, renormalize, False)
+     logits = gating_output.float()
+     keys = logits + bias
+     if stable_ties:
+@@ -746,6 +937,8 @@ def route_score_space(
+ ) -> tuple[torch.Tensor, torch.Tensor]:
+     """Select topk(sigmoid(logits) + bias), weight by the unbiased sigmoid
+     scores (routed_scaling_factor is applied by the caller)."""
++    if stable_ties and _route_in_kernel(gating_output, bias):
++        return _kernel_route(gating_output, bias, topk, renormalize, True)
+     scores = gating_output.float().sigmoid()
+     keys = scores + bias
+     if stable_ties:
+@@ -1124,6 +1317,8 @@ class NemotronShortcutTextModel(nn.Module):
+             torch.float32 if config.residual_in_fp32 else torch.get_default_dtype()
+         )
+         resolve_fused_block_ops(config)
++        if is_mistral_large_5_text_config(config):
++            resolve_router_kernel(config)
+ 
+     def get_input_embeddings(self) -> VocabParallelEmbedding:
+         return self.embed_tokens
+diff --git a/python/sglang/srt/models/pixtral.py b/python/sglang/srt/models/pixtral.py
+index 6fef458eaf..e3a88dfb65 100644
+--- a/python/sglang/srt/models/pixtral.py
++++ b/python/sglang/srt/models/pixtral.py
+@@ -463,6 +463,11 @@ class VisionTransformer(nn.Module):
+ 
+     @property
+     def dtype(self) -> torch.dtype:
++        # A tower that computes in another dtype than it stores its weights in
++        # (they are cast per call) names the dtype it computes in.
++        compute_dtype = getattr(self, "compute_dtype", None)
++        if compute_dtype is not None:
++            return compute_dtype
+         return next(self.parameters()).dtype
+ 
+     @property

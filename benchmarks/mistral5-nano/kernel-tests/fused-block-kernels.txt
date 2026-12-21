@@ -1,0 +1,22 @@
+[04:12:33] fused ops gpu test rc=0
+[04:12:33]   norm is the one-launch Triton RMSNorm: True
+[04:12:33]   read order (0, 1, 2): plain bit-equal 25 of 32, with norm 20 of 32; first miss (513, 0.001, 1) (64, 37.0, 3)
+[04:12:33]   read order (1, 2, 0): plain bit-equal 20 of 32, with norm 18 of 32; first miss (513, 0.001, 1) (64, 37.0, 3)
+[04:12:33]   read order (0, 2, 1): plain bit-equal 21 of 32, with norm 18 of 32; first miss (513, 0.001, 2) (64, 37.0, 3)
+[04:12:33]   read, stream order: 22 of 70176768 elements differ from the matmul (largest distance 1 BF16 steps, 6.86e-03 of the largest addend), 112 after the norm (largest distance 1 steps, worst case 1.53e-05 of a tensor); beyond one step and beyond the bound: 0
+[04:12:33]   read differs from the chain only within one BF16 step or 2^-21 of the largest addend on all 32 cases, at most 1e-3 of a tensor after the norm: PASS
+[04:12:33]   write bit-equal on all 32 cases (32): PASS
+[04:12:33]   clamped ReLU2 over all 65536 BF16 patterns: 65536 identical (65280 finite inputs, 0 finite mismatches)
+[04:12:33]   clamped ReLU2 identical on every BF16 input: PASS
+[04:12:33]   clamped ReLU2 bit-equal on random tensors: PASS
+[04:12:33]   expert activation epilogue bit-equal (small experts): PASS
+[04:12:33]   expert activation epilogue bit-equal at the served expert shape (768 -> 2048 -> 768, top 10): PASS
+[04:12:33]   experts, 1 tokens: PyTorch activation 0.160 ms (peak 0 MiB), epilogue 0.129 ms (peak 0 MiB)
+[04:12:33]   experts, 4 tokens: PyTorch activation 0.313 ms (peak 1 MiB), epilogue 0.297 ms (peak 0 MiB)
+[04:12:33]   experts, 1024 tokens: PyTorch activation 4.906 ms (peak 240 MiB), epilogue 2.796 ms (peak 75 MiB)
+[04:12:33]   resolve_fused_block_ops: {'read': 0, 'write': True, 'relu2': True, 'resolved': True} expert epilogue True
+[04:12:33]   resolver enables read, write, clamped ReLU2 and the expert epilogue: PASS
+[04:12:33]   1 rows, microseconds per call (eager): read+norm chain 64.1 vs fused 12.7; write chain 36.0 vs fused 12.3; clamped ReLU2 chain 21.1 vs fused 13.0
+[04:12:33]   4 rows, microseconds per call (eager): read+norm chain 66.1 vs fused 12.5; write chain 35.4 vs fused 12.1; clamped ReLU2 chain 20.6 vs fused 12.8
+[04:12:33]   1024 rows, microseconds per call (eager): read+norm chain 1680.5 vs fused 18.6; write chain 187.3 vs fused 30.8; clamped ReLU2 chain 81.1 vs fused 13.7
+[04:12:33]   SHORTCUT FUSED GPU TEST PASS

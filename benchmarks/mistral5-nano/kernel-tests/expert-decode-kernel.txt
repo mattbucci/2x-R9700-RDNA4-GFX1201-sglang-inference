@@ -1,0 +1,19 @@
+[04:32:51] expert gemv gpu test rc=0
+[04:32:51]   small-expert comparison (compare_gemv): differ, elements, largest difference in units of the row RMS = (0, 1280, 0.0)
+[04:32:51]   1 tokens: decode-shaped output finite: PASS
+[04:32:51]   1 tokens: the dispatch takes the decode-shaped path: PASS
+[04:32:51]   2 tokens: decode-shaped output finite: PASS
+[04:32:51]   2 tokens: the dispatch takes the decode-shaped path: PASS
+[04:32:51]   4 tokens: decode-shaped output finite: PASS
+[04:32:51]   4 tokens: the dispatch takes the decode-shaped path: PASS
+[04:32:51]   8 tokens: decode-shaped output finite: PASS
+[04:32:51]   1 tokens: tiled vs reference 0 of 768 differ, max 0 steps, 0.00e+00 of the row RMS; decode-shaped vs reference 3 of 768 differ, max 2 steps, 2.14e-04 of the row RMS; decode-shaped vs tiled 3 of 768 differ, max 2 steps, 2.14e-04 of the row RMS
+[04:32:51]   2 tokens: tiled vs reference 6 of 1536 differ, max 1 steps, 3.33e-03 of the row RMS; decode-shaped vs reference 6 of 1536 differ, max 1 steps, 3.33e-03 of the row RMS; decode-shaped vs tiled 0 of 1536 differ, max 0 steps, 0.00e+00 of the row RMS
+[04:32:51]   4 tokens: tiled vs reference 30 of 3072 differ, max 181 steps, 1.13e-02 of the row RMS; decode-shaped vs reference 30 of 3072 differ, max 181 steps, 1.13e-02 of the row RMS; decode-shaped vs tiled 0 of 3072 differ, max 0 steps, 0.00e+00 of the row RMS
+[04:32:51]   8 tokens: tiled vs reference 4 of 6144 differ, max 2 steps, 1.87e-03 of the row RMS; decode-shaped vs reference 3 of 6144 differ, max 2 steps, 1.87e-03 of the row RMS; decode-shaped vs tiled 3 of 6144 differ, max 1 steps, 2.55e-05 of the row RMS
+[04:32:51]   largest difference in units of the row RMS: decode-shaped vs tiled 2.14e-04, decode-shaped vs reference 1.13e-02, tiled vs reference 1.13e-02
+[04:32:51]   decode-shaped within 2^-6 of the row RMS of the tiled GEMM: PASS
+[04:32:51]   decode-shaped no further from the reference than twice the tiled GEMM's distance (or 2^-6 of the row RMS): PASS
+[04:32:51]   1 tokens, microseconds per expert call (both GEMMs, route sum; ids rotated): tiled GEMM 124.6, (64, 128) 91.1, (32, 128) 83.0, (128, 128) 191.0, (64, 256) 141.1, (32, 256) 75.4, (128, 64) 99.3, (64, 64) 89.2, (16, 256) 89.7
+[04:32:51]   4 tokens, microseconds per expert call (both GEMMs, route sum; ids rotated): tiled GEMM 325.6, (64, 128) 222.2, (32, 128) 232.8, (128, 128) 551.7, (64, 256) 442.5, (32, 256) 215.6, (128, 64) 302.3, (64, 64) 310.5, (16, 256) 236.1
+[04:32:51]   EXPERT GEMV GPU TEST PASS

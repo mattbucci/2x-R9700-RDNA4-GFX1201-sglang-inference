@@ -1,0 +1,8 @@
+CPU, checkpoint weights, shapes_640x480.png (374 output tokens), cosine per output token to the FP32 tower.
+BF16 weights and BF16 branches (attention, MLP); the residual stream and the norms in FP32 from the named layer on.
+
+BF16 tower:                              cosine min 0.281693 mean 0.980292, below 0.98: 43, below 0.999: 187 of 374
+FP32 residual stream from layer 0:       cosine min 0.378431 mean 0.987012, below 0.98: 26, below 0.999: 130 of 374
+FP32 residual stream from layer 12:      cosine min 0.282085 mean 0.980660, below 0.98: 42, below 0.999: 177 of 374
+FP32 residual stream from layer 16:      cosine min 0.280475 mean 0.979835, below 0.98: 46, below 0.999: 181 of 374
+FP32 residual stream from layer 18:      cosine min 0.280430 mean 0.980576, below 0.98: 42, below 0.999: 191 of 374

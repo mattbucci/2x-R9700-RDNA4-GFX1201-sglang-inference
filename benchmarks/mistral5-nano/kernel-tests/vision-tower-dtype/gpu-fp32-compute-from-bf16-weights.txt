@@ -1,0 +1,23 @@
+[04:35:52] vision stream gpu test rc=0
+[04:35:52]   checkpoint vision tensors loaded: 276 of 276 all loaded True
+[04:35:52]   checkpoint weights, shapes_640x480.png 630x476: 374 tokens; masked 0.077 s peak 110 MiB, unmasked 0.070 s peak 99 MiB; max abs diff 4.844e-01 of 2.23, cosine per token min 0.422829 mean 0.983683; cosine min >= 0.999 False (reported); masked call repeats bit-equal True
+[04:35:52]     CPU FP32 reference computed in 5 s, finite True
+[04:35:52]     GPU masked vs CPU reference: max abs diff 5.606e-01 of 2.18, cosine per token min 0.477666 mean 0.986107; cosine min >= 0.98 False (reported)
+[04:35:52]     GPU unmasked vs CPU reference: max abs diff 6.761e-01 of 2.18, cosine per token min 0.421466 mean 0.981685; cosine min >= 0.98 False (reported)
+[04:35:52]     tokens below cosine 0.98: masked 43, unmasked 40 of 374; worst masked token 296, worst unmasked token 110
+[04:35:52]     GPU FP32 masked vs CPU reference: max abs diff 7.519e-04 of 2.18, cosine per token min 0.999996 mean 1.000000; the FP32 tower on the GPU matches the CPU (cosine min >= 0.999) True
+[04:35:52]     GPU FP32 unmasked vs CPU reference: max abs diff 4.493e-04 of 2.18, cosine per token min 0.999998 mean 1.000000
+[04:35:52]     GPU FP32 unmasked vs GPU FP32 masked: max abs diff 3.026e-04 of 2.18, cosine per token min 1.000000 mean 1.000000
+[04:35:52]     FP32 compute from BF16 weights, on the device: 2.113 s, peak 418 MiB (BF16 tower 0.077 s, 110 MiB); vs CPU reference: max abs diff 6.335e-03 of 2.18, cosine per token min 0.999995 mean 0.999999; cosine min >= 0.999 True; equals the GPU FP32 tower rounded to BF16 True; weights after the call ['torch.bfloat16']
+[04:35:52]     FP32 compute from BF16 weights, streamed: 2.346 s, peak 418 MiB (BF16 tower 0.077 s, 110 MiB); vs CPU reference: max abs diff 6.335e-03 of 2.18, cosine per token min 0.999995 mean 0.999999; cosine min >= 0.999 True; equals the GPU FP32 tower rounded to BF16 True; weights after the call ['torch.bfloat16']
+[04:35:52]   checkpoint weights, ui_1280x800.png 1274x798: 1260 tokens; masked 0.423 s peak 387 MiB, unmasked 0.338 s peak 335 MiB; max abs diff 5.742e-01 of 2.92, cosine per token min 0.102631 mean 0.969427; cosine min >= 0.999 False (reported); masked call repeats bit-equal True
+[04:35:52]     CPU FP32 reference computed in 25 s, finite True
+[04:35:52]     GPU masked vs CPU reference: max abs diff 1.175e+00 of 2.93, cosine per token min 0.120970 mean 0.961371; cosine min >= 0.98 False (reported)
+[04:35:52]     GPU unmasked vs CPU reference: max abs diff 1.207e+00 of 2.93, cosine per token min 0.089463 mean 0.960138; cosine min >= 0.98 False (reported)
+[04:35:52]     tokens below cosine 0.98: masked 222, unmasked 217 of 1260; worst masked token 922, worst unmasked token 943
+[04:35:52]     GPU FP32 masked vs CPU reference: max abs diff 1.677e-03 of 2.93, cosine per token min 0.999993 mean 1.000000; the FP32 tower on the GPU matches the CPU (cosine min >= 0.999) True
+[04:35:52]     GPU FP32 unmasked vs CPU reference: max abs diff 1.467e-03 of 2.93, cosine per token min 0.999992 mean 1.000000
+[04:35:52]     GPU FP32 unmasked vs GPU FP32 masked: max abs diff 7.879e-04 of 2.93, cosine per token min 0.999997 mean 1.000000
+[04:35:52]     FP32 compute from BF16 weights, on the device: 9.165 s, peak 971 MiB (BF16 tower 0.423 s, 387 MiB); vs CPU reference: max abs diff 7.470e-03 of 2.93, cosine per token min 0.999992 mean 0.999999; cosine min >= 0.999 True; equals the GPU FP32 tower rounded to BF16 True; weights after the call ['torch.bfloat16']
+[04:35:52]     FP32 compute from BF16 weights, streamed: 9.401 s, peak 971 MiB (BF16 tower 0.423 s, 387 MiB); vs CPU reference: max abs diff 7.470e-03 of 2.93, cosine per token min 0.999992 mean 0.999999; cosine min >= 0.999 True; equals the GPU FP32 tower rounded to BF16 True; weights after the call ['torch.bfloat16']
+[04:35:52]   VISION STREAM GPU TEST PASS

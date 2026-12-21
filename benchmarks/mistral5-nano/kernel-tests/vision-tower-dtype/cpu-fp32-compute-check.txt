@@ -1,0 +1,5 @@
+FP32 tower: (374, 3072) torch.float32
+BF16 weights, FP32 compute, streamed False: output torch.bfloat16, equals the FP32 tower's output rounded to BF16 True, repeats True, cosine min 0.999999, weights after the call ['torch.bfloat16'], units 35
+BF16 weights, FP32 compute, streamed True: output torch.bfloat16, equals the FP32 tower's output rounded to BF16 True, repeats True, cosine min 0.999999, weights after the call ['torch.bfloat16'], units 35
+BF16 weights, BF16 compute (switch off): units 0, cosine to the FP32 tower min 0.281693, below 0.98: 43 of 374
+VISION FP32 COMPUTE CPU CHECK PASS

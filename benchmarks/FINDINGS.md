@@ -6128,3 +6128,12 @@ has the stable sort for gfx950 on the logit-space route only; Nano routes in sco
 route alone changed nothing. MTP output is repeatable but not the output without MTP: logprobs differ by up to
 0.035 from the second token on (the verify pass is not numerically the single-row decode pass). Five more
 `torch.topk(sorted=False)` routers in `layers/moe/topk.py` serve other presets and are untested for this.
+
+**Mistral 5 Nano: fused block kernels and the vision tower's dtype (#82).** One-launch kernels for the wide-residual
+write, the clamped ReLU2 and the expert activation are bit-equal to their PyTorch chains and leave the served output
+identical (tokens, logprobs, top-5). The fused read is the exact three-term sum rounded once; the rocBLAS BF16
+matmul it replaces is not (22 of 70 million test elements differ), and swapping it moves served logprobs by up to
+0.075 and changes two of three greedy texts, each side repeatable. The Pixtral tower in BF16 differs from the same
+tower in FP32 on 11-17 % of the output tokens (cosine below 0.98) on a CPU as on the cards: BF16 arithmetic on
+activations of 1e3 to 1e5, not a GPU operator. Receipts: `benchmarks/mistral5-nano/kernel-tests/`,
+`benchmarks/mistral5-nano/sglang-fused-ops/identity/`.

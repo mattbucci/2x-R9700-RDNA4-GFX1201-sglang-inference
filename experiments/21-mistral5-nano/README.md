@@ -16,7 +16,11 @@ quality gate at depth, a safe memory configuration and image input beside the fu
 | `0006-rdna4-sparse-mqa-fp8-hardware-cast-tile.patch` | FP8 rows of the sparse attention kernel: the hardware E4M3 cast on gfx120x and the tile options of the BF16 kernels. |
 | `0007-rdna4-vision-stream-pixtral-slices.patch` | `SGLANG_MISTRAL5_VISION_STREAM` (the tower stays in host memory and is copied one unit at a time per image), the Pixtral rotary step in patch slices, no all-zero block mask for a single image. |
 | `0008-rdna4-stable-router-fused-block-kernels-trace.patch` | The stable-sort MoE router on ROCm (`SGLANG_SHORTCUT_STABLE_ROUTER_TIES`), the per-stage checksum trace (`SGLANG_SHORTCUT_TRACE`), one-launch kernels for the wide-residual read+norm, write, clamped ReLU2 and expert activation (`SGLANG_SHORTCUT_FUSED_BLOCK_OPS`, `SGLANG_SHORTCUT_FUSED_READ`), an opt-in per-process memory cap (`SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB`). |
+| `0009-rdna4-router-kernel-expert-decode-kernel-vision-fp32.patch` | One-launch MoE router kernel (`kernels/ops/moe/shortcut_router.py`, `SGLANG_SHORTCUT_ROUTER_KERNEL`), the decode-shaped expert kernel (`SGLANG_MISTRAL5_EXPERT_GEMV_ROWS`, opt-in), the vision tower computed in FP32 from BF16 weights (`SGLANG_MISTRAL5_VISION_FP32`, opt-in), the read audit (`SGLANG_SHORTCUT_READ_AUDIT`). |
 | `test_index_score.py`, `test_index_select.py` | Both kernels against PyTorch references at 32K / 131K / 262K score widths. |
+| `test_shortcut_fused_gpu.py`, `test_shortcut_router_gpu.py`, `test_expert_gemv_gpu.py` | One-card tests of the fused block kernels, the router kernel and the decode-shaped expert kernel against their PyTorch chains (bit equality where it holds, an error bound where the order of a sum differs), with time per call. |
+| `test_vision_stream_gpu.py`, `vision_bf16_cpu_trace.py`, `vision_fp32_compute_cpu_check.py` | The vision tower: streamed against resident, BF16 and FP32 on the GPU against FP32 on the CPU; the per-layer BF16 against FP32 trace on the CPU; the FP32-compute option against the FP32 tower. |
+| `make_ocr_probes.py`, `score_ocr_probe.py` | Fine-detail image probes of random content (code grids at 10-18 px, service tables) and their scorer. |
 | `test_expert_kernel.py` | Expert kernel against a dequantized PyTorch reference at the per-rank shapes (512 experts, 768 → 2048 → 768, top 10). |
 | `launch-32k.args`, `job-sglang-32k.sh` | Launch flags and the measurement job at 32K. |
 | `launch-262k-template.args`, `job-sglang-262k-arms.sh` | The 262K launch template and the eager / graph / FP8-KV arms job. |
@@ -134,10 +138,18 @@ the same stall as the MTP run at mem fraction 0.965. One process filling one car
 (`SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB`) is written and not yet shown to prevent it. The tower streamed from host
 memory per request (nothing resident) is the path for images beside the full pool; it is bit-equal to the resident
 tower on one card and adds about 0.2 s per request
-([test log](../../benchmarks/mistral5-nano/kernel-tests/vision-tower-gpu.txt)). The same log shows that the masked and
-the unmasked attention call of the tower differ on the GPU with the checkpoint's weights (cosine per token down to
-0.10 on a screenshot) while they are equal bit for bit in FP32 on the CPU; which one is accurate is being tested
-against the CPU. The probes above ran with the unmasked call.
+([test log](../../benchmarks/mistral5-nano/kernel-tests/vision-tower-gpu.txt)). In BF16 the masked and the unmasked attention call of
+the tower differ from each other as much as each differs from the FP32 tower; in FP32 they agree (cosine 0.999997).
+
+The tower computed in BF16 is not the tower computed in FP32: on the two probe images 43 of 374 and 213 of 1,260
+output tokens have a cosine below 0.98 to the FP32 features (minimum 0.28 and 0.02), on a CPU as on the cards
+([per-layer traces](../../benchmarks/mistral5-nano/kernel-tests/vision-tower-dtype/)). The FP32 tower on the GPU
+matches the FP32 tower on the CPU (cosine at least 0.99999), so this is BF16 arithmetic and not a GPU operator:
+token norms reach 1e3 from layer 19 and 1e5 in the last layer. `SGLANG_MISTRAL5_VISION_FP32=1` computes the tower in
+FP32 from the BF16 weights (cast per unit; bit-equal to the FP32 tower rounded to BF16) at 9.2 s per 1280x800
+screenshot against 0.42 s in BF16 on one card. An FP32 residual stream with BF16 branches does not recover it (26 of
+374 tokens still below 0.98). Whether the model reads fine detail better with the FP32 tower is not measured yet;
+the content probes above ran with the BF16 tower.
 
 ## Where the time goes
 
@@ -150,9 +162,28 @@ Server profiler, eager, FP8 KV, per rank ([receipts](../../benchmarks/mistral5-n
 | Prefill chunk of 1,024 at 117K | 5,222 | 620 ms | wide-residual reads 101 x 1.6 ms (a batched BF16 matmul of 1,024 one-row products), expert GEMM 56 x 1.6 ms, cross-card reduction 102 x 0.73 ms, GDP state update 48 x 1.4 ms, index select 120 x 0.42 ms and score 60 x 0.37 ms, elementwise about 80 ms |
 
 One MoE layer is 91 launches at decode. The block's small chains (a wide-residual read is 3 launches plus the norm,
-100 per step; a write is 10, 72 per step; the clamped ReLU2 7; the expert activation 9) are being fused into one
-Triton launch each, gated on bit equality with the PyTorch chain: about 1,390 of the 3,341 launches, and at
-prefill the 164 ms of reads. Kernel benches on one card
+100 per step; a write is 10, 72 per step; the clamped ReLU2 7; the expert activation 9) each have a one-launch
+Triton kernel ([test log](../../benchmarks/mistral5-nano/kernel-tests/fused-block-kernels.txt)): at 1,024 rows the
+read with its norm takes 18.6 us against 1,680, the write 30.8 against 187, the ReLU2 13.7 against 81, and the
+activation as the expert GEMM's epilogue takes a 1,024-token expert call from 4.9 to 2.8 ms. Write, ReLU2 and the
+epilogue are bit-equal to their PyTorch chains (ReLU2 on all 65,536 BF16 inputs) and the served output with them is
+identical token by token, logprobs included
+([receipts](../../benchmarks/mistral5-nano/sglang-fused-ops/identity/)). The read is not bit-equal to the BLAS matmul
+it replaces: over 70 million test elements the kernel returns the exact sum of the three products rounded once on
+every element, the matmul differs from that on 22. With the fused read the served logprobs move by up to 0.075 at
+the first position and two of three greedy texts change; each configuration repeats bit for bit. Its speed in
+serving is not measured yet.
+
+The MoE route (sigmoid, bias, stable sort, gather, renormalization: 46 us eager at one row) has a kernel that
+selects by ten leftmost-argmax passes and renormalizes in the order of PyTorch's GPU sum, found by test (one
+accumulator per position modulo 8, then neighbours): the same ids and weight bits on every test case, 21 us at one
+row, 30 against 110 at 1,024 rows
+([log](../../benchmarks/mistral5-nano/kernel-tests/router-kernel.txt)). A decode-shaped expert kernel (one route per
+program row; the tiled GEMM computes 15 padded rows per expert at one token) takes an expert call from 125 to
+75-91 us at one token and from 326 to 216 at four; it sums in another order and stays within 2e-4 of the output
+row's RMS of the tiled kernel
+([log](../../benchmarks/mistral5-nano/kernel-tests/expert-decode-kernel.txt)). Neither is measured in serving yet.
+Kernel benches on one card
 ([receipts](../../benchmarks/mistral5-nano/kernel-tests/)): the expert kernel routes 10.2 TFLOP/s at 1,024 tokens
 (6.3 ms per call) against 109 TFLOP/s for a dense BF16 GEMM of the
 same work; the FP8-KV sparse attention kernel costs 14.8 ms per 1,024 rows against 2.7 ms for BF16 KV, and a 32-row
@@ -176,7 +207,8 @@ layers, so 262K tokens is about 2 GiB per card. The recurrent state is 13.5 MB p
 - The other MoE routers of the tree that select with `torch.topk(sorted=False)` (`layers/moe/topk.py`): whether
   the presets that use them repeat.
 - Prefill: 1,520-1,770 tok/s cold; fused block kernels, the FP8 sparse attention tile and the chunk size.
-- Images beside the full pool (streamed tower), and which of the masked and unmasked attention calls of the vision
-  tower is the accurate one on the GPU (they differ with the checkpoint's weights).
+- Images beside the full pool (streamed tower); whether the FP32 tower reads fine detail better than the BF16
+  tower on the served model, and why FP32 is 20 times slower than BF16 on the card.
+- Serving A/Bs of the fused read, the router kernel, the decode-shaped expert kernel and the one-stage all-reduce.
 - Vision (needs about 3 GiB per card back: FP8 KV, fewer state slots, the tower split across the ranks).
 - Convert to numbered patches when v1.0.1 is promoted.
