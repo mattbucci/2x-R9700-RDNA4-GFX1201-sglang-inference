@@ -1,0 +1,33 @@
+  ctx~8192: prompt_tokens=7334 prefill 3.75 s = 1,955 tok/s
+  ctx~65536: prompt_tokens=58486 prefill 30.42 s = 1,923 tok/s
+  ctx~163840: prompt_tokens=146176 prefill 80.99 s = 1,805 tok/s
+[
+ {
+  "context": 8192,
+  "input_len": 7334,
+  "runs_s": [
+   3.751
+  ],
+  "median_s": 3.751,
+  "prefill_tok_per_s": 1955.4
+ },
+ {
+  "context": 65536,
+  "input_len": 58486,
+  "runs_s": [
+   30.421
+  ],
+  "median_s": 30.421,
+  "prefill_tok_per_s": 1922.5
+ },
+ {
+  "context": 163840,
+  "input_len": 146176,
+  "runs_s": [
+   80.987
+  ],
+  "median_s": 80.987,
+  "prefill_tok_per_s": 1804.9
+ }
+]
+wrote logs/mistral5-sglang-262k-quality-mtp3-scratch/mtp3-graph-fp8-prefill.json

@@ -6182,3 +6182,10 @@ streamed from host memory and the persistent score buffer: content probes pass, 
 needs a password planted in a long log text is answered at 61K, 124K, 197K and 249K prompt tokens (screenshot after
 the text) and at 197K with the screenshot first. A card keeps at least 1,084 MiB free through 230K of context.
 Receipts: `benchmarks/mistral5-nano/sglang-262k-images/`.
+
+**Mistral 5 Nano: MTP passes the quality gate to 164K (#82).** 3 draft steps, decode and verify graphs, FP8 KV,
+memory fraction 0.955 (183,104-token pool), persistent score buffer: needles at 32K, 131K and 164K found 9 of 9,
+cold prefill 1,955 / 1,923 / 1,805 tok/s at 7K / 58K / 146K, no re-read on a 107K prefix (appended, branched and
+repeated turns), cards at 32,199 / 31,966 of 32,624 MiB afterwards with no out-of-memory error. Before the score
+buffer the same gate ran out of memory at 164K. Receipts:
+`benchmarks/mistral5-nano/sglang-quality-mtp3-score-buffer/`.

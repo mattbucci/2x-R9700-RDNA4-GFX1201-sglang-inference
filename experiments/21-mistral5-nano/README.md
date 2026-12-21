@@ -74,8 +74,15 @@ card ends within 0.1 GiB of its memory in both runs (32,505 and 32,537 of 32,624
 repeat ([receipts](../../benchmarks/mistral5-nano/sglang-env-ab/)) measured 50.7 / 63.2 tok/s at 27 / 29K and 58.9 on
 the first 117K request, then both ranks stalled in the second one: no kernel message, no out-of-memory error, the
 scheduler watchdog after 300 s. The second card stayed unusable for user space (the next boot hung in its first
-kernel for the whole boot timeout) until `scripts/gpu_recover.sh` reset it. The MTP rows at depth are to be
-re-measured at a lower memory fraction.
+kernel for the whole boot timeout) until `scripts/gpu_recover.sh` reset it.
+
+**MTP is usable to 164K** (3 draft steps, decode and verify graphs, FP8 KV, memory fraction 0.955, 183,104-token
+pool, persistent score buffer; [receipts](../../benchmarks/mistral5-nano/sglang-quality-mtp3-score-buffer/)): a
+needle at 10 %, 50 % and 90 % of a 32K, 131K and 164K prompt is found 9 times of 9; cold prefill is 1,955 / 1,923 /
+1,805 tok/s at 7K / 58K / 146K; on a 107K prefix the later turns re-read nothing (0 of 4 for an appended turn, a
+branched turn and a repeat; first token after 0.11-0.41 s); basic, tool call and thinking pass. The cards end at
+32,199 and 31,966 of 32,624 MiB with no fault and no out-of-memory error; a card has 348 MiB free at 131K. The same
+gate before the score buffer ran out of memory at 164K.
 
 The standard launch environment of `scripts/common.sh` changes nothing measurable on this model (decode graph, FP8
 KV, three boots): 37.8 / 36.8 and 37.7 / 36.7 tok/s at 27 / 29K against 37.3 / 36.8 without it, cold prefill 1,517 /
@@ -265,7 +272,7 @@ on the tree before the change); a card has 32,624 MiB:
 
 ## Open
 
-- Quality gate at depth with MTP on the persistent score buffer (the first run ran out of memory at 164K).
+- A server started text-only answers an image request with a made-up description instead of an error.
 - Images beside MTP at depth: the MTP configuration keeps 0.4 GiB free and an image request needs about 0.9.
 - MTP beside a 262K pool needs about 0.8 GiB more per card (candidates: the embedding table on the host, FP8 KV for
   the MTP layer).
