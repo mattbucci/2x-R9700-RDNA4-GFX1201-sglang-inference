@@ -149,6 +149,14 @@ whole tower on each rank read the same (one count of 13 for 12 lines in the seco
 input: a video request is answered from nothing ("a woman and a man dance together in a ballroom"), which the
 capability validator passed on the substring "ball" and now fails.
 
+**Images work beside the 262K pool** (no MTP, FP8 KV, mem fraction 0.95, 270,336-token pool, streamed tower,
+persistent score buffer; [receipts](../../benchmarks/mistral5-nano/sglang-262k-images/)). The content probes pass,
+and so does a screenshot question inside a long request: a log text with a planted password, the settings-dialog
+screenshot, and a question that needs the password, the region value and the banner text. All three are answered at
+61K, 124K, 197K and 249K prompt tokens with the screenshot after the text, and at 197K with the screenshot before
+it. The image probes pass again afterwards; a card keeps at least 1,084 MiB free through 230K of context, with no
+allocator retry and no fault.
+
 The resident tower (split across the ranks, 98,368-token pool) passes the same probes
 ([receipts](../../benchmarks/mistral5-nano/sglang-image/)), but each image left more memory in the allocator's
 cache and the two-image request stalled at 32,512 of 32,624 MiB on the second card: the rank spins inside `hipFree`
@@ -258,7 +266,7 @@ on the tree before the change); a card has 32,624 MiB:
 ## Open
 
 - Quality gate at depth with MTP on the persistent score buffer (the first run ran out of memory at 164K).
-- Images beside the 270K pool without MTP (1.2 GiB is now free at depth; an image request needs about 0.9).
+- Images beside MTP at depth: the MTP configuration keeps 0.4 GiB free and an image request needs about 0.9.
 - MTP beside a 262K pool needs about 0.8 GiB more per card (candidates: the embedding table on the host, FP8 KV for
   the MTP layer).
 - MTP against no MTP: which stage of the verify pass differs from the single-row decode pass (logprobs differ by up

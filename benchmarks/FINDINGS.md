@@ -6176,3 +6176,9 @@ device a 197K-token prefill ends at 31,390 / 31,161 MiB instead of 32,415 / 32,4
 configuration keeps 422 MiB free at 146K instead of 2, at unchanged prefill speed. Receipts:
 `benchmarks/mistral5-nano/sglang-memory-trace/`, `benchmarks/mistral5-nano/sglang-score-scratch-ab/`,
 `benchmarks/mistral5-nano/sglang-262k-quality-mtp3/`.
+
+**Mistral 5 Nano: image input beside the 262K pool (#82).** Without MTP, FP8 KV, memory fraction 0.95, the tower
+streamed from host memory and the persistent score buffer: content probes pass, and a screenshot question that also
+needs a password planted in a long log text is answered at 61K, 124K, 197K and 249K prompt tokens (screenshot after
+the text) and at 197K with the screenshot first. A card keeps at least 1,084 MiB free through 230K of context.
+Receipts: `benchmarks/mistral5-nano/sglang-262k-images/`.
