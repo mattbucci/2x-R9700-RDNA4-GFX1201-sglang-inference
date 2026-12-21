@@ -6056,3 +6056,12 @@ Issues #18, #24 and #36. Receipts: [`profiling/extend-fp8-cast-2026-12-19/`](pro
   off); the bf16 K scratch is on for north-mini (`EXTEND_BF16_GATHER=0` turns it off). The bf16 K and V scratch,
   more accurate and faster on the head-dim-128 presets under the fp8 QK dot, is an opt-in that needs a quality gate
   before any preset takes it.
+
+**Mistral 5 Nano 95B-A7B on SGLang, bring-up (#82).** First coherent serving on two R9700: the upstream
+`mistral_large_5` model with its gfx950 enablement applied on v1.0.1, plus a packed MXFP4 W4A16 Triton expert kernel
+(gfx1201 has no microscaling dot), a PyTorch index scorer in place of AITER, and the trunk from the stored BF16
+weights ([patches and notes](../experiments/21-mistral5-nano/), [receipts](mistral5-nano/)). TP=2, eager, BF16 KV,
+no MTP, text-only: 19.1 / 15.2 / 15.0 tok/s at 27 / 7.3K / 22K input tokens; basic, tool call and thinking pass.
+Same cards, vLLM ROCm branch: 27.7 tok/s without MTP at all three depths, 55.1 / 53.0 at 7.3K / 22K with MTP
+depth 3. With the vision tower loaded the state cache does not fit (0.84 GiB left per card). Open: decode graphs,
+a Triton index scorer, MTP, FP8 KV, vision, 262K context.

@@ -1,0 +1,399 @@
+diff --git a/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py b/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py
+index c0449bfc69..13b8454613 100644
+--- a/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py
++++ b/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py
+@@ -12,8 +12,49 @@ from sglang.srt.layers.attention.dsa.dsa_topk_backend import DSATopKBackend
+ from sglang.srt.mem_cache.sparse_mqa_kv_pool import INDEX_PAGE
+ 
+ 
++def _paged_logits_torch(
++    index_q,
++    index_keys,
++    weights,
++    scores,
++    score_lens,
++    pages,
++    score_width,
++    Preshuffle=False,
++    KVBlockSize=INDEX_PAGE,
++):
++    """PyTorch form of the paged MQA logits for cards without AITER (RDNA4):
++    score[r, s] = sum_h w[r, h] * relu(q[r, h] . k[s]), keys read from 64-slot pages
++    of [64 x 128 E4M3 | 64 FP32 scales]."""
++    del Preshuffle
++    q = index_q.squeeze(1).view(torch.float8_e4m3fn).float()  # [R, H, 128]
++    rows, heads, dim = q.shape
++    flat = index_keys.reshape(index_keys.shape[0], -1)
++    value_bytes = KVBlockSize * dim
++    scores.zero_()
++    uniq, inverse = torch.unique(pages, dim=0, return_inverse=True)
++    for u in range(uniq.shape[0]):
++        sel = (inverse == u).nonzero(as_tuple=True)[0]
++        page_rows = flat[uniq[u].clamp_min(0).long()]  # [P, bytes]
++        keys = page_rows[:, :value_bytes].contiguous().view(torch.float8_e4m3fn)
++        key_scale = page_rows[:, value_bytes:].contiguous().view(torch.float32)
++        k = keys.float().view(-1, dim) * key_scale.reshape(-1, 1)  # [P * 64, 128]
++        k = k[:score_width]
++        out = torch.zeros((sel.numel(), k.shape[0]), dtype=torch.float32, device=q.device)
++        w = weights[sel].float()
++        for h in range(heads):
++            if not bool((w[:, h] != 0).any()):
++                continue
++            out.addcmul_(torch.relu(q[sel, h] @ k.T), w[:, h : h + 1])
++        scores[sel, : k.shape[0]] = out
++
++
+ @functools.cache
+ def _paged_logits():
++    try:
++        import aiter  # noqa: F401
++    except ModuleNotFoundError:
++        return _paged_logits_torch
+     try:
+         from aiter.ops.triton.attention.pa_mqa_logits import (
+             deepgemm_fp8_paged_mqa_logits,
+diff --git a/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py b/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py
+new file mode 100644
+index 0000000000..c17695052c
+--- /dev/null
++++ b/python/sglang/kernels/ops/moe/mistral5_mxfp4_emul.py
+@@ -0,0 +1,179 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Mistral 5 expert GEMMs for ROCm cards without a microscaling dot (RDNA4 gfx1201).
++
++Same contract as mistral5_mxfp4_gfx950.fused_mxfp4_experts. The packed weights stay
++packed in memory: each tile unpacks its E2M1 nibbles (low nibble = even column) and
++UE8M0 block-32 scales in registers and runs a BF16 dot with an FP32 accumulator.
++Every MXFP4 weight value is exact in BF16, and the activations are not quantized
++(W4A16), so the result matches a BF16 dequantized reference up to summation order.
++"""
++
++import torch
++import triton
++import triton.language as tl
++
++from sglang.srt.layers.moe.moe_runner.triton_utils.moe_align_block_size import (
++    moe_align_block_size,
++)
++
++
++@triton.jit
++def _e2m1(code):
++    mag = code & 7
++    m = mag.to(tl.float32)
++    p = tl.where(mag >= 6, 4.0, tl.where(mag >= 4, 2.0, 1.0))
++    val = tl.where(mag < 2, 0.5 * m, p * (1.0 + 0.5 * (mag & 1).to(tl.float32)))
++    return tl.where((code & 8) != 0, -val, val)
++
++
++@triton.jit
++def _expert_gemm_w4a16(
++    A,
++    W,
++    W_SCALE,
++    OUT,
++    SORTED_IDS,
++    EXPERT_IDS,
++    NUM_PADDED,
++    ROUTE_IDS,
++    ROUTE_WEIGHTS,
++    NUM_ROUTES,
++    N: tl.constexpr,
++    K: tl.constexpr,
++    A_DIV: tl.constexpr,
++    APPLY_WEIGHTS: tl.constexpr,
++    BM: tl.constexpr,
++    BN: tl.constexpr,
++    BK: tl.constexpr,
++):
++    pm, pn = tl.program_id(0), tl.program_id(1)
++    if pm * BM >= tl.load(NUM_PADDED):
++        return
++    r = tl.load(SORTED_IDS + pm * BM + tl.arange(0, BM)).to(tl.int64)
++    live = r < NUM_ROUTES
++    e = tl.load(EXPERT_IDS + pm).to(tl.int64)
++    n = pn * BN + tl.arange(0, BN)
++    ak = tl.arange(0, BK)
++    wk = tl.arange(0, BK // 2)
++    sk = tl.arange(0, BK // 32)
++    ar = r // A_DIV
++    wr = e * N + n
++    acc = tl.zeros((BM, BN), tl.float32)
++    for k in range(tl.cdiv(K, BK)):
++        ka = k * BK + ak
++        kw = k * (BK // 2) + wk
++        ks = k * (BK // 32) + sk
++        a = tl.load(
++            A + ar[:, None] * K + ka[None, :],
++            live[:, None] & (ka[None, :] < K),
++            other=0.0,
++        )
++        w = tl.load(
++            W + wr[:, None] * (K // 2) + kw[None, :],
++            (n[:, None] < N) & (kw[None, :] < K // 2),
++            other=0,
++        ).to(tl.int32)
++        w_s = tl.load(
++            W_SCALE + wr[:, None] * (K // 32) + ks[None, :],
++            (n[:, None] < N) & (ks[None, :] < K // 32),
++            other=127,
++        )
++        wf = tl.interleave(_e2m1(w & 15), _e2m1((w >> 4) & 15))
++        scale = tl.exp2(w_s.to(tl.float32) - 127.0)
++        wf = tl.reshape(tl.reshape(wf, (BN, BK // 32, 32)) * scale[:, :, None], (BN, BK))
++        acc = tl.dot(a, tl.trans(wf.to(tl.bfloat16)), acc)
++
++    if APPLY_WEIGHTS:
++        p = tl.load(ROUTE_WEIGHTS + r, live, other=0.0)
++        route = tl.load(ROUTE_IDS + r, live, other=-1)
++        acc = tl.where(route[:, None] >= 0, acc * p[:, None], 0.0)
++    tl.store(
++        OUT + r[:, None] * N + n[None, :],
++        acc.to(OUT.dtype.element_ty),
++        live[:, None] & (n[None, :] < N),
++    )
++
++
++def fused_mxfp4_experts(
++    x: torch.Tensor,
++    w1: torch.Tensor,
++    s1: torch.Tensor,
++    w2: torch.Tensor,
++    s2: torch.Tensor,
++    topk_ids: torch.Tensor,
++    topk_weights: torch.Tensor,
++    clamp: float,
++) -> torch.Tensor:
++    """Run one TP shard. The caller does the TP reduction."""
++    tokens, hidden = x.shape
++    if not tokens:
++        return torch.empty_like(x)
++    num_experts, intermediate, _ = w1.shape
++    topk = topk_ids.shape[1]
++    routes = tokens * topk
++    topk_ids = topk_ids.contiguous()
++    topk_weights = topk_weights.contiguous()
++    block_m = 16 if tokens <= 64 else 32
++    sorted_ids, expert_ids, num_padded = moe_align_block_size(
++        topk_ids.clamp_min(0), block_m, num_experts
++    )
++
++    def gemm(a, w, scale, n, k, a_div, apply_weights, out_dtype):
++        out = torch.empty((routes, n), dtype=out_dtype, device=a.device)
++        block_n, block_k = 64, 128
++        _expert_gemm_w4a16[(expert_ids.numel(), triton.cdiv(n, block_n))](
++            a.contiguous(),
++            w,
++            scale,
++            out,
++            sorted_ids,
++            expert_ids,
++            num_padded,
++            topk_ids,
++            topk_weights,
++            routes,
++            n,
++            k,
++            a_div,
++            apply_weights,
++            block_m,
++            block_n,
++            block_k,
++            num_warps=4,
++            num_stages=0,
++        )
++        return out
++
++    gate = gemm(x, w1, s1, intermediate, hidden, topk, False, x.dtype)
++    # Preserve the routed experts' BF16 rounding point before squaring.
++    clamped = (clamp * torch.tanh(gate.float() / clamp)).to(x.dtype)
++    act = clamped.float().relu().square().to(x.dtype)
++    down = gemm(act, w2, s2, hidden, intermediate, 1, True, torch.float32)
++    return down.view(tokens, topk, hidden).sum(dim=1).to(x.dtype)
++
++
++def reference_mxfp4_experts(x, w1, s1, w2, s2, topk_ids, topk_weights, clamp):
++    """Plain PyTorch reference (dequantize the routed experts to FP32): test use only."""
++    lut = torch.tensor(
++        [0, 0.5, 1, 1.5, 2, 3, 4, 6, -0.0, -0.5, -1, -1.5, -2, -3, -4, -6],
++        dtype=torch.float32,
++        device=x.device,
++    )
++
++    def deq(w, s):
++        lo, hi = lut[(w & 15).long()], lut[(w >> 4).long()]
++        v = torch.stack((lo, hi), dim=-1).flatten(-2)
++        sc = torch.exp2(s.float() - 127.0).repeat_interleave(32, dim=-1)
++        return v * sc
++
++    out = torch.zeros(x.shape, dtype=torch.float32, device=x.device)
++    for t in range(x.shape[0]):
++        for j in range(topk_ids.shape[1]):
++            e = int(topk_ids[t, j])
++            if e < 0:
++                continue
++            g = (deq(w1[e], s1[e]) @ x[t].float()).to(x.dtype)
++            c = (clamp * torch.tanh(g.float() / clamp)).to(x.dtype)
++            a = c.float().relu().square().to(x.dtype)
++            out[t] += topk_weights[t, j].float() * (deq(w2[e], s2[e]) @ a.float())
++    return out.to(x.dtype)
+diff --git a/python/sglang/srt/arg_groups/nemotron_shortcut_hook.py b/python/sglang/srt/arg_groups/nemotron_shortcut_hook.py
+index 76cbf8c66c..ca3af2bd62 100644
+--- a/python/sglang/srt/arg_groups/nemotron_shortcut_hook.py
++++ b/python/sglang/srt/arg_groups/nemotron_shortcut_hook.py
+@@ -29,8 +29,6 @@ def apply_nemotron_shortcut_launch_defaults(server_args: Any) -> None:
+     platform = get_platform()
+     mistral_rocm = is_mistral_large_5 and platform.is_hip
+     if mistral_rocm:
+-        if not platform.is_gfx95:
+-            raise ValueError("Mistral 5 on ROCm requires gfx950.")
+         if cfg.moe_runner_backend not in ("auto", "triton"):
+             raise ValueError(
+                 "Mistral 5 on gfx950 requires --moe-runner-backend triton."
+diff --git a/python/sglang/srt/layers/attention/linear/gdp_backend.py b/python/sglang/srt/layers/attention/linear/gdp_backend.py
+index 1d58fb3e3b..5fae6e5338 100644
+--- a/python/sglang/srt/layers/attention/linear/gdp_backend.py
++++ b/python/sglang/srt/layers/attention/linear/gdp_backend.py
+@@ -223,9 +223,9 @@ def _gdp_prefill_backend(device: torch.device) -> str:
+     """FLA on gfx950; FlashInfer cuDNN on SM100-family parts and Cake on SM90."""
+     if is_hip():
+         arch = torch.cuda.get_device_properties(device).gcnArchName.split(":")[0]
+-        if arch == "gfx950":
+-            return "fla"
+-        raise NotImplementedError(f"ROCm GDP needs gfx950, got {arch}.")
++        # FLA Triton kernels: gfx950 upstream, gfx1201 (RDNA4) here.
++        del arch
++        return "fla"
+     major, _ = torch.cuda.get_device_capability(device)
+     if major == 10:
+         return "cudnn"
+diff --git a/python/sglang/srt/layers/attention/sparse_mqa_backend.py b/python/sglang/srt/layers/attention/sparse_mqa_backend.py
+index 18a76cc165..bb8e87cdfa 100644
+--- a/python/sglang/srt/layers/attention/sparse_mqa_backend.py
++++ b/python/sglang/srt/layers/attention/sparse_mqa_backend.py
+@@ -65,8 +65,9 @@ class SparseMqaRows(msgspec.Struct, frozen=True):
+ def _select_kernels(device: torch.device) -> str:
+     if torch.version.hip is not None:
+         arch = torch.cuda.get_device_properties(device).gcnArchName.split(":")[0]
+-        if arch != "gfx950":
+-            raise NotImplementedError("Sparse MQA on ROCm requires gfx950.")
++        # RDNA4 (gfx1201) takes the same eager Triton path; index scoring falls back to PyTorch
++        # when AITER is absent (kernels/ops/attention/dsa/sparse_mqa_hip.py).
++        del arch
+         return "gfx950"
+     from sglang.kernels.ops.attention.flash_mla_interface import has_sparse_mqa
+ 
+diff --git a/python/sglang/srt/layers/quantization/mistral5_mx.py b/python/sglang/srt/layers/quantization/mistral5_mx.py
+index 6843efa1f3..b90ba8244e 100644
+--- a/python/sglang/srt/layers/quantization/mistral5_mx.py
++++ b/python/sglang/srt/layers/quantization/mistral5_mx.py
+@@ -38,8 +38,12 @@ from sglang.srt.layers.quantization.base_config import (
+ from sglang.srt.layers.quantization.fp8 import Fp8Config, Fp8LinearMethod
+ from sglang.srt.layers.quantization.unquant import UnquantizedLinearMethod
+ from sglang.srt.layers.utils.common import set_weight_attrs
++import logging
++
+ from sglang.srt.utils import is_hip
+ 
++logger = logging.getLogger(__name__)
++
+ if TYPE_CHECKING:
+     from sglang.srt.layers.moe.token_dispatcher import (
+         CombineInput,
+@@ -51,15 +55,28 @@ _UE8M0_ONE = 127
+ _FUSED_QKV = ("q_proj", "k_proj", "v_proj")
+ 
+ 
++def _hip_arch() -> Optional[str]:
++    hip = current_arch().hip
++    return None if hip is None else hip.gcn_arch
++
++
+ class Mistral5MxConfig(QuantizationConfig):
+     def __init__(self, mxfp8_modules: List[str]) -> None:
+         super().__init__()
+         self.mxfp8_modules = frozenset(mxfp8_modules)
+         if self.mxfp8_modules and is_hip():
+-            raise NotImplementedError(
+-                "Mistral 5 MXFP4 W4A8 on gfx950 requires a BF16 trunk "
+-                "(no qscale_weight tensors)."
++            if _hip_arch() == "gfx950":
++                raise NotImplementedError(
++                    "Mistral 5 MXFP4 W4A8 on gfx950 requires a BF16 trunk "
++                    "(no qscale_weight tensors)."
++                )
++            # RDNA4: the trunk weights are stored in BF16 beside their MXFP8 block scales
++            # (qscale_weight). Serve the BF16 values as stored and skip the scales.
++            logger.info(
++                "[RDNA4] Mistral 5: %d MXFP8 trunk modules served from their BF16 weights",
++                len(self.mxfp8_modules),
+             )
++            self.mxfp8_modules = frozenset()
+         self.mxfp8_config = Fp8Config(
+             is_checkpoint_fp8_serialized=True, use_mxfp8=True, scale_fmt="ue8m0"
+         )
+@@ -286,8 +303,10 @@ class Mxfp4W4A8Gfx950MoEMethod(_PackedMxfp4MoEMethod):
+         self, layer: Module, moe_runner_config: MoeRunnerConfig
+     ) -> None:
+         hip = current_arch().hip
+-        if hip is None or hip.gcn_arch != "gfx950":
+-            raise NotImplementedError("The ROCm MXFP4 W4A8 experts require gfx950.")
++        if hip is None:
++            raise NotImplementedError("The ROCm MXFP4 experts require a HIP device.")
++        # gfx950 has a native microscaling dot (W4A8); other ROCm cards unpack in the kernel (W4A16).
++        self.native_mx = hip.gcn_arch == "gfx950"
+         if not get_moe_runner_backend().is_triton():
+             raise NotImplementedError(
+                 "gfx950 MXFP4 W4A8 experts require --moe-runner-backend triton."
+@@ -318,7 +337,12 @@ class Mxfp4W4A8Gfx950MoEMethod(_PackedMxfp4MoEMethod):
+     def apply(
+         self, layer: Module, dispatch_output: StandardDispatchOutput
+     ) -> CombineInput:
+-        from sglang.kernels.ops.moe.mistral5_mxfp4_gfx950 import fused_mxfp4_experts
++        if getattr(self, "native_mx", True):
++            from sglang.kernels.ops.moe.mistral5_mxfp4_gfx950 import (
++                fused_mxfp4_experts,
++            )
++        else:
++            from sglang.kernels.ops.moe.mistral5_mxfp4_emul import fused_mxfp4_experts
+         from sglang.srt.layers.moe.token_dispatcher.standard import StandardCombineInput
+         from sglang.srt.layers.moe.topk import StandardTopKOutput
+ 
+diff --git a/python/sglang/srt/models/mistral_large_5.py b/python/sglang/srt/models/mistral_large_5.py
+index 9b3299d9fa..d244e04700 100644
+--- a/python/sglang/srt/models/mistral_large_5.py
++++ b/python/sglang/srt/models/mistral_large_5.py
+@@ -24,6 +24,7 @@ quantized to E4M3 here.
+ from __future__ import annotations
+ 
+ import logging
++import os
+ from array import array
+ from collections.abc import Iterable
+ from dataclasses import fields
+@@ -173,7 +174,11 @@ class MistralLarge5WeightMapper:
+     def map(self, name: str, tensor: torch.Tensor) -> list[tuple[str, torch.Tensor]]:
+         if name.endswith(_QSCALE):
+             module = name.removesuffix(_QSCALE)
+-            if self._map_name(module + ".weight") is None:
++            mapped_weight = self._map_name(module + ".weight")
++            if mapped_weight is None:
++                return []
++            if isinstance(mapped_weight, str) and not self._is_mxfp8(mapped_weight):
++                # BF16 trunk (ROCm without an MXFP8 path): the stored weight is used as is.
+                 return []
+             return self._pair_mxfp8(module, "scale", tensor)
+         mapped = self._map_name(name)
+@@ -339,7 +344,11 @@ class MistralLarge5ForConditionalGeneration(nn.Module):
+         self.model = NemotronShortcutModel(
+             text_config, quant_config, prefix=add_prefix("model", prefix)
+         )
+-        self.has_vision = config.vision_config is not None
++        # SGLANG_MISTRAL5_TEXT_ONLY=1 leaves the Pixtral tower (3.1 GiB per rank) unloaded.
++        self.has_vision = (
++            config.vision_config is not None
++            and os.environ.get("SGLANG_MISTRAL5_TEXT_ONLY", "0") != "1"
++        )
+         if self.has_vision:
+             # The vision tower runs unsharded, outside the quantized trunk.
+             self.vision = MistralLarge5Vision(

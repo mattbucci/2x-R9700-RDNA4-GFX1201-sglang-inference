@@ -1,0 +1,8 @@
+FAILED: ['vision', 'video']
+=== Capability validator — http://localhost:23334  model=nemochonk-nano ===
+  [PASS] basic     finish=stop answer='paris'
+  [PASS] tool_call finish=tool_calls name='get_weather' args='{"location": "Paris"}'
+  [PASS] thinking  reasoning_seen terminated answer_ok (271 tok, finish=stop)
+  [FAIL] vision    saw=['round']  response='a very faint, washed-out abstract watercolor with subtle pink, blue, and green washes on a white background.'
+  [FAIL] video     saw=[]  response=' [response]the video shows a woman using a cooking robot to prepare food. [/response]\n<s>[model_settings]{"temperature":'
+--- 3/5 passed in 52.2s ---
