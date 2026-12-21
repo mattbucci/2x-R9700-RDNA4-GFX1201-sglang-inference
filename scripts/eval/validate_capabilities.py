@@ -359,6 +359,21 @@ def _make_test_video() -> bytes:
     return buf.getvalue()
 
 
+_VIDEO_OBJECT = ("red", "circle", "ball", "dot", "disc", "disk", "sphere")
+_VIDEO_MOTION = ("move", "moving", "slide", "sliding", "right", "motion", "travel", "across")
+
+
+def _video_verdict(haystack: str) -> tuple[bool, list[str]]:
+    """Whole words only, and the object must be named: a hallucinated answer
+    ("dance together in a ballroom", "walks across a stage") used to pass on a
+    substring or on a motion word alone."""
+    def hits(words):
+        return [w for w in words if re.search(rf"\b{w}(s|d|ed|es)?\b", haystack)]
+
+    obj, motion = hits(_VIDEO_OBJECT), hits(_VIDEO_MOTION)
+    return bool(obj), obj + motion
+
+
 def check_video(base_url: str, model: str) -> tuple[bool, str]:
     """Send a synthetic video (red circle moving right) and verify motion describe.
 
@@ -410,11 +425,7 @@ def check_video(base_url: str, model: str) -> tuple[bool, str]:
     # Same pattern as check_vision: thinking-mode models (Qwen3/Gemma) emit
     # the substantive answer into reasoning_content, not content. Without
     # checking both, the validator silently fails clean models.
-    haystack = content + " " + reasoning
-    expected = ["move", "slide", "right", "motion", "travel", "across",
-                "ball", "circle", "red"]
-    hits = [w for w in expected if w in haystack]
-    passed = len(hits) >= 1
+    passed, hits = _video_verdict(content + " " + reasoning)
     sample = content[:120] if content else f"(reasoning){reasoning[:120]}"
     return passed, f"saw={hits}  response={sample!r}"
 
