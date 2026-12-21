@@ -1,0 +1,59 @@
+{
+  "model": "Mistral 5 Nano 95B-A7B (packed MXFP4 experts, hybrid MoE, vision)",
+  "engine": "SGLang",
+  "hardware": "2x R9700 TP=2",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
+  "timestamp": "v1.0.1+patches",
+  "note": "canonical sweep settings, preset as shipped, no MTP",
+  "output_tokens": 80,
+  "context_sweep": [
+    {
+      "context": 128,
+      "input_len": 27,
+      "actual_input_tokens": 27,
+      "tpot_ms": 22.46,
+      "tok_per_sec": 44.527,
+      "ttft_ms": 59.5
+    },
+    {
+      "context": 8192,
+      "input_len": 7334,
+      "actual_input_tokens": 7334,
+      "tpot_ms": 22.63,
+      "tok_per_sec": 44.189,
+      "ttft_ms": 67.5
+    },
+    {
+      "context": 32768,
+      "input_len": 29256,
+      "actual_input_tokens": 29256,
+      "tpot_ms": 22.69,
+      "tok_per_sec": 44.08,
+      "ttft_ms": 61.7
+    },
+    {
+      "context": 131072,
+      "input_len": 116947,
+      "actual_input_tokens": 116947,
+      "tpot_ms": 22.98,
+      "tok_per_sec": 43.509,
+      "ttft_ms": 69.3
+    },
+    {
+      "context": 221184,
+      "input_len": 197328,
+      "actual_input_tokens": 197328,
+      "tpot_ms": 23.33,
+      "tok_per_sec": 42.855,
+      "ttft_ms": 73.5
+    }
+  ],
+  "throughput_sweep": [
+    {
+      "concurrency": 1,
+      "throughput": 44.527,
+      "tpot_ms": 22.46,
+      "ttft_ms": 0
+    }
+  ]
+}
