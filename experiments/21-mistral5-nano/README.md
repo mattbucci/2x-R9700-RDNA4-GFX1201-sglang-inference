@@ -1,7 +1,8 @@
 # Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on SGLang, two R9700 (#82)
 
-Work in progress: serves coherent text at TP=2 on gfx1201 with a 262K context, decode graphs and MTP; not a preset
-and not a README row yet (the quality gate at depth, greedy repeatability and image input on the GPU are open).
+Work in progress: serves coherent text at TP=2 on gfx1201 with a 262K context, decode graphs and MTP, and reads
+images on the cards at a reduced pool; not a preset and not a README row yet (the quality gate at depth, greedy
+repeatability, a safe memory configuration and image input beside the full pool are open).
 
 ## What is here
 
@@ -18,6 +19,7 @@ and not a README row yet (the quality gate at depth, greedy repeatability and im
 | `prof_req.py`, `prof_parse.py` | Server profiler request and trace summary helpers. |
 | `job-sglang-mtp-bringup.sh`, `job-sglang-mtp-262k.sh` | MTP jobs: kernel tests + eager and graph arms; MTP at the 262K pool with a no-MTP control. |
 | `greedy_repeat_probe.py` | Repeats greedy requests on one server with logprobs and reports where two runs first differ. |
+| `step_census.py` | Per-step kernel census of a profiler trace (launch counts and times between two marker kernels). |
 | `job-vllm-baseline.sh` | The vLLM ROCm branch baseline on the same cards (comparison input only). |
 
 Base: SGLang v1.0.1 with the 13-patch squashed series (not promoted to `patches/` yet), env with Triton 3.6,
@@ -60,10 +62,15 @@ KV, three boots): 37.8 / 36.8 and 37.7 / 36.7 tok/s at 27 / 29K against 37.3 / 3
 1,516 / 1,516 tok/s at 58K. The rows above ran without it.
 
 The three greedy chat probes are correct in every arm and byte-identical between the eager and graph BF16 arms.
-Greedy text is not repeatable on the FP8-KV server: with the prefix cache flushed before each request, two of three
-prompts gave two different (both correct) outputs in two repeats without MTP. It also differs between two boots of
-one configuration, and a second MTP boot gave two outputs for each of the three prompts (the first MTP boot had
-repeated itself). Open: whether this is a numeric tie or a fault.
+
+**Greedy output is not repeatable, in any configuration.** Six flushed repeats of three prompts with logprobs
+([receipts](../../benchmarks/mistral5-nano/sglang-greedy-repeat/)): the eager FP8-KV server gave 1 / 3 / 6 distinct
+outputs of 6 for the three prompts, the graph server without the launch environment 3 / 2 / 5; the BF16-KV, the
+launch-environment and the MTP arms differ on the first prompt already or show the same spread (their probe
+stopped after one prompt: `/flush_cache` answers 400 while the previous request is being retired; the probe retries
+now). It is not a tie between two equally likely tokens: runs that produce the same text differ by 0.06-0.11 in
+token logprob, and the logprobs have drifted by 0.03-0.2 before the first differing token. The cause is in the
+forward pass itself (eager included) and is being bisected stage by stage.
 After the pool and graph capture a card has 0.97 GiB free with BF16 KV and 1.93 GiB with FP8 KV.
 
 32K context, before the Triton index path (patches 0001-0002), with the vLLM baseline on the same cards:
@@ -84,6 +91,45 @@ SGLang: weight load 41-61 s (27.3 GiB per card, experts stay packed at 22.3 GiB 
 kernel: bit-exact at 1 token, within one BF16 step at 4 and 33, 0.136 ms per single-token call. Capabilities at
 32K: basic, tool call and thinking pass; vision and video fail because the tower is not loaded.
 
+## Images
+
+With the vision tower split across the two ranks and resident on the cards (FP8 KV, mem fraction 0.95, 98,368-token
+pool) every content probe passes ([receipts](../../benchmarks/mistral5-nano/sglang-image/)): 3 purple circles and
+2 orange squares; the code word, heading and 12 slanted lines of a 1024x768 card and of a 1080p card; all 8 fields
+of a rendered settings dialog (window title, red banner text, region, replica count, the checked box, both buttons
+and their colors). A 1,432-token screenshot request with 211 output tokens takes 7.2 s. Each image left more
+memory in the allocator's cache (31,773 to 32,404 MiB over five images), and the two-image request stalled at
+32,512 of 32,624 MiB on the second card: the rank spins inside `hipFree` while PyTorch's out-of-memory recovery releases cached blocks
+(`stall-stack.txt`), the other rank waits for it, and the scheduler watchdog ends the server after 300 s. This is
+the same stall as the MTP run at mem fraction 0.965. One process filling one card to 88 MiB free gets an ordinary
+`OutOfMemoryError` instead, so the hang needs the serving setup; a per-process cap below the device ceiling
+(`SGLANG_RDNA4_DEVICE_MEMORY_RESERVE_MIB`) is written and not yet shown to prevent it. The tower streamed from host
+memory per request (nothing resident) is the path for images beside the full pool; it is bit-equal to the resident
+tower on one card and adds about 0.2 s per request
+([test log](../../benchmarks/mistral5-nano/kernel-tests/vision-tower-gpu.txt)). The same log shows that the masked and
+the unmasked attention call of the tower differ on the GPU with the checkpoint's weights (cosine per token down to
+0.10 on a screenshot) while they are equal bit for bit in FP32 on the CPU; which one is accurate is being tested
+against the CPU. The probes above ran with the unmasked call.
+
+## Where the time goes
+
+Server profiler, eager, FP8 KV, per rank ([receipts](../../benchmarks/mistral5-nano/sglang-profile/)):
+
+| | Launches per rank | Traced GPU time | Largest items |
+|---|---:|---:|---|
+| Decode step, 27 tokens | 3,341 | 44.0 ms | cross-card reduction 102 x 0.19 ms (includes waiting for the peer), GDP input projection 36 x 0.13 ms, expert GEMM 56 x 0.04-0.06 ms, output head 1.4 ms, about 2,800 elementwise launches of 1-2 us |
+| Decode step, 117K | 3,350 | 66.7 ms | the same, plus index scoring and selection over the context |
+| Prefill chunk of 1,024 at 117K | 5,222 | 620 ms | wide-residual reads 101 x 1.6 ms (a batched BF16 matmul of 1,024 one-row products), expert GEMM 56 x 1.6 ms, cross-card reduction 102 x 0.73 ms, GDP state update 48 x 1.4 ms, index select 120 x 0.42 ms and score 60 x 0.37 ms, elementwise about 80 ms |
+
+One MoE layer is 91 launches at decode. The block's small chains (a wide-residual read is 3 launches plus the norm,
+100 per step; a write is 10, 72 per step; the clamped ReLU2 7; the expert activation 9) are being fused into one
+Triton launch each, gated on bit equality with the PyTorch chain: about 1,390 of the 3,341 launches, and at
+prefill the 164 ms of reads. Kernel benches on one card
+([receipts](../../benchmarks/mistral5-nano/kernel-tests/)): the expert kernel routes 10.2 TFLOP/s at 1,024 tokens
+(6.3 ms per call) against 109 TFLOP/s for a dense BF16 GEMM of the
+same work; the FP8-KV sparse attention kernel costs 14.8 ms per 1,024 rows against 2.7 ms for BF16 KV, and a 32-row
+tile brings it to 2.8-3.0 ms (not yet measured in serving).
+
 ## Memory
 
 The checkpoint is 58.9 GiB: routed experts 44.6 (MXFP4, split per rank), trunk 6.3, embedding + head 3.0,
@@ -94,9 +140,12 @@ layers, so 262K tokens is about 2 GiB per card. The recurrent state is 13.5 MB p
 
 ## Open
 
-- Quality gate at depth (needles at 32K / 131K / 229K) for the graph arms, BF16 and FP8 KV.
-- Prefill: 1,770 tok/s cold; the profile decides the next kernel.
-- Greedy repeatability on the FP8-KV server (probe across environment, KV dtype and MTP).
-- MTP cycle time (40 ms at 3 steps) and the standard launch environment (the rows above ran without it).
+- Quality gate at depth (needles at 32K / 131K / 229K) for the graph arms, BF16 and FP8 KV, and with MTP.
+- A memory configuration with margin: MTP at a smaller pool, no MTP at the 270K pool, and whether the per-process
+  cap prevents the stall at the ceiling.
+- Greedy repeatability: the first stage of the forward pass that differs between identical requests.
+- Prefill: 1,520-1,770 tok/s cold; fused block kernels, the FP8 sparse attention tile and the chunk size.
+- Images beside the full pool (streamed tower), and which of the masked and unmasked attention calls of the vision
+  tower is the accurate one on the GPU (they differ with the checkpoint's weights).
 - Vision (needs about 3 GiB per card back: FP8 KV, fewer state slots, the tower split across the ranks).
 - Convert to numbered patches when v1.0.1 is promoted.

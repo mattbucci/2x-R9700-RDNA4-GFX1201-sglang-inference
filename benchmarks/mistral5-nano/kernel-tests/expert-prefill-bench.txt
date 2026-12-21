@@ -1,0 +1,41 @@
+T=64: serving entry 2.77 ms = 1.45 TFLOP/s routed; x28 layers = 78 ms per chunk = 825 tok/s bound; dense BF16 mm of the gate MACs 0.05 ms = 41.77 TFLOP/s
+T=256: serving entry 4.42 ms = 3.64 TFLOP/s routed; x28 layers = 124 ms per chunk = 2067 tok/s bound; dense BF16 mm of the gate MACs 0.09 ms = 92.26 TFLOP/s
+   gate T=256 bm=32 bn=64 bk=128 warps=4 stages=0: 2.03 ms, 577 expert blocks (pad x7.21), 3.97 TFLOP/s routed, 28.67 padded
+   gate T=256 bm=16 bn=64 bk=128 warps=4 stages=0: 1.84 ms, 641 expert blocks (pad x4.01), 4.37 TFLOP/s routed, 17.49 padded
+   gate T=256 bm=64 bn=64 bk=128 warps=4 stages=0: 4.18 ms, 545 expert blocks (pad x13.62), 1.92 TFLOP/s routed, 26.22 padded
+   gate T=256 bm=32 bn=128 bk=128 warps=4 stages=0: 2.33 ms, 577 expert blocks (pad x7.21), 3.45 TFLOP/s routed, 24.90 padded
+   gate T=256 bm=64 bn=128 bk=128 warps=8 stages=0: 4.13 ms, 545 expert blocks (pad x13.62), 1.95 TFLOP/s routed, 26.55 padded
+   gate T=256 bm=32 bn=64 bk=256 warps=4 stages=0: 2.31 ms, 577 expert blocks (pad x7.21), 3.49 TFLOP/s routed, 25.14 padded
+   gate T=256 bm=32 bn=64 bk=64 warps=4 stages=0: 2.14 ms, 577 expert blocks (pad x7.21), 3.76 TFLOP/s routed, 27.09 padded
+   gate T=256 bm=32 bn=64 bk=128 warps=8 stages=0: 3.95 ms, 577 expert blocks (pad x7.21), 2.04 TFLOP/s routed, 14.72 padded
+   gate T=256 bm=32 bn=64 bk=128 warps=4 stages=1: 2.24 ms, 577 expert blocks (pad x7.21), 3.60 TFLOP/s routed, 25.97 padded
+   gate T=256 bm=32 bn=32 bk=128 warps=4 stages=0: 3.82 ms, 577 expert blocks (pad x7.21), 2.11 TFLOP/s routed, 15.22 padded
+   gate T=256 bm=64 bn=32 bk=128 warps=4 stages=0: 4.23 ms, 545 expert blocks (pad x13.62), 1.90 TFLOP/s routed, 25.92 padded
+   gate T=256 bm=128 bn=64 bk=128 warps=8 stages=0: 8.07 ms, 529 expert blocks (pad x26.45), 1.00 TFLOP/s routed, 26.40 padded
+T=1024: serving entry 6.33 ms = 10.18 TFLOP/s routed; x28 layers = 177 ms per chunk = 5781 tok/s bound; dense BF16 mm of the gate MACs 0.30 ms = 109.11 TFLOP/s
+   gate T=1024 bm=32 bn=64 bk=128 warps=4 stages=0: 2.04 ms, 817 expert blocks (pad x2.55), 15.82 TFLOP/s routed, 40.38 padded
+   gate T=1024 bm=16 bn=64 bk=128 warps=4 stages=0: 3.25 ms, 1121 expert blocks (pad x1.75), 9.90 TFLOP/s routed, 17.35 padded
+   gate T=1024 bm=64 bn=64 bk=128 warps=4 stages=0: 3.88 ms, 665 expert blocks (pad x4.16), 8.29 TFLOP/s routed, 34.47 padded
+   gate T=1024 bm=32 bn=128 bk=128 warps=4 stages=0: 2.01 ms, 817 expert blocks (pad x2.55), 15.99 TFLOP/s routed, 40.83 padded
+   gate T=1024 bm=64 bn=128 bk=128 warps=8 stages=0: 3.84 ms, 665 expert blocks (pad x4.16), 8.40 TFLOP/s routed, 34.90 padded
+   gate T=1024 bm=32 bn=64 bk=256 warps=4 stages=0: 1.98 ms, 817 expert blocks (pad x2.55), 16.24 TFLOP/s routed, 41.46 padded
+   gate T=1024 bm=32 bn=64 bk=64 warps=4 stages=0: 1.95 ms, 817 expert blocks (pad x2.55), 16.50 TFLOP/s routed, 42.13 padded
+   gate T=1024 bm=32 bn=64 bk=128 warps=8 stages=0: 3.66 ms, 817 expert blocks (pad x2.55), 8.80 TFLOP/s routed, 22.46 padded
+   gate T=1024 bm=32 bn=64 bk=128 warps=4 stages=1: 1.94 ms, 817 expert blocks (pad x2.55), 16.57 TFLOP/s routed, 42.30 padded
+   gate T=1024 bm=32 bn=32 bk=128 warps=4 stages=0: 3.47 ms, 817 expert blocks (pad x2.55), 9.27 TFLOP/s routed, 23.67 padded
+   gate T=1024 bm=64 bn=32 bk=128 warps=4 stages=0: 3.84 ms, 665 expert blocks (pad x4.16), 8.39 TFLOP/s routed, 34.86 padded
+   gate T=1024 bm=128 bn=64 bk=128 warps=8 stages=0: 7.32 ms, 589 expert blocks (pad x7.36), 4.40 TFLOP/s routed, 32.42 padded
+T=4096: serving entry 20.48 ms = 12.58 TFLOP/s routed; x28 layers = 574 ms per chunk = 7142 tok/s bound; dense BF16 mm of the gate MACs 1.07 ms = 120.39 TFLOP/s
+   gate T=4096 bm=32 bn=64 bk=128 warps=4 stages=0: 6.19 ms, 1777 expert blocks (pad x1.39), 20.80 TFLOP/s routed, 28.88 padded
+   gate T=4096 bm=16 bn=64 bk=128 warps=4 stages=0: 9.99 ms, 3041 expert blocks (pad x1.19), 12.89 TFLOP/s routed, 15.32 padded
+   gate T=4096 bm=64 bn=64 bk=128 warps=4 stages=0: 7.66 ms, 1145 expert blocks (pad x1.79), 16.82 TFLOP/s routed, 30.09 padded
+   gate T=4096 bm=32 bn=128 bk=128 warps=4 stages=0: 6.04 ms, 1777 expert blocks (pad x1.39), 21.34 TFLOP/s routed, 29.62 padded
+   gate T=4096 bm=64 bn=128 bk=128 warps=8 stages=0: 7.67 ms, 1145 expert blocks (pad x1.79), 16.80 TFLOP/s routed, 30.06 padded
+   gate T=4096 bm=32 bn=64 bk=256 warps=4 stages=0: 6.07 ms, 1777 expert blocks (pad x1.39), 21.21 TFLOP/s routed, 29.45 padded
+   gate T=4096 bm=32 bn=64 bk=64 warps=4 stages=0: 6.07 ms, 1777 expert blocks (pad x1.39), 21.22 TFLOP/s routed, 29.46 padded
+   gate T=4096 bm=32 bn=64 bk=128 warps=8 stages=0: 11.12 ms, 1777 expert blocks (pad x1.39), 11.59 TFLOP/s routed, 16.09 padded
+   gate T=4096 bm=32 bn=64 bk=128 warps=4 stages=1: 6.08 ms, 1777 expert blocks (pad x1.39), 21.19 TFLOP/s routed, 29.41 padded
+   gate T=4096 bm=32 bn=32 bk=128 warps=4 stages=0: 10.90 ms, 1777 expert blocks (pad x1.39), 11.82 TFLOP/s routed, 16.41 padded
+   gate T=4096 bm=64 bn=32 bk=128 warps=4 stages=0: 8.04 ms, 1145 expert blocks (pad x1.79), 16.02 TFLOP/s routed, 28.66 padded
+   gate T=4096 bm=128 bn=64 bk=128 warps=8 stages=0: 7.97 ms, 829 expert blocks (pad x2.59), 16.18 TFLOP/s routed, 41.90 padded
+EXPERT PREFILL BENCH DONE

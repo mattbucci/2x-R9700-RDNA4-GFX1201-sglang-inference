@@ -6095,3 +6095,21 @@ the second card ends within 0.1 GiB of its memory (32,505 and 32,537 of 32,624 M
 finished; the repeat stalled both ranks in its second 117K request with no kernel message and no out-of-memory
 error, and the card stayed unusable for user space until `scripts/gpu_recover.sh`. The MTP rows at depth need a
 lower memory fraction and a re-measurement before they describe a serving setting.
+
+**Mistral 5 Nano: images read on the cards, greedy output is not repeatable, and where the time goes (#82).**
+With the vision tower split across the ranks and resident (FP8 KV, mem fraction 0.95, a 98K pool) every content
+probe passes: shape counts and colors, code word / heading / line count of a 1024x768 and a 1080p card, all 8
+fields of a rendered settings dialog ([receipts](mistral5-nano/sglang-image/)). The allocator cache grew with each
+image and the two-image request stalled at 32,512 of 32,624 MiB: the rank spins in `hipFree` inside PyTorch's
+out-of-memory recovery and the watchdog ends the server, the same stall as MTP at mem fraction 0.965. A single
+process filling one card to 88 MiB free gets a clean `OutOfMemoryError`, so the hang needs the serving setup.
+Greedy decoding is not repeatable in any arm (eager or graph, FP8 or BF16 KV, with or without the launch
+environment, MTP): 1 to 6 distinct outputs in 6 flushed repeats, a 0.06-0.11 logprob spread between runs that
+produce the same text ([receipts](mistral5-nano/sglang-greedy-repeat/)); the cause is in the forward pass and open.
+Profile per rank ([receipts](mistral5-nano/sglang-profile/)): a decode step is 3,341 launches (44 ms traced eager,
+26.5 ms under the graph), 91 per MoE layer; a 1,024-token prefill chunk at 117K is 620 ms, of which the
+wide-residual reads are 164 ms (101 batched BF16 matmuls of 1,024 one-row products at 1.6 ms), the expert GEMM
+89 ms, the cross-card reduction 75 ms, the GDP state update 68 ms and index scoring and selection 81 ms. Fused
+single-launch kernels for the read, write, clamped ReLU2 and expert activation are written and gated on bit
+equality; the first GPU run passed the ReLU2 (all 65,536 BF16 inputs) and the expert epilogue (4.9 to 2.8 ms and
+240 to 75 MiB of transients per 1,024-token call) and failed the read and write, which are being corrected.

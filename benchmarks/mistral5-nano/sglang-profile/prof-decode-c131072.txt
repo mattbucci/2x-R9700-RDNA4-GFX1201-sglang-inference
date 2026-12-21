@@ -1,0 +1,53 @@
+traces: 2
+GPU kernels: 66.69 ms/token, 3350 launches/token (122 distinct)
+   43.319 ms/tok    102.0 x    424.5 us  ncclDevKernel_Generic_4(ncclDevKernelArgsStorage<4096ul>)
+    4.539 ms/tok     36.0 x    126.1 us  Cijk_Alik_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT128x128x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AF
+    3.045 ms/tok     56.0 x     54.4 us  _expert_gemm_w4a16
+    1.883 ms/tok     96.0 x     19.6 us  Cijk_Alik_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT64x64x64_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AFEM
+    1.546 ms/tok     28.0 x     55.2 us  Cijk_Alik_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT128x128x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AF
+    1.430 ms/tok      1.0 x   1430.5 us  Cijk_Alik_Bljk_BSS_BH_Bias_HA_S_SAV_UserArgs_MT128x128x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AF
+    1.109 ms/tok     98.9 x     11.2 us  Cijk_Ailk_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT128x128x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AF
+    0.693 ms/tok    361.0 x      1.9 us  void at::native::vectorized_elementwise_kernel<4, at::native::bfloat16_copy_kernel_cuda(at
+    0.676 ms/tok     28.0 x     24.1 us  Cijk_Alik_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT16x16x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AFEM
+    0.572 ms/tok     28.0 x     20.4 us  Cijk_Alik_Bljk_BSS_BH_Bias_HA_S_SAV_UserArgs_MT16x16x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AFEM
+    0.571 ms/tok    305.0 x      1.9 us  void at::native::vectorized_elementwise_kernel<4, at::native::sigmoid_kernel_cuda(at::Tens
+    0.426 ms/tok    240.0 x      1.8 us  void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float,
+    0.335 ms/tok    158.7 x      2.1 us  void at::native::vectorized_elementwise_kernel<4, at::native::bfloat16tofloat32_copy_kerne
+    0.319 ms/tok      8.0 x     39.8 us  Cijk_Alik_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT64x64x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AFEM
+    0.314 ms/tok      4.0 x     78.6 us  Cijk_Alik_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT64x64x64_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AFEM
+    0.282 ms/tok    129.0 x      2.2 us  _gemma_rmsnorm_kernel
+    0.262 ms/tok     27.4 x      9.6 us  void at::native::sbtopk::gatherTopK<float, unsigned int, 1, false>(at::cuda::detail::Tenso
+    0.255 ms/tok      8.0 x     31.8 us  _index_score_kernel
+    0.244 ms/tok     72.0 x      3.4 us  void at::native::elementwise_kernel_manual_unroll<128, 8, at::native::gpu_kernel_impl_noca
+    0.225 ms/tok     72.0 x      3.1 us  void at::native::elementwise_kernel_manual_unroll<128, 8, at::native::gpu_kernel_impl_noca
+    0.211 ms/tok     16.0 x     13.2 us  _hist_kernel
+    0.207 ms/tok     32.0 x      6.5 us  fused_recurrent_gated_delta_rule_update_fwd_kernel
+    0.180 ms/tok      8.0 x     22.5 us  Cijk_Alik_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT16x16x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AFEM
+    0.179 ms/tok    104.0 x      1.7 us  void at::native::vectorized_elementwise_kernel<4, at::native::neg_kernel_cuda(at::TensorIt
+    0.173 ms/tok      8.0 x     21.6 us  Cijk_Alik_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT16x16x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AFEM
+    0.173 ms/tok      8.0 x     21.6 us  Cijk_Alik_Bljk_BBS_BH_Bias_HA_S_SAV_UserArgs_MT16x16x32_MI16x16x1_SN_LDSB0_AFC1_AFEM1_AFEM
+    0.137 ms/tok     28.0 x      4.9 us  void count_and_sort_expert_tokens_lds_kernel<int>(int const*, int*, int*, unsigned long, b
+    0.135 ms/tok     72.0 x      1.9 us  void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnOther_add<float
+cpu ops: 103771 /token
+  358.343 ms/tok    683.6 x  [ann] torch/nn/modules/module.py(1783): _call_impl
+  208.226 ms/tok      0.0 x  [ann] threading.py(1032): _bootstrap
+  208.226 ms/tok      0.0 x  [ann] threading.py(1075): _bootstrap_inner
+  104.113 ms/tok      0.0 x  [ann] threading.py(1012): run
+  104.113 ms/tok      0.0 x  [ann] sglang/srt/utils/watchdog.py(139): _watchdog_thread
+  104.113 ms/tok      0.0 x  [ann] sglang/srt/utils/watchdog.py(159): _watchdog_once
+  104.113 ms/tok      0.0 x  [ann] tqdm/_monitor.py(69): run
+  104.113 ms/tok      0.0 x  [ann] threading.py(655): wait
+  104.113 ms/tok      0.0 x  [ann] threading.py(359): wait
+  104.112 ms/tok      0.0 x  [ann] <string>(1): <module>
+  104.112 ms/tok      0.0 x  [ann] multiprocessing/spawn.py(122): spawn_main
+  104.112 ms/tok      0.0 x  [ann] multiprocessing/spawn.py(135): _main
+  104.112 ms/tok      0.0 x  [ann] multiprocessing/process.py(314): _bootstrap
+  104.112 ms/tok      0.0 x  [ann] multiprocessing/process.py(108): run
+  104.112 ms/tok      0.0 x  [ann] sglang/srt/managers/data_parallel_controller.py(1058): run_scheduler_process_with_in
+  104.112 ms/tok      0.0 x  [ann] sglang/srt/managers/scheduler.py(8214): run_scheduler_process
+  104.112 ms/tok      0.0 x  [ann] sglang/srt/managers/scheduler.py(2427): run_event_loop
+  104.112 ms/tok      0.0 x  [ann] sglang/srt/managers/scheduler.py(8050): dispatch_event_loop
+  104.112 ms/tok      0.0 x  [ann] sglang/srt/managers/scheduler.py(8065): _dispatch_event_loop_once
+  104.112 ms/tok      0.0 x  [ann] torch/utils/_contextlib.py(124): decorate_context
+  104.112 ms/tok      0.0 x  [ann] sglang/srt/managers/scheduler.py(2507): event_loop_overlap
+  104.029 ms/tok      6.2 x  [ann] sglang/srt/observability/scheduler_stage_metrics.py(177): wrapper

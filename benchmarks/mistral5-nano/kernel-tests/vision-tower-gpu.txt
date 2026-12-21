@@ -1,0 +1,22 @@
+resident, rotary whole, mask built, 1024x768 (4144 patches): 1036 tokens, 0.301 s, held 3185 MiB, peak above held 398 MiB, finite True
+resident, rotary whole, mask built, 1080p (6820 patches): 1705 tokens, 0.647 s, held 3185 MiB, peak above held 558 MiB, finite True
+resident, rotary whole, mask built, two 1024x768: 2072 tokens, 0.804 s, held 3185 MiB, peak above held 699 MiB, finite True
+resident, rotary slices, mask built, 1024x768 (4144 patches): 0.299 s, peak 300 MiB, bit-equal to rotary whole True
+resident, rotary slices, mask built, 1080p (6820 patches): 0.642 s, peak 529 MiB, bit-equal to rotary whole True
+resident, rotary slices, mask built, two 1024x768: 0.799 s, peak 669 MiB, bit-equal to rotary whole True
+resident, rotary slices, single-image mask skipped, 1024x768 (4144 patches): 0.246 s, peak 267 MiB, bit-equal to the masked call False (reported; random weights); max abs diff 2.109e-01 of 6.72, cosine per token min 0.999449 mean 0.999598
+resident, rotary slices, single-image mask skipped, 1080p (6820 patches): 0.513 s, peak 441 MiB, bit-equal to the masked call False (reported; random weights); max abs diff 1.953e-01 of 6.34, cosine per token min 0.999466 mean 0.999610
+resident, rotary slices, single-image mask skipped, two 1024x768: 0.802 s, peak 669 MiB, bit-equal (mask is built for two images) True; max abs diff 0.000e+00 of 6.41, cosine per token min 1.000000 mean 1.000000
+resident tower freed: 187 MiB allocated
+streamed tower devices: ['cpu']
+streamed, mask built, 1024x768 (4144 patches): 0.529 s, peak 410 MiB, bit-equal to the resident tower at the same settings True, weights back on host True, pinned True
+streamed, mask built, 1080p (6820 patches): 0.865 s, peak 633 MiB, bit-equal to the resident tower at the same settings True, weights back on host True, pinned True
+streamed, mask built, two 1024x768: 1.024 s, peak 773 MiB, bit-equal to the resident tower at the same settings True, weights back on host True, pinned True
+streamed, single-image mask skipped, 1024x768 (4144 patches): 0.473 s, peak 371 MiB, bit-equal to the resident tower at the same settings True, weights back on host True, pinned True
+streamed, single-image mask skipped, 1080p (6820 patches): 0.727 s, peak 544 MiB, bit-equal to the resident tower at the same settings True, weights back on host True, pinned True
+streamed, single-image mask skipped, two 1024x768: 1.026 s, peak 773 MiB, bit-equal to the resident tower at the same settings True, weights back on host True, pinned True
+streamed idle: 180 MiB allocated
+checkpoint vision tensors loaded: 276 of 276 all loaded True
+checkpoint weights, ui_1280x800.png 1274x798: 1260 tokens; masked 0.420 s peak 392 MiB, unmasked 0.337 s peak 334 MiB; max abs diff 5.742e-01 of 2.92, cosine per token min 0.102631 mean 0.969427; cosine min >= 0.999 False; masked call repeats bit-equal True
+checkpoint weights, shapes_640x480.png 630x476: 374 tokens; masked 0.078 s peak 103 MiB, unmasked 0.071 s peak 99 MiB; max abs diff 4.844e-01 of 2.23, cosine per token min 0.422829 mean 0.983683; cosine min >= 0.999 False; masked call repeats bit-equal True
+VISION STREAM GPU TEST FAIL

@@ -30,7 +30,15 @@ def main():
         runs = []
         for r in range(a.repeats):
             if not a.no_flush:
-                post(base + "/flush_cache", None, 60); time.sleep(1.0)
+                # The server answers 400 while the previous request is still being retired: retry.
+                for attempt in range(10):
+                    try:
+                        post(base + "/flush_cache", None, 60); break
+                    except Exception:
+                        time.sleep(2.0)
+                else:
+                    raise SystemExit("flush_cache kept failing")
+                time.sleep(1.0)
             body = {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": a.max_tokens, "temperature": 0,
                     "logprobs": True, "top_logprobs": 2}
             res = json.loads(post(base + "/v1/chat/completions", body)); c = res["choices"][0]; m = c["message"]

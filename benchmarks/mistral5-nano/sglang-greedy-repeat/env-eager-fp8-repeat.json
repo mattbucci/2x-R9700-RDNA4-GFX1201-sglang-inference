@@ -1,0 +1,238 @@
+{
+ "label": "nano-env-eager-fp8",
+ "model": "nemochonk-nano",
+ "repeats": 6,
+ "flush": true,
+ "prompts": [
+  {
+   "prompt": "What is 17 + 25? Answer with the number only.",
+   "shas": [
+    "059d13b908",
+    "059d13b908",
+    "059d13b908",
+    "059d13b908",
+    "059d13b908",
+    "059d13b908"
+   ],
+   "distinct": 1,
+   "diffs": [],
+   "max_logprob_diff_among_identical": 0.063267,
+   "runs": [
+    {
+     "sha": "059d13b908",
+     "completion_tokens": 34,
+     "finish": "stop",
+     "text": "I need respond number only 17+25=42. Should have no extra. Ensure arithmetic 17+25 =42. Respond \"42\".|42"
+    },
+    {
+     "sha": "059d13b908",
+     "completion_tokens": 34,
+     "finish": "stop",
+     "text": "I need respond number only 17+25=42. Should have no extra. Ensure arithmetic 17+25 =42. Respond \"42\".|42"
+    },
+    {
+     "sha": "059d13b908",
+     "completion_tokens": 34,
+     "finish": "stop",
+     "text": "I need respond number only 17+25=42. Should have no extra. Ensure arithmetic 17+25 =42. Respond \"42\".|42"
+    },
+    {
+     "sha": "059d13b908",
+     "completion_tokens": 34,
+     "finish": "stop",
+     "text": "I need respond number only 17+25=42. Should have no extra. Ensure arithmetic 17+25 =42. Respond \"42\".|42"
+    },
+    {
+     "sha": "059d13b908",
+     "completion_tokens": 34,
+     "finish": "stop",
+     "text": "I need respond number only 17+25=42. Should have no extra. Ensure arithmetic 17+25 =42. Respond \"42\".|42"
+    },
+    {
+     "sha": "059d13b908",
+     "completion_tokens": 34,
+     "finish": "stop",
+     "text": "I need respond number only 17+25=42. Should have no extra. Ensure arithmetic 17+25 =42. Respond \"42\".|42"
+    }
+   ]
+  },
+  {
+   "prompt": "List the prime numbers below 60, then give their sum.",
+   "shas": [
+    "e2c4320986",
+    "56e7216b8e",
+    "a24979f12c",
+    "a24979f12c",
+    "e2c4320986",
+    "e2c4320986"
+   ],
+   "distinct": 3,
+   "diffs": [
+    {
+     "run": 1,
+     "first_diff_token": 180,
+     "ref": " yes",
+     "run_token": ".",
+     "ref_top2_gap": 0.0087,
+     "run_top2_gap": 0.1674,
+     "max_abs_logprob_diff_before": 0.11076
+    },
+    {
+     "run": 2,
+     "first_diff_token": 180,
+     "ref": " yes",
+     "run_token": ".",
+     "ref_top2_gap": 0.0087,
+     "run_top2_gap": 0.0674,
+     "max_abs_logprob_diff_before": 0.04903
+    },
+    {
+     "run": 3,
+     "first_diff_token": 180,
+     "ref": " yes",
+     "run_token": ".",
+     "ref_top2_gap": 0.0087,
+     "run_top2_gap": 0.0589,
+     "max_abs_logprob_diff_before": 0.08198
+    }
+   ],
+   "max_logprob_diff_among_identical": 0.111272,
+   "runs": [
+    {
+     "sha": "e2c4320986",
+     "completion_tokens": 264,
+     "finish": "stop",
+     "text": "I need respond list primes below 60 and sum. Should compute carefully. Primes <60: 2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59. Sum? I'll calculate: 2+3=5 +5=10 +7=17 +11=28 +13=41 +17=58 +19=77 +23=100 +29=129 +31=160 +37=197 +41=238 +43=281 +47=328 +53=381 +59=440. Sum 440. Should have concise perhaps list and sum. Ensure no missing prime: 2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 yes 17 primes. Sum known primes below 60 = 440. Respond.|The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**."
+    },
+    {
+     "sha": "56e7216b8e",
+     "completion_tokens": 255,
+     "finish": "stop",
+     "text": "I need respond list primes below 60 and sum. Should compute carefully. Primes <60: 2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59. Sum? I'll calculate: 2+3=5 +5=10 +7=17 +11=28 +13=41 +17=58 +19=77 +23=100 +29=129 +31=160 +37=197 +41=238 +43=281 +47=328 +53=381 +59=440. Sum 440. Should have concise perhaps list and sum. Ensure no missing prime: 2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59. Yes. Could format. Respond.|The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**."
+    },
+    {
+     "sha": "a24979f12c",
+     "completion_tokens": 264,
+     "finish": "stop",
+     "text": "I need respond list primes below 60 and sum. Should compute carefully. Primes <60: 2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59. Sum? I'll calculate: 2+3=5 +5=10 +7=17 +11=28 +13=41 +17=58 +19=77 +23=100 +29=129 +31=160 +37=197 +41=238 +43=281 +47=328 +53=381 +59=440. Sum 440. Should have concise perhaps list and sum. Ensure no missing prime: 2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59. Yes 17 primes. Sum 440. Could format. No need elaborate.|The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**."
+    },
+    {
+     "sha": "a24979f12c",
+     "completion_tokens": 264,
+     "finish": "stop",
+     "text": "I need respond list primes below 60 and sum. Should compute carefully. Primes <60: 2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59. Sum? I'll calculate: 2+3=5 +5=10 +7=17 +11=28 +13=41 +17=58 +19=77 +23=100 +29=129 +31=160 +37=197 +41=238 +43=281 +47=328 +53=381 +59=440. Sum 440. Should have concise perhaps list and sum. Ensure no missing prime: 2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59. Yes 17 primes. Sum 440. Could format. No need elaborate.|The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**."
+    },
+    {
+     "sha": "e2c4320986",
+     "completion_tokens": 264,
+     "finish": "stop",
+     "text": "I need respond list primes below 60 and sum. Should compute carefully. Primes <60: 2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59. Sum? I'll calculate: 2+3=5 +5=10 +7=17 +11=28 +13=41 +17=58 +19=77 +23=100 +29=129 +31=160 +37=197 +41=238 +43=281 +47=328 +53=381 +59=440. Sum 440. Should have concise perhaps list and sum. Ensure no missing prime: 2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 yes 17 primes. Sum known primes below 60 = 440. Respond.|The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**."
+    },
+    {
+     "sha": "e2c4320986",
+     "completion_tokens": 264,
+     "finish": "stop",
+     "text": "I need respond list primes below 60 and sum. Should compute carefully. Primes <60: 2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59. Sum? I'll calculate: 2+3=5 +5=10 +7=17 +11=28 +13=41 +17=58 +19=77 +23=100 +29=129 +31=160 +37=197 +41=238 +43=281 +47=328 +53=381 +59=440. Sum 440. Should have concise perhaps list and sum. Ensure no missing prime: 2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 yes 17 primes. Sum known primes below 60 = 440. Respond.|The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**."
+    }
+   ]
+  },
+  {
+   "prompt": "Write a Python function that merges two sorted lists without using sort, with a short test.",
+   "shas": [
+    "8e0711226c",
+    "39a22336e3",
+    "fbe2542ab4",
+    "54fb26555b",
+    "95b93c12d0",
+    "8570370eb7"
+   ],
+   "distinct": 6,
+   "diffs": [
+    {
+     "run": 1,
+     "first_diff_token": 78,
+     "ref": " Could",
+     "run_token": " I",
+     "ref_top2_gap": 0.0264,
+     "run_top2_gap": 0.0281,
+     "max_abs_logprob_diff_before": 0.0399
+    },
+    {
+     "run": 2,
+     "first_diff_token": 213,
+     "ref": "]\n\n",
+     "run_token": "]",
+     "ref_top2_gap": 0.2264,
+     "run_top2_gap": 0.2037,
+     "max_abs_logprob_diff_before": 0.20431
+    },
+    {
+     "run": 3,
+     "first_diff_token": 80,
+     "ref": " assumes",
+     "run_token": " O",
+     "ref_top2_gap": 0.0774,
+     "run_top2_gap": 0.2639,
+     "max_abs_logprob_diff_before": 0.10356
+    },
+    {
+     "run": 4,
+     "first_diff_token": 80,
+     "ref": " assumes",
+     "run_token": " O",
+     "ref_top2_gap": 0.0774,
+     "run_top2_gap": 0.0497,
+     "max_abs_logprob_diff_before": 0.10919
+    },
+    {
+     "run": 5,
+     "first_diff_token": 80,
+     "ref": " assumes",
+     "run_token": " O",
+     "ref_top2_gap": 0.0774,
+     "run_top2_gap": 0.2996,
+     "max_abs_logprob_diff_before": 0.11685
+    }
+   ],
+   "max_logprob_diff_among_identical": 0.0,
+   "runs": [
+    {
+     "sha": "8e0711226c",
+     "completion_tokens": 300,
+     "finish": "length",
+     "text": "I need respond to user: \"Write a Python function that merges two sorted lists without using sort, with a short test.\" I'll provide function merging two sorted lists, no sort, short test. Should think about best response concise. Could implement two-pointer merge, handles duplicates, returns new list. Include type hints perhaps. Test with lists and assert. Should have no sort. Could mention assumes ascending order. Code:\n\ndef merge_sorted(a, b):\n    i = j = 0\n    merged = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            merged.append(a[i]); i += 1\n        else:\n            merged.append(b[j]); j += 1\n    merged.extend(a[i:])\n    merged.extend(b[j:])\n    return merged\n\nassert merge_sorted([1,3,5], [2,4,6]) == [1,2,3,4,5,6]\nassert merge_sorted([], [1,2]) == [1,2]\n\nShort test perhaps one assert enough. Could include second for empty? User asks short test, one or two. Should have no extra. Ensure function name. Could use Sequence? Not needed. Respond with code block and perhaps one sentence. Should I include complexity? Not necessary. Could say \"Two-pointer merge (assumes both inputs are sorted ascending):\". Then code. Test print or assert. Good.\n\nShould consider if user expects|"
+    },
+    {
+     "sha": "39a22336e3",
+     "completion_tokens": 300,
+     "finish": "length",
+     "text": "I need respond to user: \"Write a Python function that merges two sorted lists without using sort, with a short test.\" I'll provide function merging two sorted lists, no sort, short test. Should think about best response concise. Could implement two-pointer merge, handles duplicates, returns new list. Include type hints perhaps. Test with lists and assert. Should have no sort. I should ensure code correct. Perhaps:\n\ndef merge_sorted(a, b):\n    i = j = 0\n    merged = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            merged.append(a[i]); i += 1\n        else:\n            merged.append(b[j]); j += 1\n    merged.extend(a[i:])\n    merged.extend(b[j:])\n    return merged\n\n# Test\nassert merge_sorted([1, 3, 5], [2, 4, 6]) == [1, 2, 3, 4, 5, 6]\nassert merge_sorted([], [1, 2]) == [1, 2]\n\nCould include print? Short test enough. Explain O(n+m) time, O(n+m) space perhaps optional. User wants short. I can provide code and one sentence. Should have no extra. Ensure function name. Could use Sequence? Not needed. Perhaps test duplicates and empty? Short test one assert plus print. I can include two asserts. Respond with|"
+    },
+    {
+     "sha": "fbe2542ab4",
+     "completion_tokens": 300,
+     "finish": "length",
+     "text": "I need respond to user: \"Write a Python function that merges two sorted lists without using sort, with a short test.\" I'll provide function merging two sorted lists, no sort, short test. Should think about best response concise. Could implement two-pointer merge, handles duplicates, returns new list. Include type hints perhaps. Test with lists and assert. Should have no sort. Could mention assumes ascending order. Code:\n\ndef merge_sorted(a, b):\n    i = j = 0\n    merged = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            merged.append(a[i]); i += 1\n        else:\n            merged.append(b[j]); j += 1\n    merged.extend(a[i:])\n    merged.extend(b[j:])\n    return merged\n\nassert merge_sorted([1,3,5], [2,4,6]) == [1,2,3,4,5,6]\nassert merge_sorted([], [1,2]) == [1,2] perhaps short test one or two. User asks short test. Could include one assert and perhaps empty. Should have no extra. Ensure function name. Could use Sequence? Not needed. Respond with code block and brief explanation O(n+m) time, O(n+m) space perhaps optional. Simple request, concise. I should just deliver. Should consider if lists sorted descending? Assume ascending. State \"Assuming both are sorted in ascending order|"
+    },
+    {
+     "sha": "54fb26555b",
+     "completion_tokens": 300,
+     "finish": "length",
+     "text": "I need respond to user: \"Write a Python function that merges two sorted lists without using sort, with a short test.\" I'll provide function merging two sorted lists, no sort, short test. Should think about best response concise. Could implement two-pointer merge, handles duplicates, returns new list. Include type hints perhaps. Test with lists and assert. Should have no sort. Could mention O(n+m) time O(n+m) space. Make sure code correct. Something like:\n\ndef merge_sorted(a, b):\n    i = j = 0\n    merged = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            merged.append(a[i]); i += 1\n        else:\n            merged.append(b[j]); j += 1\n    merged.extend(a[i:])\n    merged.extend(b[j:])\n    return merged\n\nassert merge_sorted([1,3,5], [2,4,6]) == [1,2,3,4,5,6]\nassert merge_sorted([], [1,2]) == [1,2]\n\nShort test perhaps one assert enough. Could include second for empty? User asks short test, one or two. Respond with code block and brief complexity. Should have no extra. Ensure no use sort. Good.\n\nI should consider if user expects just function and test. Provide exactly. Could use Sequence? Not needed. Perhaps type hints list[int] but generic? Sim|"
+    },
+    {
+     "sha": "95b93c12d0",
+     "completion_tokens": 300,
+     "finish": "length",
+     "text": "I need respond to user: \"Write a Python function that merges two sorted lists without using sort, with a short test.\" I'll provide function merging two sorted lists, no sort, short test. Should think about best response concise. Could implement two-pointer merge, handles duplicates, returns new list. Include type hints perhaps. Test with lists and assert. Should have no sort. Could mention O(n+m) time O(n+m) space. Make sure code correct. Something like:\n\ndef merge_sorted(a, b):\n    i = j = 0\n    merged = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            merged.append(a[i]); i += 1\n        else:\n            merged.append(b[j]); j += 1\n    merged.extend(a[i:])\n    merged.extend(b[j:])\n    return merged\n\n# Short test\nassert merge_sorted([1, 3, 5], [2, 4, 6]) == [1, 2, 3, 4, 5, 6]\nassert merge_sorted([], [1, 2]) == [1, 2]\n\nPerhaps one test enough. User asked short test. Could include print? assert is good. Should have no extra. Could use Sequence? Not needed. Should I preserve sorted ascending assumption. State assumes ascending order. Respond with code block and brief complexity. Ensure no sort. Good.\n\nShould consider|"
+    },
+    {
+     "sha": "8570370eb7",
+     "completion_tokens": 300,
+     "finish": "length",
+     "text": "I need respond to user: \"Write a Python function that merges two sorted lists without using sort, with a short test.\" I'll provide function merging two sorted lists, no sort, short test. Should think about best response concise. Could implement two-pointer merge, handles duplicates, returns new list. Include type hints perhaps. Test with lists and assert. Should have no sort. Could mention O(n+m) time O(n+m) space. Make sure code correct. Something like:\n\ndef merge_sorted(a, b):\n    i = j = 0\n    merged = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            merged.append(a[i]); i += 1\n        else:\n            merged.append(b[j]); j += 1\n    merged.extend(a[i:])\n    merged.extend(b[j:])\n    return merged\n\nassert merge_sorted([1,3,5], [2,4,6]) == [1,2,3,4,5,6]\nassert merge_sorted([], [1,2]) == [1,2]\n\nShort test perhaps one assert enough. Could include second for empty? User asked short test, one or two. Respond with code block and brief complexity. Should have no extra. Ensure no use sort. Good.\n\nI should consider if user expects just function and test. Provide exactly. Could use Sequence? Not needed. Perhaps type hints list[int] but generic? Sim|"
+    }
+   ]
+  }
+ ]
+}
