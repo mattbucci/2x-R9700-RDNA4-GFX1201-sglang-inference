@@ -1,0 +1,22 @@
+[00:23:14] huge pages reserved: 0; host memory available 55 GiB
+[00:25:28] eager-bf16 boot ok=1 after 91 s; VRAM 31968 MiB 31739 MiB ; KV Cache is allocated. dtype: torch.bfloat16, #tokens: 270336, KV size: 2.06 GB max_total_num_tokens=270336 available_gpu_mem=1.35 GB; graph lines: 0
+[00:25:30] eager-bf16 chat1: 34 stop sha 059d13b908 content: '42'
+[00:25:44] eager-bf16 chat2: 264 stop sha a24979f12c content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[00:26:06] eager-bf16 chat3: 400 length sha 3b3d2120b6 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[00:30:31] eager-bf16 decode rc=0:   ctx~128: MEDIAN 18.556 tok/s  input_len~27  [18.50..18.61]  sample='|  ctx~32768: MEDIAN 18.471 tok/s  input_len~29256  [18.37..18.57]  sam|  ctx~131072: MEDIAN 13.874 tok/s  input_len~116947  [13.37..14.42]  s|  ctx~229376: MEDIAN 13.515 tok/s  input_len~204636  [13.36..13.67]  s|
+[00:31:05] eager-bf16 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 33.19 s = 1,762 tok/s|
+[00:31:05] eager-bf16 VRAM after: 32435 MiB 32206 MiB ; log: faults 0, tracebacks 0, oom 0
+[00:33:27] graph-bf16 boot ok=1 after 92 s; VRAM 31890 MiB 31800 MiB ; KV Cache is allocated. dtype: torch.bfloat16, #tokens: 270336, KV size: 2.06 GB max_total_num_tokens=270336 available_gpu_mem=0.97 GB; graph lines: 1
+[00:33:28] graph-bf16 chat1: 34 stop sha 059d13b908 content: '42'
+[00:33:35] graph-bf16 chat2: 264 stop sha a24979f12c content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[00:33:45] graph-bf16 chat3: 400 length sha 3b3d2120b6 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[00:37:27] graph-bf16 decode rc=0:   ctx~128: MEDIAN 38.026 tok/s  input_len~27  [37.99..38.06]  sample='|  ctx~32768: MEDIAN 37.086 tok/s  input_len~29256  [36.30..37.90]  sam|  ctx~131072: MEDIAN 37.478 tok/s  input_len~116947  [37.48..37.48]  s|  ctx~229376: MEDIAN 36.920 tok/s  input_len~204636  [36.92..36.92]  s|
+[00:38:01] graph-bf16 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 33.06 s = 1,769 tok/s|
+[00:38:01] graph-bf16 VRAM after: 32361 MiB 32271 MiB ; log: faults 0, tracebacks 0, oom 0
+[00:40:27] graph-fp8 boot ok=1 after 96 s; VRAM 31159 MiB 30930 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.93 GB; graph lines: 2
+[00:40:28] graph-fp8 chat1: 34 stop sha 059d13b908 content: '42'
+[00:40:35] graph-fp8 chat2: 255 stop sha 56e7216b8e content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[00:40:51] graph-fp8 chat3: 400 length sha 4c6cf30f35 content: '```python\ndef merge_sorted(a, b):\n    """Merge two sorted lists into a new sorted list."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j <'
+[00:45:16] graph-fp8 decode rc=0:   ctx~128: MEDIAN 37.536 tok/s  input_len~27  [37.49..37.59]  sample='|  ctx~32768: MEDIAN 36.274 tok/s  input_len~29256  [36.20..36.35]  sam|  ctx~131072: MEDIAN 36.251 tok/s  input_len~116947  [36.20..36.30]  s|  ctx~229376: MEDIAN 35.732 tok/s  input_len~204636  [35.72..35.74]  s|
+[00:45:55] graph-fp8 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 38.46 s = 1,521 tok/s|
+[00:45:55] graph-fp8 VRAM after: 31708 MiB 31479 MiB ; log: faults 0, tracebacks 0, oom 0

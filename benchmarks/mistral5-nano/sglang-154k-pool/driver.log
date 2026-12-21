@@ -1,0 +1,9 @@
+[00:03:48] huge pages reserved: 0; host memory available 55 GiB
+[00:06:01] boot ok=1 after 91 s; VRAM 31804 MiB 31575 MiB
+[00:06:01] resolved: launch defaults: {'quantization': 'mistral5_mx', 'moe_runner_backend': 'triton', 'attention_backend': 'sparse_mqa', 'enable_fp32_lm_head': True, 'page_size': 64} max_total_num_tokens=154240
+[00:06:03] chat1: 34 stop reasoning: 'I need respond number only 17+25=42. Should have no extra. Ensure arithmetic 17+25 =42. Respond "42".' content: '42'
+[00:06:17] chat2: 263 stop reasoning: 'I need respond list primes below 60 and sum. Should compute carefully. Primes <60: 2,3,5,7,11,13,17,19,23,29,31,37,41,43' content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[00:06:39] chat3: 400 length reasoning: 'I need respond to user: "Write a Python function that merges two sorted lists without using sort, with a short test." I\'' content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            merged.append(a[i])\n            i += 1\n        else:\n            mer'
+[00:11:41] decode rc=1:   ctx~128: MEDIAN 18.948 tok/s  input_len~27  [18.93..18.96]  sample='I need respond to user: "Write a long de|  ctx~65536: MEDIAN 14.447 tok/s  input_len~58486  [14.32..14.58]  sample='I need respond to user. Should summ|  ctx~131072: MEDIAN 13.625 tok/s  input_len~116947  [13.54..13.71]  sample='I need respond to user. Should su|
+[00:12:41] prefill rc=0:   "input_len": 58486,|  "runs_s": [|   53.429|  ],|  "median_s": 53.429,|  "prefill_tok_per_s": 1094.7| }|]|
+[00:12:41] VRAM after: 32449 MiB 32424 MiB ; log: faults 0, tracebacks 0, oom 0

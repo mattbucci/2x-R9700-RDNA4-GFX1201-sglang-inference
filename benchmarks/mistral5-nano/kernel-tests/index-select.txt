@@ -1,0 +1,29 @@
+  random row 0: n=8192 selected=2048 exact_set_match=True
+  random row 1: n=5000 selected=2048 exact_set_match=True
+  random row 2: n=2049 selected=2048 exact_set_match=True
+random: ok
+  mixed sign + zeros row 0: n=8192 selected=2048 exact_set_match=True
+  mixed sign + zeros row 1: n=6000 selected=2048 exact_set_match=True
+  mixed sign + zeros row 2: n=3000 selected=2048 exact_set_match=True
+mixed sign + zeros: ok
+  heavy ties row 0: n=8192 selected=2048 exact_set_match=False
+  heavy ties row 1: n=7000 selected=2048 exact_set_match=False
+  heavy ties row 2: n=2100 selected=2048 exact_set_match=False
+heavy ties: ok
+  all equal row 0: n=8192 selected=2048 exact_set_match=True
+  all equal row 1: n=4000 selected=2048 exact_set_match=True
+all equal: ok
+  wide 262144 row 0: n=262144 selected=2048 exact_set_match=True
+  wide 262144 row 1: n=200001 selected=2048 exact_set_match=True
+wide 262144: ok
+  shared table rows row 0: n=8000 selected=2048 exact_set_match=True
+  shared table rows row 1: n=8001 selected=2048 exact_set_match=True
+  shared table rows row 2: n=8002 selected=2048 exact_set_match=True
+shared table rows: ok
+width 32768 rows 1: select 0.098 ms (len 3000: 0.089 ms), torch.topk 0.075 ms
+width 32768 rows 256: select 0.461 ms (len 3000: 0.096 ms), torch.topk 0.469 ms
+width 131072 rows 1: select 0.091 ms (len 3000: 0.092 ms), torch.topk 0.248 ms
+width 131072 rows 128: select 0.785 ms (len 3000: 0.094 ms), torch.topk 0.715 ms
+width 262144 rows 1: select 0.089 ms (len 3000: 0.093 ms), torch.topk 0.280 ms
+width 262144 rows 64: select 0.700 ms (len 3000: 0.089 ms), torch.topk 0.546 ms
+INDEX SELECT TEST PASS

@@ -1,0 +1,636 @@
+diff --git a/python/sglang/kernels/ops/attention/dsa/mistral5_index_score.py b/python/sglang/kernels/ops/attention/dsa/mistral5_index_score.py
+new file mode 100644
+index 0000000000..23614a6cd8
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/dsa/mistral5_index_score.py
+@@ -0,0 +1,154 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Mistral 5 DSA index scoring in Triton for ROCm cards without AITER (RDNA4 gfx1201).
++
++score[r, s] = scale_k[s] * sum_h w[r, h] * relu(q[r, h] . k[s]) for s < context_len[r], with the E4M3 index
++queries [R, heads, 128], FP32 head weights (query scale folded in) and the E4M3 index keys read in place from the
++64-slot pages of the pool ([64 x 128 E4M3 | 64 FP32 scales] per page) through each request's page table.
++
++Every E4M3 value is exact in BF16, so the dot runs as a BF16 WMMA with an FP32 accumulator: the same products as an
++FP8 x FP8 dot, summed in a different order. Programs past a row's context return without writing; a row's scores
++at s >= context_len inside its last tile are -inf. No host sync and no data-dependent shape in the per-row form, so
++it can be captured in a decode graph.
++"""
++
++import torch
++import triton
++import triton.language as tl
++
++_IS_HIP = torch.version.hip is not None
++
++
++def _hw_cvt() -> bool:
++    # gfx12 has v_cvt_f32_fp8; Triton 3.6 casts with integer sequences there (see extend_attention._fp8e4nv_to_bf16_hw).
++    return _IS_HIP and torch.cuda.get_device_properties(0).gcnArchName.startswith("gfx120")
++
++
++@triton.jit
++def _u8_e4m3_to_bf16(x, HW_CVT: tl.constexpr):
++    if HW_CVT:
++        f = tl.inline_asm_elementwise(
++            "v_cvt_f32_fp8_e64 $0, $1", "=v,v", [x.to(tl.uint32)], dtype=tl.float32, is_pure=True, pack=1
++        )
++        return (f.to(tl.uint32, bitcast=True) >> 16).to(tl.uint16).to(tl.bfloat16, bitcast=True)
++    return x.to(tl.float8e4nv, bitcast=True).to(tl.bfloat16)
++
++
++@triton.jit
++def _index_score_kernel(
++    Q,
++    WT,
++    KEYS_U8,
++    KEYS_F32,
++    PAGES,
++    REQ,
++    LENS,
++    OUT,
++    R,
++    W,
++    P,
++    stride_q,
++    stride_w,
++    stride_p,
++    stride_o,
++    PAGE_BYTES: tl.constexpr,
++    D: tl.constexpr,
++    PAGE: tl.constexpr,
++    BR: tl.constexpr,
++    CH: tl.constexpr,
++    NP: tl.constexpr,
++    HW_CVT: tl.constexpr,
++):
++    BS: tl.constexpr = NP * PAGE
++    C: tl.constexpr = BR * CH
++    pr = tl.program_id(0)
++    pp = tl.program_id(1)
++    rows = pr * BR + tl.arange(0, BR)
++    rmask = rows < R
++    lens = tl.load(LENS + rows, mask=rmask, other=0)
++    key0 = pp * BS
++    if key0 >= tl.max(lens, axis=0):
++        return
++    # The rows of one program share the page table of its first row (the wrapper groups rows by request).
++    req = tl.load(REQ + pr * BR).to(tl.int64)
++    s = key0 + tl.arange(0, BS)
++    lp = s // PAGE
++    phys = tl.load(PAGES + req * stride_p + lp, mask=lp < P, other=0).to(tl.int64)
++    phys = tl.maximum(phys, 0)
++    slot = (s % PAGE).to(tl.int64)
++    d = tl.arange(0, D)
++    k = tl.load(KEYS_U8 + (phys * PAGE_BYTES + slot * D)[:, None] + d[None, :])
++    k_scale = tl.load(KEYS_F32 + phys * (PAGE_BYTES // 4) + (PAGE * D) // 4 + slot)
++    c = tl.arange(0, C)
++    crow = (pr * BR + c // CH).to(tl.int64)
++    ch = c % CH
++    cmask = crow < R
++    q = tl.load(Q + crow[:, None] * stride_q + (ch * D)[:, None] + d[None, :], mask=cmask[:, None], other=0)
++    w = tl.load(WT + crow * stride_w + ch, mask=cmask, other=0.0)
++    acc = tl.dot(_u8_e4m3_to_bf16(k, HW_CVT), tl.trans(_u8_e4m3_to_bf16(q, HW_CVT)))
++    acc = tl.maximum(acc, 0.0) * w[None, :]
++    sc = tl.sum(tl.reshape(acc, (BS, BR, CH)), axis=2) * k_scale[:, None]
++    sc = tl.where(s[:, None] < lens[None, :], sc, float("-inf"))
++    tl.store(
++        OUT + rows[None, :].to(tl.int64) * stride_o + s[:, None],
++        sc,
++        mask=rmask[None, :] & (s[:, None] < W),
++    )
++
++
++def index_scores(
++    index_q: torch.Tensor,
++    weights: torch.Tensor,
++    index_keys: torch.Tensor,
++    page_table: torch.Tensor,
++    requests: torch.Tensor,
++    context_lens: torch.Tensor,
++    scores: torch.Tensor,
++    *,
++    n_heads: int,
++    rows_per_tile: int = 1,
++    page: int = 64,
++) -> None:
++    """Fill scores [R, W] (FP32). rows_per_tile == 1: each row reads its own request's page table (decode, verify;
++    needs at least 16 head columns in index_q/weights, the padded ones zero). rows_per_tile in (4, 8, 16): the rows
++    of a tile must belong to one request (the caller splits a prefill batch by request)."""
++    num_rows, heads_padded, dim = index_q.shape
++    if num_rows == 0:
++        return
++    assert dim == 128 and index_keys.dtype == torch.uint8 and scores.dtype == torch.float32
++    width = scores.shape[1]
++    if rows_per_tile == 1:
++        assert heads_padded >= 16, "the per-row form reads 16 head columns"
++        br, ch = 1, 16
++    else:
++        assert rows_per_tile * n_heads >= 16
++        br, ch = rows_per_tile, n_heads
++    page_bytes = index_keys.shape[-1] if index_keys.dim() == 2 else index_keys[0].numel()
++    keys_u8 = index_keys.reshape(index_keys.shape[0], -1)
++    np_ = 2
++    extra = {"num_stages": 1, "matrix_instr_nonkdim": 16} if _IS_HIP else {}
++    _index_score_kernel[(triton.cdiv(num_rows, br), triton.cdiv(width, np_ * page))](
++        index_q.view(torch.uint8),
++        weights,
++        keys_u8,
++        keys_u8.view(torch.float32),
++        page_table,
++        requests,
++        context_lens,
++        scores,
++        num_rows,
++        width,
++        page_table.shape[1],
++        heads_padded * dim,
++        weights.shape[1],
++        page_table.shape[1],
++        width,
++        PAGE_BYTES=page_bytes,
++        D=dim,
++        PAGE=page,
++        BR=br,
++        CH=ch,
++        NP=np_,
++        HW_CVT=_hw_cvt(),
++        num_warps=4,
++        **extra,
++    )
+diff --git a/python/sglang/kernels/ops/attention/dsa/mistral5_index_select.py b/python/sglang/kernels/ops/attention/dsa/mistral5_index_select.py
+new file mode 100644
+index 0000000000..1bc8ad6a35
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/dsa/mistral5_index_select.py
+@@ -0,0 +1,189 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Top-k slot selection for the Mistral 5 DSA indexer in Triton (ROCm cards without a fused paged top-k).
++
++Per row: the K best of the first context_len scores, written as physical KV slots through the request's 64-slot
++page table, -1 padded. A row with context_len <= K takes every position (its scores are not read). The selection
++is a two-pass radix select on the top 24 bits of the order-preserving integer key of the FP32 score (12 + 12
++bits); scores equal in those 24 bits (relative difference below 2**-15) tie, and ties at the threshold are taken
++in position order. Selected slots are in position order (above-threshold first, then the ties).
++
++Fixed shapes, no host sync: every kernel takes the row lengths from the device, so the sequence can be captured
++in a decode graph at the full score width; tiles past a row's context return early.
++"""
++
++import torch
++import triton
++import triton.language as tl
++
++_BINS = 4096
++_TS = 1024
++
++
++@triton.jit
++def _key24(sc):
++    u = sc.to(tl.uint32, bitcast=True)
++    k = tl.where((u >> 31) == 0, u ^ 0x80000000, ~u)
++    return (k >> 8).to(tl.int32)
++
++
++@triton.jit
++def _hist_kernel(SCORES, LENS, STATE, HIST, R, W, stride_s, K, PASS: tl.constexpr, TS: tl.constexpr, BINS: tl.constexpr):
++    r = tl.program_id(0)
++    t = tl.program_id(1)
++    n = tl.load(LENS + r)
++    if (t * TS >= n) | (n <= K):
++        return
++    s = t * TS + tl.arange(0, TS)
++    valid = (s < n) & (s < W)
++    key = _key24(tl.load(SCORES + r.to(tl.int64) * stride_s + s, mask=valid, other=0.0))
++    if PASS == 0:
++        b = key >> 12
++    else:
++        b1 = tl.load(STATE + r * 4)
++        valid = valid & ((key >> 12) == b1)
++        b = key & (BINS - 1)
++    tl.atomic_add(HIST + r * BINS + b, 1, mask=valid)
++
++
++@triton.jit
++def _choose_kernel(HIST, LENS, STATE, K, PASS: tl.constexpr, BINS: tl.constexpr):
++    r = tl.program_id(0)
++    n = tl.load(LENS + r)
++    if n <= K:
++        return
++    b = tl.arange(0, BINS)
++    h = tl.load(HIST + r * BINS + b)
++    if PASS == 0:
++        need = K
++    else:
++        need = K - tl.load(STATE + r * 4 + 1)
++    above = tl.sum(h, axis=0) - tl.cumsum(h, axis=0)
++    # The threshold bin is the lowest one with fewer than `need` scores above it.
++    bstar = tl.sum(tl.where(above >= need, 1, 0), axis=0)
++    n_above = tl.sum(tl.where(b > bstar, h, 0), axis=0)
++    if PASS == 0:
++        tl.store(STATE + r * 4, bstar)
++        tl.store(STATE + r * 4 + 1, n_above)
++    else:
++        b1 = tl.load(STATE + r * 4)
++        n_hi = tl.load(STATE + r * 4 + 1) + n_above
++        tl.store(STATE + r * 4 + 2, (b1 << 12) | bstar)
++        tl.store(STATE + r * 4 + 3, n_hi)
++
++
++@triton.jit
++def _count_kernel(SCORES, LENS, STATE, CNT, R, W, stride_s, K, T, TS: tl.constexpr):
++    r = tl.program_id(0)
++    t = tl.program_id(1)
++    n = tl.load(LENS + r)
++    hi_n = 0
++    tie_n = 0
++    if t * TS < n:
++        s = t * TS + tl.arange(0, TS)
++        valid = (s < n) & (s < W)
++        if n <= K:
++            hi_n = tl.sum(valid.to(tl.int32), axis=0)
++        else:
++            thr = tl.load(STATE + r * 4 + 2)
++            key = _key24(tl.load(SCORES + r.to(tl.int64) * stride_s + s, mask=valid, other=0.0))
++            hi_n = tl.sum((valid & (key > thr)).to(tl.int32), axis=0)
++            tie_n = tl.sum((valid & (key == thr)).to(tl.int32), axis=0)
++    tl.store(CNT + (r * T + t) * 2, hi_n)
++    tl.store(CNT + (r * T + t) * 2 + 1, tie_n)
++
++
++@triton.jit
++def _scan_kernel(CNT, OFF, T, TP: tl.constexpr):
++    r = tl.program_id(0)
++    t = tl.arange(0, TP)
++    m = t < T
++    hi = tl.load(CNT + (r * T + t) * 2, mask=m, other=0)
++    tie = tl.load(CNT + (r * T + t) * 2 + 1, mask=m, other=0)
++    tl.store(OFF + (r * T + t) * 2, tl.cumsum(hi, axis=0) - hi, mask=m)
++    tl.store(OFF + (r * T + t) * 2 + 1, tl.cumsum(tie, axis=0) - tie, mask=m)
++
++
++@triton.jit
++def _write_kernel(
++    SCORES, LENS, STATE, OFF, PAGES, REQ, OUT, R, W, P, stride_s, stride_p, K, T, TS: tl.constexpr, PAGE: tl.constexpr
++):
++    r = tl.program_id(0)
++    t = tl.program_id(1)
++    n = tl.load(LENS + r)
++    if t * TS >= n:
++        return
++    s = t * TS + tl.arange(0, TS)
++    valid = (s < n) & (s < W)
++    hi_off = tl.load(OFF + (r * T + t) * 2)
++    if n <= K:
++        hi = valid
++        idx = hi_off + tl.cumsum(hi.to(tl.int32), axis=0) - 1
++        sel = hi
++    else:
++        thr = tl.load(STATE + r * 4 + 2)
++        n_hi = tl.load(STATE + r * 4 + 3)
++        tie_off = tl.load(OFF + (r * T + t) * 2 + 1)
++        key = _key24(tl.load(SCORES + r.to(tl.int64) * stride_s + s, mask=valid, other=0.0))
++        hi = valid & (key > thr)
++        tie = valid & (key == thr)
++        hi_idx = hi_off + tl.cumsum(hi.to(tl.int32), axis=0) - 1
++        tie_idx = n_hi + tie_off + tl.cumsum(tie.to(tl.int32), axis=0) - 1
++        idx = tl.where(hi, hi_idx, tie_idx)
++        sel = hi | (tie & (tie_idx < K))
++    req = tl.load(REQ + r).to(tl.int64)
++    lp = s // PAGE
++    phys = tl.load(PAGES + req * stride_p + lp, mask=sel & (lp < P), other=-1)
++    slot = tl.where(phys >= 0, phys * PAGE + s % PAGE, -1)
++    tl.store(OUT + r.to(tl.int64) * K + idx, slot, mask=sel & (idx >= 0) & (idx < K))
++
++
++def select_topk_slots(
++    scores: torch.Tensor,
++    context_lens: torch.Tensor,
++    page_table: torch.Tensor,
++    requests: torch.Tensor,
++    topk: int,
++    out: torch.Tensor,
++    *,
++    page: int = 64,
++) -> None:
++    """out [R, topk] int32: physical slots of each row's top-k scores among its first context_len, -1 padded."""
++    num_rows, width = scores.shape
++    if num_rows == 0:
++        return
++    assert scores.dtype == torch.float32 and out.dtype == torch.int32 and out.shape == (num_rows, topk)
++    assert context_lens.dtype == torch.int32 and requests.dtype == torch.int32 and page_table.dtype == torch.int32
++    dev = scores.device
++    tiles = triton.cdiv(width, _TS)
++    tiles_p2 = max(16, triton.next_power_of_2(tiles))
++    state = torch.zeros((num_rows, 4), dtype=torch.int32, device=dev)
++    hist = torch.zeros((2, num_rows, _BINS), dtype=torch.int32, device=dev)
++    cnt = torch.empty((num_rows, tiles, 2), dtype=torch.int32, device=dev)
++    off = torch.empty((num_rows, tiles, 2), dtype=torch.int32, device=dev)
++    out.fill_(-1)
++    grid2 = (num_rows, tiles)
++    _hist_kernel[grid2](scores, context_lens, state, hist[0], num_rows, width, width, topk, PASS=0, TS=_TS, BINS=_BINS, num_warps=4)
++    _choose_kernel[(num_rows,)](hist[0], context_lens, state, topk, PASS=0, BINS=_BINS, num_warps=4)
++    _hist_kernel[grid2](scores, context_lens, state, hist[1], num_rows, width, width, topk, PASS=1, TS=_TS, BINS=_BINS, num_warps=4)
++    _choose_kernel[(num_rows,)](hist[1], context_lens, state, topk, PASS=1, BINS=_BINS, num_warps=4)
++    _count_kernel[grid2](scores, context_lens, state, cnt, num_rows, width, width, topk, tiles, TS=_TS, num_warps=4)
++    _scan_kernel[(num_rows,)](cnt, off, tiles, TP=tiles_p2, num_warps=4)
++    _write_kernel[grid2](
++        scores,
++        context_lens,
++        state,
++        off,
++        page_table,
++        requests,
++        out,
++        num_rows,
++        width,
++        page_table.shape[1],
++        width,
++        page_table.shape[1],
++        topk,
++        tiles,
++        TS=_TS,
++        PAGE=page,
++        num_warps=4,
++    )
+diff --git a/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py b/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py
+index 13b8454613..1b9031a8c5 100644
+--- a/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py
++++ b/python/sglang/kernels/ops/attention/dsa/sparse_mqa_hip.py
+@@ -2,6 +2,7 @@
+ """Eager sparse MQA index scoring and slot selection on gfx950."""
+ 
+ import functools
++import os
+ 
+ import torch
+ 
+@@ -49,6 +50,17 @@ def _paged_logits_torch(
+         scores[sel, : k.shape[0]] = out
+ 
+ 
++@functools.cache
++def _triton_scorer() -> bool:
++    """Cards without AITER (RDNA4) score with the Triton kernel; SGLANG_MISTRAL5_INDEX_SCORER=torch keeps the
++    PyTorch form as the reference."""
++    try:
++        import aiter  # noqa: F401
++    except ModuleNotFoundError:
++        return os.environ.get("SGLANG_MISTRAL5_INDEX_SCORER", "triton") == "triton"
++    return False
++
++
+ @functools.cache
+ def _paged_logits():
+     try:
+@@ -69,6 +81,84 @@ def _paged_logits():
+     return deepgemm_fp8_paged_mqa_logits
+ 
+ 
++def _score_rows(index_q, weights, index_keys, page_table, requests, lens, scores, *, n_heads, grouped):
++    from sglang.kernels.ops.attention.dsa.mistral5_index_score import index_scores
++
++    if not grouped:
++        index_scores(index_q, weights, index_keys, page_table, requests, lens, scores, n_heads=n_heads)
++        return
++    # Prefill: the rows of a tile must share a request. One host sync per call, eager only.
++    counts = torch.unique_consecutive(requests, return_counts=True)[1].tolist()
++    g0 = 0
++    for n in counts:
++        g1 = g0 + n
++        index_scores(
++            index_q[g0:g1],
++            weights[g0:g1],
++            index_keys,
++            page_table,
++            requests[g0:g1],
++            lens[g0:g1],
++            scores[g0:g1],
++            n_heads=n_heads,
++            rows_per_tile=8,
++        )
++        g0 = g1
++
++
++def _topk_slots_triton(
++    index_q, weights, index_keys, page_table, requests, context_lens, topk, slots, *, n_heads, grouped
++):
++    """RDNA4: Triton scoring and radix select. SGLANG_MISTRAL5_INDEX_SELECT=torch keeps torch.topk."""
++    num_rows = index_q.shape[0]
++    score_width = page_table.shape[1] * INDEX_PAGE
++    select = os.environ.get("SGLANG_MISTRAL5_INDEX_SELECT", "triton") == "triton"
++    chunk_rows = min(256, max(1, (64 << 20) // (4 * score_width)))
++    for start in range(0, num_rows, chunk_rows):
++        end = min(start + chunk_rows, num_rows)
++        lens = context_lens[start:end]
++        reqs = requests[start:end]
++        scores = torch.empty(
++            (end - start, score_width), device=index_q.device, dtype=torch.float32
++        )
++        score_lens = lens.masked_fill(lens <= topk, 0)
++        if score_width > topk:
++            _score_rows(
++                index_q[start:end],
++                weights[start:end],
++                index_keys,
++                page_table,
++                reqs,
++                score_lens,
++                scores,
++                n_heads=n_heads,
++                grouped=grouped,
++            )
++        if select:
++            from sglang.kernels.ops.attention.dsa.mistral5_index_select import (
++                select_topk_slots,
++            )
++
++            select_topk_slots(scores, lens, page_table, reqs, topk, slots[start:end])
++            continue
++        dense_cols = torch.arange(topk, dtype=torch.int32, device=index_q.device)
++        dense = dense_cols.masked_fill(dense_cols >= lens[:, None], -1)
++        if score_width <= topk:
++            positions = dense
++        else:
++            selected = DSATopKBackend.TORCH.topk_func(scores, score_lens, topk)
++            positions = torch.where((lens > topk)[:, None], selected, dense)
++        physical_pages = transform_index_page_table_decode(
++            page_table[reqs], positions // INDEX_PAGE
++        )
++        slots[start:end] = torch.where(
++            physical_pages >= 0,
++            physical_pages * INDEX_PAGE + positions % INDEX_PAGE,
++            -1,
++        )
++    return slots
++
++
+ def topk_slots(
+     index_q: torch.Tensor,
+     weights: torch.Tensor,
+@@ -77,8 +167,12 @@ def topk_slots(
+     requests: torch.Tensor,
+     context_lens: torch.Tensor,
+     topk: int,
++    *,
++    n_heads: int = 4,
++    grouped: bool = False,
+ ) -> torch.Tensor:
+-    """Map causal top-k positions to physical slots through 64-token pages."""
++    """Map causal top-k positions to physical slots through 64-token pages. grouped: the rows are a prefill batch
++    (contiguous per request), scored several rows per tile; otherwise each row reads its own request's table."""
+     num_rows = index_q.shape[0]
+     slots = page_table.new_empty((num_rows, topk))
+     if not num_rows:
+@@ -87,6 +181,19 @@ def topk_slots(
+     dense_cols = torch.arange(topk, dtype=torch.int32, device=index_q.device)
+     if not score_width:
+         return slots.fill_(-1)
++    if _triton_scorer():
++        return _topk_slots_triton(
++            index_q,
++            weights,
++            index_keys,
++            page_table,
++            requests,
++            context_lens,
++            topk,
++            slots,
++            n_heads=n_heads,
++            grouped=grouped,
++        )
+     # ponytail: materialize scores for Torch top-k, up to 64 MiB per chunk
+     # (plus its mask and copy). Use fused paged top-k if this limits throughput.
+     chunk_rows = min(256, max(1, (64 << 20) // (4 * score_width)))
+diff --git a/python/sglang/srt/layers/attention/linear/gdp_backend.py b/python/sglang/srt/layers/attention/linear/gdp_backend.py
+index 5fae6e5338..3d7b3ad35d 100644
+--- a/python/sglang/srt/layers/attention/linear/gdp_backend.py
++++ b/python/sglang/srt/layers/attention/linear/gdp_backend.py
+@@ -222,9 +222,7 @@ def gdp_verify_flashinfer(
+ def _gdp_prefill_backend(device: torch.device) -> str:
+     """FLA on gfx950; FlashInfer cuDNN on SM100-family parts and Cake on SM90."""
+     if is_hip():
+-        arch = torch.cuda.get_device_properties(device).gcnArchName.split(":")[0]
+         # FLA Triton kernels: gfx950 upstream, gfx1201 (RDNA4) here.
+-        del arch
+         return "fla"
+     major, _ = torch.cuda.get_device_capability(device)
+     if major == 10:
+@@ -339,6 +337,12 @@ class GDPAttnBackend(MambaAttnBackendBase):
+         self.decay_lower_bound = None if clamp is None else -clamp
+         self.conv_states_shape = self.state_pool.mamba_cache.conv[0].shape
+         self.prefill_backend = _gdp_prefill_backend(torch.device(self.device))
++        # The eager-only rule below is upstream's for gfx950; RDNA4 captures the FLA decode kernel in graphs.
++        self.hip_arch = (
++            torch.cuda.get_device_properties(torch.device(self.device)).gcnArchName.split(":")[0]
++            if is_hip()
++            else None
++        )
+         if (
+             self.prefill_backend == "fla"
+             and self.state_pool.mamba_cache.temporal.dtype != torch.float32
+@@ -355,7 +359,7 @@ class GDPAttnBackend(MambaAttnBackendBase):
+     def init_forward_metadata_out_graph(
+         self, forward_batch: ForwardBatch, in_capture: bool = False
+     ):
+-        if in_capture and self.prefill_backend == "fla":
++        if in_capture and self.prefill_backend == "fla" and self.hip_arch == "gfx950":
+             raise NotImplementedError(
+                 "ROCm GDP is eager-only; disable decode and prefill CUDA graphs."
+             )
+diff --git a/python/sglang/srt/layers/attention/sparse_mqa_backend.py b/python/sglang/srt/layers/attention/sparse_mqa_backend.py
+index bb8e87cdfa..2f8883f2a6 100644
+--- a/python/sglang/srt/layers/attention/sparse_mqa_backend.py
++++ b/python/sglang/srt/layers/attention/sparse_mqa_backend.py
+@@ -64,10 +64,8 @@ class SparseMqaRows(msgspec.Struct, frozen=True):
+ 
+ def _select_kernels(device: torch.device) -> str:
+     if torch.version.hip is not None:
+-        arch = torch.cuda.get_device_properties(device).gcnArchName.split(":")[0]
+-        # RDNA4 (gfx1201) takes the same eager Triton path; index scoring falls back to PyTorch
+-        # when AITER is absent (kernels/ops/attention/dsa/sparse_mqa_hip.py).
+-        del arch
++        # gfx950 upstream; RDNA4 (gfx1201) takes the same Triton path, with its own index scoring and
++        # top-k select where upstream calls AITER (kernels/ops/attention/dsa/sparse_mqa_hip.py).
+         return "gfx950"
+     from sglang.kernels.ops.attention.flash_mla_interface import has_sparse_mqa
+ 
+@@ -127,6 +125,7 @@ class SparseMqaAttnBackend(AttentionBackend):
+         self.req_to_token_pool = model_runner.req_to_token_pool
+         self.req_to_token = model_runner.req_to_token_pool.req_to_token
+         self.index_topk = text_config.index_topk
++        self.index_n_heads = text_config.index_n_heads
+         # FlashMLA's sparse kernels tile top-k slots by 128.
+         if self.index_topk % 128 != 0:
+             raise ValueError(
+@@ -135,6 +134,12 @@ class SparseMqaAttnBackend(AttentionBackend):
+         # Score columns covered by the 64-key page table of a req_to_token row.
+         self.score_width = -(-self.req_to_token.shape[1] // INDEX_PAGE) * INDEX_PAGE
+         self.kernels = _select_kernels(self.req_to_token.device)
++        self.hip_arch = (
++            torch.cuda.get_device_properties(self.req_to_token.device).gcnArchName.split(":")[0]
++            if torch.version.hip is not None
++            else None
++        )
++        self.fixed_score_width = False
+         if self.kernels == "gfx950":
+             if get_parallel().dcp_enabled:
+                 raise NotImplementedError("Sparse MQA on gfx950 does not support DCP.")
+@@ -153,8 +158,11 @@ class SparseMqaAttnBackend(AttentionBackend):
+         pass
+ 
+     def init_cuda_graph_state(self, max_bs: int, max_num_tokens: int):
+-        if self.kernels == "gfx950":
++        if self.kernels == "gfx950" and self.hip_arch == "gfx950":
+             raise NotImplementedError("Sparse MQA on gfx950 requires eager mode.")
++        # RDNA4: decode and verify rows score the full page table (fixed shapes) once graphs are in use; the
++        # Triton scorer and select read the row lengths on the device and skip tiles past a row's context.
++        self.fixed_score_width = True
+ 
+     def get_cuda_graph_seq_len_fill_value(self):
+         return 1
+@@ -276,7 +284,11 @@ class SparseMqaAttnBackend(AttentionBackend):
+ 
+             seq_lens_cpu = forward_batch.seq_lens_cpu
+             width = self.score_width
+-            if seq_lens_cpu is not None and seq_lens_cpu.numel():
++            mode = forward_batch.forward_mode
++            fixed = self.fixed_score_width and (
++                not mode.is_extend() or mode.is_target_verify()
++            )
++            if not fixed and seq_lens_cpu is not None and seq_lens_cpu.numel():
+                 width = -(-int(seq_lens_cpu.max()) // INDEX_PAGE) * INDEX_PAGE
+             page_table = (
+                 self.req_to_token[:, :width:INDEX_PAGE][forward_batch.req_pool_indices]
+@@ -290,6 +302,11 @@ class SparseMqaAttnBackend(AttentionBackend):
+                 rows.requests,
+                 rows.context_lens,
+                 self.index_topk,
++                n_heads=self.index_n_heads,
++                grouped=(
++                    forward_batch.forward_mode.is_extend()
++                    and not forward_batch.forward_mode.is_target_verify()
++                ),
+             )
+ 
+         from flashinfer import top_k_page_table_transform
+diff --git a/python/sglang/srt/mem_cache/sparse_mqa_kv_pool.py b/python/sglang/srt/mem_cache/sparse_mqa_kv_pool.py
+index 539bdf0f1e..4e34a86485 100644
+--- a/python/sglang/srt/mem_cache/sparse_mqa_kv_pool.py
++++ b/python/sglang/srt/mem_cache/sparse_mqa_kv_pool.py
+@@ -95,8 +95,13 @@ class SparseMqaTokenToKVPool(HybridLinearKVPool):
+             raise ValueError(
+                 f"Sparse MQA needs a bf16 or fp8_e4m3 KV cache, got {dtype}."
+             )
+-        if torch.version.hip is not None and dtype != torch.bfloat16:
+-            raise NotImplementedError("Sparse MQA on ROCm requires BF16 attention KV.")
++        if (
++            torch.version.hip is not None
++            and dtype != torch.bfloat16
++            and torch.cuda.get_device_properties(0).gcnArchName.split(":")[0] == "gfx950"
++        ):
++            # Upstream's rule for gfx950. RDNA4 runs the Triton FP8 row kernels.
++            raise NotImplementedError("Sparse MQA on gfx950 requires BF16 attention KV.")
+         self.is_fp8 = is_fp8_kv(dtype)
+         rows = MLATokenToKVPool(
+             size=size,

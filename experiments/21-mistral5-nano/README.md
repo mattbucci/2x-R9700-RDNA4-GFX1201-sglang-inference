@@ -1,6 +1,7 @@
 # Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) on SGLang, two R9700 (#82)
 
-Work in progress: serves coherent text at TP=2 on gfx1201; not a preset and not a README row yet.
+Work in progress: serves coherent text at TP=2 on gfx1201 with a 262K context and a decode graph; not a preset and
+not a README row yet (the quality gate at depth, MTP and image input are open).
 
 ## What is here
 
@@ -8,37 +9,60 @@ Work in progress: serves coherent text at TP=2 on gfx1201; not a preset and not 
 |---|---|
 | `0001-upstream-mistral-large-5-gfx950-enablement-on-v1.0.1.patch` | The upstream SGLang `mistral_large_5` model and its AMD gfx950 enablement (open upstream pull requests, Apache-2.0), applied on our v1.0.1 patch series; five hunks resolved by hand, the bare-tekken Pixtral processor fallback is not applied. |
 | `0002-rdna4-gfx1201-paths.patch` | Our gfx1201 delta: packed MXFP4 W4A16 Triton expert kernel (`kernels/ops/moe/mistral5_mxfp4_emul.py`), a PyTorch index scorer where upstream calls AITER, the trunk served from the BF16 weights the checkpoint stores, the gfx950-only gates relaxed, `SGLANG_MISTRAL5_TEXT_ONLY=1`. |
+| `0003-rdna4-triton-index-score-select-decode-graph.patch` | Triton index scorer (`mistral5_index_score.py`: FP8 keys read in place through the page table, hardware FP8 cast, one launch per layer) and a two-pass radix top-k select (`mistral5_index_select.py`) in place of the PyTorch scorer and `torch.topk`; a fixed score width so decode captures into a graph; the eager-only and BF16-KV-only gates limited to gfx950. |
+| `test_index_score.py`, `test_index_select.py` | Both kernels against PyTorch references at 32K / 131K / 262K score widths. |
 | `test_expert_kernel.py` | Expert kernel against a dequantized PyTorch reference at the per-rank shapes (512 experts, 768 → 2048 → 768, top 10). |
-| `launch-32k.args`, `job-sglang-32k.sh` | Launch flags and the measurement job. |
+| `launch-32k.args`, `job-sglang-32k.sh` | Launch flags and the measurement job at 32K. |
+| `launch-262k-template.args`, `job-sglang-262k-arms.sh` | The 262K launch template and the eager / graph / FP8-KV arms job. |
+| `prof_req.py`, `prof_parse.py` | Server profiler request and trace summary helpers. |
 | `job-vllm-baseline.sh` | The vLLM ROCm branch baseline on the same cards (comparison input only). |
 
 Base: SGLang v1.0.1 with the 13-patch squashed series (not promoted to `patches/` yet), env with Triton 3.6,
 PyTorch 2.11 + ROCm 7.2. Receipts: [benchmarks/mistral5-nano](../../benchmarks/mistral5-nano/).
 
-## Measured (TP=2, no MTP, eager, BF16 KV, text-only, single stream)
+## Measured (TP=2, no MTP, text-only, single stream)
+
+262K context, 270,336-token pool, one running request, 24 recurrent-state slots (patches 0001-0003):
+
+| Arm | 27 tokens | 29K | 117K | 205K | Cold prefill at 58K | VRAM per card |
+|---|---:|---:|---:|---:|---:|---:|
+| Eager, BF16 KV | 18.6 tok/s | 18.5 | 13.9 | 13.5 | 1,762 tok/s | 31.7-32.4 GiB |
+| Decode graph, BF16 KV | 38.0 | 37.1 | 37.5 | 36.9 | 1,769 | 31.8-32.4 GiB |
+| Decode graph, FP8 KV | 37.5 | 36.3 | 36.3 | 35.7 | 1,521 | 30.9-31.7 GiB |
+
+The three greedy chat probes are correct in every arm and byte-identical between the eager and graph BF16 arms.
+After the pool and graph capture a card has 0.97 GiB free with BF16 KV and 1.93 GiB with FP8 KV.
+
+32K context, before the Triton index path (patches 0001-0002), with the vLLM baseline on the same cards:
 
 | Engine | 27 tokens | 7.3K | 22K | VRAM per card |
 |---|---:|---:|---:|---:|
-| SGLang, this port | 19.1 tok/s | 15.2 | 15.0 | 31.6-32.3 GiB |
+| SGLang, eager, PyTorch scorer | 19.1 tok/s | 15.2 | 15.0 | 31.6-32.3 GiB |
 | vLLM ROCm branch, no MTP | 27.7 | 27.6 | 27.8 | 30.8 GiB |
 | vLLM ROCm branch, MTP depth 3 | 39.5 (unverified, empty sample) | 55.1 | 53.0 | 32.1 GiB |
 
-SGLang: weight load 41 s (27.3 GiB per card, experts stay packed at 22.3 GiB per rank), boot 77-86 s, pool
-154,240 tokens at 2 running requests. Expert kernel: bit-exact at 1 token, within one BF16 step at 4 and 33,
-0.136 ms per single-token call. Capabilities at 32K: basic, tool call and thinking pass; vision and video fail
-because the tower is not loaded. Three chat probes correct (42; primes below 60 sum 440; merge function).
+With the PyTorch scorer and a 154K pool the same server measured 14.4 / 13.6 tok/s at 58K / 117K and a cold prefill
+of 1,095 tok/s at 58K; at a 270K pool it ran out of memory inside the scorer during a 117K prefill.
+
+Index kernels on one card: scorer 0.02-0.04 ms per decode row against 1.7-3.6 ms in PyTorch, 0.3-0.4 ms per
+prefill sub-chunk against 10-35 ms; select 0.09 ms per row at any width, the same set as `torch.topk`.
+
+SGLang: weight load 41-61 s (27.3 GiB per card, experts stay packed at 22.3 GiB per rank), boot 77-96 s. Expert
+kernel: bit-exact at 1 token, within one BF16 step at 4 and 33, 0.136 ms per single-token call. Capabilities at
+32K: basic, tool call and thinking pass; vision and video fail because the tower is not loaded.
 
 ## Memory
 
 The checkpoint is 58.9 GiB: routed experts 44.6 (MXFP4, split per rank), trunk 6.3, embedding + head 3.0,
 vision 3.1, MTP 1.75. With the vision tower loaded a card has 0.84 GiB left after weights and the state cache
 does not fit; text-only leaves 4.2 GiB. KV is one head: about 7.6 KB per token in BF16 across the 8 attention
-layers, so 262K tokens is about 2 GiB per card.
+layers, so 262K tokens is about 2 GiB per card. The recurrent state is 13.5 MB per slot: the default 88 slots take
+1.17 GiB, 24 slots 0.33 GiB, which is what lets a 270K-token pool fit.
 
 ## Open
 
-- Decode graphs: the upstream ROCm path is eager only; the index scorer uses data-dependent PyTorch.
-- Index scoring kernel (Triton) in place of the PyTorch fallback; decode drops 19.1 → 15.0 with depth.
+- Quality gate at depth (needles at 32K / 131K / 229K) for the graph arms, BF16 and FP8 KV.
+- Prefill: 1,770 tok/s cold; the profile decides the next kernel.
 - MTP (gated off on ROCm upstream); the vLLM branch gains 2x from depth 3.
-- FP8 KV; vision (needs about 3 GiB per card back); context to 262K.
+- Vision (needs about 3 GiB per card back: FP8 KV, fewer state slots, the tower split across the ranks).
 - Convert to numbered patches when v1.0.1 is promoted.

@@ -6065,3 +6065,15 @@ no MTP, text-only: 19.1 / 15.2 / 15.0 tok/s at 27 / 7.3K / 22K input tokens; bas
 Same cards, vLLM ROCm branch: 27.7 tok/s without MTP at all three depths, 55.1 / 53.0 at 7.3K / 22K with MTP
 depth 3. With the vision tower loaded the state cache does not fit (0.84 GiB left per card). Open: decode graphs,
 a Triton index scorer, MTP, FP8 KV, vision, 262K context.
+
+**Mistral 5 Nano at 262K context with a decode graph (#82).** A 270,336-token pool fits text-only with no offload
+once the recurrent-state cache is cut from 88 to 24 slots (13.5 MB per slot). The PyTorch index scorer was the
+limit at depth: it ran out of memory during a 117K prefill and cost 1.7-3.6 ms per attention layer at decode. A
+Triton scorer (FP8 keys read in place through the page table, hardware FP8 cast) and a two-pass radix select replace
+it at 0.02-0.04 ms and 0.09 ms per row, and with a fixed score width decode captures into a graph on gfx1201
+([patch 0003, tests](../experiments/21-mistral5-nano/), [receipts](mistral5-nano/sglang-262k/)). TP=2, no MTP,
+text-only, single stream, at 27 / 29K / 117K / 205K input tokens: eager BF16 KV 18.6 / 18.5 / 13.9 / 13.5 tok/s;
+decode graph BF16 KV 38.0 / 37.1 / 37.5 / 36.9; decode graph FP8 KV 37.5 / 36.3 / 36.3 / 35.7. Cold prefill at 58K:
+1,762 / 1,769 / 1,521 tok/s. Greedy chat probes are byte-identical between the eager and graph BF16 arms. FP8 KV
+frees about 1 GiB per card (1.93 against 0.97 GiB free after graph capture) and costs 14 % of prefill speed. The upstream ROCm path refuses graphs and FP8 KV on
+every ROCm card; both gates now apply to gfx950 only. Needle recall at depth is not measured yet.
