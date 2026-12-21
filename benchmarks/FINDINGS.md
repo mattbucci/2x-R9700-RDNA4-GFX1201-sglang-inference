@@ -6236,3 +6236,18 @@ inside a long log text answered at 61K, 124K, 197K and 249K prompt tokens and at
 of eight sampled content probes misses one item (13 slanted lines counted for 12; the same item was missed once in
 six runs before the read). Device memory free at 230K of context is 1,072 and 108 MiB, as on the PyTorch read.
 Receipts: `benchmarks/mistral5-nano/sglang-262k-read-on/`.
+
+**Mistral 5 Nano: a host-resident embedding table hangs the second card in serving; negative, cause open (#82).**
+The token embedding table (262,144 x 3,072 BF16, 0.75 GiB a rank) kept in pinned host memory and read by the card in
+place would free the room an MTP draft needs for a 270K pool. One process per card it works: lookups of 1 to 1,024
+rows equal the host rows on both cards under the serving environment, at 11 us for 1 row against 10 from device
+memory and 445 against 31 for 1,024. In a TP=2 server every boot stalls both ranks at the loader's first device read
+of the table with the cards idle, and ends 30 to 40 s later in a failed queue eviction and a reset of the second
+card: five of five boots, ten resets, all recovered. The control arms on the device table pass and match the
+reference token for token. Two explanations are ruled out. The ROCm runtime's host memory is shared memory on huge
+pages under a KFD userptr object, which the kernel may migrate (one forced invalidation evicts the process's queues
+for 9 to 14 ms), but with `HSA_USERPTR_FOR_PAGED_MEM=0` the table is an unmovable GTT mapping, the eviction sampler
+reads zero until the stall, and the boot fails the same way. The device that owns the pinned pages is the rank's
+own card. The option stays off and out of the served tree; the alternative is a host-side gather with an ordinary
+copy of the rows. Receipts: `benchmarks/mistral5-nano/sglang-host-embedding/`, test
+`experiments/21-mistral5-nano/host_table_backing_gpu.py`.

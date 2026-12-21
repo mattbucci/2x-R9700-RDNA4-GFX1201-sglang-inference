@@ -30,7 +30,9 @@ health(){ local c; c=$(curl -s -o /dev/null -w '%{http_code}' -m 25 "http://127.
 pgrep -f 'sglang.launch_serve[r]' >/dev/null && { log "a launch_server process exists — refusing"; exit 1; }
 
 log "boot $PRESET (profiler dir $PROF_ROOT)"
-SGLANG_TORCH_PROFILER_DIR="$PROF_ROOT" setsid bash "$REPO/scripts/launch.sh" "$PRESET" > "$OUT/server.log" 2>&1 < /dev/null &
+# The profiler endpoints answer 403 without an admin key (SGLang v1.0.0 on): one made for this run.
+ADMIN_KEY="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"; AUTH="Authorization: Bearer $ADMIN_KEY"
+EXTRA_ARGS="${EXTRA_ARGS:-} --admin-api-key $ADMIN_KEY" SGLANG_TORCH_PROFILER_DIR="$PROF_ROOT" setsid bash "$REPO/scripts/launch.sh" "$PRESET" > "$OUT/server.log" 2>&1 < /dev/null &
 LAUNCH_PID=$!
 end=$(( $(date +%s) + 1200 )); ok=0
 while [ "$(date +%s)" -lt "$end" ]; do [ "$(health)" = 200 ] && { ok=1; break; }; sleep 10; done
@@ -67,12 +69,13 @@ body = {"model": model, "messages": [{"role": "user", "content": build_prompt(ap
         "temperature": 0, "chat_template_kwargs": {"enable_thinking": False}}
 json.dump(body, open(bodyf, "w"))
 PY
-  curl -s -m 120 -X POST "http://127.0.0.1:$PORT/flush_cache" >/dev/null
-  curl -s -m 60 -X POST "http://127.0.0.1:$PORT/start_profile" -H 'content-type: application/json' -d "$START_PROFILE_BODY" >/dev/null
+  curl -s -m 120 -X POST "http://127.0.0.1:$PORT/flush_cache" -H "$AUTH" >/dev/null
+  code=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PORT/start_profile" -H "$AUTH" -H 'content-type: application/json' -d "$START_PROFILE_BODY")
+  [ "$code" = 200 ] || { log "$label: start_profile answered $code, no profile"; FAILED="$FAILED $label"; return; }
   t0=$(date +%s.%N)
   curl -s -m 3600 "http://127.0.0.1:$PORT/v1/chat/completions" -H 'content-type: application/json' -d @"$bodyf" -o "$respf"
   t1=$(date +%s.%N)
-  curl -s -m 1200 -X POST "http://127.0.0.1:$PORT/stop_profile" >/dev/null
+  curl -s -m 1200 -X POST "http://127.0.0.1:$PORT/stop_profile" -H "$AUTH" >/dev/null
   ptoks=$("$PY" -c 'import sys,json; print(json.load(open(sys.argv[1]))["usage"]["prompt_tokens"])' "$respf" 2>/dev/null)
   [ -n "$ptoks" ] || { log "$label: no usage in the profiled response"; FAILED="$FAILED $label"; return 1; }
   wall=$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.2f", b-a}')

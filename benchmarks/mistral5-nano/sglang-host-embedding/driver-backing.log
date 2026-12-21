@@ -1,0 +1,65 @@
+[10:42:33] huge pages reserved: 0; host memory available 55 GiB
+[10:43:34] bare-gtt-card0 (bare environment, HSA_USERPTR_FOR_PAGED_MEM=0, card 0, invalidations 0) rc=0
+[10:43:34]   torch 2.11.0+rocm7.2, devices 2, current 0, HSA_USERPTR_FOR_PAGED_MEM=0
+[10:43:34]   runtime environment: HIP_VISIBLE_DEVICES=0,1 HSA_USERPTR_FOR_PAGED_MEM=0 ROCM_PATH=/opt/rocm
+[10:43:34]   loaded for cuda:0 in 0.18 s; GTT used per card [54, 25, 61] -> [2110, 25, 61] MiB; KFD eviction time so far {'28293': 0, '44278': 0, '44423': 0} ms (before the table {'28293': 0, '44278': 0, '44423': 0})
+[10:43:34]   mapping behind the table: {'range_mib': 2048, 'perms': 'rw-s', 'path': '/dev/dri/renderD128', 'Rss': '0 kB', 'AnonHugePages': '0 kB', 'ShmemPmdMapped': '0 kB', 'FilePmdMapped': '0 kB', 'Locked': '0 kB', 'VmFlags': 'rd wr sh mr mw me ms pf io dc de dd sd'}
+[10:43:34]   1 rows: equal to the host's rows True; host table 11.2 us, device table 10.0 us
+[10:43:34]   4 rows: equal to the host's rows True; host table 14.1 us, device table 11.4 us
+[10:43:34]   64 rows: equal to the host's rows True; host table 37.3 us, device table 10.4 us
+[10:43:34]   1024 rows: equal to the host's rows True; host table 449.4 us, device table 30.6 us
+[10:43:34]   KFD eviction time after the lookups {'28293': 0, '44278': 0, '44423': 0} ms
+[10:43:34]   HOST TABLE BACKING PASS
+[10:43:47] serve-gtt-card0 (serve environment, HSA_USERPTR_FOR_PAGED_MEM=0, card 0, invalidations 0) rc=0
+[10:43:47]   torch 2.11.0+rocm7.2, devices 2, current 0, HSA_USERPTR_FOR_PAGED_MEM=0
+[10:43:47]   runtime environment: CUDA_VISIBLE_DEVICES=0,1 GPU_DEVICE_ORDINAL=0,1 GPU_IDS=0,1 GPU_MAX_HW_QUEUES=4 HIP_FORCE_DEV_KERNARG=1 HIP_VISIBLE_DEVICES=0,1 HSA_FORCE_FINE_GRAIN_PCIE=1 HSA_USERPTR_FOR_PAGED_MEM=0 NCCL_DEBUG=WARN NCCL_DEBUG_SUBSYS=INIT,P2P NCCL_P2P_DISABLE=0 NCCL_SHM_DISABLE=0 PYTORCH_HIP_ALLOC_CONF=expandable_segments:True ROCM_PATH=/opt/rocm ROCR_V
+[10:43:47]   loaded for cuda:0 in 0.18 s; GTT used per card [54, 25, 61] -> [2110, 25, 61] MiB; KFD eviction time so far {'28293': 0, '44278': 0, '44423': 0} ms (before the table {'28293': 0, '44278': 0, '44423': 0})
+[10:43:47]   mapping behind the table: {'range_mib': 2048, 'perms': 'rw-s', 'path': '/dev/dri/renderD128', 'Rss': '0 kB', 'AnonHugePages': '0 kB', 'ShmemPmdMapped': '0 kB', 'FilePmdMapped': '0 kB', 'Locked': '0 kB', 'VmFlags': 'rd wr sh mr mw me ms pf io dc de dd sd'}
+[10:43:47]   1 rows: equal to the host's rows True; host table 11.3 us, device table 10.1 us
+[10:43:47]   4 rows: equal to the host's rows True; host table 14.6 us, device table 11.3 us
+[10:43:47]   64 rows: equal to the host's rows True; host table 37.2 us, device table 10.4 us
+[10:43:47]   1024 rows: equal to the host's rows True; host table 448.5 us, device table 30.7 us
+[10:43:47]   KFD eviction time after the lookups {'28293': 0, '44278': 0, '44423': 0} ms
+[10:43:47]   HOST TABLE BACKING PASS
+[10:44:00] serve-gtt-card1 (serve environment, HSA_USERPTR_FOR_PAGED_MEM=0, card 1, invalidations 0) rc=0
+[10:44:00]   torch 2.11.0+rocm7.2, devices 2, current 1, HSA_USERPTR_FOR_PAGED_MEM=0
+[10:44:00]   runtime environment: CUDA_VISIBLE_DEVICES=0,1 GPU_DEVICE_ORDINAL=0,1 GPU_IDS=0,1 GPU_MAX_HW_QUEUES=4 HIP_FORCE_DEV_KERNARG=1 HIP_VISIBLE_DEVICES=0,1 HSA_FORCE_FINE_GRAIN_PCIE=1 HSA_USERPTR_FOR_PAGED_MEM=0 NCCL_DEBUG=WARN NCCL_DEBUG_SUBSYS=INIT,P2P NCCL_P2P_DISABLE=0 NCCL_SHM_DISABLE=0 PYTORCH_HIP_ALLOC_CONF=expandable_segments:True ROCM_PATH=/opt/rocm ROCR_V
+[10:44:00]   loaded for cuda:1 in 0.17 s; GTT used per card [54, 26, 61] -> [2110, 26, 61] MiB; KFD eviction time so far {'28293': 0, '44278': 0, '44423': 0} ms (before the table {'28293': 0, '44278': 0, '44423': 0})
+[10:44:00]   mapping behind the table: {'range_mib': 2048, 'perms': 'rw-s', 'path': '/dev/dri/renderD128', 'Rss': '0 kB', 'AnonHugePages': '0 kB', 'ShmemPmdMapped': '0 kB', 'FilePmdMapped': '0 kB', 'Locked': '0 kB', 'VmFlags': 'rd wr sh mr mw me ms pf io dc de dd sd'}
+[10:44:00]   1 rows: equal to the host's rows True; host table 11.4 us, device table 10.2 us
+[10:44:00]   4 rows: equal to the host's rows True; host table 14.4 us, device table 11.6 us
+[10:44:00]   64 rows: equal to the host's rows True; host table 37.3 us, device table 10.9 us
+[10:44:00]   1024 rows: equal to the host's rows True; host table 445.0 us, device table 31.2 us
+[10:44:00]   KFD eviction time after the lookups {'28293': 0, '44278': 0, '44423': 0} ms
+[10:44:00]   HOST TABLE BACKING PASS
+[10:44:17] serve-userptr-card0 (serve environment, HSA_USERPTR_FOR_PAGED_MEM=1, card 0, invalidations 3) rc=0
+[10:44:17]   torch 2.11.0+rocm7.2, devices 2, current 0, HSA_USERPTR_FOR_PAGED_MEM=1
+[10:44:17]   runtime environment: CUDA_VISIBLE_DEVICES=0,1 GPU_DEVICE_ORDINAL=0,1 GPU_IDS=0,1 GPU_MAX_HW_QUEUES=4 HIP_FORCE_DEV_KERNARG=1 HIP_VISIBLE_DEVICES=0,1 HSA_FORCE_FINE_GRAIN_PCIE=1 HSA_USERPTR_FOR_PAGED_MEM=1 NCCL_DEBUG=WARN NCCL_DEBUG_SUBSYS=INIT,P2P NCCL_P2P_DISABLE=0 NCCL_SHM_DISABLE=0 PYTORCH_HIP_ALLOC_CONF=expandable_segments:True ROCM_PATH=/opt/rocm ROCR_V
+[10:44:17]   loaded for cuda:0 in 0.21 s; GTT used per card [32, 25, 61] -> [32, 25, 61] MiB; KFD eviction time so far {'28293': 0, '44278': 0, '44423': 0} ms (before the table {'28293': 0, '44278': 0, '44423': 0})
+[10:44:17]   mapping behind the table: {'range_mib': 2048, 'perms': 'rw-s', 'path': '/dev/zero (deleted)', 'Rss': '2097152 kB', 'AnonHugePages': '0 kB', 'ShmemPmdMapped': '2097152 kB', 'FilePmdMapped': '0 kB', 'Locked': '0 kB', 'VmFlags': 'rd wr sh mr mw me ms sd hg'}
+[10:44:17]   1 rows: equal to the host's rows True; host table 11.3 us, device table 10.0 us
+[10:44:17]   4 rows: equal to the host's rows True; host table 14.5 us, device table 11.3 us
+[10:44:17]   64 rows: equal to the host's rows True; host table 37.2 us, device table 10.5 us
+[10:44:17]   1024 rows: equal to the host's rows True; host table 449.1 us, device table 30.3 us
+[10:44:17]   KFD eviction time after the lookups {'28293': 0, '44278': 0, '44423': 0} ms
+[10:44:17]   invalidation 0: madvise rc 0 at +0 MiB; eviction time charged {'28293': 11, '44278': 11, '44423': 12} ms; host rows kept True; device read afterwards equal True in 0.6 ms
+[10:44:17]   invalidation 1: madvise rc 0 at +512 MiB; eviction time charged {'28293': 12, '44278': 12, '44423': 12} ms; host rows kept True; device read afterwards equal True in 0.6 ms
+[10:44:17]   invalidation 2: madvise rc 0 at +1024 MiB; eviction time charged {'28293': 12, '44278': 12, '44423': 13} ms; host rows kept True; device read afterwards equal True in 0.6 ms
+[10:44:17]   mapping after the invalidations: {'range_mib': 2048, 'perms': 'rw-s', 'path': '/dev/zero (deleted)', 'Rss': '2097152 kB', 'AnonHugePages': '0 kB', 'ShmemPmdMapped': '2097152 kB', 'FilePmdMapped': '0 kB', 'Locked': '0 kB', 'VmFlags': 'rd wr sh mr mw me ms sd hg'}
+[10:44:17]   HOST TABLE BACKING PASS
+[10:44:35] serve-userptr-card1 (serve environment, HSA_USERPTR_FOR_PAGED_MEM=1, card 1, invalidations 3) rc=0
+[10:44:35]   torch 2.11.0+rocm7.2, devices 2, current 1, HSA_USERPTR_FOR_PAGED_MEM=1
+[10:44:35]   runtime environment: CUDA_VISIBLE_DEVICES=0,1 GPU_DEVICE_ORDINAL=0,1 GPU_IDS=0,1 GPU_MAX_HW_QUEUES=4 HIP_FORCE_DEV_KERNARG=1 HIP_VISIBLE_DEVICES=0,1 HSA_FORCE_FINE_GRAIN_PCIE=1 HSA_USERPTR_FOR_PAGED_MEM=1 NCCL_DEBUG=WARN NCCL_DEBUG_SUBSYS=INIT,P2P NCCL_P2P_DISABLE=0 NCCL_SHM_DISABLE=0 PYTORCH_HIP_ALLOC_CONF=expandable_segments:True ROCM_PATH=/opt/rocm ROCR_V
+[10:44:35]   loaded for cuda:1 in 0.20 s; GTT used per card [32, 26, 61] -> [32, 26, 61] MiB; KFD eviction time so far {'28293': 0, '44278': 0, '44423': 0} ms (before the table {'28293': 0, '44278': 0, '44423': 0})
+[10:44:35]   mapping behind the table: {'range_mib': 2048, 'perms': 'rw-s', 'path': '/dev/zero (deleted)', 'Rss': '2097152 kB', 'AnonHugePages': '0 kB', 'ShmemPmdMapped': '2097152 kB', 'FilePmdMapped': '0 kB', 'Locked': '0 kB', 'VmFlags': 'rd wr sh mr mw me ms sd hg'}
+[10:44:35]   1 rows: equal to the host's rows True; host table 11.5 us, device table 10.3 us
+[10:44:35]   4 rows: equal to the host's rows True; host table 14.7 us, device table 11.6 us
+[10:44:35]   64 rows: equal to the host's rows True; host table 37.3 us, device table 10.8 us
+[10:44:35]   1024 rows: equal to the host's rows True; host table 444.9 us, device table 30.8 us
+[10:44:35]   KFD eviction time after the lookups {'28293': 0, '44278': 0, '44423': 0} ms
+[10:44:35]   invalidation 0: madvise rc 0 at +0 MiB; eviction time charged {'28293': 9, '44278': 9, '44423': 9} ms; host rows kept True; device read afterwards equal True in 0.8 ms
+[10:44:35]   invalidation 1: madvise rc 0 at +512 MiB; eviction time charged {'28293': 13, '44278': 13, '44423': 12} ms; host rows kept True; device read afterwards equal True in 1.0 ms
+[10:44:35]   invalidation 2: madvise rc 0 at +1024 MiB; eviction time charged {'28293': 14, '44278': 13, '44423': 14} ms; host rows kept True; device read afterwards equal True in 0.8 ms
+[10:44:35]   mapping after the invalidations: {'range_mib': 2048, 'perms': 'rw-s', 'path': '/dev/zero (deleted)', 'Rss': '2097152 kB', 'AnonHugePages': '0 kB', 'ShmemPmdMapped': '2097152 kB', 'FilePmdMapped': '0 kB', 'Locked': '0 kB', 'VmFlags': 'rd wr sh mr mw me ms sd hg'}
+[10:44:35]   HOST TABLE BACKING PASS
+[10:44:35] both serve-gtt runs pass
