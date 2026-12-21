@@ -1,0 +1,59 @@
+{
+  "model": "Gemma 4 26B-A4B FP8 (local build, MoE + SWA, vision + video)",
+  "engine": "SGLang",
+  "hardware": "2x R9700 TP=2",
+  "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
+  "timestamp": "v1.0.0+patches",
+  "note": "canonical sweep settings, preset as shipped",
+  "output_tokens": 80,
+  "context_sweep": [
+    {
+      "context": 128,
+      "input_len": 26,
+      "actual_input_tokens": 26,
+      "tpot_ms": 12.75,
+      "tok_per_sec": 78.456,
+      "ttft_ms": 51.9
+    },
+    {
+      "context": 8192,
+      "input_len": 7367,
+      "actual_input_tokens": 7367,
+      "tpot_ms": 13.24,
+      "tok_per_sec": 75.507,
+      "ttft_ms": 63.4
+    },
+    {
+      "context": 32768,
+      "input_len": 29388,
+      "actual_input_tokens": 29388,
+      "tpot_ms": 13.39,
+      "tok_per_sec": 74.695,
+      "ttft_ms": 101.9
+    },
+    {
+      "context": 131072,
+      "input_len": 117476,
+      "actual_input_tokens": 117476,
+      "tpot_ms": 14.26,
+      "tok_per_sec": 70.133,
+      "ttft_ms": 291.8
+    },
+    {
+      "context": 221184,
+      "input_len": 198220,
+      "actual_input_tokens": 198220,
+      "tpot_ms": 15.01,
+      "tok_per_sec": 66.603,
+      "ttft_ms": 466.2
+    }
+  ],
+  "throughput_sweep": [
+    {
+      "concurrency": 1,
+      "throughput": 78.456,
+      "tpot_ms": 12.75,
+      "ttft_ms": 0
+    }
+  ]
+}

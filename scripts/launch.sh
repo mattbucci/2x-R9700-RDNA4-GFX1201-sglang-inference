@@ -268,13 +268,11 @@ PYEOF
             CUDA_GRAPH=""
             ;;
         gemma4)
-            # torch_native attention required — triton attention crashes with SWA on RDNA4.
-            # QUANT=moe_wna16 required: AWQConfig.get_quant_method returns None
-            # for FusedMoE on non-NPU, leaving experts.w13_weight at random init
-            # (HSAIL 0x1016 in sampler.py:498 on first inference). moe_wna16 forces
-            # the AWQ MoE path that matches the per-expert checkpoint format.
-            # Root-caused 2026-05-11 — see project_gemma4_v0511_root_cause.md.
-            MODEL="${MODEL:-$MODELS_DIR/gemma-4-26B-A4B-it-AWQ-GPTQ-v2-fixed}"
+            # Local FP8 build from the upstream BF16 (per-channel FP8 weights, per-token FP8 activations, vision tower
+            # BF16; the same layout as gemma4-31b). The compressed-tensors config.json switches QUANT below.
+            # MODEL=.../gemma-4-26B-A4B-it-AWQ-GPTQ-v2-fixed serves the earlier AWQ build with QUANT=moe_wna16
+            # (AWQConfig.get_quant_method returns None for FusedMoE, which leaves the experts at random init).
+            MODEL="${MODEL:-$MODELS_DIR/gemma-4-26B-A4B-it-FP8}"
             # BF16 dir is reference-only; fall back to the AWQ dir's bundled
             # tokenizer when it's absent (preset crashloops otherwise).
             # Prefer the BF16 dir's tokenizer, but only if it actually has one — the
@@ -299,9 +297,9 @@ PYEOF
             # model never emitted the stop token -> ran to max_new_tokens (8192) ->
             # opencode hung -> empty diff / fleet timeout. Fixes gemma4 + gemma4-31b.
             CHAT_TEMPLATE="--chat-template $SCRIPT_DIR/gemma4_chat_template.jinja"
-            # Bumped CTX 4096 → 16384: at 4096, check_thinking max_tokens=4096
-            # + small input exceeds the limit and SGLang returns 400.
-            CTX=16384; MAX_RUNNING=8; CHUNKED=4096
+            # Context 262,144 on the FP8 build: needles 9/9 to 229K, caps 5/5, about 29 GiB per card after the deep
+            # requests. Chunk 1024 as on gemma4-31b (4096 hung a card in a 32K prefill there, issue #64).
+            CTX=262144; MAX_RUNNING=8; CHUNKED=1024
             WARMUP="--skip-server-warmup"; WATCHDOG=1800
             OVERLAP=""
             EXTRA_ARGS="${EXTRA_ARGS:-} --enable-multimodal --swa-full-tokens-ratio 0.0625"  # 3090 Track A: SWA sub-pool default 0.8 wastes KV; ratio floor=window+chunk (UNVALIDATED here)

@@ -67,14 +67,14 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 101.7 (34) | 93.6 (197K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 93.1 (28) | **84.2 (198K)** |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 79.1 (22) | 65.4 (197K) |
-| Gemma 4 26B-A4B | AWQ MoE + SWA | 74.8 (25) | 58.3 (15K) |
+| Gemma 4 26B-A4B | FP8 MoE + SWA + vision (local build) | 78.5 (26) | 66.6 (198K) |
 | Qwen3.6-27B | FP8 dense + vision | 19.4 (22) | 17.5 (197K) |
 | Qwen3.8-27B | official FP8 dense + DeltaNet (VL + video) | 35.6 (24) | **29.9 (197K)** |
 | Qwen3-VL-32B | FP8 dense + vision | 25.1 (20) | 22.8 (27K) |
 | Gemma 4 31B | FP8 dense + SWA + vision (local build) | 24.9 (26) | 22.2 (110K) |
 | Gemma 4 12B | AWQ omni + SWA | 65.5 (26) | 53.2 (198K) |
 
-Gemma 4 26B-A4B caps near 16–30K in its current SWA configuration. Rows for the superseded presets are in [benchmarks/](benchmarks/README.md).
+Rows for the superseded presets are in [benchmarks/](benchmarks/README.md).
 
 #### Speculative decoding across the fleet
 
@@ -158,7 +158,7 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 | `qwen38` | Qwen3.8-27B | official FP8 (block) DeltaNet + vision + video + DSpark draft | 256K (429K pool; 733K with `QWEN38_SPEC=0`) |
 | `qwen36-moe` | Qwen3.6-35B-A3B | AWQ/FP8 MoE + DeltaNet | 256K |
 | `qwen3vl-32b` | Qwen3-VL-32B | AWQ dense + vision | 256K override |
-| `gemma4` | Gemma 4 26B-A4B | AWQ/FP8 MoE + vision | 256K |
+| `gemma4` | Gemma 4 26B-A4B | FP8 MoE + vision | 256K |
 | `gemma4-12b` | Gemma 4 12B Unified | AWQ multimodal | 256K (needle retrieval holds to 84K) |
 | `gemma4-31b` | Gemma 4 31B | FP8 dense + SWA + vision + video (local build) | 131K |
 | `nemotron-omni` | Nemotron-3-Nano-Omni | FP8 Mamba2 hybrid MoE | 256K |

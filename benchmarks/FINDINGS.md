@@ -4024,7 +4024,14 @@ OOM, about 29.3 GiB per card.
 The 117K decode row on the 262K boot read 41.1 tok/s with a 24 to 51 range over three runs, against 52.2 at 110K on
 the 131K boot: one slow run, to be re-measured before it is quoted. The AWQ build the preset serves by default is
 faster at short input (77 tok/s; its deepest README row is 71 at 14K) and has no same-method deep rows, so the two
-builds are not yet ranked at depth. The preset default is unchanged here.
+builds are not yet ranked at depth.
+
+**Preset repointed, with patch 176 (job 6665, [receipts](gemma4-26b-fp8/)).** The boots above ran before the fused
+per-channel FP8 fallback (patch 176) reached the serving tree. With it, the `gemma4` preset as shipped (FP8 build,
+262,144 context, chunk 1024), canonical sweep, 5 runs: 78.5 tok/s at 26 input tokens, 75.5 at 7.4K, 74.7 at 29K,
+70.1 at 117K, 66.6 at 198K; capabilities 5/5, no fault. The 117K row repeated after the 198K row reads 69.9
+(69.8 to 69.9), so the slow run above did not recur. Short decode is 39 % above the pre-patch boot (two boots, not a
+same-boot A/B). The AWQ checkpoint the preset used to name is no longer the default; `MODEL=` still serves it.
 
 ## Gemma 4 31B: CUDA graphs are worth 17 to 34 %; the assistant draft is not worth serving yet (issue #50, 2026-11-30)
 
