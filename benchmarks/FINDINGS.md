@@ -6361,3 +6361,20 @@ Every arm: capabilities 4 of 4 in three passes, needles 9 of 9 to 229K, a screen
 setting is bit-identical. The canonical sweep on the preset reads 53.8 / 53.3 / 53.1 / 52.2 / 51.3 tok/s at 27 / 7K /
 29K / 117K / 197K. `NANO_MTP=1` keeps the earlier chunk and kernels, where neither is measured. Receipts:
 `benchmarks/mistral5-nano/chunk-gdp-gate/`.
+
+**Mistral 5 Nano: a request with several images no longer ends the server (#82).** An agent that compacts its history
+into page images sent five in one request; the server ran out of memory allocating 5.5 GiB and exited. Every earlier
+image test had one image per request. Three causes, all fixed:
+
+- The tower encoded all images of a request as one sequence behind a block mask over every patch, which grows with the
+  square of the image count. Images are now encoded one at a time.
+- The tower's attention and FFN buffers were bounded to 64 MB each only with `NANO_MTP=1`. Unbounded, 1,540 px pages
+  left one card about 110 MiB, and a 12-image request then hung it (one reset, recovered). The bound is now the default
+  of the preset, and the tower's cached memory is released after each image.
+- Encoded images were cached as one tensor per request, dropped above 100 MB (six 1,456 px pages), so every prefill
+  chunk encoded all images again: 24 s per 2,048 tokens with 12 pages. Images are now cached one by one.
+
+On the preset, codes planted one per page all read back in order: 5 pages in 17.5 s, 12 in 39.4 s, 20 pages of 1,540 px
+(61,639 prompt tokens) in 86.6 s, 5 pages after a long text (174,336 prompt tokens) in 74.9 s. Lowest free memory 713 MiB,
+no fault; a screenshot question at 204K and the capability probes pass. Encoding costs about 2 to 3 s per full page. Receipts:
+`benchmarks/mistral5-nano/multi-image/`, probe `experiments/21-mistral5-nano/multi_image_probe.py`.

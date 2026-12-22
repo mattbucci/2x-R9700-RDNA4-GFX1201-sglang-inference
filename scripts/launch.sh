@@ -1338,16 +1338,13 @@ PYEOF
             # this one; the card's sampling (temperature 1.0, top_p 1.0, min_p 0.005) is the port's server default.
             [[ "${EXTRA_ARGS:-}" == *--default-chat-template-kwargs* ]] || EXTRA_ARGS="$EXTRA_ARGS --default-chat-template-kwargs {\"reasoning_effort\":\"${NANO_EFFORT:-high}\"}"
             if [[ "${NANO_MTP:-0}" == "1" ]]; then
-                # MTP (3 draft steps) beside images: the pool the memory fraction leaves is 143K to 161K tokens from boot to boot, and
-                # the vision tower's attention and FFN transients are bounded to 64 MB each so an image request
-                # fits beside it (six rounds of screenshot questions at 147K prompt tokens). SGLang refuses min_p with
+                # MTP (3 draft steps) beside images: the pool the memory fraction leaves is 143K to 161K tokens from
+                # boot to boot, and an image request fits beside it (six rounds of screenshot questions at 147K prompt tokens). SGLang refuses min_p with
                 # a draft, and the card's default sampling carries min_p 0.005, so this mode serves the OpenAI
                 # defaults instead (temperature 1.0, top_p 1.0, no min_p).
                 MEM="${_ENV_MEM:-0.955}"
                 # The larger chunk and the Triton linear-attention kernels below are not measured beside a draft.
                 CHUNKED="${_ENV_CHUNKED:-1024}"
-                export SGLANG_PIXTRAL_ATTN_BUDGET_MB="${SGLANG_PIXTRAL_ATTN_BUDGET_MB:-64}"
-                export SGLANG_PIXTRAL_FFN_BUDGET_MB="${SGLANG_PIXTRAL_FFN_BUDGET_MB:-64}"
                 EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps ${NANO_MTP_STEPS:-3} --speculative-eagle-topk 1 --speculative-num-draft-tokens $(( ${NANO_MTP_STEPS:-3} + 1 ))"
                 [[ "${EXTRA_ARGS:-}" == *--sampling-defaults* ]] || EXTRA_ARGS="$EXTRA_ARGS --sampling-defaults openai"
             else
@@ -1360,6 +1357,10 @@ PYEOF
             fi
             export SGLANG_MISTRAL5_TEXT_ONLY="${SGLANG_MISTRAL5_TEXT_ONLY:-0}"
             export SGLANG_MISTRAL5_VISION_STREAM="${SGLANG_MISTRAL5_VISION_STREAM:-1}"
+            # The tower's attention and FFN transients, 64 MB each: unbounded, a page image of 1,540 px leaves a card
+            # with 110 MiB, and a request with a dozen of them hung it.
+            export SGLANG_PIXTRAL_ATTN_BUDGET_MB="${SGLANG_PIXTRAL_ATTN_BUDGET_MB:-64}"
+            export SGLANG_PIXTRAL_FFN_BUDGET_MB="${SGLANG_PIXTRAL_FFN_BUDGET_MB:-64}"
             [[ "${EXTRA_ARGS:-}" == *--image-processor-backend* ]] || EXTRA_ARGS="$EXTRA_ARGS --image-processor-backend pil"
             # Wide-residual block kernels: write, clamped ReLU2 and the expert epilogue are bit-equal to their PyTorch
             # chains; the read runs on the matrix instruction and is bit-equal to the BF16 matmul it replaces (a

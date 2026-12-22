@@ -27,6 +27,7 @@ tokens or more (67.8 tok/s at 27 input tokens, 78.4 at 117K;
 | `test_index_score.py`, `test_index_select.py` | Both kernels against PyTorch references at 32K / 131K / 262K score widths. |
 | `test_shortcut_fused_gpu.py`, `test_shortcut_router_gpu.py`, `test_expert_gemv_gpu.py` | One-card tests of the fused block kernels, the router kernel and the decode-shaped expert kernel against their PyTorch chains (bit equality where it holds, an error bound where the order of a sum differs), with time per call. |
 | `test_vision_stream_gpu.py`, `vision_bf16_cpu_trace.py`, `vision_fp32_compute_cpu_check.py` | The vision tower: streamed against resident, BF16 and FP32 on the GPU against FP32 on the CPU; the per-layer BF16 against FP32 trace on the CPU; the FP32-compute option against the FP32 tower. |
+| `multi_image_probe.py` | Several page images in one request, each with a planted code, as an agent sends after compacting its history into images. |
 | `make_ocr_probes.py`, `score_ocr_probe.py` | Fine-detail image probes of random content (code grids at 10-18 px, service tables) and their scorer. |
 | `test_expert_kernel.py` | Expert kernel against a dequantized PyTorch reference at the per-rank shapes (512 experts, 768 → 2048 → 768, top 10). |
 | `launch-32k.args`, `job-sglang-32k.sh` | Launch flags and the measurement job at 32K. |

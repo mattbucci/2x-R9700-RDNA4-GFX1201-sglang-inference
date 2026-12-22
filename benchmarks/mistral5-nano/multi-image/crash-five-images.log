@@ -1,0 +1,101 @@
+[2026-12-22 04:36:17 TP0 PID2973787] Prefill batch, #new-seq: 1, #new-token: 2048, #cached-token: 0, full token usage: 0.02, mamba usage: 0.12, #running-req: 0, #queue-req: 0, #pending-token: 35980, cuda graph: False, input throughput (token/s): 15.31
+[2026-12-22 04:36:17 TP0 PID2973787] Prefill batch, #new-seq: 1, #new-token: 2048, #cached-token: 0, full token usage: 0.02, mamba usage: 0.12, #running-req: 0, #queue-req: 0, #pending-token: 33932, cuda graph: False, input throughput (token/s): 3635.18
+[2026-12-22 04:36:18 TP0 PID2973787] Prefill batch, #new-seq: 1, #new-token: 2048, #cached-token: 0, full token usage: 0.03, mamba usage: 0.12, #running-req: 0, #queue-req: 0, #pending-token: 31884, cuda graph: False, input throughput (token/s): 3611.59
+[2026-12-22 04:36:19 TP0 PID2973787] Prefill batch, #new-seq: 1, #new-token: 2048, #cached-token: 0, full token usage: 0.04, mamba usage: 0.12, #running-req: 0, #queue-req: 0, #pending-token: 29836, cuda graph: False, input throughput (token/s): 3576.46
+[2026-12-22 04:36:19 TP0 PID2973787] Prefill batch, #new-seq: 1, #new-token: 2048, #cached-token: 0, full token usage: 0.05, mamba usage: 0.17, #running-req: 0, #queue-req: 0, #pending-token: 27788, cuda graph: False, input throughput (token/s): 3584.56
+[2026-12-22 04:36:21] INFO:     <client>:14827 - "GET /v1/models HTTP/1.1" 200 OK
+[2026-12-22 04:36:21 TP0 PID2973787] Scheduler hit an exception: Traceback (most recent call last):
+  File "sglang/python/sglang/srt/managers/scheduler.py", line 8216, in run_scheduler_process
+    scheduler.run_event_loop()
+  File "sglang/python/sglang/srt/managers/scheduler.py", line 2429, in run_event_loop
+    dispatch_event_loop(self)
+  File "sglang/python/sglang/srt/managers/scheduler.py", line 8052, in dispatch_event_loop
+    return _dispatch_event_loop_once(scheduler)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/scheduler.py", line 8067, in _dispatch_event_loop_once
+    scheduler.event_loop_overlap()
+  File "$HOME/miniforge3/envs/sglang-triton36-v101/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/scheduler.py", line 2537, in event_loop_overlap
+    batch_result = self.run_batch(batch)
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/observability/scheduler_stage_metrics.py", line 189, in wrapper
+    return profiled_func(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/utils/nvtx_utils.py", line 114, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/scheduler.py", line 6276, in run_batch
+    batch_result = self.model_worker.forward_batch_generation(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/tp_worker.py", line 748, in forward_batch_generation
+    out = self.model_runner.forward(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/model_executor/model_runner.py", line 2293, in forward
+    output = self._forward_raw(forward_batch, pp_proxy_tensors)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/model_executor/model_runner.py", line 385, in wrapper
+    return method(self, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/model_executor/model_runner.py", line 2517, in _forward_raw
+    ret = self.eager_runner.execute(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/model_executor/runner/eager_runner.py", line 223, in execute
+    return self._execute_extend(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/model_executor/runner/eager_runner.py", line 351, in _execute_extend
+    ret = model_runner.model.forward(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/miniforge3/envs/sglang-triton36-v101/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/models/mistral_large_5.py", line 712, in forward
+    hidden_states = general_mm_embed_routine(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/mm_utils.py", line 902, in general_mm_embed_routine
+    input_embeds = prepare_mm_inputs(
+                   ^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/mm_utils.py", line 790, in prepare_mm_inputs
+    input_embeds, other_info = embed_mm_inputs(
+                               ^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/mm_utils.py", line 493, in embed_mm_inputs
+    embedding, mask, input_ids = get_embedding_and_mask(
+                                 ^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/mm_schedule.py", line 827, in get_embedding_and_mask
+    embedding, input_ids = _get_chunked_prefill_embedding(
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/mm_schedule.py", line 699, in _get_chunked_prefill_embedding
+    chunk_embedding, input_ids = _get_chunked_embedding_full(
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/managers/mm_schedule.py", line 347, in _get_chunked_embedding_full
+    embedding = data_embedding_func(embedding_items_per_req)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/models/mistral_large_5.py", line 700, in get_image_feature
+    return self.vision(items, device=self.lm_head.weight.device)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/miniforge3/envs/sglang-triton36-v101/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/miniforge3/envs/sglang-triton36-v101/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/models/mistral_large_5.py", line 601, in forward
+    hidden = self.vision_encoder(images).contiguous()
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/miniforge3/envs/sglang-triton36-v101/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/miniforge3/envs/sglang-triton36-v101/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/models/pixtral.py", line 515, in forward
+    mask = block_attention_mask(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "sglang/python/sglang/srt/models/pixtral.py", line 532, in block_attention_mask
+    return _get_pixtral_attention_mask(patches_per_image, hidden)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$HOME/miniforge3/envs/sglang-triton36-v101/lib/python3.12/site-packages/transformers/models/pixtral/modeling_pixtral.py", line 366, in generate_block_attention_mask
+    causal_mask = torch.full((seq_len, seq_len), fill_value=d_min, dtype=dtype, device=device)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 5.46 GiB. GPU 0 has a total capacity of 31.86 GiB of which 412.00 MiB is free. Of the allocated memory 29.76 GiB is allocated by PyTorch, with 22.00 MiB allocated in private pools (e.g., CUDA Graphs), and 384.22 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
