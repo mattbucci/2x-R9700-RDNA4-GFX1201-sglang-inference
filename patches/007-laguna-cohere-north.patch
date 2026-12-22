@@ -1,0 +1,1305 @@
+diff --git a/python/sglang/kernels/ops/layernorm/minimax_m3_rmsnorm.py b/python/sglang/kernels/ops/layernorm/minimax_m3_rmsnorm.py
+index 611f6ac029b57920dd61958fad8a303f0990082c..9ea65dd5671c795b39a87e023bf481c785ab3850 100644
+--- a/python/sglang/kernels/ops/layernorm/minimax_m3_rmsnorm.py
++++ b/python/sglang/kernels/ops/layernorm/minimax_m3_rmsnorm.py
+@@ -33,6 +33,7 @@ def _gemma_rmsnorm_kernel(
+     stride_col,
+     eps,
+     BLOCK_N: tl.constexpr,
++    ADD_ONE: tl.constexpr,
+ ):
+     row = tl.program_id(0)
+     cols = tl.arange(0, BLOCK_N)
+@@ -43,7 +44,9 @@ def _gemma_rmsnorm_kernel(
+     var = tl.sum(x * x, axis=0) / n_cols
+     rstd = 1.0 / tl.sqrt(var + eps)
+     w = tl.load(w_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+-    out = x * rstd * (1.0 + w)
++    if ADD_ONE:
++        w = 1.0 + w
++    out = x * rstd * w
+     tl.store(
+         out_ptr + row * n_cols + cols,
+         out.to(out_ptr.dtype.element_ty),
+@@ -65,6 +68,7 @@ def _gemma_fused_add_rmsnorm_kernel(
+     stride_rcol,
+     eps,
+     BLOCK_N: tl.constexpr,
++    ADD_ONE: tl.constexpr = True,
+     ROUND_SUM: tl.constexpr = False,
+ ):
+     row = tl.program_id(0)
+@@ -89,7 +93,9 @@ def _gemma_fused_add_rmsnorm_kernel(
+     var = tl.sum(s * s, axis=0) / n_cols
+     rstd = 1.0 / tl.sqrt(var + eps)
+     w = tl.load(w_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+-    out = s * rstd * (1.0 + w)
++    if ADD_ONE:
++        w = 1.0 + w
++    out = s * rstd * w
+     tl.store(
+         out_ptr + row * n_cols + cols,
+         out.to(out_ptr.dtype.element_ty),
+@@ -253,6 +259,21 @@ def _num_warps(block_n: int) -> int:
+ 
+ def gemma_rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Tensor:
+     """Gemma RMSNorm = normalize(x) * (1 + weight), fp32 math, single pass."""
++    return _rmsnorm_impl(x, weight, eps, add_one=True)
++
++
++def rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Tensor:
++    """Standard RMSNorm = normalize(x) * weight, fp32 math, single pass."""
++    return _rmsnorm_impl(x, weight, eps, add_one=False)
++
++
++def _rmsnorm_impl(
++    x: torch.Tensor,
++    weight: torch.Tensor,
++    eps: float,
++    *,
++    add_one: bool,
++) -> torch.Tensor:
+     orig_shape = x.shape
+     n = orig_shape[-1]
+     x2 = x.reshape(-1, n)
+@@ -268,6 +289,7 @@ def gemma_rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float) -> torch.Te
+         x2.stride(1),
+         eps,
+         BLOCK_N=block_n,
++        ADD_ONE=add_one,
+         num_warps=_num_warps(block_n),
+     )
+     return out.reshape(orig_shape)
+@@ -282,6 +304,30 @@ def gemma_fused_add_rmsnorm(
+ ):
+     """Fused (x + residual) then Gemma RMSNorm; returns (normed, pre-norm sum).
+     ``round_sum`` normalizes the sum rounded to the activation dtype, as the eager path does."""
++    return _fused_add_rmsnorm_impl(
++        x, residual, weight, eps, add_one=True, round_sum=round_sum
++    )
++
++
++def fused_add_rmsnorm(
++    x: torch.Tensor,
++    residual: torch.Tensor,
++    weight: torch.Tensor,
++    eps: float,
++):
++    """Fused residual add + standard RMSNorm, both with fp32 accumulation."""
++    return _fused_add_rmsnorm_impl(x, residual, weight, eps, add_one=False)
++
++
++def _fused_add_rmsnorm_impl(
++    x: torch.Tensor,
++    residual: torch.Tensor,
++    weight: torch.Tensor,
++    eps: float,
++    *,
++    add_one: bool,
++    round_sum: bool = False,
++):
+     orig_shape = x.shape
+     n = orig_shape[-1]
+     x2 = x.reshape(-1, n)
+@@ -303,6 +349,7 @@ def gemma_fused_add_rmsnorm(
+         r2.stride(1),
+         eps,
+         BLOCK_N=block_n,
++        ADD_ONE=add_one,
+         ROUND_SUM=round_sum,
+         num_warps=_num_warps(block_n),
+     )
+diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/configs/model_config.py
+index ff2c062e02dcab80fac451599d652f2a6a415b9b..611dbda25f24b4c57f65caf85d56e64febc27dac 100644
+--- a/python/sglang/srt/configs/model_config.py
++++ b/python/sglang/srt/configs/model_config.py
+@@ -3393,6 +3393,12 @@ def _is_listed_hybrid_swa_model(
+         "InklingForConditionalGeneration",
+         "InklingForConditionalGenerationMTP",
+         "UnlimitedOCRForCausalLM",
++        # Cohere2Moe (North-Mini-Code) — 1:3 full:sliding (window 4096). Upstream has
++        # native cohere2_moe but does NOT classify it hybrid-SWA, so model_runner
++        # never sets sliding_window_size → triton SWA decode gets window_kv_indptr=None
++        # → AttributeError at cuda-graph capture. (Rebased from the v0.5.12 cohere2moe
++        # graft; the rest of that graft is subsumed by upstream's native support.)
++        "Cohere2MoeForCausalLM",
+     }
+     if any(arch in hybrid_swa_archs for arch in model_architectures):
+         if "BeamForCausalLM" in model_architectures and hf_text_config is not None:
+@@ -3523,6 +3529,19 @@ def get_hybrid_layer_ids(
+     elif "UnlimitedOCRForCausalLM" in model_architectures:
+         swa_attention_layer_ids = list(range(num_hidden_layers))
+         full_attention_layer_ids = []
++    elif "Cohere2MoeForCausalLM" in model_architectures:
++        # North-Mini-Code (cohere2_moe): Cohere2MoeConfig.__post_init__ materializes
++        # layer_types (full_attention / sliding_attention) from sliding_window_pattern.
++        # Upstream has native cohere2_moe but no get_hybrid_layer_ids branch → returned
++        # None → adjust_hybrid_swa_layers_for_pp iterated None. (Companion to the
++        # is_hybrid_swa allowlist add above; both rebased from the v0.5.12 graft.)
++        layer_types = getattr(hf_text_config, "layer_types", [])
++        swa_attention_layer_ids = [
++            i for i, x in enumerate(layer_types) if x == "sliding_attention"
++        ]
++        full_attention_layer_ids = [
++            i for i, x in enumerate(layer_types) if x == "full_attention"
++        ]
+     elif "MuseSparkForConditionalGeneration" in model_architectures:
+         swa_attention_layer_ids = [
+             i
+diff --git a/python/sglang/srt/function_call/cohere_command4_detector.py b/python/sglang/srt/function_call/cohere_command4_detector.py
+index f90d7430170612473dca4dfce5593aedb891f9ec..8165ae0376c0044a5f8b2f12b29bd61ebd96e946 100644
+--- a/python/sglang/srt/function_call/cohere_command4_detector.py
++++ b/python/sglang/srt/function_call/cohere_command4_detector.py
+@@ -33,11 +33,12 @@ class CohereCommand4Detector(BaseFormatDetector):
+         return self.bot_token in text
+ 
+     @staticmethod
+-    def _normalize_calls(arr) -> List[dict]:
++    def _normalize_calls(arr, exposed_tool_names: set[str]) -> List[dict]:
+         """Translate Cohere's per-item shape ``{tool_call_id, tool_name,
+         parameters}`` into the shape ``parse_base_json`` expects (``name`` /
+-        ``parameters``). Drops ``tool_call_id`` since the OpenAI Chat
+-        Completions schema assigns its own id."""
++        ``parameters``). Recover a missing name only when ``tool_call_id`` or
++        a string ``function`` field is itself an exposed function name, then
++        drop the id since OpenAI Chat Completions assigns its own."""
+         if isinstance(arr, dict):
+             arr = [arr]
+         if not isinstance(arr, list):
+@@ -47,6 +48,29 @@ class CohereCommand4Detector(BaseFormatDetector):
+             if not isinstance(act, dict):
+                 continue
+             normalized = dict(act)
++            if "name" not in normalized and "tool_name" not in normalized:
++                tool_call_id = normalized.get("tool_call_id")
++                # Canonical Cohere actions use numeric ids such as "0". Only
++                # recover the malformed North variant that copied an exact,
++                # exposed function name into the id while omitting both name
++                # fields. Do not coerce, trim, case-fold, or override fields.
++                if (
++                    isinstance(tool_call_id, str)
++                    and not tool_call_id.isdecimal()
++                    and tool_call_id in exposed_tool_names
++                ):
++                    normalized["name"] = tool_call_id
++            if "name" not in normalized and "tool_name" not in normalized:
++                function = normalized.get("function")
++                # Second malformed North variant, observed at depth: the name
++                # is carried under a ``function`` key with no name/tool_name
++                # field. Recover only an exact, exposed name; membership is the
++                # whole guard, since no canonical shape puts an id here. The
++                # OpenAI nested ``{"function": {"name": ...}}`` object is a
++                # different shape and is deliberately left untouched.
++                if isinstance(function, str) and function in exposed_tool_names:
++                    normalized["name"] = function
++                    normalized.pop("function", None)
+             if "name" not in normalized and "tool_name" in normalized:
+                 normalized["name"] = normalized.pop("tool_name")
+             normalized.pop("tool_call_id", None)
+@@ -80,7 +104,7 @@ class CohereCommand4Detector(BaseFormatDetector):
+                 )
+                 return StreamingParseResult(normal_text=normal_text)
+ 
+-        normalized = self._normalize_calls(arr)
++        normalized = self._normalize_calls(arr, set(self._get_tool_indices(tools)))
+         return StreamingParseResult(
+             normal_text=normal_text,
+             calls=self.parse_base_json(normalized, tools),
+diff --git a/python/sglang/srt/hf_transformers/tokenizer.py b/python/sglang/srt/hf_transformers/tokenizer.py
+index 6093a841acc5f1e6468fbb99721f982dd4e4ac94..b81b54aa7755aaedae512144374759b38d3d5f39 100644
+--- a/python/sglang/srt/hf_transformers/tokenizer.py
++++ b/python/sglang/srt/hf_transformers/tokenizer.py
+@@ -174,6 +174,33 @@ def _resolve_tokenizer_name(tokenizer_name, kwargs):
+     return tokenizer_name
+ 
+ 
++def _set_laguna_regex_preservation_default(
++    tokenizer_name, kwargs, tokenizer_revision=None
++):
++    """Keep Laguna's custom training-time pre-tokenizer unchanged.
++
++    Transformers may mistake a local large-vocabulary checkpoint without a
++    ``transformers_version`` field for an affected Mistral tokenizer. Laguna
++    trains its own tokenizer, so opt out of that rewrite unless the caller
++    explicitly requests otherwise.
++    """
++    if "fix_mistral_regex" in kwargs:
++        return
++
++    revision = kwargs.get("revision") or tokenizer_revision
++    try:
++        config_file = _resolve_local_or_cached_file(
++            tokenizer_name, "config.json", revision
++        )
++        with open(config_file) as f:
++            config = json.load(f)
++    except (OSError, ValueError):
++        return
++
++    if isinstance(config, dict) and config.get("model_type") == "laguna":
++        kwargs["fix_mistral_regex"] = False
++
++
+ def _auto_tokenizer_from_pretrained(tokenizer_name, *args, **common_kwargs):
+     """Call ``AutoTokenizer.from_pretrained`` with error handling."""
+     try:
+@@ -600,6 +627,9 @@ def get_tokenizer(
+         return patch_tokenizer(tokenizer)
+ 
+     tokenizer_name = _resolve_tokenizer_name(tokenizer_name, kwargs)
++    _set_laguna_regex_preservation_default(
++        tokenizer_name, kwargs, tokenizer_revision
++    )
+ 
+     # Callers spell the revision either way; the HF loaders only read `revision`.
+     revision = kwargs.get("revision") or tokenizer_revision
+diff --git a/python/sglang/srt/layers/layernorm.py b/python/sglang/srt/layers/layernorm.py
+index b97c18a370d4daa14d5aedb8191cc1e56660ae35..68a4eb09b508916515639e3df77c0366ca91b7c8 100644
+--- a/python/sglang/srt/layers/layernorm.py
++++ b/python/sglang/srt/layers/layernorm.py
+@@ -35,6 +35,7 @@ from sglang.srt.model_executor.cuda_graph_config import (
+ )
+ from sglang.srt.runtime_context import get_exec, get_parallel
+ from sglang.srt.utils import (
++    get_bool_env_var,
+     cpu_has_amx_support,
+     is_cuda,
+     is_flashinfer_available,
+@@ -59,6 +60,9 @@ _is_cpu_amx_available = cpu_has_amx_support()
+ _is_xpu = is_xpu()
+ _flashinfer_layernorm_available = False
+ _flashinfer_rmsnorm_quant_available = False
++_use_triton_hip_rmsnorm = _is_hip and get_bool_env_var(
++    "SGLANG_RDNA4_TRITON_RMSNORM", "True"
++)
+ 
+ if _is_cuda or _is_xpu or _is_musa:
+     if _is_flashinfer_available:
+@@ -124,7 +128,14 @@ elif _is_hip:
+ 
+         _has_vllm_rms_norm = True
+     except ImportError:
+-        # Fallback: vllm not available, will use forward_native
++        # vLLM is optional in a standalone SGLang environment. Keep a
++        # one-launch Triton fallback instead of expanding every RMSNorm into a
++        # chain of torch cast/pow/mean/rsqrt/mul kernels on HIP.
++        from sglang.kernels.ops.layernorm.minimax_m3_rmsnorm import (
++            fused_add_rmsnorm as _triton_fused_add_rmsnorm,
++        )
++        from sglang.kernels.ops.layernorm.minimax_m3_rmsnorm import rmsnorm as _triton_rmsnorm
++
+         _has_vllm_rms_norm = False
+ 
+ if _is_hip:
+@@ -893,9 +904,30 @@ class RMSNorm(BaseFusedOp):
+         post_residual_addition: Optional[torch.Tensor] = None,
+         quant_linear: Optional[nn.Module] = None,
+     ) -> Union[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+-        # Fallback to native implementation if vllm is not available
++        # Standalone HIP installs do not carry vLLM's custom ops. Use the
++        # portable Triton kernels for the standard semantics they support.
+         if not _has_vllm_rms_norm:
+-            return self.forward_native(x, residual, post_residual_addition)
++            if not _use_triton_hip_rmsnorm:
++                return self.forward_native(x, residual, post_residual_addition)
++            if (
++                self.variance_size_override is not None
++                or self.cast_x_before_out_mul
++                or self.fp32_residual
++                or post_residual_addition is not None
++                or is_batch_invariant_mode_enabled()
++            ):
++                return self.forward_native(x, residual, post_residual_addition)
++            if x.numel() == 0:
++                return (x, residual) if residual is not None else x
++            if not x.is_contiguous():
++                x = x.contiguous()
++            if residual is not None:
++                if not residual.is_contiguous():
++                    residual = residual.contiguous()
++                return _triton_fused_add_rmsnorm(
++                    x, residual, self.weight.data, self.variance_epsilon
++                )
++            return _triton_rmsnorm(x, self.weight.data, self.variance_epsilon)
+ 
+         if is_batch_invariant_mode_enabled():
+             if residual is not None:
+diff --git a/python/sglang/srt/layers/qk_norm.py b/python/sglang/srt/layers/qk_norm.py
+index 9412a3ec3a52869de3673fd8209f3556821824b3..e6f354178f023b5621b4d30a1af9759c7e80ac12 100644
+--- a/python/sglang/srt/layers/qk_norm.py
++++ b/python/sglang/srt/layers/qk_norm.py
+@@ -253,33 +253,51 @@ def _fused_qk_gemma_rmsnorm_kernel(
+     K_out_ptr,
+     QW_ptr,
+     KW_ptr,
+-    q_stride,
+-    k_stride,
++    q_token_stride,
++    q_head_stride,
++    k_token_stride,
++    k_head_stride,
++    q_heads,
++    k_heads,
+     k_rows,
+     HEAD_DIM: tl.constexpr,
+     BLOCK_HD: tl.constexpr,
+     EPS: tl.constexpr,
+     FP16: tl.constexpr,
++    ADD_ONE: tl.constexpr,
+ ):
+     pid = tl.program_id(0)
+     cols = tl.arange(0, BLOCK_HD)
+     mask = cols < HEAD_DIM
+     out_dtype = tl.float16 if FP16 else tl.bfloat16
+ 
+-    q_off = pid * q_stride + cols
++    # Q norm (every block). Index the original token/head split view directly;
++    # flattening it first can silently allocate for multi-token prefills because
++    # the next token starts after the complete packed QKV row.
++    q_token = pid // q_heads
++    q_head = pid % q_heads
++    q_off = q_token * q_token_stride + q_head * q_head_stride + cols
+     q = tl.load(Q_ptr + q_off, mask=mask, other=0.0).to(tl.float32)
+     w_q = tl.load(QW_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+     q_var = tl.sum(q * q, axis=0) / HEAD_DIM
+-    q_normed = (q * tl.rsqrt(q_var + EPS) * (w_q + 1.0)).to(out_dtype)
++    if ADD_ONE:
++        w_q = w_q + 1.0
++    q_normed = (q * tl.rsqrt(q_var + EPS) * w_q).to(out_dtype)
++    # output is always contiguous
+     q_out_off = pid * HEAD_DIM + cols
+     tl.store(Q_out_ptr + q_out_off, q_normed, mask=mask)
+ 
++    # K norm (first k_rows blocks only), using the same direct view indexing.
+     if pid < k_rows:
+-        k_off = pid * k_stride + cols
++        k_token = pid // k_heads
++        k_head = pid % k_heads
++        k_off = k_token * k_token_stride + k_head * k_head_stride + cols
+         k = tl.load(K_ptr + k_off, mask=mask, other=0.0).to(tl.float32)
+         w_k = tl.load(KW_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+         k_var = tl.sum(k * k, axis=0) / HEAD_DIM
+-        k_normed = (k * tl.rsqrt(k_var + EPS) * (w_k + 1.0)).to(out_dtype)
++        if ADD_ONE:
++            w_k = w_k + 1.0
++        k_normed = (k * tl.rsqrt(k_var + EPS) * w_k).to(out_dtype)
+         k_out_off = pid * HEAD_DIM + cols
+         tl.store(K_out_ptr + k_out_off, k_normed, mask=mask)
+ 
+@@ -292,12 +310,74 @@ def fused_qk_gemma_rmsnorm(
+     eps: float,
+     head_dim: int,
+ ) -> Tuple[torch.Tensor, torch.Tensor]:
+-    """Gemma RMSNorm of q and k in one launch; strided inputs are read in place."""
+-    q_flat = q.reshape(-1, head_dim)
+-    k_flat = k.reshape(-1, head_dim)
++    """Fused QK GemmaRMSNorm — single Triton kernel for both q_norm and k_norm.
++
++    grid = q_rows; every block processes its Q row, and the first k_rows
++    blocks also process K.  No torch.cat, no slice, no tl.where.
++    Passes input strides to the kernel so non-contiguous tensors (e.g. from
++    qkv.split()) are read correctly without an extra .contiguous() copy.
++    """
++    return _fused_qk_rmsnorm_impl(
++        q,
++        k,
++        q_weight,
++        k_weight,
++        eps,
++        head_dim,
++        add_one=True,
++    )
+ 
+-    q_rows = q_flat.shape[0]
+-    k_rows = k_flat.shape[0]
++
++def fused_qk_rmsnorm(
++    q: torch.Tensor,
++    k: torch.Tensor,
++    q_weight: torch.Tensor,
++    k_weight: torch.Tensor,
++    eps: float,
++    head_dim: int,
++) -> Tuple[torch.Tensor, torch.Tensor]:
++    """Fused standard RMSNorm for strided Q/K views on HIP."""
++    return _fused_qk_rmsnorm_impl(
++        q,
++        k,
++        q_weight,
++        k_weight,
++        eps,
++        head_dim,
++        add_one=False,
++    )
++
++
++def _fused_qk_rmsnorm_impl(
++    q: torch.Tensor,
++    k: torch.Tensor,
++    q_weight: torch.Tensor,
++    k_weight: torch.Tensor,
++    eps: float,
++    head_dim: int,
++    *,
++    add_one: bool,
++) -> Tuple[torch.Tensor, torch.Tensor]:
++    if q.ndim != 2 or k.ndim != 2:
++        raise ValueError(
++            "fused_qk_rmsnorm expects packed 2-D Q/K tensors, got "
++            f"q.shape={tuple(q.shape)}, k.shape={tuple(k.shape)}"
++        )
++    if q.stride(1) != 1 or k.stride(1) != 1:
++        raise ValueError(
++            "fused_qk_rmsnorm requires a contiguous head dimension, got "
++            f"q.stride={q.stride()}, k.stride={k.stride()}"
++        )
++    if q.shape[1] % head_dim or k.shape[1] % head_dim:
++        raise ValueError(
++            f"Q/K widths must be divisible by head_dim={head_dim}, got "
++            f"{q.shape[1]} and {k.shape[1]}"
++        )
++
++    q_heads = q.shape[1] // head_dim
++    k_heads = k.shape[1] // head_dim
++    q_rows = q.shape[0] * q_heads
++    k_rows = k.shape[0] * k_heads
+ 
+     q_out = torch.empty(q_rows, head_dim, dtype=q.dtype, device=q.device)
+     k_out = torch.empty(k_rows, head_dim, dtype=k.dtype, device=k.device)
+@@ -308,19 +388,24 @@ def fused_qk_gemma_rmsnorm(
+     BLOCK_HD = triton.next_power_of_2(head_dim)
+ 
+     _fused_qk_gemma_rmsnorm_kernel[(q_rows,)](
+-        q_flat,
+-        k_flat,
++        q,
++        k,
+         q_out,
+         k_out,
+         q_weight,
+         k_weight,
+-        q_flat.stride(0),
+-        k_flat.stride(0),
++        q.stride(0),
++        head_dim,
++        k.stride(0),
++        head_dim,
++        q_heads,
++        k_heads,
+         k_rows,
+         HEAD_DIM=head_dim,
+         BLOCK_HD=BLOCK_HD,
+         EPS=eps,
+         FP16=(q.dtype == torch.float16),
++        ADD_ONE=add_one,
+     )
+ 
+     return q_out, k_out
+diff --git a/python/sglang/srt/models/cohere2_moe.py b/python/sglang/srt/models/cohere2_moe.py
+index e3f2538aa0adb210b67fa39c689d8289e26025b0..32cd36ddaf26ecfcd473b201413937e237009afd 100644
+--- a/python/sglang/srt/models/cohere2_moe.py
++++ b/python/sglang/srt/models/cohere2_moe.py
+@@ -20,6 +20,7 @@ from sglang.srt.layers.linear import (
+     ReplicatedLinear,
+     RowParallelLinear,
+ )
++from sglang.srt.layers.layernorm import RMSNorm
+ from sglang.srt.layers.logits_processor import LogitsProcessor
+ from sglang.srt.layers.moe.fused_moe_triton import FusedMoE
+ from sglang.srt.layers.moe.topk import TopK
+@@ -50,6 +51,26 @@ class Cohere2MoeLayerNorm(nn.Module):
+         return layer_norm_func(hidden_states, self.weight, self.variance_epsilon)
+ 
+ 
++def select_norm_impl(config: PretrainedConfig) -> nn.Module:
++    """Select the checkpoint's normalization semantics.
++
++    North-Mini-Code sets ``rms_norm_eps`` and was trained with RMSNorm. Older
++    Cohere2-MoE checkpoints omit it and retain centered LayerNorm.
++    """
++    rms_norm_eps = getattr(config, "rms_norm_eps", None)
++    if rms_norm_eps is not None:
++        return RMSNorm(config.hidden_size, eps=rms_norm_eps)
++    return Cohere2MoeLayerNorm(
++        config.hidden_size, eps=getattr(config, "layer_norm_eps", 1e-5)
++    )
++
++
++def get_attention_sliding_window_size(config: PretrainedConfig) -> Optional[int]:
++    """Translate Hugging Face's inclusive window to SGLang's exclusive one."""
++    sliding_window = getattr(config, "sliding_window", None)
++    return sliding_window - 1 if sliding_window is not None else None
++
++
+ def cohere2_sigmoid_topk(
+     hidden_states: torch.Tensor,
+     gating_output: torch.Tensor,
+@@ -173,7 +194,7 @@ class Cohere2MoeAttention(nn.Module):
+             and prefix_dense_sliding_window_pattern == 1
+             and layer_id < first_k_dense_replace
+         )
+-        sliding_window = getattr(config, "sliding_window", None)
++        sliding_window = get_attention_sliding_window_size(config)
+         self.sliding_window_size = (
+             sliding_window if (self.is_sliding and sliding_window is not None) else -1
+         )
+@@ -410,8 +431,7 @@ class Cohere2MoeDecoderLayer(nn.Module):
+                 prefix=add_prefix("mlp", prefix),
+             )
+ 
+-        norm_eps = getattr(config, "layer_norm_eps", 1e-5)
+-        self.input_layernorm = Cohere2MoeLayerNorm(config.hidden_size, eps=norm_eps)
++        self.input_layernorm = select_norm_impl(config)
+         self.tp_size = get_parallel().tp_size
+ 
+         # The parallel block makes attn(norm(x)) and mlp(norm(x)) independent, so
+@@ -485,8 +505,7 @@ class Cohere2MoeModel(nn.Module):
+             ),
+             prefix=add_prefix("layers", prefix),
+         )
+-        norm_eps = getattr(config, "layer_norm_eps", 1e-5)
+-        self.norm = Cohere2MoeLayerNorm(config.hidden_size, eps=norm_eps)
++        self.norm = select_norm_impl(config)
+ 
+     def get_input_embeddings(self, input_ids: Optional[torch.Tensor] = None):
+         """Return the embedding module, or the embedded tensor if ``input_ids``
+@@ -540,6 +559,9 @@ class Cohere2MoeForCausalLM(nn.Module):
+             return self.model.embed_tokens
+         return self.model.get_input_embeddings(input_ids)
+ 
++    def get_attention_sliding_window_size(self) -> Optional[int]:
++        return get_attention_sliding_window_size(self.config)
++
+     @torch.no_grad()
+     def forward(
+         self,
+diff --git a/python/sglang/srt/models/laguna.py b/python/sglang/srt/models/laguna.py
+index 27385c8a78c8de8afca7786392fef5be0f9bf3a7..f87139d8be44bd5c00946e158607760a791d0a65 100644
+--- a/python/sglang/srt/models/laguna.py
++++ b/python/sglang/srt/models/laguna.py
+@@ -42,7 +42,7 @@ from sglang.srt.layers.moe.ep_moe.layer import get_moe_impl_class
+ from sglang.srt.layers.moe.fused_moe_triton.layer import FusedMoE
+ from sglang.srt.layers.moe.topk import TopK
+ from sglang.srt.layers.moe.utils import adds_replicated_output_to_partial
+-from sglang.srt.layers.qk_norm import apply_qk_norm
++from sglang.srt.layers.qk_norm import apply_qk_norm, fused_qk_rmsnorm
+ from sglang.srt.layers.quantization.base_config import QuantizationConfig
+ from sglang.srt.layers.radix_attention import RadixAttention
+ from sglang.srt.layers.rotary_embedding import get_rope
+@@ -60,9 +60,13 @@ from sglang.srt.model_loader.weight_utils import (
+     maybe_remap_kv_scale_name,
+ )
+ from sglang.srt.runtime_context import get_exec, get_parallel
+-from sglang.srt.utils import LazyValue
++from sglang.srt.utils import LazyValue, get_bool_env_var
+ 
+ logger = logging.getLogger(__name__)
++_is_hip = torch.version.hip is not None
++_use_fused_qk_rmsnorm = _is_hip and get_bool_env_var(
++    "SGLANG_LAGUNA_FUSED_QK_RMSNORM", "True"
++)
+ 
+ 
+ class LagunaMLP(nn.Module):
+@@ -355,13 +359,25 @@ class LagunaAttention(nn.Module):
+         qkv, _ = self.qkv_proj(hidden_states)
+         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
+ 
+-        q, k = apply_qk_norm(
+-            q=q,
+-            k=k,
+-            q_norm=self.q_norm,
+-            k_norm=self.k_norm,
+-            head_dim=self.head_dim,
+-        )
++        if _use_fused_qk_rmsnorm:
++            q_shape, k_shape = q.shape, k.shape
++            q, k = fused_qk_rmsnorm(
++                q=q,
++                k=k,
++                q_weight=self.q_norm.weight,
++                k_weight=self.k_norm.weight,
++                eps=self.q_norm.variance_epsilon,
++                head_dim=self.head_dim,
++            )
++            q, k = q.view(q_shape), k.view(k_shape)
++        else:
++            q, k = apply_qk_norm(
++                q=q,
++                k=k,
++                q_norm=self.q_norm,
++                k_norm=self.k_norm,
++                head_dim=self.head_dim,
++            )
+         q, k = self.rotary_emb(positions, q, k)
+ 
+         attn_output = self.attn(q, k, v, forward_batch)
+diff --git a/test/registered/kernels/test_rdna4_standard_rmsnorm.py b/test/registered/kernels/test_rdna4_standard_rmsnorm.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a07333ba8ac8ac7f927bc4c462a1670689020ee
+--- /dev/null
++++ b/test/registered/kernels/test_rdna4_standard_rmsnorm.py
+@@ -0,0 +1,98 @@
++# SPDX-License-Identifier: Apache-2.0
++"""ROCm reference tests for the standard RMSNorm fusion paths."""
++
++import unittest
++
++import torch
++
++from sglang.kernels.ops.layernorm.minimax_m3_rmsnorm import fused_add_rmsnorm, rmsnorm
++from sglang.srt.layers.qk_norm import fused_qk_rmsnorm
++from sglang.srt.utils import is_hip
++from sglang.test.ci.ci_register import register_amd_ci
++
++register_amd_ci(est_time=10, stage="jit-kernel-unit", runner_config="amd")
++
++EPS = 1e-6
++
++
++def _reference(x: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
++    xf = x.float()
++    return (
++        xf * torch.rsqrt(xf.square().mean(dim=-1, keepdim=True) + EPS)
++        * weight.float()
++    ).to(x.dtype)
++
++
++@unittest.skipUnless(is_hip() and torch.cuda.is_available(), "ROCm GPU required")
++class TestRDNA4StandardRMSNorm(unittest.TestCase):
++    def test_plain_and_fused_add_match_reference(self):
++        for rows, hidden in ((1, 128), (8, 2048), (64, 2048)):
++            with self.subTest(rows=rows, hidden=hidden):
++                x = torch.randn(rows, hidden, dtype=torch.bfloat16, device="cuda")
++                residual = torch.randn_like(x)
++                weight = torch.randn(hidden, dtype=torch.bfloat16, device="cuda")
++
++                torch.testing.assert_close(
++                    rmsnorm(x, weight, EPS),
++                    _reference(x, weight),
++                    rtol=0.008,
++                    atol=0.0078125,
++                )
++                out, residual_out = fused_add_rmsnorm(x, residual, weight, EPS)
++                summed = x.float() + residual.float()
++                expected_residual = summed.to(x.dtype)
++                torch.testing.assert_close(
++                    residual_out, expected_residual, rtol=0, atol=0
++                )
++                torch.testing.assert_close(
++                    out,
++                    (
++                        summed
++                        * torch.rsqrt(
++                            summed.square().mean(dim=-1, keepdim=True) + EPS
++                        )
++                        * weight.float()
++                    ).to(x.dtype),
++                    rtol=0.008,
++                    atol=0.0078125,
++                )
++
++    def test_qk_fusion_reads_strided_prefill_views_without_copy(self):
++        for tokens, query_heads in ((1, 24), (8, 32), (64, 24)):
++            with self.subTest(tokens=tokens, query_heads=query_heads):
++                kv_heads, head_dim = 4, 128
++                packed_width = (query_heads + 2 * kv_heads) * head_dim
++                packed = torch.randn(
++                    tokens,
++                    packed_width,
++                    dtype=torch.bfloat16,
++                    device="cuda",
++                )
++                q, k, _ = packed.split(
++                    [query_heads * head_dim, kv_heads * head_dim, kv_heads * head_dim],
++                    dim=-1,
++                )
++                q_weight = torch.randn(
++                    head_dim, dtype=torch.bfloat16, device="cuda"
++                )
++                k_weight = torch.randn_like(q_weight)
++
++                q_out, k_out = fused_qk_rmsnorm(
++                    q, k, q_weight, k_weight, EPS, head_dim
++                )
++                torch.testing.assert_close(
++                    q_out,
++                    _reference(q.reshape(-1, head_dim), q_weight),
++                    rtol=0.008,
++                    atol=0.0078125,
++                )
++                torch.testing.assert_close(
++                    k_out,
++                    _reference(k.reshape(-1, head_dim), k_weight),
++                    rtol=0.008,
++                    atol=0.0078125,
++                )
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/test/registered/unit/function_call/test_cohere_command4_detector.py b/test/registered/unit/function_call/test_cohere_command4_detector.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3314fd1036d45f53c2ebdc19781ff0d73d911bb7
+--- /dev/null
++++ b/test/registered/unit/function_call/test_cohere_command4_detector.py
+@@ -0,0 +1,326 @@
++import json
++import unittest
++
++from sglang.srt.entrypoints.openai.protocol import Function, Tool
++from sglang.srt.environ import envs
++from sglang.srt.function_call.cohere_command4_detector import (
++    CohereCommand4Detector,
++)
++from sglang.test.ci.ci_register import register_cpu_ci
++
++register_cpu_ci(est_time=4, suite="base-a-test-cpu")
++
++
++class TestCohereCommand4MalformedActionRecovery(unittest.TestCase):
++    def setUp(self):
++        self.tools = [
++            Tool(
++                function=Function(
++                    name=name,
++                    parameters={"type": "object", "properties": {}},
++                )
++            )
++            for name in ("get_weather", "search", "0")
++        ]
++        self.detector = CohereCommand4Detector()
++
++    @staticmethod
++    def _body(action):
++        return json.dumps([action], separators=(",", ":"))
++
++    def _parse(self, action):
++        text = (
++            self.detector.bot_token
++            + self._body(action)
++            + self.detector.eot_token
++        )
++        with envs.SGLANG_FORWARD_UNKNOWN_TOOLS.override(False):
++            return self.detector.detect_and_parse(text, self.tools).calls
++
++    def test_recovers_exact_exposed_name_from_string_id(self):
++        calls = self._parse(
++            {
++                "tool_call_id": "get_weather",
++                "parameters": {"city": "Paris"},
++            }
++        )
++
++        self.assertEqual(len(calls), 1)
++        self.assertEqual(calls[0].name, "get_weather")
++        self.assertEqual(calls[0].tool_index, 0)
++        self.assertEqual(json.loads(calls[0].parameters), {"city": "Paris"})
++
++    def test_canonical_numeric_id_with_tool_name_is_unchanged(self):
++        calls = self._parse(
++            {
++                "tool_call_id": "0",
++                "tool_name": "get_weather",
++                "parameters": {"city": "Paris"},
++            }
++        )
++
++        self.assertEqual(len(calls), 1)
++        self.assertEqual(calls[0].name, "get_weather")
++        self.assertEqual(calls[0].tool_index, 0)
++
++    def test_buffered_streaming_uses_the_same_recovery(self):
++        first = self.detector.parse_streaming_increment(
++            "prefix" + self.detector.bot_token, self.tools
++        )
++        second = self.detector.parse_streaming_increment(
++            self._body(
++                {
++                    "tool_call_id": "search",
++                    "parameters": {"query": "RDNA4"},
++                }
++            )
++            + self.detector.eot_token,
++            self.tools,
++        )
++
++        self.assertEqual(first.normal_text, "prefix")
++        self.assertEqual(first.calls, [])
++        self.assertEqual(len(second.calls), 1)
++        self.assertEqual(second.calls[0].name, "search")
++        self.assertEqual(
++            json.loads(second.calls[0].parameters), {"query": "RDNA4"}
++        )
++
++    def test_numeric_and_non_string_ids_are_not_names(self):
++        # The exposed function named "0" proves that the numeric-id guard is
++        # independent of the exposed-name membership check.
++        for tool_call_id in ("0", 0):
++            with self.subTest(tool_call_id=tool_call_id):
++                self.assertEqual(
++                    self._parse(
++                        {"tool_call_id": tool_call_id, "parameters": {}}
++                    ),
++                    [],
++                )
++
++    def test_unknown_or_inexact_string_ids_are_rejected(self):
++        for tool_call_id in (
++            "unknown",
++            " get_weather ",
++            "GET_WEATHER",
++            "functions.get_weather:0",
++            "call_get_weather",
++        ):
++            with self.subTest(tool_call_id=tool_call_id):
++                self.assertEqual(
++                    self._parse(
++                        {"tool_call_id": tool_call_id, "parameters": {}}
++                    ),
++                    [],
++                )
++
++    def test_explicit_name_fields_are_never_overridden(self):
++        accepted = [
++            (
++                {
++                    "name": "search",
++                    "tool_call_id": "get_weather",
++                    "parameters": {},
++                },
++                "search",
++            ),
++            (
++                {
++                    "tool_name": "search",
++                    "tool_call_id": "get_weather",
++                    "parameters": {},
++                },
++                "search",
++            ),
++            (
++                {
++                    "name": "search",
++                    "tool_name": "get_weather",
++                    "tool_call_id": "get_weather",
++                    "parameters": {},
++                },
++                "search",
++            ),
++        ]
++        for action, expected_name in accepted:
++            with self.subTest(action=action):
++                calls = self._parse(action)
++                self.assertEqual(len(calls), 1)
++                self.assertEqual(calls[0].name, expected_name)
++
++        rejected = [
++            {
++                "name": "unknown",
++                "tool_call_id": "get_weather",
++                "parameters": {},
++            },
++            {
++                "tool_name": "unknown",
++                "tool_call_id": "get_weather",
++                "parameters": {},
++            },
++            {
++                "name": None,
++                "tool_call_id": "get_weather",
++                "parameters": {},
++            },
++            {
++                "tool_name": "",
++                "tool_call_id": "get_weather",
++                "parameters": {},
++            },
++        ]
++        for action in rejected:
++            with self.subTest(action=action):
++                self.assertEqual(self._parse(action), [])
++
++
++class TestCohereCommand4FunctionKeyRecovery(unittest.TestCase):
++    """The second malformed North variant: the name arrives under a string
++    ``function`` key with no ``name``/``tool_name``/``tool_call_id`` field.
++    Observed at 64801 rendered tokens in the post-094 profile A/B, where a
++    semantically correct action was dropped and its raw markup leaked into
++    ``content`` with ``finish_reason == "stop"``.
++    """
++
++    def setUp(self):
++        self.tools = [
++            Tool(
++                function=Function(
++                    name=name,
++                    parameters={"type": "object", "properties": {}},
++                )
++            )
++            for name in ("lookup_record", "get_weather", "search")
++        ]
++        self.detector = CohereCommand4Detector()
++
++    def _parse(self, action):
++        text = (
++            self.detector.bot_token
++            + json.dumps([action], separators=(",", ":"))
++            + self.detector.eot_token
++        )
++        with envs.SGLANG_FORWARD_UNKNOWN_TOOLS.override(False):
++            return self.detector.detect_and_parse(text, self.tools).calls
++
++    def test_recovers_exact_exposed_name_from_string_function(self):
++        calls = self._parse(
++            {"function": "lookup_record", "parameters": {"id": "BANANA42"}}
++        )
++
++        self.assertEqual(len(calls), 1)
++        self.assertEqual(calls[0].name, "lookup_record")
++        self.assertEqual(calls[0].tool_index, 0)
++        self.assertEqual(json.loads(calls[0].parameters), {"id": "BANANA42"})
++
++    def test_verbatim_depth_regression_payload(self):
++        # Byte-for-byte the content the server dropped in
++        # north-mini-tooluse-profile-ab-post094-2026-07-19.json (seed 1).
++        text = (
++            '<|START_ACTION|>[\n    {"function": "lookup_record", '
++            '"parameters": {"id": "BANANA42"}}\n]<|END_ACTION|>'
++        )
++        with envs.SGLANG_FORWARD_UNKNOWN_TOOLS.override(False):
++            result = self.detector.detect_and_parse(text, self.tools)
++
++        self.assertEqual(len(result.calls), 1)
++        self.assertEqual(result.calls[0].name, "lookup_record")
++        self.assertEqual(
++            json.loads(result.calls[0].parameters), {"id": "BANANA42"}
++        )
++        self.assertEqual(result.normal_text, "")
++
++    def test_recovered_function_key_does_not_leak_into_parameters(self):
++        calls = self._parse(
++            {"function": "search", "parameters": {"query": "RDNA4"}}
++        )
++
++        self.assertEqual(len(calls), 1)
++        self.assertNotIn("function", json.loads(calls[0].parameters))
++
++    def test_unknown_or_inexact_function_strings_are_rejected(self):
++        for function in (
++            "unknown",
++            " lookup_record ",
++            "LOOKUP_RECORD",
++            "functions.lookup_record",
++            "lookup_record:0",
++            "",
++        ):
++            with self.subTest(function=function):
++                self.assertEqual(
++                    self._parse({"function": function, "parameters": {}}), []
++                )
++
++    def test_non_string_function_values_are_not_names(self):
++        # The OpenAI nested object is a different shape and must not be
++        # coerced; neither may a list or a bare null.
++        for function in (
++            {"name": "lookup_record", "arguments": "{}"},
++            ["lookup_record"],
++            None,
++            0,
++        ):
++            with self.subTest(function=function):
++                self.assertEqual(
++                    self._parse({"function": function, "parameters": {}}), []
++                )
++
++    def test_explicit_name_fields_win_over_function(self):
++        for action, expected in (
++            (
++                {
++                    "name": "search",
++                    "function": "lookup_record",
++                    "parameters": {},
++                },
++                "search",
++            ),
++            (
++                {
++                    "tool_name": "search",
++                    "function": "lookup_record",
++                    "parameters": {},
++                },
++                "search",
++            ),
++        ):
++            with self.subTest(action=action):
++                calls = self._parse(action)
++                self.assertEqual(len(calls), 1)
++                self.assertEqual(calls[0].name, expected)
++
++    def test_tool_call_id_recovery_still_wins_over_function(self):
++        calls = self._parse(
++            {
++                "tool_call_id": "search",
++                "function": "lookup_record",
++                "parameters": {},
++            }
++        )
++
++        self.assertEqual(len(calls), 1)
++        self.assertEqual(calls[0].name, "search")
++
++    def test_streaming_uses_the_same_recovery(self):
++        first = self.detector.parse_streaming_increment(
++            "prefix" + self.detector.bot_token, self.tools
++        )
++        with envs.SGLANG_FORWARD_UNKNOWN_TOOLS.override(False):
++            second = self.detector.parse_streaming_increment(
++                json.dumps(
++                    [{"function": "search", "parameters": {"query": "gfx1201"}}],
++                    separators=(",", ":"),
++                )
++                + self.detector.eot_token,
++                self.tools,
++            )
++
++        self.assertEqual(first.normal_text, "prefix")
++        self.assertEqual(len(second.calls), 1)
++        self.assertEqual(second.calls[0].name, "search")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/test/registered/unit/models/test_cohere2_moe_norm.py b/test/registered/unit/models/test_cohere2_moe_norm.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..dbcd6938b9017f2d38a3e08afd7609a9914e9087
+--- /dev/null
++++ b/test/registered/unit/models/test_cohere2_moe_norm.py
+@@ -0,0 +1,54 @@
++import unittest
++from types import SimpleNamespace
++
++import torch
++
++from sglang.srt.layers.layernorm import RMSNorm
++from sglang.srt.models.cohere2_moe import (
++    Cohere2MoeLayerNorm,
++    select_norm_impl,
++)
++from sglang.test.ci.ci_register import register_cpu_ci
++
++register_cpu_ci(est_time=4, suite="base-a-test-cpu")
++
++
++class TestCohere2MoeNormSelection(unittest.TestCase):
++    def test_rms_norm_config_uses_rms_semantics_and_epsilon(self):
++        config = SimpleNamespace(
++            hidden_size=4,
++            layer_norm_eps=1e-5,
++            rms_norm_eps=1e-6,
++        )
++
++        norm = select_norm_impl(config)
++
++        self.assertIsInstance(norm, RMSNorm)
++        self.assertEqual(norm.variance_epsilon, config.rms_norm_eps)
++
++        hidden_states = torch.tensor([[1.0, 2.0, 4.0, 8.0]])
++        expected = hidden_states * torch.rsqrt(
++            hidden_states.pow(2).mean(dim=-1, keepdim=True) + config.rms_norm_eps
++        )
++        torch.testing.assert_close(
++            norm.forward_native(hidden_states), expected, rtol=1e-6, atol=1e-6
++        )
++
++    def test_legacy_config_keeps_centered_layer_norm(self):
++        config = SimpleNamespace(
++            hidden_size=4,
++            layer_norm_eps=2e-5,
++            rms_norm_eps=None,
++        )
++
++        norm = select_norm_impl(config)
++
++        self.assertIsInstance(norm, Cohere2MoeLayerNorm)
++        self.assertEqual(norm.variance_epsilon, config.layer_norm_eps)
++
++        hidden_states = torch.tensor([[1.0, 2.0, 4.0, 8.0]])
++        centered = hidden_states - hidden_states.mean(dim=-1, keepdim=True)
++        expected = centered * torch.rsqrt(
++            centered.pow(2).mean(dim=-1, keepdim=True) + config.layer_norm_eps
++        )
++        torch.testing.assert_close(norm(hidden_states), expected, rtol=1e-6, atol=1e-6)
+diff --git a/test/registered/unit/models/test_cohere2_moe_sliding_window.py b/test/registered/unit/models/test_cohere2_moe_sliding_window.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..44fdf27d67636274fbab4b10b17ae58c99e8aaf2
+--- /dev/null
++++ b/test/registered/unit/models/test_cohere2_moe_sliding_window.py
+@@ -0,0 +1,77 @@
++import unittest
++from types import SimpleNamespace
++from unittest.mock import patch
++
++from torch import nn
++
++from sglang.srt.models.cohere2_moe import (
++    Cohere2MoeAttention,
++    Cohere2MoeForCausalLM,
++    get_attention_sliding_window_size,
++)
++from sglang.test.ci.ci_register import register_cpu_ci
++
++register_cpu_ci(est_time=4, suite="base-a-test-cpu")
++
++
++class _StubLinear(nn.Module):
++    def __init__(self, *args, **kwargs):
++        super().__init__()
++
++
++class _StubAttention(nn.Module):
++    def __init__(self, *args, sliding_window_size, **kwargs):
++        super().__init__()
++        self.sliding_window_size = sliding_window_size
++
++
++class TestCohere2MoeSlidingWindow(unittest.TestCase):
++    @staticmethod
++    def _config():
++        return SimpleNamespace(
++            hidden_size=16,
++            num_attention_heads=2,
++            num_key_value_heads=1,
++            head_dim=8,
++            max_position_embeddings=8192,
++            rope_theta=50000.0,
++            layer_types=["sliding_attention", "full_attention"],
++            first_k_dense_replace=0,
++            prefix_dense_sliding_window_pattern=1,
++            sliding_window=4096,
++        )
++
++    def test_hf_inclusive_window_is_converted_to_exclusive_distance(self):
++        config = self._config()
++
++        self.assertEqual(get_attention_sliding_window_size(config), 4095)
++        self.assertIsNone(get_attention_sliding_window_size(SimpleNamespace()))
++
++    def test_only_sliding_layers_receive_the_converted_window(self):
++        config = self._config()
++        module = "sglang.srt.models.cohere2_moe"
++        with (
++            patch(f"{module}.get_parallel", return_value=SimpleNamespace(tp_size=1)),
++            patch(f"{module}.QKVParallelLinear", _StubLinear),
++            patch(f"{module}.RowParallelLinear", _StubLinear),
++            patch(f"{module}.RadixAttention", _StubAttention),
++            patch(f"{module}.get_rope", return_value=nn.Identity()),
++        ):
++            sliding = Cohere2MoeAttention(config, layer_id=0)
++            full = Cohere2MoeAttention(config, layer_id=1)
++
++        self.assertEqual(sliding.sliding_window_size, 4095)
++        self.assertEqual(sliding.attn.sliding_window_size, 4095)
++        self.assertEqual(full.sliding_window_size, -1)
++        self.assertEqual(full.attn.sliding_window_size, -1)
++
++    def test_model_exposes_the_same_window_to_attention_backends(self):
++        model = Cohere2MoeForCausalLM.__new__(Cohere2MoeForCausalLM)
++        nn.Module.__init__(model)
++        model.config = self._config()
++
++        self.assertEqual(model.get_attention_sliding_window_size(), 4095)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/test/registered/unit/utils/test_hf_transformers.py b/test/registered/unit/utils/test_hf_transformers.py
+index e4a8c4c4e9522402265092df8dde60cad0349acf..13586d5d5a2acb4a743b1aaed2afd778767ec09f 100644
+--- a/test/registered/unit/utils/test_hf_transformers.py
++++ b/test/registered/unit/utils/test_hf_transformers.py
+@@ -12,6 +12,7 @@ import tempfile
+ import unittest
+ from pathlib import Path
+ from types import SimpleNamespace
++from unittest import mock
+ from unittest.mock import MagicMock, patch
+ 
+ import numpy as np
+@@ -462,7 +463,12 @@ class TestGetTokenizerRevision(CustomTestCase):
+         self.assertEqual(tekken_probe.call_args.args, ("org/model", "rev-a"))
+         self.assertEqual(
+             cache_lookups,
+-            [("tokenizer.json", "rev-a"), ("tokenizer_config.json", "rev-a")],
++            [
++                # The Laguna regex-preservation probe reads config.json first.
++                ("config.json", "rev-a"),
++                ("tokenizer.json", "rev-a"),
++                ("tokenizer_config.json", "rev-a"),
++            ],
+         )
+ 
+     def test_tokenizer_revision_is_loaded_as_the_revision(self):
+@@ -559,6 +565,63 @@ class TestPilImageProcessorTensorPatch(CustomTestCase):
+         )
+ 
+ 
++# ---------------------------------------------------------------------------
++# Laguna tokenizer regex preservation
++# ---------------------------------------------------------------------------
++
++
++class TestLagunaTokenizerRegexPreservation(unittest.TestCase):
++    def _load_with_mocked_tokenizers(self, model_type, **kwargs):
++        generic_tokenizer = type("TokenizersBackend", (), {})()
++        resolved_tokenizer = object()
++
++        with tempfile.TemporaryDirectory() as model_dir:
++            with open(f"{model_dir}/config.json", "w") as f:
++                json.dump({"model_type": model_type}, f)
++
++            with (
++                mock.patch.object(
++                    tokenizer_utils,
++                    "_auto_tokenizer_from_pretrained",
++                    return_value=generic_tokenizer,
++                ) as auto_load,
++                mock.patch.object(
++                    tokenizer_utils,
++                    "_resolve_tokenizers_backend",
++                    return_value=resolved_tokenizer,
++                ) as backend_load,
++                mock.patch.object(
++                    tokenizer_utils,
++                    "_apply_post_load_fixes",
++                    side_effect=lambda tokenizer, *_: tokenizer,
++                ),
++            ):
++                result = tokenizer_utils.get_tokenizer(model_dir, **kwargs)
++
++        self.assertIs(result, resolved_tokenizer)
++        return auto_load.call_args.kwargs, backend_load.call_args.kwargs
++
++    def test_laguna_preserves_checkpoint_regex_for_all_load_attempts(self):
++        auto_kwargs, backend_kwargs = self._load_with_mocked_tokenizers("laguna")
++
++        self.assertIs(auto_kwargs["fix_mistral_regex"], False)
++        self.assertIs(backend_kwargs["fix_mistral_regex"], False)
++
++    def test_explicit_laguna_override_wins(self):
++        auto_kwargs, backend_kwargs = self._load_with_mocked_tokenizers(
++            "laguna", fix_mistral_regex=True
++        )
++
++        self.assertIs(auto_kwargs["fix_mistral_regex"], True)
++        self.assertIs(backend_kwargs["fix_mistral_regex"], True)
++
++    def test_non_laguna_tokenizer_is_unchanged(self):
++        auto_kwargs, backend_kwargs = self._load_with_mocked_tokenizers("mistral")
++
++        self.assertNotIn("fix_mistral_regex", auto_kwargs)
++        self.assertNotIn("fix_mistral_regex", backend_kwargs)
++
++
+ # ---------------------------------------------------------------------------
+ # normalize_rope_scaling_compat
+ # ---------------------------------------------------------------------------

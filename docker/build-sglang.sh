@@ -50,7 +50,7 @@ install_toolchain() {
 
     retry apt_update
     retry apt-get install -y --no-install-recommends \
-        git curl ca-certificates build-essential python3-pip
+        git curl ca-certificates build-essential cmake nasm python3-pip
     rm -rf /var/lib/apt/lists/*
 
     download_verified \
@@ -120,7 +120,6 @@ build_sglang() {
         "${SGLANG_DIR}/python/sglang/srt/utils/common.py" \
         "${SGLANG_DIR}/python/sglang/srt/server_args.py" \
         "${SGLANG_DIR}/python/sglang/srt/entrypoints/engine.py" \
-        "${SGLANG_DIR}/python/sglang/srt/entrypoints/grpc_bridge.py" \
         "${SGLANG_DIR}/python/sglang/srt/entrypoints/http_server.py" \
         "${SGLANG_DIR}/python/sglang/srt/managers/scheduler.py" \
         "${SGLANG_DIR}/python/sglang/srt/managers/tokenizer_manager.py" \

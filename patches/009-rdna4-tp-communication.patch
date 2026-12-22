@@ -1,0 +1,412 @@
+diff --git a/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py b/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
+index 00636d6375c2fd28de992a635972dee58c1053a0..c2975788f56c7e8d7020b931820175bc29aab50e 100644
+--- a/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
++++ b/python/sglang/srt/distributed/device_communicators/custom_all_reduce.py
+@@ -4,6 +4,7 @@
+ 
+ import ctypes
+ import logging
++import os
+ from contextlib import contextmanager
+ from functools import partial
+ from typing import Any, List, Optional, Union
+@@ -73,6 +74,8 @@ class CustomAllreduce:
+         self.disabled = True  # This can be modified in-place by context manager in piecewise cuda graph runner
+         self.original_disabled = True  # To store the original state
+         self.use_amd_deterministic_impl = _use_amd_deterministic_impl()
++        self.staging_uncached = False
++        self.pcie_max_bytes = 0
+ 
+         if not ops.IS_CUSTOM_AR_AVAILABLE:
+             # disable because of missing custom allreduce library
+@@ -134,12 +137,29 @@ class CustomAllreduce:
+             self.meta = ops.allocate_meta_buffer(ops.meta_size() + max_size)
+             allocator_settings = _allocator_settings()
+             expandable_segments = bool(allocator_settings.get("expandable_segments"))
+-            # `self.buffer` is exported with hipIpcGetMemHandle, which rejects
+-            # the VMM-backed memory of an expandable segment.
+-            with _expandable_segments_disabled(allocator_settings):
+-                self.buffer = torch.empty(
+-                    max_size, dtype=torch.uint8, device=self.device
++            # RDNA4: the peer rank reads this staging buffer through its IPC mapping. On
++            # cards linked over PCIe only, PyTorch-pool (coarse-grained) memory shows the
++            # peer the previous payload, so the buffer is allocated uncached like the
++            # signal buffer. Inputs that do not fit it stay on RCCL (should_custom_ar).
++            self.staging_uncached = not full_nvlink
++            if self.staging_uncached:
++                self.buffer = ops.allocate_meta_buffer(max_size)
++                cap = int(os.environ.get("SGLANG_RDNA4_CUSTOM_AR_MAX_BYTES", "0") or 0)
++                self.pcie_max_bytes = (
++                    min(cap, max_size - 1) if cap > 0 else max_size - 1
+                 )
++                log_info_on_rank0(
++                    logger,
++                    "[RDNA4] custom all-reduce: uncached staging buffer on a PCIe-linked "
++                    f"group, inputs above {self.pcie_max_bytes} bytes stay on RCCL",
++                )
++            else:
++                # `self.buffer` is exported with hipIpcGetMemHandle, which rejects
++                # the VMM-backed memory of an expandable segment.
++                with _expandable_segments_disabled(allocator_settings):
++                    self.buffer = torch.empty(
++                        max_size, dtype=torch.uint8, device=self.device
++                    )
+             handle = ops.get_meta_buffer_ipc_handle(self.meta)
+             shard_data = (
+                 bytes(handle),  # ipc handle to base ptr
+@@ -298,6 +318,8 @@ class CustomAllreduce:
+ 
+         if _is_hip:
+             if self.use_amd_deterministic_impl:
++                if self.staging_uncached:
++                    return inp_size <= self.pcie_max_bytes
+                 return True
+             if self.full_nvlink:
+                 return inp_size <= self.max_size
+diff --git a/python/sglang/srt/distributed/device_communicators/custom_all_reduce_utils.py b/python/sglang/srt/distributed/device_communicators/custom_all_reduce_utils.py
+index 7773bca4b852273d8bd342cbac9ceab0fc164ef8..5677348b0e1c9203f856edd7247cf47cfbf52c3c 100644
+--- a/python/sglang/srt/distributed/device_communicators/custom_all_reduce_utils.py
++++ b/python/sglang/srt/distributed/device_communicators/custom_all_reduce_utils.py
+@@ -47,6 +47,7 @@ if _is_musa:
+     except ImportError as e:
+         logger.warning("Failed to import pymtml with %r", e)
+ 
++_amdsmi_available = False
+ if _is_hip:
+     try:
+         from amdsmi import (
+@@ -56,6 +57,8 @@ if _is_hip:
+             amdsmi_shut_down,
+             amdsmi_topo_get_link_type,
+         )
++
++        _amdsmi_available = True
+     except ImportError as e:
+         logger.warning("Failed to import amdsmi with %r", e)
+ 
+@@ -339,6 +342,10 @@ def with_nvml_context(fn: Callable[_P, _R]) -> Callable[_P, _R]:
+     @wraps(fn)
+     def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+         if _is_hip:
++            if not _amdsmi_available:
++                # No amdsmi binding to initialise; the wrapped query answers
++                # for itself (see is_full_nvlink).
++                return fn(*args, **kwargs)
+             try:
+                 amdsmi_init()
+                 return fn(*args, **kwargs)
+@@ -360,6 +367,12 @@ def is_full_nvlink(physical_device_ids: List[int], world_size: int) -> bool:
+         """
+         query if the set of gpus are fully connected by xgmi (1 hop)
+         """
++        if not _amdsmi_available:
++            # The XGMI topology cannot be queried without the amdsmi binding.
++            # PCIe-attached cards have no XGMI, so report "not fully linked":
++            # setup used to die here on an undefined amdsmi name, which kept
++            # the one-stage reduce off every two-card HIP host without amdsmi.
++            return False
+         handles = [amdsmi_get_processor_handles()[i] for i in physical_device_ids]
+         for i, handle in enumerate(handles):
+             for j, peer_handle in enumerate(handles):
+diff --git a/python/sglang/srt/distributed/parallel_state.py b/python/sglang/srt/distributed/parallel_state.py
+index a3f37eb20070643fa9d4ba350dabddd1aacdfd0f..fa83be534dabae160ebb15b33741901c1eaa9d0d 100644
+--- a/python/sglang/srt/distributed/parallel_state.py
++++ b/python/sglang/srt/distributed/parallel_state.py
+@@ -624,6 +624,25 @@ class GroupCoordinator:
+                     "warning, specify --disable-custom-all-reduce explicitly."
+                 )
+ 
++            if is_hip():
++                # Setup can leave the communicator disabled without raising, so
++                # name the path this group reduces on (the disabled branch
++                # below logs its own line).
++                if self.ca_comm is not None and not getattr(
++                    self.ca_comm, "disabled", False
++                ):
++                    logger.info(
++                        "[AR] All-reduce call path: custom all-reduce (%s, group %s)",
++                        type(self.ca_comm).__name__,
++                        group_name,
++                    )
++                else:
++                    logger.info(
++                        "[AR] All-reduce call path: NCCL (custom AR setup did "
++                        "not engage, group %s)",
++                        group_name,
++                    )
++
+             if self.use_quick_allreduce and is_hip():
+                 try:
+                     # Initialize a custom quick all-reduce implementation for AMD
+diff --git a/python/sglang/srt/layers/layer_boundary/__init__.py b/python/sglang/srt/layers/layer_boundary/__init__.py
+index dd3410322235b9440753eacaa1d9f54a9479f364..f5cf51160ffbb8b993545132f818884615858a97 100644
+--- a/python/sglang/srt/layers/layer_boundary/__init__.py
++++ b/python/sglang/srt/layers/layer_boundary/__init__.py
+@@ -62,6 +62,7 @@ from sglang.srt.layers.layer_boundary.residual.add_norm import (
+     FUSE_ALLREDUCE_MAX_BATCH_SIZE,
+     NORM_QUANT_READOUT,
+     PLAIN_ADD,
++    PLAIN_ADD_BF16_SUM,
+     PLAIN_RESIDUAL_OPS,
+ )
+ from sglang.srt.layers.layer_boundary.residual.gated import (
+@@ -80,6 +81,7 @@ __all__ = [
+     "append_stages",
+     "layer_stack",
+     "PLAIN_ADD",
++    "PLAIN_ADD_BF16_SUM",
+     "AttentionInputs",
+     "StagePath",
+     "EdgeContract",
+diff --git a/python/sglang/srt/layers/layer_boundary/exit.py b/python/sglang/srt/layers/layer_boundary/exit.py
+index 21e2685908fd0acbcc3508cd96a77a2c8602c160..d650ddf839c354f6b692789c31f8c1acf48cf29e 100644
+--- a/python/sglang/srt/layers/layer_boundary/exit.py
++++ b/python/sglang/srt/layers/layer_boundary/exit.py
+@@ -406,6 +406,7 @@ class ExitPolicy:
+                 steps.output.group,
+                 forward_batch,
+                 may_quantize=steps.output.update.quantized_sum,
++                fp32_on_hip=getattr(steps.output.update, "hip_fp32_sum", True),
+             )
+         if steps.output.transform is not None:
+             hidden_states = steps.output.transform.apply(hidden_states)
+@@ -585,6 +586,7 @@ class MixerExit:
+                 self._group,
+                 self._forward_batch,
+                 may_quantize=self._update.quantized_sum,
++                fp32_on_hip=getattr(self._update, "hip_fp32_sum", True),
+             )
+         return self._stream.record(
+             hidden_states, self._update, declared_sum=self._declared_sum
+diff --git a/python/sglang/srt/layers/layer_boundary/ops.py b/python/sglang/srt/layers/layer_boundary/ops.py
+index e603d2259f21f06bec010d53d3b8ab2014f836c6..8b5e4f394a69fde70e2e74847baecdfffe5de7b9 100644
+--- a/python/sglang/srt/layers/layer_boundary/ops.py
++++ b/python/sglang/srt/layers/layer_boundary/ops.py
+@@ -14,6 +14,8 @@
+ """The communication a boundary runs: the attention input, the FFN input and the
+ FFN output's way back, over attention TP, DP and CP."""
+ 
++import logging
++import os
+ from typing import Callable, List, Optional, Tuple, Union
+ 
+ import torch
+@@ -68,6 +70,14 @@ from sglang.srt.utils import is_hip
+ 
+ _is_hip = is_hip()
+ 
++logger = logging.getLogger(__name__)
++
++# RDNA4: on a two-rank attention-TP group the BF16 wire returns the bits of the
++# FP32 detour (two addends: the FP32 sum rounded back to BF16 is the correctly
++# rounded BF16 sum), at half the payload and without the two casts.
++_HIP_BF16_ATTN_SUM = os.environ.get("SGLANG_HIP_BF16_ATTN_SUM", "0") == "1"
++_hip_bf16_attn_sum_logged = False
++
+ 
+ def tp_reduce_scatter(
+     hidden_states: torch.Tensor,
+@@ -210,11 +220,31 @@ def cp_take_back_in_token_order(
+ 
+ 
+ def attn_tp_all_reduce(
+-    hidden_states: torch.Tensor, forward_batch: ForwardBatch, may_quantize: bool = True
++    hidden_states: torch.Tensor,
++    forward_batch: ForwardBatch,
++    may_quantize: bool = True,
++    fp32_on_hip: bool = True,
+ ) -> torch.Tensor:
+-    if _is_hip:
++    if (
++        _is_hip
++        and fp32_on_hip
++        and _HIP_BF16_ATTN_SUM
++        and hidden_states.dtype == torch.bfloat16
++        and get_parallel().attn_tp_size == 2
++    ):
++        global _hip_bf16_attn_sum_logged
++        if not _hip_bf16_attn_sum_logged:
++            _hip_bf16_attn_sum_logged = True
++            logger.info(
++                "[RDNA4] attention-TP sum: BF16 wire on a two-rank group active "
++                "(SGLANG_HIP_BF16_ATTN_SUM=1; FP32 detour off)"
++            )
++        return attention_tensor_model_parallel_all_reduce(hidden_states)
++    if _is_hip and fp32_on_hip:
+         # Float32 all-reduce for TP precision on HIP (prevents FP16 rounding
+-        # accumulation through DeltaNet/Mamba recurrence).
++        # accumulation through DeltaNet/Mamba recurrence). Conventional
++        # attention models opt out through their update's hip_fp32_sum
++        # (PLAIN_ADD_BF16_SUM): two casts and a 2x RCCL payload for nothing.
+         orig_dtype = hidden_states.dtype
+         if orig_dtype != torch.float32:
+             hidden_states = hidden_states.float()
+@@ -237,13 +267,16 @@ def sum_output(
+     forward_batch: ForwardBatch,
+     *,
+     may_quantize: bool,
++    fp32_on_hip: bool = True,
+ ) -> torch.Tensor:
+     """Complete the sum an output owes over ``group`` on the rows it is on."""
+     parallel = get_parallel()
+     if group is SumGroup.ATTN_TP:
+         if parallel.attn_tp_size == 1:
+             return hidden_states
+-        return attn_tp_all_reduce(hidden_states, forward_batch, may_quantize)
++        return attn_tp_all_reduce(
++            hidden_states, forward_batch, may_quantize, fp32_on_hip=fp32_on_hip
++        )
+     if group is SumGroup.TP:
+         if parallel.tp_size == 1:
+             return hidden_states
+diff --git a/python/sglang/srt/layers/layer_boundary/prepare.py b/python/sglang/srt/layers/layer_boundary/prepare.py
+index 8ea2753422fa2882b76d9b60e36b70d25a0730b8..3759fa97371deed1bfb1d2a2ad39f3c91b896348 100644
+--- a/python/sglang/srt/layers/layer_boundary/prepare.py
++++ b/python/sglang/srt/layers/layer_boundary/prepare.py
+@@ -162,7 +162,10 @@ def _reduce_update_read(
+             return result
+     if group is SumGroup.ATTN_TP:
+         hidden_states = attn_tp_all_reduce(
+-            hidden_states, forward_batch, may_quantize=update.quantized_sum
++            hidden_states,
++            forward_batch,
++            may_quantize=update.quantized_sum,
++            fp32_on_hip=getattr(update, "hip_fp32_sum", True),
+         )
+     elif group is SumGroup.TP:
+         hidden_states = tensor_model_parallel_all_reduce(hidden_states)
+@@ -205,7 +208,12 @@ def _reduce_update_read_dp_gather(
+     if hidden_states.shape[0] != 0:
+         if reduces_attention_tp:
+             hidden_states = (
+-                attn_tp_all_reduce(hidden_states, forward_batch, may_quantize=False)
++                attn_tp_all_reduce(
++                    hidden_states,
++                    forward_batch,
++                    may_quantize=False,
++                    fp32_on_hip=getattr(update, "hip_fp32_sum", True),
++                )
+                 if group is SumGroup.ATTN_TP
+                 else _sum_group(group).all_reduce(hidden_states)
+             )
+diff --git a/python/sglang/srt/layers/layer_boundary/residual/__init__.py b/python/sglang/srt/layers/layer_boundary/residual/__init__.py
+index 23d00cfd63463b7db03180561e41b2e60a367a91..e42731127fc3b03da3c6d9601f45346a7e689e0f 100644
+--- a/python/sglang/srt/layers/layer_boundary/residual/__init__.py
++++ b/python/sglang/srt/layers/layer_boundary/residual/__init__.py
+@@ -38,6 +38,11 @@ class ResidualUpdate(Protocol):
+             by a quantized all-reduce when quantized communication is enabled.
+             This is a numerical policy, separate from being a plain add; full
+             precision is always correct.
++        hip_fp32_sum (optional, default True): Whether the attention-TP sum the
++            contribution owes runs in float32 on HIP. Recurrent hybrids
++            (DeltaNet/Mamba) compound bf16 reduction error through their state;
++            conventional attention models may declare False to keep the
++            activation-dtype collective (no casts, half the payload).
+ 
+     An optional ``bind(forward_batch, context)`` returns an update owning this call's
+     dynamic metadata. The stage binds it once before recording a contribution;
+diff --git a/python/sglang/srt/layers/layer_boundary/residual/add_norm.py b/python/sglang/srt/layers/layer_boundary/residual/add_norm.py
+index 10960f03d947969a09e71bfee8dc72bd9ee659f8..02281810c87253458035451dcb75c599d3511075 100644
+--- a/python/sglang/srt/layers/layer_boundary/residual/add_norm.py
++++ b/python/sglang/srt/layers/layer_boundary/residual/add_norm.py
+@@ -290,6 +290,8 @@ class PlainAdd:
+     outlives_layer = True
+     writes_stream = False
+     quantized_sum = True
++    # HIP completes the attention-TP sum in float32 (layer_boundary.ops).
++    hip_fp32_sum = True
+ 
+     def update(self, hidden_states, residual):
+         hidden_states += residual
+@@ -456,7 +458,16 @@ class UnfusedNormReadout(NormReadout):
+         return self.read(hidden_states, norm, quant_format, post_residual_addition)
+ 
+ 
++class PlainAddBf16Sum(PlainAdd):
++    """A plain residual whose attention-TP sum stays in the activation dtype on
++    HIP: for conventional attention models with no recurrent state, where the
++    FP32 reduction workaround only adds two casts and a 2x RCCL payload."""
++
++    hip_fp32_sum = False
++
++
+ PLAIN_ADD = PlainAdd()
++PLAIN_ADD_BF16_SUM = PlainAddBf16Sum()
+ REPLACE_AT_EXIT = ReplaceAtExit()
+ NORM_QUANT_READOUT = NormQuantReadout()
+ NORM_READOUT = NormReadout()
+diff --git a/python/sglang/srt/models/glm4_moe.py b/python/sglang/srt/models/glm4_moe.py
+index 67da396487d71cfc032516dd89ea7007be3d86e1..7ba865be5e413610cbdeec922a3eff6449f63bb4 100644
+--- a/python/sglang/srt/models/glm4_moe.py
++++ b/python/sglang/srt/models/glm4_moe.py
+@@ -43,6 +43,7 @@ from sglang.srt.layers.dp_attention import (
+     is_dp_attention_enabled,
+ )
+ from sglang.srt.layers.layer_boundary import (
++    PLAIN_ADD_BF16_SUM,
+     append_stages,
+     declare_attn,
+     declare_ffn,
+@@ -830,7 +831,11 @@ class Glm4MoeDecoderLayer(nn.Module):
+         """The stages the layer at ``layer_id`` declares, from the config: the
+         model's shared declaration function (see make_layers)."""
+         return (
+-            declare_attn(),
++            # GLM-4.5 MoE is a conventional attention model (no recurrent state), so opt
++            # out of the HIP FP32 attention-TP sum and use the BF16 collective. Same
++            # switch as patches 080/084; FP32 stays the default for recurrent
++            # DeltaNet/Mamba users. A/B on 2x R9700: +1.3-4.1%, coherent.
++            declare_attn(update=PLAIN_ADD_BF16_SUM),
+             declare_ffn(
+                 sparse=cls._is_layer_sparse(config, layer_id, is_nextn=is_nextn),
+                 next_layer_sparse=cls._is_layer_sparse(
+diff --git a/python/sglang/srt/models/laguna.py b/python/sglang/srt/models/laguna.py
+index f87139d8be44bd5c00946e158607760a791d0a65..ae69e0ec5d63f3528a7ff56fd85d07754114147b 100644
+--- a/python/sglang/srt/models/laguna.py
++++ b/python/sglang/srt/models/laguna.py
+@@ -24,6 +24,7 @@ from sglang.srt.layers.dp_attention import (
+     is_dp_attention_enabled,
+ )
+ from sglang.srt.layers.layer_boundary import (
++    PLAIN_ADD_BF16_SUM,
+     append_stages,
+     declare_attn,
+     declare_ffn,
+@@ -485,7 +486,10 @@ class LagunaDecoderLayer(nn.Module):
+             and mlp_types[layer_id + 1] == "sparse"
+         )
+         return (
+-            declare_attn(),
++            # Laguna is a conventional attention model. The HIP FP32 attention
++            # sum (RDNA4 patch 001) exists for recurrent DeltaNet/Mamba state
++            # and only adds casts plus a 2x payload here.
++            declare_attn(update=PLAIN_ADD_BF16_SUM),
+             declare_ffn(
+                 sparse=is_layer_sparse,
+                 next_layer_sparse=is_next_layer_sparse,
+diff --git a/python/sglang/srt/models/qwen3_moe.py b/python/sglang/srt/models/qwen3_moe.py
+index b3dce63c97cf59839e9b5b5b3d1023bac8fa1d2b..5dc4b24823260cced5b2c2f86752b629ee697173 100644
+--- a/python/sglang/srt/models/qwen3_moe.py
++++ b/python/sglang/srt/models/qwen3_moe.py
+@@ -31,6 +31,7 @@ from sglang.srt.eplb.expert_location import ModelConfigForExpertLocation
+ from sglang.srt.hf_transformers import get_rope_config
+ from sglang.srt.layers.aux_hidden_states import AuxHiddenStateAccumulator
+ from sglang.srt.layers.layer_boundary import (
++    PLAIN_ADD_BF16_SUM,
+     append_stages,
+     declare_attn,
+     declare_ffn,
+@@ -868,7 +869,12 @@ class Qwen3MoeDecoderLayer(nn.Module):
+         is_layer_sparse = True
+         is_next_layer_sparse = True
+         return (
+-            declare_attn(),
++            # Qwen3-MoE is a conventional attention model (no recurrent DeltaNet/Mamba
++            # state), so opt out of the HIP FP32 attention-TP sum and use the normal
++            # BF16 collective. Also covers coder-reap-25b (same file). Patch 080
++            # established this switch for Laguna; FP32 stays the default for recurrent
++            # users. A/B measured on 2x R9700 before retaining.
++            declare_attn(update=PLAIN_ADD_BF16_SUM),
+             declare_ffn(
+                 sparse=is_layer_sparse,
+                 next_layer_sparse=is_next_layer_sparse,

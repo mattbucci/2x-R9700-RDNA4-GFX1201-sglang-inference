@@ -8,7 +8,7 @@ v1.0.0 carries this as patch 170 (`_merge_default_chat_template_kwargs`). v1.0.1
 effort a request names, because the template kwargs outrank the request field at render. No preset sets a default
 effort, so that case is recorded here as an expected failure instead of a carried patch.
 
-    python scripts/test/test_default_effort_thinking_off.py   # SGLANG_DIR selects the tree (default /data/sgl-v100)
+    python scripts/test/test_default_effort_thinking_off.py   # SGLANG_DIR selects the tree (default /data/sgl-v101)
 
 Run with the serving environment's Python; no server and no GPU are used.
 """
@@ -21,7 +21,7 @@ import unittest
 
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
 os.environ["HIP_VISIBLE_DEVICES"] = ""
-TREE = pathlib.Path(os.environ.get("SGLANG_DIR", "/data/sgl-v100"))
+TREE = pathlib.Path(os.environ.get("SGLANG_DIR", "/data/sgl-v101"))
 sys.path.insert(0, str(TREE / "python"))
 
 from sglang.srt.entrypoints.openai import protocol, serving_chat  # noqa: E402

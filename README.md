@@ -1,6 +1,6 @@
 # RDNA4 inference on 2× R9700
 
-SGLang v1.0.0 with 133 RDNA4 patches, tuned for coherent single-user inference at long context
+SGLang v1.0.1 with 14 RDNA4 patches, tuned for coherent single-user inference at long context
 (256K) on two AMD Radeon AI PRO R9700 GPUs (gfx1201, 32 GiB each, TP=2 over PCIe). The repository holds
 the patch series, the preset launcher, the benchmark and evaluation harnesses, the FP8/AWQ quantization
 pipeline, and the receipts behind every number below. Multi-user throughput is secondary.
@@ -38,12 +38,12 @@ in [experiments/](experiments/README.md).
   looped model (loopedqwen v3.1 adapter, layers 24–39 twice, no draft): on 36 paired SWE-bench Lite instances it
   resolved 21 against 23 (not significant) with half the thinking, a third fewer turns and 0.73× the session time
   ([#55](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/55)).
-- **Flint FP8 serves** (patch 105, strict tool schemas) with an FP8 KV cache (1.05M full-attention pool
+- **Flint FP8 serves** (patch 010, strict tool schemas) with an FP8 KV cache (1.05M full-attention pool
   tokens, 2× bf16's): 45.9 → 39.2 tok/s from 14 to 219K actual input; basic / tool-call / thinking probes pass, the
   learned-sink kernels match a PyTorch reference, a 1-token agentic turn on a 104K cached prefix is 0.20 s (split-KV
   route), and natural-text needle retrieval holds to 131K at every depth, with a soft edge at 243–248K ([#14](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/14))
   ([receipt](benchmarks/quality/flint/needle-natural-fp8-2026-10-31.md), [KV A/B](benchmarks/profiling/flint-ab-2026-11-01.md)).
-- **The patch series replays byte-identically** onto pristine v1.0.0 under the strict gate in
+- **The patch series replays byte-identically** onto pristine v1.0.1 under the strict gate in
   [`patches/README.md`](patches/README.md).
 
 ### Single-user decode across the fleet
@@ -64,7 +64,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Laguna-XS.2 | FP8 MoE + hybrid SWA | 73.5 (62) | 54.0 (220K) |
 | Flint (40B/2.5B-active) | FP8 MoE + hybrid SWA + sinks, FP8 KV | 50.3 (14) | 42.5 (219K) |
 | Inkling-2-Mini + DSpark | NVFP4 + MXFP8 looped MoE + hybrid SWA | 123.2 (27) | 71.4 (237K) |
-| Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 101.7 (34) | 93.6 (197K) |
+| Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 104.4 (34) | 98.6 (197K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 93.1 (28) | **84.2 (198K)** |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 79.1 (22) | 65.4 (197K) |
 | Mistral 5 Nano | MXFP4 MoE + vision | 47.9 (27) | 45.9 (197K) |
@@ -82,9 +82,9 @@ Rows for the superseded presets are in [benchmarks/](benchmarks/README.md).
 ![Spec-decode coverage: short-depth tok/s per draft lane, with the measured at-depth value (red = collapse at true 256K, white = holds)](benchmarks/specdecode_fleet.png)
 
 Two preset drafts hold a gain at depth: Qwen3.8-27B's DSpark lane (RedHatAI speculator through the split-KV
-verify kernel), 60.5 tok/s at 197K actual input against 29.9 no-spec, and Qwen4's own MTP head, 93.6 against
-65.9; a Qwen3.8 DFlash2 drafter also holds and is not adopted (one needle miss). Every other EAGLE3/DFlash draft that wins at short depth collapses at true 256K
-(0.8–1.2 tok/s at 240–244K): green bars are short-depth capability. Data: [`benchmarks/specdecode.json`](benchmarks/specdecode.json).
+verify kernel), 60.5 tok/s at 197K actual input against 29.9 no-spec, and Qwen4's own MTP head, 98.6 against
+71 at 175K without. A Qwen3.8 DFlash2 draft is not adopted (needle miss). Every other EAGLE3/DFlash draft collapses at true 256K
+(0.8–1.2 tok/s at 240–244K). Data: [`benchmarks/specdecode.json`](benchmarks/specdecode.json).
 
 ### 256K agentic tool-use ladder
 
@@ -116,7 +116,7 @@ with no diff). All 2,100 sessions are audited: one infrastructure row (a server 
 every upstream web attempt blocked by the sandbox (`audit_git_peek.py`, sandbox-aware). On oh-my-pi the Qwopus
 fine-tune scores 65.3%, Flint-FP8 with DFlash2 64.7% and Inkling-2-Mini 65.3% against this model's 63.3% on the
 same instances, all inside noise (McNemar p = 0.46, 0.68, 0.45); Inkling's mean session is 6.9 min against
-17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Qwen4-35B-A3B with its MTP draft scores 59.3% (56.3% without it, p = 0.26): 77 of its 300 sessions ran to the wall, and
+17.6 ([chart](benchmarks/inkling2/swebench_omp_rate_vs_time.png)). Qwen4-35B-A3B, measured on SGLang v1.0.0, scores 59.3% with its MTP draft (56.3% without, p = 0.26): 77 of its 300 sessions ran to the wall, and
 those follow per-session speed. Its 68 most-failed instances resolve 39 with 4 sessions on the server against 25 with the
 lane's 6, at 61 against 47 output tok/s per session (the set was chosen on its 6-session failures). Every lane keeps the same 29-minute wall. New models and presets are scored on
 oh-my-pi alone (`SCAFFOLDS=omp`); the full matrix is run only to investigate a hosting error. Setup, audits and dispositions: [`evals/swebench/FP8_BAKEOFF_SETUP.md`](evals/swebench/FP8_BAKEOFF_SETUP.md) and [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md).
@@ -150,11 +150,11 @@ Agent teams and dynamic workflows (oh-my-pi; [full guide](evals/fanout/README.md
 
 | Preset | Model family | Primary lane | Context |
 |---|---|---|---:|
-| `inkling2` | Inkling-2-Mini (patches 133–151) | NVFP4 + MXFP8 looped MoE + hybrid SWA + DSpark draft (`INKLING_SPEC=0` plain) | 262K |
-| `qwen4` | Qwen4-35B-A3B (patches 157–168) | FP8 routed experts + DeltaNet + QSA sparse attention + vision + MTP draft (`QWEN4_SPEC=0` plain), n-gram table in host RAM | 262K (382K pool) |
+| `inkling2` | Inkling-2-Mini (this repository's port, served from the v1.0.0 tree) | NVFP4 + MXFP8 looped MoE + hybrid SWA + DSpark draft (`INKLING_SPEC=0` plain) | 262K |
+| `qwen4` | Qwen4-35B-A3B (patch 012) | FP8 routed experts + DeltaNet + QSA sparse attention + vision + MTP draft (`QWEN4_SPEC=0` plain), n-gram table in host RAM | 262K (453K pool) |
 | `north-mini` | North-Mini-Code-1.0 | FP8 MoE + hybrid SWA | 256K |
 | `laguna` | Laguna-XS.2 | FP8 MoE + hybrid SWA | 256K |
-| `flint` | RecursiveSI Flint (patch 105) | FP8 MoE + hybrid SWA + learned sinks, FP8 KV | 262K |
+| `flint` | RecursiveSI Flint (patch 010) | FP8 MoE + hybrid SWA + learned sinks, FP8 KV | 262K |
 | `qwen36-27b` | Qwen3.6-27B | AWQ/FP8 DeltaNet + vision | 256K |
 | `qwen38` | Qwen3.8-27B | official FP8 (block) DeltaNet + vision + video + DSpark draft | 256K (429K pool; 733K with `QWEN38_SPEC=0`) |
 | `qwen36-moe` | Qwen3.6-35B-A3B | AWQ/FP8 MoE + DeltaNet | 256K |
@@ -176,12 +176,12 @@ Superseded and no longer tuned: `coder-30b`, `coder-reap-25b`, `coder-next`, `co
 - Use FP8 for native gfx1201 FP8 checkpoints and dense-thinking agentic workloads that lose quality
   under int4; use AWQ int4 for weight-bandwidth-bound single-user decode and for models that need the
   extra KV capacity. FP8 is the optimisation target on this rig; AWQ presets are maintained, not tuned.
-- Flint runs an FP8 KV cache (`KV_DTYPE=auto` restores bf16 KV). The fp8 QK dot in extend attention (patch 108;
+- Flint runs an FP8 KV cache (`KV_DTYPE=auto` restores bf16 KV). The fp8 QK dot in extend attention (patch 005;
   `EXTEND_FP8_QK=0` restores the upcast) is on for `qwen38`, `flint`, `nemotron-omni`, `qwen36-27b`, `qwen36-moe`, `qwen35`
   and `devstral2`: cold prefill of a 197K prompt 33–62 % shorter (332 → 211 s on `qwen38`), needle grids and the 256K reasoning probe equal on both arms.
 - Use no speculative decoding at true 256K depth unless a same-depth A/B proves it. The lanes that do are
   `qwen38` + DSpark through the split-KV verify kernel (1.5–2.2× at 24 to 197K input) and `qwen4` + MTP
-  (1.3×), each its preset's default; beyond 208K neither is A/B'd (`QWEN38_SPEC=0` and `QWEN4_SPEC=0` are
+  (1.3×), each a preset default; beyond 208K neither is A/B'd (`QWEN38_SPEC=0` and `QWEN4_SPEC=0` are
   the no-spec servers). Every other trained-draft lane collapses at 244K (FINDINGS → Speculative decoding).
 - A `qwen4` thought of 8,000+ tokens is sampling luck (1 in 4 re-samples repeats it; no sampler setting moves
   it). `EXTRA_ARGS=--enable-strict-thinking SGLANG_MAX_THINK_TOKENS=8192` caps a turn's thought and the turn
@@ -196,11 +196,12 @@ Superseded and no longer tuned: `coder-30b`, `coder-reap-25b`, `coder-next`, `co
   presentation features.
 - Keep the Triton cache warm when collecting comparative numbers; the first boot of a preset on a day and
   the first use of a new kernel tile both measure slow, so run A/B arms in both orders.
-- On gfx1201, decode `num_kv_splits` defaults to 64 (patch 086), not the AMD default of 16, so the
-  flash-decode grid fills the 64 CUs at long context; override with `SGLANG_KV_SPLITS_OVERRIDE`.
+- On gfx1201, decode `num_kv_splits` defaults to 64 with one stage-1 block per split (patch 005), not the AMD
+  default of 16, so the flash-decode grid fills the card at long context; override with
+  `SGLANG_KV_SPLITS_OVERRIDE`.
 - Native Triton dense block-FP8 is Laguna's default (36.8–47.8 % over `auto`); roll back with
   `FP8_GEMM_BACKEND=auto ./scripts/launch.sh laguna`. The gfx1201 per-shape block-FP8 GEMM configs
-  (patch 106) are qwen38-only. Do not use the
+  (patch 004) are qwen38-only. Do not use the
   stock SGLang block-FP8 tuner on gfx1201: it lacks the correctness gates Laguna's K=256 shape needs.
 - Do not use DCP2 with the TP2 GQA coding presets ([#17](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/17)).
 
@@ -248,7 +249,7 @@ relaunch faults on a stale one.
 | Component | Version |
 |---|---|
 | GPUs | 2× AMD Radeon AI PRO R9700, gfx1201, 32 GiB each |
-| SGLang | v1.0.0 + 133 patches |
+| SGLang | v1.0.1 + 14 patches |
 | Python | 3.12 |
 | PyTorch | 2.11.0+rocm7.2 |
 | ROCm | 7.2 |
@@ -256,9 +257,9 @@ relaunch faults on a stale one.
 | RCCL | 2.27.7 |
 | transformers | 5.19.0 |
 
-Serving tree `/data/sgl-v100` on the peeled commit `168f85b3a` of v1.0.0, conda environment
-`sglang-triton36-v100`. Upstream `main` is not tracked: the series and the native HIP kernel builds pin
-to release tags. v0.5.23 is retained at `/data/sgl-v0523` / `sglang-triton36-v0523` as the rollback. Rebase
+Serving tree `/data/sgl-v101` on the peeled commit `48602b700` of v1.0.1, conda environment
+`sglang-triton36-v101`. Upstream `main` is not tracked: the series and the native HIP kernel builds pin
+to release tags. v1.0.0 is retained at `/data/sgl-v100` / `sglang-triton36-v100` as the rollback. Rebase
 procedure and per-version receipts: [`patches/README.md`](patches/README.md).
 
 TP=2 requires `CONFIG_HSA_AMD_P2P=y`, `CONFIG_PCI_P2PDMA=y` (`zcat /proc/config.gz`) and the boot argument
@@ -269,7 +270,7 @@ operational invariants are in [`rules-for-agents.md`](rules-for-agents.md).
 
 ### OCI image
 
-`Dockerfile` builds the ROCm 7.2/v1.0.0 stack without a GPU; GitHub Actions promotes verified digests
+`Dockerfile` builds the ROCm 7.2/v1.0.1 stack without a GPU; GitHub Actions promotes verified digests
 to `ghcr.io/<owner>/sglang-rdna4`. The image is hardened for untrusted networks (keyed API, fail-closed
 preset launcher, disabled remote code and media by default) and must still sit behind a private network
 and an authenticating TLS proxy. Device selection, secrets, `docker run` recipes, the read-only
@@ -280,7 +281,7 @@ root-filesystem layout, and the full threat model are in [`docker/README.md`](do
 | Path | Purpose |
 |---|---|
 | [scripts/](scripts/README.md) | setup, launch, benchmark, evaluation, quantization, and test entry points |
-| [patches/](patches/README.md) | ordered SGLang v1.0.0 patch series and the replay gate |
+| [patches/](patches/README.md) | ordered SGLang v1.0.1 patch series and the replay gate |
 | [PATCHES.md](PATCHES.md) | cross-environment patch inventory |
 | [benchmarks/](benchmarks/README.md) | current results, raw JSON, charts, and consolidated findings |
 | [evals/swebench/](evals/swebench/FP8_BAKEOFF_SETUP.md) | SWE-bench Lite bakeoff harness, audit, and Docker scoring |

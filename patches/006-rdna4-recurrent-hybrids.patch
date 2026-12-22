@@ -1,0 +1,847 @@
+diff --git a/python/sglang/kernels/ops/gemm/configs/N=8192,K=5120,device_name=AMD_Radeon_AI_PRO_R9700,dtype=fp8_w8a8,block_shape=[128, 128].json b/python/sglang/kernels/ops/gemm/configs/N=8192,K=5120,device_name=AMD_Radeon_AI_PRO_R9700,dtype=fp8_w8a8,block_shape=[128, 128].json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ceb692e67ae7e9a9847d6c0dc14b047954074a91
+--- /dev/null
++++ b/python/sglang/kernels/ops/gemm/configs/N=8192,K=5120,device_name=AMD_Radeon_AI_PRO_R9700,dtype=fp8_w8a8,block_shape=[128, 128].json	
+@@ -0,0 +1,56 @@
++{
++    "1": {
++        "BLOCK_SIZE_M": 32,
++        "BLOCK_SIZE_N": 16,
++        "BLOCK_SIZE_K": 128,
++        "GROUP_SIZE_M": 1,
++        "num_warps": 2,
++        "num_stages": 0,
++        "waves_per_eu": 4
++    },
++    "8": {
++        "BLOCK_SIZE_M": 32,
++        "BLOCK_SIZE_N": 64,
++        "BLOCK_SIZE_K": 128,
++        "GROUP_SIZE_M": 1,
++        "num_warps": 8,
++        "num_stages": 0,
++        "waves_per_eu": 2
++    },
++    "64": {
++        "BLOCK_SIZE_M": 64,
++        "BLOCK_SIZE_N": 64,
++        "BLOCK_SIZE_K": 128,
++        "GROUP_SIZE_M": 1,
++        "num_warps": 8,
++        "num_stages": 0,
++        "waves_per_eu": 2
++    },
++    "256": {
++        "BLOCK_SIZE_M": 128,
++        "BLOCK_SIZE_N": 64,
++        "BLOCK_SIZE_K": 128,
++        "GROUP_SIZE_M": 1,
++        "num_warps": 4,
++        "num_stages": 0,
++        "waves_per_eu": 2
++    },
++    "1024": {
++        "BLOCK_SIZE_M": 64,
++        "BLOCK_SIZE_N": 128,
++        "BLOCK_SIZE_K": 128,
++        "GROUP_SIZE_M": 1,
++        "num_warps": 4,
++        "num_stages": 0,
++        "waves_per_eu": 2
++    },
++    "4096": {
++        "BLOCK_SIZE_M": 64,
++        "BLOCK_SIZE_N": 128,
++        "BLOCK_SIZE_K": 128,
++        "GROUP_SIZE_M": 1,
++        "num_warps": 4,
++        "num_stages": 0,
++        "waves_per_eu": 2
++    }
++}
+diff --git a/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py b/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ec0188a1fb5c0259308aecc0a0094e5669c0b52
+--- /dev/null
++++ b/python/sglang/kernels/ops/gemm/skinny_bf16_gemv_hip.py
+@@ -0,0 +1,186 @@
++"""Skinny bf16 GEMV on gfx1201 for decode row counts: x[M, K] @ w[N, K].T with a few
++output rows (the Qwen3.5 DeltaNet in_proj_ba gate projection) in one launch.
++
++rocBLAS serves this shape with a tiled GEMM solution whose launch costs more than the
++1 MB of weight it reads. Each program owns one input row and BLOCK_N output rows and
++accumulates in fp32 in a fixed K order, so a row's result does not depend on M.
++
++Above the GEMV's row limit, rocm_rowinv_bf16_gemm tiles the same product with one fixed tile shape. rocBLAS picks
++its solution, and with it the fp32 summation order, by the row count M, so a prefill row's projection depended on
++how many tokens shared its forward: a prefix-cache hit that re-prefilled a tail of 2048 rows rounded one gate value
++of 1024 one ULP away from the cold 8192-row chunk, and the recurrence carried the difference to every later token
++(issue #37). A fixed tile sums each output over K in the same order for every M."""
++
++from __future__ import annotations
++
++import torch
++import triton
++import triton.language as tl
++
++# rows served; above this the tiled GEMM wins back its launch cost
++ROCM_SKINNY_GEMV_MAX_ROWS = 16
++ROCM_SKINNY_GEMV_MAX_N = 256
++
++_BLOCK_N = 8
++_BLOCK_K = 512
++_NUM_WARPS = 4
++
++
++def rocm_skinny_bf16_gemv_supported(
++    x: torch.Tensor, w: torch.Tensor, bias: torch.Tensor | None
++) -> bool:
++    """True when rocm_skinny_bf16_gemv serves x[M, K] @ w[N, K].T (callers gate on HIP)."""
++    return (
++        bias is None
++        and x.dim() == 2
++        and w.dim() == 2
++        and x.dtype == torch.bfloat16
++        and w.dtype == torch.bfloat16
++        and 0 < x.shape[0] <= ROCM_SKINNY_GEMV_MAX_ROWS
++        and 0 < w.shape[0] <= ROCM_SKINNY_GEMV_MAX_N
++        and x.shape[1] == w.shape[1]
++        and x.stride(1) == 1
++        and w.stride(1) == 1
++    )
++
++
++@triton.jit
++def _skinny_bf16_gemv_kernel(
++    x_ptr,
++    w_ptr,
++    out_ptr,
++    N,
++    K,
++    stride_xm,
++    stride_wn,
++    stride_om,
++    BLOCK_N: tl.constexpr,
++    BLOCK_K: tl.constexpr,
++):
++    pid_n = tl.program_id(0)
++    pid_m = tl.program_id(1)
++    offs_n = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
++    n_mask = offs_n < N
++    acc = tl.zeros((BLOCK_N,), dtype=tl.float32)
++    for k0 in range(0, K, BLOCK_K):
++        offs_k = k0 + tl.arange(0, BLOCK_K)
++        k_mask = offs_k < K
++        x = tl.load(x_ptr + pid_m * stride_xm + offs_k, mask=k_mask, other=0.0)
++        w = tl.load(
++            w_ptr + offs_n[:, None] * stride_wn + offs_k[None, :],
++            mask=n_mask[:, None] & k_mask[None, :],
++            other=0.0,
++        )
++        acc += tl.sum(w.to(tl.float32) * x.to(tl.float32)[None, :], axis=1)
++    tl.store(out_ptr + pid_m * stride_om + offs_n, acc.to(tl.bfloat16), mask=n_mask)
++
++
++_RI_BLOCK_M = 32
++_RI_BLOCK_N = 64
++_RI_BLOCK_K = 64
++_RI_NUM_WARPS = 4
++
++
++def rocm_rowinv_bf16_gemm_supported(
++    x: torch.Tensor, w: torch.Tensor, bias: torch.Tensor | None
++) -> bool:
++    """True when rocm_rowinv_bf16_gemm serves x[M, K] @ w[N, K].T (callers gate on HIP)."""
++    return (
++        bias is None
++        and x.dim() == 2
++        and w.dim() == 2
++        and x.dtype == torch.bfloat16
++        and w.dtype == torch.bfloat16
++        and x.shape[0] > 0
++        and 0 < w.shape[0] <= ROCM_SKINNY_GEMV_MAX_N
++        and x.shape[1] == w.shape[1]
++        and x.stride(1) == 1
++        and w.stride(1) == 1
++    )
++
++
++@triton.jit
++def _rowinv_bf16_gemm_kernel(
++    x_ptr,
++    w_ptr,
++    out_ptr,
++    M,
++    N,
++    K,
++    stride_xm,
++    stride_wn,
++    stride_om,
++    BLOCK_M: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++    BLOCK_K: tl.constexpr,
++):
++    pid_m = tl.program_id(0)
++    pid_n = tl.program_id(1)
++    offs_m = pid_m * BLOCK_M + tl.arange(0, BLOCK_M)
++    offs_n = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
++    m_mask = offs_m < M
++    n_mask = offs_n < N
++    acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
++    for k0 in range(0, K, BLOCK_K):
++        offs_k = k0 + tl.arange(0, BLOCK_K)
++        k_mask = offs_k < K
++        a = tl.load(
++            x_ptr + offs_m[:, None] * stride_xm + offs_k[None, :],
++            mask=m_mask[:, None] & k_mask[None, :],
++            other=0.0,
++        )
++        b = tl.load(
++            w_ptr + offs_n[None, :] * stride_wn + offs_k[:, None],
++            mask=n_mask[None, :] & k_mask[:, None],
++            other=0.0,
++        )
++        acc += tl.dot(a, b)
++    tl.store(
++        out_ptr + offs_m[:, None] * stride_om + offs_n[None, :],
++        acc.to(tl.bfloat16),
++        mask=m_mask[:, None] & n_mask[None, :],
++    )
++
++
++def rocm_rowinv_bf16_gemm(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
++    """x[M, K] @ w[N, K].T in bf16 with fp32 accumulation; one fixed tile, so a row does not depend on M."""
++    M, K = x.shape
++    N = w.shape[0]
++    out = torch.empty((M, N), dtype=torch.bfloat16, device=x.device)
++    _rowinv_bf16_gemm_kernel[(triton.cdiv(M, _RI_BLOCK_M), triton.cdiv(N, _RI_BLOCK_N))](
++        x,
++        w,
++        out,
++        M,
++        N,
++        K,
++        x.stride(0),
++        w.stride(0),
++        out.stride(0),
++        BLOCK_M=_RI_BLOCK_M,
++        BLOCK_N=_RI_BLOCK_N,
++        BLOCK_K=_RI_BLOCK_K,
++        num_warps=_RI_NUM_WARPS,
++    )
++    return out
++
++
++def rocm_skinny_bf16_gemv(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
++    """x[M, K] @ w[N, K].T in bf16 with fp32 accumulation, one launch."""
++    M, K = x.shape
++    N = w.shape[0]
++    out = torch.empty((M, N), dtype=torch.bfloat16, device=x.device)
++    _skinny_bf16_gemv_kernel[(triton.cdiv(N, _BLOCK_N), M)](
++        x,
++        w,
++        out,
++        N,
++        K,
++        x.stride(0),
++        w.stride(0),
++        out.stride(0),
++        BLOCK_N=_BLOCK_N,
++        BLOCK_K=_BLOCK_K,
++        num_warps=_NUM_WARPS,
++    )
++    return out
+diff --git a/python/sglang/kernels/ops/mamba/causal_conv1d_triton.py b/python/sglang/kernels/ops/mamba/causal_conv1d_triton.py
+index 5b6dcfff003a2dd0580bb18819b6379811a0c34d..e13c411de763fac3abb94002285159bec5a7a00a 100644
+--- a/python/sglang/kernels/ops/mamba/causal_conv1d_triton.py
++++ b/python/sglang/kernels/ops/mamba/causal_conv1d_triton.py
+@@ -1054,16 +1054,16 @@ def _causal_conv1d_update_kernel(
+     prior_tokens = conv_states_base + conv_state_token_offset * stride_conv_state_tok
+     if KERNEL_WIDTH >= 2:
+         conv_states_ptrs = prior_tokens  # [BLOCK_N]
+-        col0 = tl.load(conv_states_ptrs, mask_w, 0.0)
++        col0 = tl.load(conv_states_ptrs, mask_w, 0.0).to(x_ptr.dtype.element_ty)
+     if KERNEL_WIDTH >= 3:
+         conv_states_ptrs = prior_tokens + 1 * stride_conv_state_tok  # [BLOCK_N]
+-        col1 = tl.load(conv_states_ptrs, mask_w, 0.0)
++        col1 = tl.load(conv_states_ptrs, mask_w, 0.0).to(x_ptr.dtype.element_ty)
+     if KERNEL_WIDTH >= 4:
+         conv_states_ptrs = prior_tokens + 2 * stride_conv_state_tok  # [BLOCK_N]
+-        col2 = tl.load(conv_states_ptrs, mask_w, 0.0)
++        col2 = tl.load(conv_states_ptrs, mask_w, 0.0).to(x_ptr.dtype.element_ty)
+     if KERNEL_WIDTH == 5:
+         conv_states_ptrs = prior_tokens + 3 * stride_conv_state_tok  # [BLOCK_N]
+-        col3 = tl.load(conv_states_ptrs, mask_w, 0.0)
++        col3 = tl.load(conv_states_ptrs, mask_w, 0.0).to(x_ptr.dtype.element_ty)
+ 
+     # STEP 2: assume state_len > seqlen
+     idx_tokens = tl.arange(0, NP2_STATELEN)  # [BLOCK_M]
+diff --git a/python/sglang/kernels/ops/mamba/triton_ops/ssd_chunk_scan.py b/python/sglang/kernels/ops/mamba/triton_ops/ssd_chunk_scan.py
+index 0ef7bc55091f4b1c907ee86bac27f5af17b8e732..7d37ae035ffe9ae54eb545f912dcd08f749ee419 100644
+--- a/python/sglang/kernels/ops/mamba/triton_ops/ssd_chunk_scan.py
++++ b/python/sglang/kernels/ops/mamba/triton_ops/ssd_chunk_scan.py
+@@ -277,7 +277,6 @@ def _chunk_scan_fwd_kernel(
+     )
+ 
+     # M-block offsets and prev states
+-    #  - logic in next block may override these if there is an active offset
+     offs_m = pid_m * BLOCK_SIZE_M + c_off + tl.arange(0, BLOCK_SIZE_M)
+     prev_states_ptr = (
+         states_ptr
+@@ -288,6 +287,19 @@ def _chunk_scan_fwd_kernel(
+     prev_states_hdim = stride_states_hdim
+     prev_states_dstate = stride_states_dstate
+ 
++    # RDNA4 buffer-ops fix: the upstream kernel REASSIGNS prev_states_ptr to a
++    # different base tensor (initstates_ptr) inside the branch below. That makes
++    # prev_states_ptr a divergent fat-pointer at the scf.if merge, which aborts the
++    # AMD TritonAMDGPUCanonicalizePointers pass ("fatPtrs canNarrow" -> PassManager
++    # run failed) whenever buffer ops are on (the default) -- the bug that capped
++    # Nemotron-Omni (and any Mamba2/SSD hybrid using initial_states, i.e. chunked
++    # prefill / continuous batching) at ~8K on gfx1201. Instead we keep
++    # prev_states_ptr SINGLE-BASED, record the decision in a runtime flag
++    # (use_initstates) + the init seq index, and select the loaded VALUE against the
++    # init-state tile at the matmul site (see "RDNA4 init-state select" below).
++    # Identical numerics; every pointer stays single-based so buffer ops still apply.
++    use_initstates = False
++
+     chunk_size_limit = min(chunk_size, seqlen - c_idx * chunk_size)
+     if HAS_SEQ_IDX:
+         seq_idx_ptr += (
+@@ -301,7 +313,11 @@ def _chunk_scan_fwd_kernel(
+ 
+         if HAS_INITSTATES:
+             # if there are init states, we only need seq_idx_m to point
+-            # what is the current seq_idx
++            # what is the current seq_idx.
++            # init_seq_idx defaults to seq_idx_prev so the init-state pointer is
++            # always in-bounds even when the boundary condition is false (the loaded
++            # init tile is then discarded by the tl.where at the matmul site).
++            init_seq_idx = seq_idx_prev
+ 
+             # get current seq idx
+             if (pid_m * BLOCK_SIZE_M + c_off) < chunk_size_limit:
+@@ -320,14 +336,10 @@ def _chunk_scan_fwd_kernel(
+                     )  # if a seq is changed exactly on boundary
+                     or (c_off > 0)  # implies a new example (pseudo chunk)
+                 ):
+-                    # - replace prev_states_ptr with init_states
+-                    prev_states_ptr = (
+-                        initstates_ptr
+-                        + seq_idx_m * stride_init_states_batch
+-                        + pid_h * stride_init_states_head
+-                    )
+-                    prev_states_hdim = stride_init_states_hdim  # override strides
+-                    prev_states_dstate = stride_init_states_dstate
++                    # - select init_states for prev_states at the matmul site
++                    #   (value-select, not pointer-reassign; see RDNA4 note above)
++                    use_initstates = True
++                    init_seq_idx = seq_idx_m
+ 
+     offs_n = pid_n * BLOCK_SIZE_N + tl.arange(0, BLOCK_SIZE_N)
+     dA_cs_m = tl.load(
+@@ -405,6 +417,19 @@ def _chunk_scan_fwd_kernel(
+             offs_n[None, :] * prev_states_hdim
+             + offs_k_dstate[:, None] * prev_states_dstate
+         )
++        if HAS_INITSTATES:
++            # RDNA4 init-state select: build the init-state tile pointer as its OWN
++            # single-based pointer (never aliased onto prev_states_ptr), so the AMD
++            # canonicalize-pointers pass can fat-ptr both cleanly. Selected by value
++            # via use_initstates at each load below.
++            init_states_ptrs = (
++                initstates_ptr
++                + init_seq_idx * stride_init_states_batch
++                + pid_h * stride_init_states_head
++            ) + (
++                offs_n[None, :] * stride_init_states_hdim
++                + offs_k_dstate[:, None] * stride_init_states_dstate
++            )
+         if HAS_SEQ_IDX:
+             if not HAS_INITSTATES:
+                 # - this is for continuous batching where there is no init states
+@@ -428,6 +453,13 @@ def _chunk_scan_fwd_kernel(
+                 mask=(offs_k_dstate[:, None] < dstate) & (offs_n[None, :] < hdim),
+                 other=0.0,
+             )
++            if HAS_INITSTATES:
++                init_states = tl.load(
++                    init_states_ptrs,
++                    mask=(offs_k_dstate[:, None] < dstate) & (offs_n[None, :] < hdim),
++                    other=0.0,
++                )
++                prev_states = tl.where(use_initstates, init_states, prev_states)
+             prev_states = prev_states.to(C_ptr.dtype.element_ty)
+             acc = tl.dot(C, prev_states) * scale_m[:, None]
+         else:
+@@ -445,10 +477,20 @@ def _chunk_scan_fwd_kernel(
+                     & (offs_n[None, :] < hdim),
+                     other=0.0,
+                 )
++                if HAS_INITSTATES:
++                    init_states = tl.load(
++                        init_states_ptrs,
++                        mask=(offs_k_dstate[:, None] < dstate - k)
++                        & (offs_n[None, :] < hdim),
++                        other=0.0,
++                    )
++                    prev_states = tl.where(use_initstates, init_states, prev_states)
+                 prev_states = prev_states.to(C_ptr.dtype.element_ty)
+                 acc += tl.dot(C, prev_states)
+                 C_ptrs += BLOCK_SIZE_K
+                 prev_states_ptrs += BLOCK_SIZE_K
++                if HAS_INITSTATES:
++                    init_states_ptrs += BLOCK_SIZE_K
+             acc *= scale_m[:, None]
+ 
+     offs_k = tl.arange(0, BLOCK_SIZE_K) + c_off
+diff --git a/python/sglang/kernels/ops/mamba/triton_ops/ssd_chunk_state.py b/python/sglang/kernels/ops/mamba/triton_ops/ssd_chunk_state.py
+index 4dbe2a001e8b6f9ab62f37307b65d978d16f4999..f305658719d33df4afd14a3eae77a05e41560542 100644
+--- a/python/sglang/kernels/ops/mamba/triton_ops/ssd_chunk_state.py
++++ b/python/sglang/kernels/ops/mamba/triton_ops/ssd_chunk_state.py
+@@ -589,32 +589,42 @@ def _chunk_state_varlen_kernel(
+                 offs_m[:, None] * stride_chunk_states_hdim
+                 + offs_n[None, :] * stride_chunk_states_dstate
+             )
++            past_states = tl.load(
++                past_states_ptrs,
++                mask=(offs_m[:, None] < hdim) & (offs_n[None, :] < dstate),
++                other=0.0,
++            ).to(tl.float32)
+         else:
+-            # - this seems repetitive, buts its to help the compiler
+-            if start_idx < pid_c * chunk_size:
+-                past_states_ptrs = chunk_states_ptr + (
+-                    offs_m[:, None] * stride_chunk_states_hdim
+-                    + offs_n[None, :] * stride_chunk_states_dstate
+-                )
+-            else:
+-                past_states_ptrs = initstates_ptr + (
+-                    pid_b * stride_init_states_batch
+-                    + offs_m[:, None] * stride_init_states_hdim
+-                    + offs_n[None, :] * stride_init_states_dstate
+-                )
+-
+-                # need to adjust the boundary
+-                if start_idx > pid_c * chunk_size:
+-                    dA_cs_boundary = tl.load(
+-                        dA_cumsum_ptr
+-                        + (start_idx - pid_c * chunk_size - 1) * stride_dA_cs_csize
+-                    ).to(tl.float32)
+-
+-        past_states = tl.load(
+-            past_states_ptrs,
+-            mask=(offs_m[:, None] < hdim) & (offs_n[None, :] < dstate),
+-            other=0.0,
+-        ).to(tl.float32)
++            # RDNA4 buffer-ops fix: upstream selects past_states_ptrs between two
++            # DIFFERENT base tensors (chunk_states_ptr vs initstates_ptr) across the
++            # branch, producing a divergent fat-pointer at the scf.if merge that
++            # aborts the AMD TritonAMDGPUCanonicalizePointers pass ("fatPtrs
++            # canNarrow" -> PassManager::run failed). Keep each pointer single-based,
++            # load BOTH tiles, and select the VALUE. Same numerics; buffer-ops safe.
++            # use_init mirrors the original `start_idx < pid_c*chunk_size` else-branch
++            # (i.e. start_idx >= pid_c*chunk_size -> insert initstates).
++            use_init = start_idx >= pid_c * chunk_size
++            chunk_past_ptrs = chunk_states_ptr + (
++                offs_m[:, None] * stride_chunk_states_hdim
++                + offs_n[None, :] * stride_chunk_states_dstate
++            )
++            init_past_ptrs = initstates_ptr + (
++                pid_b * stride_init_states_batch
++                + offs_m[:, None] * stride_init_states_hdim
++                + offs_n[None, :] * stride_init_states_dstate
++            )
++            mask = (offs_m[:, None] < hdim) & (offs_n[None, :] < dstate)
++            chunk_past = tl.load(chunk_past_ptrs, mask=mask, other=0.0).to(tl.float32)
++            init_past = tl.load(init_past_ptrs, mask=mask, other=0.0).to(tl.float32)
++            past_states = tl.where(use_init, init_past, chunk_past)
++
++            # need to adjust the boundary (only when inserting initstates strictly
++            # after the chunk start; implies use_init is True)
++            if start_idx > pid_c * chunk_size:
++                dA_cs_boundary = tl.load(
++                    dA_cumsum_ptr
++                    + (start_idx - pid_c * chunk_size - 1) * stride_dA_cs_csize
++                ).to(tl.float32)
+ 
+         scale = tl.exp(dA_cs_last - dA_cs_boundary)
+         acc += past_states * scale
+diff --git a/python/sglang/srt/arg_groups/overrides.py b/python/sglang/srt/arg_groups/overrides.py
+index 0bd336bf7c142ba92966c21d5e4124e251117f0c..f0a574a64dc7613b832ae64bb6385a57913f3fbc 100644
+--- a/python/sglang/srt/arg_groups/overrides.py
++++ b/python/sglang/srt/arg_groups/overrides.py
+@@ -438,6 +438,10 @@ _MAMBA_RADIX_CACHE_ARCHS = frozenset(
+         "Lfm3AudioForConditionalGeneration",
+         "NemotronH_Nano_Omni_Reasoning_V3",
+         "NemotronH_Omni_Reasoning_V3",
++        # Nemotron-3-Nano-Omni-30B-A3B-Reasoning declares this name (models/nano_nemotron_vl.py); without it
++        # uses_mamba_radix_cache resolves False and Mamba states exist only at chunked-prefill ends, so every
++        # agentic turn recomputes up to a chunk (3090 patch 074, 2026-11-02).
++        "NemotronH_Nano_Omni_Reasoning_V3",
+         "FalconH1ForCausalLM",
+         "JetNemotronForCausalLM",
+         "JetVLMForConditionalGeneration",
+@@ -477,6 +481,10 @@ _MAMBA_EXTRA_BUFFER_ARCHS = frozenset(
+         "Lfm3AudioForConditionalGeneration",
+         "NemotronH_Nano_Omni_Reasoning_V3",
+         "NemotronH_Omni_Reasoning_V3",
++        # Nemotron-3-Nano-Omni-30B-A3B-Reasoning declares this name (models/nano_nemotron_vl.py); without it
++        # uses_mamba_radix_cache resolves False and Mamba states exist only at chunked-prefill ends, so every
++        # agentic turn recomputes up to a chunk (3090 patch 074, 2026-11-02).
++        "NemotronH_Nano_Omni_Reasoning_V3",
+         # KDA-based: same MambaPool ping-pong machinery as GDN; requires the
+         # KDA backend's track-snapshot writes (decode + extend) so donated
+         # slots hold real states for prefix-cache restores.
+@@ -537,8 +545,22 @@ def _mamba_radix_cache_resolution(view: Any) -> dict:
+         wants_overlap = not view.disable_overlap_schedule
+         wants_paging = view.page_size is not None and view.page_size > 1
+         if (
+-            wants_overlap or wants_paging or _intel_xpu_pages_by_default(view)
+-        ) and supports_mamba_cache_extra_buffer(view, hf_config):
++            (wants_overlap or wants_paging or _intel_xpu_pages_by_default(view))
++            and supports_mamba_cache_extra_buffer(view, hf_config)
++            # RDNA4: keep the 'auto' strategy on no_buffer (the mamba-radix path
++            # every gfx1201 hybrid preset and the qwen38 bake-off were validated
++            # on). v0.5.22 lists HIP among the extra_buffer platforms
++            # (mamba_hook._platform_supports_mamba_cache_extra_buffer); the FLA
++            # state-snapshot kernels are untested on gfx1201 and switching would
++            # also re-enable overlap scheduling mid-matrix. Opt in explicitly
++            # with --mamba-radix-cache-strategy extra_buffer after an A/B.
++            and (
++                get_platform().is_cuda
++                or get_platform().is_musa
++                or get_platform().is_npu
++                or get_platform().is_xpu
++            )
++        ):
+             declared["mamba_radix_cache_strategy"] = "extra_buffer"
+         else:
+             declared["mamba_radix_cache_strategy"] = "no_buffer"
+@@ -1192,6 +1214,10 @@ _FLASHINFER_ALLREDUCE_FUSION_ARCHS = frozenset(
+         "NemotronH_Nano_Omni_Reasoning_V3",
+         "NemotronH_Omni_Reasoning_V3",
+         "Xing4_0ForCausalLM",
++        # Nemotron-3-Nano-Omni-30B-A3B-Reasoning declares this name (models/nano_nemotron_vl.py); without it
++        # uses_mamba_radix_cache resolves False and Mamba states exist only at chunked-prefill ends, so every
++        # agentic turn recomputes up to a chunk (3090 patch 074, 2026-11-02).
++        "NemotronH_Nano_Omni_Reasoning_V3",
+     }
+ )
+ 
+diff --git a/python/sglang/srt/configs/qwen3_5.py b/python/sglang/srt/configs/qwen3_5.py
+index 98de12f7eff0a09b6f3feb3c5051c4cc06b062c8..44eb096ac25985776fd1824b556fbb3572e11601 100644
+--- a/python/sglang/srt/configs/qwen3_5.py
++++ b/python/sglang/srt/configs/qwen3_5.py
+@@ -1,7 +1,23 @@
+ from transformers import PretrainedConfig
+ 
++from sglang.srt.configs.mamba_utils import (
++    Mamba2CacheParams,
++    Mamba2StateShape,
++    mamba2_state_dtype,
++)
+ from sglang.srt.configs.qwen3_next import Qwen3NextConfig
+ from sglang.srt.configs.qwen3_vl import Qwen3VLVisionConfig
++from sglang.srt.utils import get_bool_env_var
++
++
++def qwen3_5_deltanet_tp_split() -> bool:
++    """RDNA4: shard the DeltaNet projections and recurrent state over the TP ranks.
++
++    SGLANG_RDNA4_DELTANET_TP_SPLIT=1 selects the upstream layout: each rank reads its
++    half of in_proj_qkvz / out_proj and owns its half of the heads' state. The default
++    keeps the replicated layout, where every rank reads the whole projection.
++    """
++    return get_bool_env_var("SGLANG_RDNA4_DELTANET_TP_SPLIT")
+ 
+ 
+ class Qwen3_5VisionConfig(Qwen3VLVisionConfig):
+@@ -33,6 +49,29 @@ class Qwen3_5TextConfig(Qwen3NextConfig):
+         # Keep both names for compatibility with model code paths that read either.
+         self.rope_parameters = rope_parameters or self.rope_scaling
+ 
++    @property
++    def mamba2_cache_params(self) -> Mamba2CacheParams:
++        # Qwen3.5 RDNA4 fix replicates DeltaNet projections (attn_tp_size=1 in
++        # models/qwen3_5.py) to avoid FP16 rounding drift through the recurrent
++        # state.  The SSM/conv cache must therefore match the full (unsplit)
++        # dimensions.  Qwen3-Next (Coder-Next 80B) uses the upstream sharded
++        # path — see Qwen3NextConfig.mamba2_cache_params.
++        if qwen3_5_deltanet_tp_split():
++            # Head-sharded DeltaNet: the per-rank state is the upstream shape.
++            return super().mamba2_cache_params
++        shape = Mamba2StateShape.create(
++            tp_world_size=1,
++            intermediate_size=self.linear_value_head_dim * self.linear_num_value_heads,
++            n_groups=self.linear_num_key_heads,
++            num_heads=self.linear_num_value_heads,
++            head_dim=self.linear_value_head_dim,
++            state_size=self.linear_key_head_dim,
++            conv_kernel=self.linear_conv_kernel_dim,
++        )
++        return Mamba2CacheParams(
++            shape=shape, layers=self.linear_layer_ids, dtype=mamba2_state_dtype(self)
++        )
++
+ 
+ class Qwen3_5Config(PretrainedConfig):
+     r"""
+diff --git a/python/sglang/srt/configs/qwen3_next.py b/python/sglang/srt/configs/qwen3_next.py
+index f431a0096460afe2d17d9fc32145db903a09d506..02d4dcd3ef99f39ea9cfd7d919ebceac4cbf0ecf 100644
+--- a/python/sglang/srt/configs/qwen3_next.py
++++ b/python/sglang/srt/configs/qwen3_next.py
+@@ -297,6 +297,10 @@ class Qwen3NextConfig(PretrainedConfig):
+         # decode with different attn_tp_size (see _send_mamba_state_slice).
+         key_dim = self.linear_key_head_dim * self.linear_num_key_heads
+         value_dim = self.linear_value_head_dim * self.linear_num_value_heads
++        # Qwen3-Next (Coder-Next 80B) keeps the upstream TP-sharded DeltaNet
++        # (ColumnParallelLinear at attn_tp_size).  Qwen3.5 subclasses override
++        # this property to force tp_world_size=1 because their DeltaNet is
++        # replicated by the RDNA4 FP16 precision fix.
+         shape = Mamba2StateShape.create(
+             tp_world_size=linear_attn_tp_size(),
+             intermediate_size=self.linear_value_head_dim * self.linear_num_value_heads,
+diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
+index 08eed7099291d914de45f5e903dfcade84a48e77..78b6f5eb2a195c2082332da85d0dbd4f4d785339 100644
+--- a/python/sglang/srt/models/qwen3_5.py
++++ b/python/sglang/srt/models/qwen3_5.py
+@@ -30,6 +30,13 @@ from sglang.kernels.ops.attention.triton_gdn_fused_proj import (
+     qwen3_5_gdn_prefill_projection_views,
+ )
+ from sglang.kernels.ops.elementwise.elementwise import fused_sigmoid_mul
++from sglang.kernels.ops.gemm.skinny_bf16_gemv_hip import (
++    ROCM_SKINNY_GEMV_MAX_ROWS,
++    rocm_rowinv_bf16_gemm,
++    rocm_rowinv_bf16_gemm_supported,
++    rocm_skinny_bf16_gemv,
++    rocm_skinny_bf16_gemv_supported,
++)
+ 
+ # Configs
+ from sglang.srt.configs.model_config import (
+@@ -40,6 +47,7 @@ from sglang.srt.configs.qwen3_5 import (
+     Qwen3_5Config,
+     Qwen3_5MoeConfig,
+     Qwen3_5TextConfig,
++    qwen3_5_deltanet_tp_split,
+ )
+ 
+ # Distributed
+@@ -221,6 +229,48 @@ _GDN_FUSED_QKVZBA_RATIOS = (
+ )
+ 
+ 
++# RDNA4: the DeltaNet in_proj_ba is a few unquantised bf16 output rows (96 x 5120 on
++# Qwen3.8-27B); rocBLAS serves it with a tiled GEMM whose launch outweighs the 1 MB
++# it reads. Opt-in: SGLANG_RDNA4_SKINNY_BA_GEMV=1, exported by the launch presets that
++# passed the serving gate (fp32 accumulation in a fixed order, not rocBLAS's).
++_rdna4_skinny_ba_gemv = _is_hip and get_bool_env_var(
++    "SGLANG_RDNA4_SKINNY_BA_GEMV", "False"
++)
++# Rows above the GEMV's limit: one fixed Triton tile instead of rocBLAS, whose solution (and fp32 summation
++# order) follows the row count, so a prefix-cache hit that re-prefills a tail matches the cold prefill bit for
++# bit (issue #37). SGLANG_RDNA4_BA_ROW_INVARIANT=1, with SGLANG_RDNA4_SKINNY_BA_GEMV=1.
++_rdna4_ba_row_invariant = _is_hip and get_bool_env_var(
++    "SGLANG_RDNA4_BA_ROW_INVARIANT", "False"
++)
++
++
++class _RocmSkinnyGemvLinearMethod(UnquantizedLinearMethod):
++    """Unquantised linear whose decode row counts run the one-launch bf16 GEMV."""
++
++    _noted = False
++    _noted_rowinv = False
++
++    def apply(self, layer, x, bias=None):
++        if rocm_skinny_bf16_gemv_supported(x, layer.weight, bias):
++            if not _RocmSkinnyGemvLinearMethod._noted:
++                _RocmSkinnyGemvLinearMethod._noted = True
++                logger.info(
++                    "[RDNA4] DeltaNet in_proj_ba: one-launch Triton GEMV active"
++                )
++            return rocm_skinny_bf16_gemv(x, layer.weight)
++        if _rdna4_ba_row_invariant and rocm_rowinv_bf16_gemm_supported(
++            x, layer.weight, bias
++        ):
++            if not _RocmSkinnyGemvLinearMethod._noted_rowinv:
++                _RocmSkinnyGemvLinearMethod._noted_rowinv = True
++                logger.info(
++                    "[RDNA4] DeltaNet in_proj_ba: row-invariant Triton GEMM active above %d rows",
++                    ROCM_SKINNY_GEMV_MAX_ROWS,
++                )
++            return rocm_rowinv_bf16_gemm(x, layer.weight)
++        return super().apply(layer, x, bias)
++
++
+ def _disable_shared_experts_fusion() -> bool:
+     return is_shared_experts_fusion_disabled()
+ 
+@@ -395,6 +445,16 @@ def _should_replicate_deltanet_for_tp(
+     # memory and OOMs. AWQ/int4 compressed-tensors still replicate.
+     if name == "compressed_tensors" and _is_compressed_tensors_fp8(quant_config):
+         return False
++    # RDNA4: packed Quark weights run the Triton W4A8 kernels, which stream the
++    # whole weight every decode step. A replicated MLP doubles the bytes each
++    # rank reads while the stage boundary still sums the halves, so split it;
++    # SGLANG_RDNA4_REPLICATE_MLP=1 keeps the upstream layout.
++    if (
++        name == "quark"
++        and _is_hip
++        and not get_bool_env_var("SGLANG_RDNA4_REPLICATE_MLP")
++    ):
++        return False
+     return True
+ 
+ 
+@@ -418,10 +478,23 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+         self.real_tp_rank, self.real_tp_size = resolve_linear_parallel_group(
+             base_group
+         )
+-        parallel_group = ReplicatedParallelGroup(base_group, self.real_tp_size)
++        # RDNA4: SGLANG_RDNA4_DELTANET_TP_SPLIT=1 keeps the upstream head-sharded
++        # layout instead, halving the projection bytes each rank reads per step.
++        self.replicated = not qwen3_5_deltanet_tp_split()
++        parallel_group = (
++            ReplicatedParallelGroup(base_group, self.real_tp_size)
++            if self.replicated
++            else base_group
++        )
+         self.attn_tp_rank, self.attn_tp_size = resolve_linear_parallel_group(
+             parallel_group
+         )
++        if layer_id == 0 and self.real_tp_size > 1:
++            logger.info(
++                "[RDNA4] DeltaNet projections: %s over %d ranks",
++                "replicated" if self.replicated else "TP-split",
++                self.real_tp_size,
++            )
+         self.hidden_size = config.hidden_size
+         self.num_v_heads = (
+             config.linear_num_value_heads
+@@ -485,6 +558,11 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+             prefix=add_prefix("in_proj_ba", prefix),
+             parallel_group=parallel_group,
+         )
++        if (
++            _rdna4_skinny_ba_gemv
++            and type(self.in_proj_ba.quant_method) is UnquantizedLinearMethod
++        ):
++            self.in_proj_ba.quant_method = _RocmSkinnyGemvLinearMethod()
+ 
+         # Override weight loaders for packed checkpoint format.
+         # Important: for FP8, this must cover not only `.weight` but also
+@@ -1179,7 +1257,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+                 quant_heads=nv,
+             )
+             output = self.out_proj(fp8)[0]
+-            if self.real_tp_size > 1:
++            if self.replicated and self.real_tp_size > 1:
+                 output = output / self.real_tp_size
+             return output
+ 
+@@ -1191,7 +1269,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+         )
+ 
+         output, _ = self.out_proj(core_attn_out)
+-        if self.real_tp_size > 1:
++        if self.replicated and self.real_tp_size > 1:
+             output = output / self.real_tp_size
+         return output
+ 
+@@ -1252,6 +1330,12 @@ class Qwen3_5LinearDecoderLayer(nn.Module):
+                 # forward rescales it so the boundary's sum restores it.
+                 parallel_group="replicated" if self.replicate_mlp else "tp",
+             )
++            if layer_id == 0 and self.real_tp_size > 1:
++                logger.info(
++                    "[RDNA4] dense MLP: %s over %d ranks",
++                    "replicated" if self.replicate_mlp else "TP-split",
++                    self.real_tp_size,
++                )
+             maybe_enable_silu_fp4_quant_fusion(self.mlp)
+         else:
+             raise ValueError(f"Invalid model type: {config.model_type}")
+diff --git a/python/sglang/srt/models/qwen3_next.py b/python/sglang/srt/models/qwen3_next.py
+index 1a9dc4431870a9aca60de3d28fa4990f2114804b..df31707e0cf2d755516f02b8a050d70265259e0a 100644
+--- a/python/sglang/srt/models/qwen3_next.py
++++ b/python/sglang/srt/models/qwen3_next.py
+@@ -811,13 +811,19 @@ class Qwen3HybridAttentionDecoderLayer(nn.Module):
+             prefix=add_prefix("o_proj", prefix),
+         )
+ 
++        # 2026-05-11: don't pass quant_config to RadixAttention — matches qwen3_moe.py.
++        # With --quantization moe_wna16, MoeWna16Config.get_quant_method returns
++        # UnquantizedLinearMethod for non-MoE modules, then RadixAttention.__init__
++        # calls .create_weights(self) which crashes (UnquantizedLinearMethod.create_weights
++        # expects 6 positional args, not 1). The attn layer's q/k/v/o Linears are
++        # already constructed with quant_config above; RadixAttention itself just
++        # holds the kv cache and doesn't need quantization config.
+         self.attn = RadixAttention(
+             self.num_heads,
+             self.head_dim,
+             self.scaling,
+             num_kv_heads=self.num_kv_heads,
+             layer_id=layer_id,
+-            quant_config=quant_config,
+             prefix=f"{prefix}.attn",
+         )
+ 
+diff --git a/python/sglang/srt/utils/hf_transformers_patches.py b/python/sglang/srt/utils/hf_transformers_patches.py
+index a5b5501a1eb75735b3b6b1f082412b896c90d155..fc15cde35fa37235066ba7bd17433d2160ebbc8b 100644
+--- a/python/sglang/srt/utils/hf_transformers_patches.py
++++ b/python/sglang/srt/utils/hf_transformers_patches.py
+@@ -56,6 +56,7 @@ def apply_all_hf_patches():
+ 
+     # v5.4 patches
+     _patch_rope_parameters_validation()
++    _patch_llama_head_dim_validation()
+     _patch_layer_types_validation()
+     _patch_removed_symbols()
+     _patch_image_processor_kwargs()
+@@ -178,6 +179,44 @@ def _patch_rope_parameters_validation():
+         PretrainedConfig.standardize_rope_params = _safe_standardize
+ 
+ 
++def _patch_llama_head_dim_validation():
++    """Allow decoupled-head-dim LlamaConfig (explicit head_dim, so hidden_size
++    need NOT be divisible by num_attention_heads).
++
++    transformers v5 ``LlamaConfig`` is ``@strict`` and its
++    ``validate_architecture`` unconditionally requires
++    ``hidden_size % num_attention_heads == 0`` — even when ``head_dim`` is set
++    independently.  Modern EAGLE3 / speculative drafts use a decoupled head_dim
++    (e.g. hidden 5120, 24 heads, head_dim 256 -> q_proj 6144 != hidden), which
++    is a *valid* geometry but is rejected at config-load with
++    "The hidden size (5120) is not a multiple of the number of attention heads
++    (24)".  The check is not load-bearing (the model uses ``head_dim``, not
++    ``hidden_size // num_attention_heads``), and conventional models pass it
++    trivially, so dropping it is monotonic: it only *admits* previously-rejected
++    decoupled drafts and changes nothing for configs that already passed.
++
++    ``@strict`` snapshots class validators into ``cls.__class_validators__`` at
++    decoration time and ``validate()`` iterates that list, so we must edit the
++    list directly — re-binding the ``validate_architecture`` attribute would
++    have no effect.
++
++    TODO(upstream): ``LlamaConfig.validate_architecture`` should skip the
++    divisibility check whenever ``head_dim`` is explicitly provided.
++    """
++    try:
++        from transformers.models.llama.configuration_llama import LlamaConfig
++    except ImportError:
++        return
++    validators = getattr(LlamaConfig, "__class_validators__", None)
++    if not validators:
++        return
++    kept = [
++        v for v in validators if getattr(v, "__name__", "") != "validate_architecture"
++    ]
++    if len(kept) != len(validators):
++        LlamaConfig.__class_validators__ = kept
++
++
+ def _patch_layer_types_validation():
+     from transformers import PretrainedConfig
+ 

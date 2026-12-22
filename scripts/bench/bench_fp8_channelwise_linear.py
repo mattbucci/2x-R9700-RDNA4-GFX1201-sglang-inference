@@ -27,7 +27,7 @@ copies per pass (the 64 MB MALL cache cannot serve them), and for M <= --graph-m
 launch per copy, which is how the server runs decode. An arm that raises (rowwise under graph capture, for
 example) records the error and the run goes on.
 
-    PYTHONPATH=/data/sgl-v100/python python scripts/bench/bench_fp8_channelwise_linear.py --device 0 \
+    PYTHONPATH=/data/sgl-v101/python python scripts/bench/bench_fp8_channelwise_linear.py --device 0 \
         --out benchmarks/profiling/<dir>/fp8-channelwise-dev0.json
     python scripts/bench/bench_fp8_channelwise_linear.py --list
 """

@@ -96,11 +96,10 @@ jobs:
             test "$SGLANG_ALLOW_LOCAL_MEDIA" = 0
             test "$SGLANG_ALLOW_REMOTE_MEDIA" = 0
             test "$SGLANG_USE_PICKLE_IPC" = 0
-            grep -q "def server_args_to_public_dict(" \
+            grep -q "SERVER_ARGS_SECRET_FIELD_NAMES" \
               /opt/rdna4-inference/components/sglang/python/sglang/srt/server_args.py
-            grep -q "_enforce_delegated_media_source_policy(video)" \
-              /opt/rdna4-inference/components/sglang/python/sglang/srt/multimodal/processors/transformers_auto.py
           '
+          docker run --rm -i --entrypoint python local/sglang-rdna4:verify - < tests/media_policy_check.py
 
   publish:
     if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
@@ -197,11 +196,10 @@ jobs:
             test "$SGLANG_ALLOW_LOCAL_MEDIA" = 0
             test "$SGLANG_ALLOW_REMOTE_MEDIA" = 0
             test "$SGLANG_USE_PICKLE_IPC" = 0
-            grep -q "def server_args_to_public_dict(" \
+            grep -q "SERVER_ARGS_SECRET_FIELD_NAMES" \
               /opt/rdna4-inference/components/sglang/python/sglang/srt/server_args.py
-            grep -q "_enforce_delegated_media_source_policy(video)" \
-              /opt/rdna4-inference/components/sglang/python/sglang/srt/multimodal/processors/transformers_auto.py
           '
+          docker run --rm -i --entrypoint python "$candidate_ref" - < tests/media_policy_check.py
       - name: Promote the verified digest
         env:
           CANDIDATE_DIGEST: ${{ steps.candidate.outputs.digest }}

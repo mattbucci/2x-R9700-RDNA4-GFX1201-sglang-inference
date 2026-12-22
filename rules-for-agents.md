@@ -5,9 +5,9 @@ These rules apply to automation and model work in this repository.
 ## Serving environment
 
 - Engine: SGLang only.
-- Default source: `/data/sgl-v100` (SGLang v1.0.0, peeled tag commit `168f85b3a`, plus the 128-patch series).
-- Default conda environment: `sglang-triton36-v100`.
-- Kernel source for the native HIP builds: `/data/sgl-v100/python/sglang/kernels/aot`.
+- Default source: `/data/sgl-v101` (SGLang v1.0.1, peeled tag commit `48602b700`, plus the 14-patch series).
+- Default conda environment: `sglang-triton36-v101`.
+- Kernel source for the native HIP builds: `/data/sgl-v101/python/sglang/kernels/aot`.
 - The version-pinned values above live in `scripts/common.sh`; when the stack is promoted, that file and this list move together. Older trees (`/data/sgl-v0518`, `/data/sgl-v0516`, ...) are retained untouched as rollbacks, never edited.
 - GPUs: 2× Radeon AI PRO R9700, gfx1201, 32 GiB each.
 - ROCm: 7.2 (HIP 7.2.26015), PyTorch 2.11.0+rocm7.2, Triton 3.6.0, transformers 5.12.1.
@@ -94,9 +94,9 @@ Torch also lists the integrated GPU, and touching it dumps core; the script limi
 
 ## SGLang changes
 
-- Edit the live tree (`/data/sgl-v100`) only for experiments intended for that stack.
+- Edit the live tree (`/data/sgl-v101`) only for experiments intended for that stack.
 - Retained changes must become atomic numeric patches.
-- Replay the full series from the pristine base version (the peeled `v1.0.0` commit) after every patch edit.
+- Replay the full series from the pristine base version (the peeled `v1.0.1` commit) after every patch edit.
 - Require strict application, path/mode equivalence, and focused tests.
 - Preserve unrelated user changes in both repositories and live source trees.
 - Keep opt-out environment switches for risky backend-specific optimizations until their fallback has been validated.

@@ -9,6 +9,9 @@ import sys
 from typing import NoReturn
 
 _MAX_SECRET_BYTES = 512
+# SGLang has no switch that rejects every remote media URL; an allowlist holding one reserved name that never
+# resolves (RFC 2606) does. SGLang also rejects local files while a domain allowlist is set.
+_NO_REMOTE_MEDIA_DOMAIN = "remote-media-disabled.invalid"
 
 
 def _fail(message: str) -> NoReturn:
@@ -102,6 +105,34 @@ def _resolve_server_args(server_args, **fields):
         setattr(server_args, name, value)
 
 
+def _media_policy_args(allow_local: bool, allow_remote: bool) -> list[str]:
+    """SGLang's own media flags for the image's two switches."""
+    args = [
+        "--allow-local-media-files" if allow_local else "--no-allow-local-media-files",
+        "--no-allow-private-media-hosts",
+    ]
+    if allow_local and not allow_remote:
+        # The domain allowlist alone would also close local paths.
+        args += ["--allowed-local-media-paths", "/"]
+    if not allow_remote:
+        args += ["--allowed-media-domains", _NO_REMOTE_MEDIA_DOMAIN]
+    return args
+
+
+def _check_media_policy(server_args, allow_local: bool, allow_remote: bool) -> None:
+    """Fail closed unless the resolved arguments carry the policy asked for."""
+    try:
+        local = _resolved_value(server_args, "allow_local_media_files")
+        private = _resolved_value(server_args, "allow_private_media_hosts")
+        domains = list(_resolved_value(server_args, "allowed_media_domains") or [])
+    except AttributeError as exc:
+        _fail(f"this SGLang has no media policy field: {exc}")
+    if bool(local) != allow_local or private:
+        _fail("the local or private media policy was not applied")
+    if not allow_remote and domains != [_NO_REMOTE_MEDIA_DOMAIN]:
+        _fail("the remote media policy was not applied")
+
+
 def main() -> None:
     if os.environ.get("SGLANG_API_KEY") or os.environ.get("SGLANG_ADMIN_API_KEY"):
         _fail("direct credential environment variables are disabled")
@@ -151,6 +182,12 @@ def main() -> None:
         "--dist-init-addr",
         "--nccl-init-addr",
         "--nccl-port",
+        "--allow-local-media-files",
+        "--no-allow-local-media-files",
+        "--allow-private-media-hosts",
+        "--no-allow-private-media-hosts",
+        "--allowed-media-domains",
+        "--allowed-local-media-paths",
     )
     if any(
         option == name or (option.startswith("--") and name.startswith(option))
@@ -174,6 +211,13 @@ def main() -> None:
         _fail("SGLANG_TRUST_REMOTE_CODE must be 0 or 1")
     if enable_metrics not in {"0", "1"}:
         _fail("SGLANG_ENABLE_METRICS must be 0 or 1")
+    allow_local_media = os.environ.pop("SGLANG_ALLOW_LOCAL_MEDIA", "0")
+    allow_remote_media = os.environ.pop("SGLANG_ALLOW_REMOTE_MEDIA", "0")
+    if allow_local_media not in {"0", "1"}:
+        _fail("SGLANG_ALLOW_LOCAL_MEDIA must be 0 or 1")
+    if allow_remote_media not in {"0", "1"}:
+        _fail("SGLANG_ALLOW_REMOTE_MEDIA must be 0 or 1")
+    media_policy = (allow_local_media == "1", allow_remote_media == "1")
     if not max_queued_requests.isdigit() or int(max_queued_requests) < 1:
         _fail("SGLANG_MAX_QUEUED_REQUESTS must be a positive integer")
     os.environ["SGLANG_ENABLE_GRPC"] = "0"
@@ -206,7 +250,9 @@ def main() -> None:
     if enable_metrics == "1":
         parse_argv.append("--enable-metrics")
     parse_argv.extend(["--max-queued-requests", max_queued_requests])
+    parse_argv.extend(_media_policy_args(*media_policy))
     server_args = prepare_server_args(parse_argv)
+    _check_media_policy(server_args, *media_policy)
 
     # Enforce policy on the parsed object as well as the shell command. This
     # closes argparse abbreviations and config-file indirection.

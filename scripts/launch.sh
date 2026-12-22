@@ -36,6 +36,8 @@
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# What the caller set, before common.sh fills in the defaults: a preset may pin its own tree only when both are unset.
+_ENV_ENV_NAME="${ENV_NAME:-}"; _ENV_SGLANG_DIR="${SGLANG_DIR:-}"
 source "$SCRIPT_DIR/common.sh"
 
 # --- Defaults (overridden by model preset, then by CLI flags) ---
@@ -1304,10 +1306,8 @@ PYEOF
             # mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano): 95B-total / 7B-active hybrid of 44 blocks
             # (28 shortcut-MoE with 512 experts top 10, 12 linear-attention, 4 MLP) over three wide-residual BF16
             # streams, sparse attention behind an index scorer, a Pixtral vision tower and an MTP layer. Served from
-            # the Mistral-native checkpoint (params.json, tekken.json; packed MXFP4 experts) at TP=2. The port sits on
-            # the SGLang v1.0.1 series (experiments/21-mistral5-nano), so this preset serves from that tree and
-            # environment unless SGLANG_DIR / ENV_NAME name another.
-            if [[ "$SGLANG_DIR" == "/data/sgl-v100" ]]; then SGLANG_DIR="/data/sgl-v101"; ENV_NAME="sglang-triton36-v101"; fi
+            # the Mistral-native checkpoint (params.json, tekken.json; packed MXFP4 experts) at TP=2 through patch 014
+            # (mistral5-nano).
             # The model sets its own launch defaults when a flag is absent (quantization mistral5_mx, Triton experts,
             # FP32 LM head, page size 64); the attention backend is named here because the launcher always passes one.
             # Default: no MTP, 262K context beside image input, FP8 KV, memory fraction 0.95 (270K-token pool), one
@@ -1380,6 +1380,15 @@ PYEOF
             # multi-input GEMV, packed-expert GEMV/GEMM) and the model port (transformers semantics,
             # expert activations BF16). Checked against the transformers 5.24 reference on the CPU;
             # natural needle 9/9 to 223K, capabilities 4/4 (no video in the checkpoint).
+            # That port is the v1.0.0 series (former patches 133-153, 174) and is not carried on v1.0.1, which ships
+            # its own Inkling 2 model. On these cards upstream's model decodes at 63 / 55 / 42 tok/s at 27 / 35K / 140K
+            # input tokens with decode graphs (capabilities 4/4 with --enable-multimodal) against 127 / 114 for the
+            # port, and has no DSpark tiering or LoopCD. The preset therefore serves from the v1.0.0 tree unless the
+            # caller names a tree or an environment; INKLING2_TREE=current serves upstream's model from the default tree.
+            if [[ "${INKLING2_TREE:-v100}" == "v100" && -z "$_ENV_ENV_NAME" && -z "$_ENV_SGLANG_DIR" ]]; then
+                ENV_NAME="sglang-triton36-v100"; SGLANG_DIR="/data/sgl-v100"
+                echo "[launch] inkling2: serving this repository's Inkling 2 port from $SGLANG_DIR ($ENV_NAME)"
+            fi
             MODEL="${MODEL:-/data/models/Inkling-2-Mini}"
             QUANT=""            # the model reads hf_quant_config.json itself
             DTYPE="bfloat16"

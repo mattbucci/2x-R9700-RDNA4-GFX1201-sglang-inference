@@ -2,7 +2,7 @@
 """CPU contract of the top-level `enable_thinking` request field (patch 168): which chat-template kwargs a chat
 request ends up with.
 
-    python scripts/test/test_enable_thinking_request_field.py   # SGLANG_DIR selects the tree (default /data/sgl-v100)
+    python scripts/test/test_enable_thinking_request_field.py   # SGLANG_DIR selects the tree (default /data/sgl-v101)
 
 oh-my-pi sends `enable_thinking: false` at the top level of the request for `--thinking=off`, next to
 `chat_template_kwargs: {"preserve_thinking": true}`. Stock SGLang reads the switch from the template kwargs only,
@@ -16,7 +16,7 @@ import unittest
 
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
 os.environ["HIP_VISIBLE_DEVICES"] = ""
-TREE = pathlib.Path(os.environ.get("SGLANG_DIR", "/data/sgl-v100"))
+TREE = pathlib.Path(os.environ.get("SGLANG_DIR", "/data/sgl-v101"))
 sys.path.insert(0, str(TREE / "python"))
 
 from sglang.srt.entrypoints.openai import protocol  # noqa: E402

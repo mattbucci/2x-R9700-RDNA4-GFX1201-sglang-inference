@@ -4,7 +4,7 @@ usage: HIP_VISIBLE_DEVICES=-1 TRITON_CACHE_DIR=<empty dir> SGLANG_PY=<tree>/pyth
        <prefix|combine> <rows> <head_dim> <group> <n_splits>
 Prints compile seconds, VGPRs, spilled VGPRs and scratch bytes per lane."""
 import sys, time, os
-sys.path.insert(0, os.environ.get("SGLANG_PY", "/data/sgl-v100/python"))
+sys.path.insert(0, os.environ.get("SGLANG_PY", "/data/sgl-v101/python"))
 import triton
 from triton.backends.compiler import GPUTarget
 import sglang.kernels.ops.attention.verify_splitkv as vs

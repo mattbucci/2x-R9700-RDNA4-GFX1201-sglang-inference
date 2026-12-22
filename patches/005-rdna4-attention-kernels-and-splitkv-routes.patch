@@ -1,0 +1,3564 @@
+diff --git a/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/NOTICE b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/NOTICE
+new file mode 100644
+index 0000000000000000000000000000000000000000..15118992b89811c0b48f0ccec511f7460db9c2b5
+--- /dev/null
++++ b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/NOTICE
+@@ -0,0 +1,13 @@
++This directory holds source text from radiance, licensed under the Apache License, Version 2.0
++(https://codeberg.org/StillDeadcode/radiance, revision 451b1368).
++
++radiance
++Copyright 2026 Deadcode and the radiance contributors
++
++Written by Deadcode, with the contributions listed in that tree's NOTICE file.
++
++r4d_common.h                     libr4d/r4d_common.h, unchanged (sha256 e61f4a74fcb9433f...)
++r4d_dt16.h                       libr4d/r4d_dt16.h, unchanged (sha256 237bcde7608ddf25...)
++r4d_attn_prefill_h256_gqa6.inc   libr4d/r4d_attn_prefill_h256_gqa6.hip with the edits listed at its top
++prefill_attn_args.h              this repository's; field names follow libr4d/r4d.h
++prefill_attn_fp8_hip.cu          this repository's (option word, launch, torch binding)
+diff --git a/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/prefill_attn_args.h b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/prefill_attn_args.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..45e0205a0b6dfde5946b52eef829accf0d48b9c5
+--- /dev/null
++++ b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/prefill_attn_args.h
+@@ -0,0 +1,30 @@
++// SPDX-License-Identifier: Apache-2.0
++//
++// Launch arguments of the prefill attention kernel in r4d_attn_prefill_h256_gqa6.inc. The struct keeps the name
++// and the field names of radiance's R4DArgs (libr4d/r4d.h) for the fields the kernel reads, so the kernel text
++// stays close to its origin; v and ctx are added, everything the kernel does not read is left out.
++#pragma once
++#include <hip/hip_runtime.h>
++#include <cstdint>
++
++struct R4DArgs {
++    const void* q;           // bf16 [query rows][q_heads][head_dim]
++    const void* kv;          // K pool: e4m3 bytes, token slot s and KV head h at s * kv_block_stride + h * kv_head_stride
++    const void* v;           // V pool, the layout of the K pool
++    const int* block_table;  // [ctx] pool slot of every token of the sequence (block size 1)
++    void* out;               // bf16, the layout of q
++    const float* k_descale;  // per (sequence, KV head) or null for 1.0
++    const float* v_descale;  // per (sequence, KV head) or null for 1.0
++    void* scratch;           // the split form's partials (not instantiated here)
++    const int* cu_q;         // per-sequence query offsets or null: every sequence has q_len rows
++    long kv_block_stride;
++    long kv_head_stride;
++    int num_seqs, q_len, q_heads, kv_heads, max_blocks;
++    int ctx;                 // tokens of the sequence; the queries are its last q_len
++    int splits, window, total_q;
++    float scale;
++};
++
++__host__ __device__ __forceinline__ int r4d_q_total(const R4DArgs& a) {
++    return a.cu_q ? a.total_q : a.num_seqs * a.q_len;
++}
+diff --git a/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/prefill_attn_fp8_hip.cu b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/prefill_attn_fp8_hip.cu
+new file mode 100644
+index 0000000000000000000000000000000000000000..aab9a7030e4c218c39bed94ff0120d86fa9d9d2b
+--- /dev/null
++++ b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/prefill_attn_fp8_hip.cu
+@@ -0,0 +1,117 @@
++// SPDX-License-Identifier: Apache-2.0
++//
++// Prefill (extend) attention over an fp8 e4m3 KV cache on gfx1201 (RDNA4), head dimension 256 with six
++// query heads per KV head: one launch computes the chunk's rows over the whole sequence (prefix and the
++// chunk's own keys, causal), reading K and V bytes straight from SGLang's two pools through a per-token
++// slot table.
++//
++// The kernel is radiance (Apache-2.0, Copyright 2026 Deadcode and the radiance contributors, https://codeberg.org/StillDeadcode/radiance, revision 451b1368)
++// libr4d/r4d_attn_prefill_h256_gqa6.hip with the edits listed at the top of
++// r4d_attn_prefill_h256_gqa6.inc; r4d_common.h and r4d_dt16.h are that tree's files unchanged. This file
++// (the option word without block-table staging, the launch and the torch binding) is this repository's.
++//
++// legs: 0 = both products with f16 operands (exact over e4m3 K/V), 1 = QK as e4m3 x e4m3 (the query is
++// rounded to e4m3 once), 2 = PV as e4m3 x e4m3 (the softmax weights are rounded), 3 = both.
++
++#ifdef USE_ROCM
++
++#include <torch/all.h>
++#include <ATen/hip/HIPContext.h>
++#include <c10/hip/HIPGuard.h>
++#include <c10/hip/HIPStream.h>
++#include <hip/hip_runtime.h>
++#include <cmath>
++#include <cstdint>
++
++#include "r4d_attn_prefill_h256_gqa6.inc"
++
++namespace {
++
++constexpr int kWarps = 24;
++constexpr int kTile = 48;
++constexpr int kHeadDim = 256;
++constexpr int kGqa = 6;
++constexpr int kQueryRows = kWarps * 16 / kGqa;  // query positions per workgroup
++// radiance launches this kernel with 3954187 | O_KLATE over 16-token blocks. Here a block is one token
++// (the pools are indexed per token), so O_BTS, which stages a tile's TILE / BS table entries in scalar
++// registers, is left out and every fetch reads its own table entry.
++constexpr int kOpt = (3954187 | O_KLATE) & ~O_BTS;
++
++template <int XOPT>
++void launch(const R4DArgs& a, hipStream_t stream) {
++  const dim3 grid((a.q_len + kQueryRows - 1) / kQueryRows, a.kv_heads, 1);
++  hipLaunchKernelGGL((r4d_attn_prefill_kernel<kWarps, kTile, kHeadDim, kGqa, 1, 0, kOpt | XOPT>), grid,
++                     dim3(kWarps * 32), 0, stream, a);
++}
++
++}  // namespace
++
++void prefill_attn_fp8_hip(at::Tensor q, at::Tensor k_pool, at::Tensor v_pool, at::Tensor slots,
++                          at::Tensor out, double scale, int64_t legs) {
++  TORCH_CHECK(q.is_cuda() && k_pool.is_cuda() && v_pool.is_cuda() && slots.is_cuda() && out.is_cuda(),
++              "prefill_attn_fp8_hip: every tensor must be on the GPU");
++  TORCH_CHECK(q.get_device() == k_pool.get_device() && q.get_device() == v_pool.get_device() &&
++                  q.get_device() == slots.get_device() && q.get_device() == out.get_device(),
++              "prefill_attn_fp8_hip: every tensor must be on one device");
++  TORCH_CHECK(q.scalar_type() == at::ScalarType::BFloat16 && out.scalar_type() == at::ScalarType::BFloat16,
++              "prefill_attn_fp8_hip: q and out must be bf16");
++  TORCH_CHECK(k_pool.scalar_type() == at::ScalarType::Float8_e4m3fn &&
++                  v_pool.scalar_type() == at::ScalarType::Float8_e4m3fn,
++              "prefill_attn_fp8_hip: the pools must be float8_e4m3fn");
++  TORCH_CHECK(slots.scalar_type() == at::ScalarType::Int, "prefill_attn_fp8_hip: slots must be int32");
++  TORCH_CHECK(q.dim() == 3 && out.dim() == 3 && k_pool.dim() == 3 && v_pool.dim() == 3 && slots.dim() == 1,
++              "prefill_attn_fp8_hip: q/out [rows][q heads][256], pools [slots][kv heads][256], slots [ctx]");
++  TORCH_CHECK(q.is_contiguous() && out.is_contiguous() && k_pool.is_contiguous() && v_pool.is_contiguous() &&
++                  slots.is_contiguous(),
++              "prefill_attn_fp8_hip: every tensor must be contiguous");
++  TORCH_CHECK(q.sizes() == out.sizes(), "prefill_attn_fp8_hip: out must have the shape of q");
++  TORCH_CHECK(k_pool.sizes() == v_pool.sizes(), "prefill_attn_fp8_hip: the pools must have one shape");
++  const int64_t rows = q.size(0), q_heads = q.size(1), kv_heads = k_pool.size(1), ctx = slots.size(0);
++  TORCH_CHECK(q.size(2) == kHeadDim && k_pool.size(2) == kHeadDim, "prefill_attn_fp8_hip: head dimension 256");
++  TORCH_CHECK(kv_heads >= 1 && q_heads == kGqa * kv_heads, "prefill_attn_fp8_hip: six query heads per KV head");
++  TORCH_CHECK(rows <= ctx && ctx <= INT32_MAX, "prefill_attn_fp8_hip: the queries are the last rows of ctx tokens");
++  TORCH_CHECK(legs >= 0 && legs <= 3, "prefill_attn_fp8_hip: legs must be 0..3");
++  TORCH_CHECK(std::isfinite(scale), "prefill_attn_fp8_hip: scale must be finite");
++  if (rows == 0) return;
++
++  R4DArgs a{};
++  a.q = q.data_ptr();
++  a.kv = k_pool.data_ptr();
++  a.v = v_pool.data_ptr();
++  a.block_table = slots.data_ptr<int>();
++  a.out = out.data_ptr();
++  a.kv_block_stride = static_cast<long>(kv_heads) * kHeadDim;
++  a.kv_head_stride = kHeadDim;
++  a.num_seqs = 1;
++  a.q_len = static_cast<int>(rows);
++  a.q_heads = static_cast<int>(q_heads);
++  a.kv_heads = static_cast<int>(kv_heads);
++  a.max_blocks = static_cast<int>(ctx);
++  a.ctx = static_cast<int>(ctx);
++  a.splits = 1;
++  a.total_q = static_cast<int>(rows);
++  a.scale = static_cast<float>(scale);
++
++  // The launch goes to the tensors' card, whichever card the calling thread has current.
++  const c10::cuda::CUDAGuard device_guard(q.device());
++  const auto stream = at::hip::getCurrentHIPStream(static_cast<c10::DeviceIndex>(q.get_device()));
++  switch (legs) {
++    case 0: launch<0>(a, stream); break;
++    case 1: launch<O_QK8>(a, stream); break;
++    case 2: launch<O_PV8>(a, stream); break;
++    default: launch<O_QK8 | O_PV8>(a, stream); break;
++  }
++}
++
++#endif  // USE_ROCM
++
++#ifdef USE_ROCM
++#include <torch/extension.h>
++
++PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
++  m.def("prefill_attn_fp8_hip", &prefill_attn_fp8_hip,
++        "Causal prefill attention of the last rows of a sequence over fp8 K/V pools (gfx1201)",
++        py::arg("q"), py::arg("k_pool"), py::arg("v_pool"), py::arg("slots"), py::arg("out"),
++        py::arg("scale"), py::arg("legs") = 0);
++}
++#endif
+diff --git a/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/r4d_attn_prefill_h256_gqa6.inc b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/r4d_attn_prefill_h256_gqa6.inc
+new file mode 100644
+index 0000000000000000000000000000000000000000..f21353517cf8182f6710bbd12b07f2e38a618523
+--- /dev/null
++++ b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/r4d_attn_prefill_h256_gqa6.inc
+@@ -0,0 +1,719 @@
++// SPDX-License-Identifier: Apache-2.0
++//
++// From radiance (Apache-2.0, Copyright 2026 Deadcode and the radiance contributors, https://codeberg.org/StillDeadcode/radiance, revision 451b1368),
++// libr4d/r4d_attn_prefill_h256_gqa6.hip (sha256 c06d5c7c7c85794c...).
++// Changed here:
++//   1. the launch arguments come from prefill_attn_args.h (the fields this kernel reads, plus v and ctx)
++//   2. the sequence length is a launch argument (a.ctx) instead of a device read of seqused_k
++//   3. V is read from its own pool (a.v) at the K layout's offsets, not HEAD_DIM bytes behind K in one row
++//   4. a static_assert keeps the forms that were not ported (bf16 KV, fp8_v4, k6_v4, split, window) from instantiating
++// Everything below this banner is the original text apart from those edits.
++
++// R4D prefill. Transposed core: S^T = K.Q^T, one lane owns one query row, ROWS = 16*NWARPS,
++// 128-VGPR accumulator. The query is bf16 and the KV cache is fp8 or bf16; the 16-bit operand
++// format for both matmuls is f16 (see r4d_dt16.h for why).
++//
++// Two families: all-16-bit (bf16 KV) and 16/8 mixed (bf16 query, fp8, fp8_v4 or k6_v4 KV). The
++// mixed family also has lossy e4m3 legs (QK8, PV8), launched only by the rows a caller's
++// `prefill_fp8` selects.
++//
++// Each option below can be turned off on its own after a geometry change:
++//
++//   LAZY  (always on) Softmax against a reference max instead of a running one:
++//         p = 2^(s - m_ref + SHIFT), with m_ref updated and the 128-VGPR accumulator rescaled only
++//         when a row max exceeds m_ref by more than the P format absorbs (DT16::GROW octaves),
++//         instead of on every m-tile. Same relative weighting in an f32 accumulator.
++//   F16   f16 as the 16-bit operand format. gfx1201 has no bf16 convert (software RTNE is ~6 VALU);
++//         v_cvt_pkrtz_f16_f32 converts two values in one. Exact for these operands (fp8 has 3
++//         mantissa bits, bf16 7, f16 10).
++//   MSKIP Causal masking only on m-tiles that straddle the limit.
++//   FOLDQ scale * k_descale * log2(e) folded into the query once at load.
++//   CONTIG The WMMA k axis is only contracted, so relabelling it on both operands is free. Reading
++//         eight contiguous elements at 8*h gives one aligned ds_read_b128 per fragment, removes 16
++//         address adds and makes the P fragment lane-local.
++//   PF/SGB Load PF fragments before the matching PF WMMAs, with a scheduling barrier between the
++//         groups. Without the barrier PF has no effect.
++//   DOT2  v_dot2_f32_f16 row sum from the packed f16 P: 4 instructions instead of 8, and the
++//         denominator uses the p values the PV matmul used.
++//   BTS/KWIDE/GPREV/KLATE  tile staging; see each define.
++//   QK8   Lossy. Q rounded to e4m3 once at load, after the folded scale; K as e4m3 bytes in LDS
++//         (half the tile) and Q.K^T runs as fp8 WMMA at twice the f16 rate.
++//   PV8   Lossy. P rounded to e4m3 and V as e4m3 bytes in LDS, P.V as fp8 WMMA. GROW is 8
++//         octaves (e4m3's largest value is 448 = 2^8.8), and DOT2 is off: the denominator sums the
++//         p values before rounding.
++//         The LDS bytes are the cache's own for the fp8 cache and fp8_v4's K. k6_v4's K and the
++//         int4 V of fp8_v4/k6_v4 are widened to value * group scale, as for the f16 legs, and
++//         rounded once to e4m3 at staging. QK8 and PV8 need an 8-bit cache and CONTIG; a
++//         static_assert holds both.
++#include "prefill_attn_args.h"
++#include "r4d_common.h"
++#include "r4d_dt16.h"
++
++#define O_F16     1
++#define O_MSKIP   2
++#define O_QK8    32
++#define O_PV8    64
++#define O_FOLDQ   8
++#define O_CONTIG  512
++#define O_PF2    1024
++#define O_PF4    2048
++#define O_PF8    3072
++#define O_SGB    4096
++#define O_DOT2  16384
++// BTS: a tile's TILE/BS block-table entries are at a wave-uniform index, so load them into SGPRs
++// once per tile. Otherwise each staging pass does two serialised memory round trips (block table,
++// then KV) inside a barrier-bounded phase with nothing else to run.
++#define O_BTS   262144
++// KWIDE: one 16-byte K fetch per thread instead of two 8-byte ones. 768 threads x 16 B is exactly
++// a 48-key fp8 tile, so staging is straight-line with half the loads and block-table lookups.
++// key = tid/16 would make a warp write one row at a 32-byte stride (4-way LDS bank conflict, since
++// 8*ch mod 32 takes four values). key = 2*warp + (lane&1), ch = (lane&31)>>1 interleaves two keys
++// so the writes cover all 32 banks, while global reads stay two contiguous 256-byte runs.
++#define O_KWIDE 524288
++// GPREV: fetch tile ti+1's V into registers right after the second barrier, so its latency is
++// hidden by tile ti's 96 WMMAs and only the LDS stores remain between barriers. V only: at
++// 240 VGPRs a K prefetch would be spilled, and a spilled prefetch is waited on immediately.
++#define O_GPREV 1048576
++// LDSB: an LDS-scoped barrier instead of __syncthreads() (lds_barrier() in r4d_common.h). The
++// default fence invalidates the vector cache twice per tile, though only LDS needs ordering.
++#define O_LDSB  2097152
++// KLATE: on the fp8 and k6_v4 caches (the wide K fetch), tile ti+1's K is fetched once tile ti's
++// last m-tile has its scores (its K fragments are dead there, so kreg adds no live range across the
++// WMMAs), and the staging between the barriers only widens and stores. Otherwise every wave of the
++// workgroup (the only one on its WGP) waits out a global round trip each tile. With the branch-free
++// K fetch and the V scales packed at the store, k6_v4 over 100k keys runs 25.96 -> 21.48 ms (2048
++// queries, r4d_selftest --perfpaged) and fp8 24.6 -> 22.7; the gain is largest once the KV no
++// longer fits the 64 MB Infinity Cache.
++#define O_KLATE 4194304
++// O_V4: the fp8_v4 cache, O_V4 | O_K6 the k6_v4 cache (see r4d_attn_decode_h256_gqa6.hip).
++#define O_V4    33554432
++#define O_K6    67108864
++// O_PSPLIT: a KV split for launches with too few workgroups to fill the card (r4d_prefill_splits
++// in r4d_attn_prefill_split.h). blockIdx.x is qtile * a.splits + split, and the workgroup walks
++// only its segment of the sequence's tiles, cut as r4d_attn_tps cuts them (the partition the
++// split-KV merge recomputes from ctx), clipped at its causal end. Instead of bf16 out it stores the
++// unnormalised f32 O, m_ref and l in the decode kernel's partial layout (r4d_attn_decode_body,
++// !PF16); r4d_attn_splitkv_combine* finishes the rows, so only the summation order changes.
++#define O_PSPLIT 536870912
++
++typedef int v2i32_r4d __attribute__((ext_vector_type(2)));   // one fp8 WMMA operand (8 e4m3)
++// pack 4 floats -> 4 e4m3 bytes in element order (RNE, saturating), 2 instructions
++__device__ __forceinline__ uint32_t pk_fp8x4(float a, float b, float c, float d) {
++    const uint32_t w = __builtin_amdgcn_cvt_pk_fp8_f32(a, b, 0u, false);
++    return __builtin_amdgcn_cvt_pk_fp8_f32(c, d, w, true);
++}
++// two f16 dwords (four values in element order) -> four e4m3 bytes
++__device__ __forceinline__ uint32_t pk_fp8x4_h(uint32_t lo, uint32_t hi) {
++    typedef _Float16 h2 __attribute__((ext_vector_type(2)));
++    const h2 a = __builtin_bit_cast(h2, lo), b = __builtin_bit_cast(h2, hi);
++    return pk_fp8x4((float)a[0], (float)a[1], (float)b[0], (float)b[1]);
++}
++// one f16 dword -> two e4m3 bytes in the low half
++__device__ __forceinline__ uint32_t pk_fp8x2_h(uint32_t w) {
++    typedef _Float16 h2 __attribute__((ext_vector_type(2)));
++    const h2 a = __builtin_bit_cast(h2, w);
++    return (uint32_t)__builtin_amdgcn_cvt_pk_fp8_f32((float)a[0], (float)a[1], 0u, false) & 0xffffu;
++}
++
++// bf16 dword -> 16-bit dword in the target format, optionally scaled. Used once per kernel on Q.
++template<class D, int FOLDQ, int F16>
++__device__ __forceinline__ uint32_t r4d_qcvt(uint32_t w, float s) {
++    if (!FOLDQ) return F16 ? D::from_bf16w(w) : w;
++    return D::pk(__builtin_bit_cast(float, w << 16) * s,
++                 __builtin_bit_cast(float, w & 0xffff0000u) * s);
++}
++
++// O_PSPLIT's store: segment `sp` of row (tok, qhead) in the decode kernel's f32 partial layout,
++// O at [idx][HEAD_DIM] then m[nrow] and l[nrow], idx = (tok * q_heads + qhead) * splits + sp. Lane
++// (c, h) holds dims 16 dt + 8 h .. + 7 of its row, as at the bf16 store. An empty segment stores
++// O = 0, m = -3e38 (at the merge's zero-weight cut) and l = 0.
++template<int NKS, int HEAD_DIM>
++__device__ __forceinline__ void r4d_prefill_store_partial(const R4DArgs& a, int tok, int qhead,
++                                                          int sp, const v8f* acc, float m, float l,
++                                                          int h) {
++    const size_t idx  = (size_t)(tok * a.q_heads + qhead) * a.splits + sp;
++    const size_t nrow = (size_t)r4d_q_total(a) * a.q_heads * a.splits;
++    float* so = (float*)a.scratch;
++    float* op = so + idx * HEAD_DIM;
++    #pragma unroll
++    for (int dt = 0; dt < NKS; ++dt)
++        *(v8f*)(op + dt * 16 + 8 * h) = acc[dt];
++    if (h == 0) { so[nrow * HEAD_DIM + idx] = m; so[nrow * HEAD_DIM + nrow + idx] = l; }
++}
++
++// WIN enables a sliding window (a.window positions ending at each row's causal limit), as in the
++// decode kernel. Keys below the window are masked, and the KV walk starts at the tile holding the
++// workgroup's earliest window token. window <= 0 (or WIN off) is full attention.
++template<int NWARPS, int TILE, int HEAD_DIM, int GQA, int BS, int KVP, int OPT, int WIN = 0>
++__global__ __launch_bounds__(NWARPS * 32)
++void r4d_attn_prefill_kernel(const R4DArgs a)
++{
++    constexpr int F16   = (OPT & O_F16)   ? 1 : 0;
++    constexpr int MSKIP = (OPT & O_MSKIP) ? 1 : 0;
++    constexpr int FOLDQ = (OPT & O_FOLDQ) ? 1 : 0;
++    constexpr int CTG   = (OPT & O_CONTIG) ? 1 : 0;
++    constexpr int PF    = 1 << ((OPT >> 10) & 3);
++    constexpr int SGB   = (OPT & O_SGB) ? 1 : 0;
++    constexpr int DOT2  = ((OPT & O_DOT2) && (OPT & O_F16) && !(OPT & O_PV8)) ? 1 : 0;
++    constexpr int BTS   = (OPT & O_BTS)   ? 1 : 0;
++    constexpr int V4    = ((OPT & O_V4) && !KVP) ? 1 : 0;
++    constexpr int K6    = ((OPT & O_K6) && V4) ? 1 : 0;
++    // A token's row in a page, and where in it V's codes, V's scales and K's scales start.
++    constexpr int ROWB  = K6 ? HEAD_DIM * 22 / 16 : V4 ? HEAD_DIM * 25 / 16 : 2 * HEAD_DIM;
++    constexpr int VOFF  = K6 ? HEAD_DIM * 3 / 4 : HEAD_DIM;
++    constexpr int VSOFF = K6 ? HEAD_DIM * 21 / 16 : HEAD_DIM * 3 / 2;
++    constexpr int KSOFF = HEAD_DIM * 5 / 4;
++    constexpr int GPREV = ((OPT & O_GPREV) && !V4) ? 1 : 0;
++    constexpr int LDSB  = (OPT & O_LDSB)  ? 1 : 0;
++    constexpr int KWIDE = (OPT & O_KWIDE) ? 1 : 0;
++    // fp8_v4 takes none of the three (KLATE, the assume, the scale pack): they gain at 100k but lose
++    // 3-7 % at 25k and 50k.
++    constexpr int OLDV4 = V4 && !K6;
++    constexpr int KLATE = ((OPT & O_KLATE) && KWIDE && !KVP && !OLDV4) ? 1 : 0;
++    constexpr int QK8   = ((OPT & O_QK8) && !KVP) ? 1 : 0;
++    constexpr int PV8   = ((OPT & O_PV8) && !KVP) ? 1 : 0;
++    static_assert(!(OPT & (O_QK8 | O_PV8)) || !KVP,
++                  "the e4m3 legs need an 8-bit cache, or they compile to the exact form");
++    constexpr int SPLIT = (OPT & O_PSPLIT) ? 1 : 0;
++    static_assert(!SPLIT || !WIN, "the split partition has no window floor (the merge's WIN has)");
++    static_assert(!QK8 || KWIDE, "QK8 raw-byte staging is written for the wide K fetch");
++    typedef DT16<F16> D;
++    typedef typename D::frag frag16;
++
++    constexpr int ROWS    = NWARPS * 16;
++    constexpr int BLOCK_Q = ROWS / GQA;
++    constexpr int NKS     = HEAD_DIM / 16;
++    constexpr int MT      = TILE / 16;
++    constexpr int KSTR    = HEAD_DIM + (CTG ? 8 : 4);
++    constexpr int VSTR    = TILE + (CTG ? 8 : 4);
++    constexpr int NTHR    = NWARPS * 32;
++    constexpr int NB      = TILE / BS;                       // block-table entries per tile
++    constexpr int KEL     = KWIDE ? 16 : 8;                  // K elements fetched per thread-pass
++    constexpr int KITEMS  = TILE * (HEAD_DIM / KEL);          // K passes needed for one tile
++    constexpr int KPASS   = (KITEMS + NTHR - 1) / NTHR;        // passes per thread
++    constexpr int KREGS   = KPASS * (KVP ? 2 : 1);             // uint4 of raw K per thread
++    constexpr int NTR     = (TILE / 8) * (HEAD_DIM / (KVP ? 32 : 64));
++    constexpr int VREGS   = (NTR + NWARPS - 1) / NWARPS;        // uint4 of raw V per thread
++    constexpr float PSHIFT = D::SHIFT;
++    constexpr float PGROW  = PV8 ? 8.0f : D::GROW;   // e4m3 max is 448 = 2^8.8
++    static_assert(!KWIDE || KPASS == 1, "the wide K fetch is one straight-line pass");
++    static_assert(!K6 || KWIDE, "k6_v4 K is staged sixteen dims a thread");
++    static_assert((!QK8 && !PV8) || CTG, "the 8-bit fragment maps are written for CONTIG");
++    static_assert(!KVP && !V4 && !K6 && !SPLIT && !WIN,
++                  "this copy reads fp8 K and V from two pools: the bf16, packed, split and windowed forms are not ported");
++
++    constexpr int KSTR8 = HEAD_DIM + 8, VSTR8 = TILE + 8;
++    __shared__ uint16_t sK[QK8 ? (TILE * KSTR8 + 1) / 2 : TILE * KSTR];
++    __shared__ uint16_t sV16[PV8 ? (HEAD_DIM * VSTR8 + 1) / 2 : HEAD_DIM * VSTR];
++    uint8_t* const sK8 = (uint8_t*)sK;
++    uint8_t* const sV8 = (uint8_t*)sV16;
++
++    const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
++    // The launch is NTHR threads. Stated, so the wide K fetch's `key >= TILE` test (never true:
++    // KITEMS == NTHR) folds: as a branch its join made the compiler wait on every load in flight right
++    // after the K fetch, the V stores' cover included.
++    if constexpr (!OLDV4) __builtin_assume(tid < NTHR);
++    const int c = lane & 15, h = lane >> 4;
++
++    // SPLIT: blockIdx.x = qtile * splits + segment; wave-uniform, so the divide is scalar.
++    const int qb = SPLIT ? (int)blockIdx.x / a.splits : (int)blockIdx.x;
++    const int sp = SPLIT ? (int)blockIdx.x - qb * a.splits : 0;
++    const int kvh = blockIdx.y, seq = blockIdx.z;
++    const int ctx = a.ctx;
++    if (ctx <= 0) return;
++
++    // Ragged batches: this sequence owns rows [qoff, qoff+qlen) of q and out. grid.x is sized from
++    // the batch maximum q_len, so blocks past a shorter sequence's end exit here.
++    const int qoff = r4d_q_off(a.cu_q, seq, a.q_len);
++    const int qlen = r4d_q_len(a.cu_q, seq, a.q_len);
++    if (qb * BLOCK_Q >= qlen) return;
++
++    const int row = warp * 16 + c;
++    const int qi = row / GQA, hi = row - qi * GQA;
++    const int qpos = qb * BLOCK_Q + qi;
++    const bool live = (qpos < qlen);
++    const int qrow = live ? qpos : (qlen - 1);
++    const int qhead = kvh * GQA + hi;
++
++    const int* __restrict__ bt = a.block_table + (size_t)seq * a.max_blocks;
++
++    // SPLIT: tps tiles a segment, as r4d_attn_tps cuts tiles(ctx). A segment at or past the merge's
++    // segment count u = ceil(tiles / tps) is never read: exit. One wholly past this workgroup's
++    // causal end must still be written, since the merge reads all u segments of every row: its walk
++    // is empty, so the epilogue stores the empty partial (O = 0, m_ref = -3e38, l = 0), and the
++    // prologue's prefetch of tile tstart stays inside the sequence. (A separate early store spills
++    // k6_v4's next-tile fetch addresses inside the tile loop.)
++    const int sp_tps = SPLIT ? ((ctx + TILE - 1) / TILE + a.splits - 1) / a.splits : 0;
++    if constexpr (SPLIT) {
++        if (sp * sp_tps >= (ctx + TILE - 1) / TILE) return;
++    }
++
++    const float kdesc = a.k_descale ? a.k_descale[seq * a.kv_heads + kvh] : 1.0f;
++    const float vdesc = a.v_descale ? a.v_descale[seq * a.kv_heads + kvh] : 1.0f;
++    const float mul   = a.scale * kdesc * 1.44269504089f;
++
++    frag16 qf[NKS];
++    v2i32_r4d qf8[QK8 ? NKS : 1];
++    {
++        const uint16_t* qp = (const uint16_t*)a.q
++                           + ((size_t)(qoff + qrow) * a.q_heads + qhead) * HEAD_DIM;
++        #pragma unroll
++        for (int t = 0; t < NKS; ++t) {
++            // CONTIG reads the 8 dims as one run; the split map takes them 4+4.
++            const uint2 l0 = *(const uint2*)(qp + 16 * t + (CTG ? 8 * h : 4 * h));
++            const uint2 h0 = *(const uint2*)(qp + 16 * t + (CTG ? 8 * h + 4 : 8 + 4 * h));
++            if constexpr (QK8) {
++                const float m_ = FOLDQ ? mul : 1.0f;
++                #define R4D_QB(w) __builtin_bit_cast(float, (w) << 16) * m_, \
++                                  __builtin_bit_cast(float, (w) & 0xffff0000u) * m_
++                qf8[t] = (v2i32_r4d){(int)pk_fp8x4(R4D_QB(l0.x), R4D_QB(l0.y)),
++                                     (int)pk_fp8x4(R4D_QB(h0.x), R4D_QB(h0.y))};
++                #undef R4D_QB
++            } else {
++                qf[t] = D::mk(make_uint2(r4d_qcvt<D, FOLDQ, F16>(l0.x, mul),
++                                         r4d_qcvt<D, FOLDQ, F16>(l0.y, mul)),
++                              make_uint2(r4d_qcvt<D, FOLDQ, F16>(h0.x, mul),
++                                         r4d_qcvt<D, FOLDQ, F16>(h0.y, mul)));
++            }
++        }
++    }
++
++    const int klimit = ctx - qlen + qpos;
++    // First key in this row's window, floored at zero. Same formula as r4d_attn_wlo, which is
++    // defined in the decode unit, included after this one.
++    int wlo = (WIN && a.window > 0) ? (ctx - qlen + qpos - a.window + 1) : 0;
++    if (WIN && a.window > 0 && wlo < 0) wlo = 0;
++
++    float m_ref = -3.0e38f;
++    float off   = PSHIFT + 3.0e38f;
++    float l_i   = 0.0f;
++    v8f acc[NKS];
++    #pragma unroll
++    for (int t = 0; t < NKS; ++t) acc[t] = (v8f){0,0,0,0,0,0,0,0};
++
++    const int qmax_cta   = min(qb * BLOCK_Q + BLOCK_Q - 1, qlen - 1);
++    const int klimit_cta = ctx - qlen + qmax_cta;
++    const int ctiles = (min(klimit_cta + 1, ctx) + TILE - 1) / TILE;
++    // SPLIT: the segment's tiles, clipped at the causal end (empty when it starts past it).
++    const int ntiles = SPLIT ? min((sp + 1) * sp_tps, ctiles) : ctiles;
++    // First window tile, taken at this workgroup's first query row (the one reaching furthest
++    // back), not the chunk's row 0, so fully masked tiles are never walked. Starts at 0 without a
++    // window.
++    const int wlo0 = (WIN && a.window > 0) ? (ctx - qlen + qb * BLOCK_Q - a.window + 1) : 0;
++    const int tstart = SPLIT ? sp * sp_tps
++                     : (WIN && a.window > 0 && wlo0 > 0) ? (wlo0 / TILE) : 0;
++
++    // ---- staging, split into a global fetch (registers) and an LDS store ------------------------
++    // The split lets GPREV move the fetch out from between the barriers.
++    const int vg = lane >> 3, vj = lane & 7;
++    uint4 kreg[KREGS], vreg[VREGS];
++
++    // ---- fp8_v4 / k6_v4: V is int4 in groups of 32 with an f16 scale (absmax / 7): 16 bytes of
++    // codes a group at VOFF (dim d at bits 4*(d%8) of word d/8), the group scales at VSOFF. A thread stages one key pair's 8 dims: two code words and the pair's scale,
++    // fetched a tile ahead like GPREV's V, so the loads are in flight across the m-tile loop. They
++    // widen into sV16 ([dim][key]) as a dword per dim holding both keys: with u = code ^ 8 (offset
++    // binary), 0x6400 | u is the f16 1024 + u, so (x - 1032) * s is the value times s, rounded
++    // once. Key pairs run fastest across lanes,
++    // which keeps the dword stores of one dim row in distinct banks.
++    static_assert(!V4 || F16, "fp8_v4 widens V to f16");
++    constexpr int NP4 = (TILE / 2) * (HEAD_DIM / 8);
++    constexpr int U4  = V4 ? (NP4 + NTHR - 1) / NTHR : 1;
++    // The pair's two scales stay apart until storeV4 packs them: packed here, the prefetch a tile
++    // ahead would be waited on right after it is issued (fp8_v4 packs here, see KLATE).
++    uint32_t v4c[U4][2], v4s[U4][2];
++    auto fetchV4 = [&](int k0, const int* blks) {
++        #pragma unroll
++        for (int r = 0; r < U4; ++r) {
++            const int u = tid + r * NTHR;
++            if (NP4 % NTHR == 0 || u < NP4) {
++                const int kp = u % (TILE / 2), o = u / (TILE / 2);
++                uint32_t sc[2];
++                #pragma unroll
++                for (int j = 0; j < 2; ++j) {
++                    const int kk = min(k0 + 2 * kp + j, ctx - 1);
++                    const int bk = BTS ? blks[(kk - k0) / BS] : bt[kk / BS];
++                    const uint8_t* base = (const uint8_t*)a.kv + (size_t)bk * a.kv_block_stride
++                                        + (size_t)kvh * a.kv_head_stride + (size_t)(kk % BS) * ROWB;
++                    v4c[r][j] = *(const uint32_t*)(base + VOFF + o * 4);
++                    sc[j]     = *(const uint16_t*)(base + VSOFF + (o >> 2) * 2);
++                }
++                if constexpr (OLDV4) { v4s[r][0] = sc[0] | (sc[1] << 16); v4s[r][1] = 0; }
++                else                 { v4s[r][0] = sc[0]; v4s[r][1] = sc[1]; }
++            }
++        }
++    };
++    auto storeV4 = [&]() {
++        typedef _Float16 h2 __attribute__((ext_vector_type(2)));
++        #pragma unroll
++        for (int r = 0; r < U4; ++r) {
++            const int u = tid + r * NTHR;
++            if (NP4 % NTHR == 0 || u < NP4) {
++                const int kp = u % (TILE / 2), o = u / (TILE / 2);
++                // Codes are two's complement nibbles; ^ 8 makes them offset binary (value + 8).
++                const uint32_t n0 = (v4c[r][0] & 0x0F0F0F0Fu) ^ 0x08080808u;
++                const uint32_t m0 = ((v4c[r][0] >> 4) & 0x0F0F0F0Fu) ^ 0x08080808u;
++                const uint32_t n1 = (v4c[r][1] & 0x0F0F0F0Fu) ^ 0x08080808u;
++                const uint32_t m1 = ((v4c[r][1] >> 4) & 0x0F0F0F0Fu) ^ 0x08080808u;
++                const h2 s2 = __builtin_bit_cast(h2, OLDV4 ? v4s[r][0] : (v4s[r][0] | (v4s[r][1] << 16)));
++                const h2 bias = { (_Float16)1032.0f, (_Float16)1032.0f };
++                uint16_t* dst = &sV16[(o * 8) * VSTR + 2 * kp];
++                uint8_t* dst8 = &sV8[(o * 8) * VSTR8 + 2 * kp];
++                #pragma unroll
++                for (int b = 0; b < 4; ++b) {
++                    // Byte b of the first key's word low, of the second key's word in the high half:
++                    // perm selects source bytes 0-3 from its second operand, 4-7 from its first,
++                    // and 0x0c is a zero byte.
++                    const uint32_t sel = (uint32_t)b | 0x0c00u | ((uint32_t)(4 + b) << 16) | 0x0c000000u;
++                    const uint32_t lo = __builtin_amdgcn_perm(n1, n0, sel) | 0x64006400u;   // dim 2b
++                    const uint32_t hi = __builtin_amdgcn_perm(m1, m0, sel) | 0x64006400u;   // dim 2b+1
++                    const h2 vl = (__builtin_bit_cast(h2, lo) - bias) * s2;
++                    const h2 vh = (__builtin_bit_cast(h2, hi) - bias) * s2;
++                    if constexpr (PV8) {
++                        // [dim][key] bytes: the pair's two keys as one 16-bit store a dim
++                        *(uint16_t*)(dst8 + (2 * b) * VSTR8)     = (uint16_t)pk_fp8x2_h(__builtin_bit_cast(uint32_t, vl));
++                        *(uint16_t*)(dst8 + (2 * b + 1) * VSTR8) = (uint16_t)pk_fp8x2_h(__builtin_bit_cast(uint32_t, vh));
++                        continue;
++                    }
++                    *(uint32_t*)(dst + (2 * b) * VSTR)     = __builtin_bit_cast(uint32_t, vl);
++                    *(uint32_t*)(dst + (2 * b + 1) * VSTR) = __builtin_bit_cast(uint32_t, vh);
++                }
++            }
++        }
++    };
++
++    auto fetchK = [&](int k0, const int* blks) {
++        #pragma unroll
++        for (int p = 0; p < KPASS; ++p) {
++            const int i = tid + p * NTHR;
++            if (KITEMS % NTHR == 0 || i < KITEMS) {
++                const int key = KWIDE ? (2 * (i >> 5) + (i & 1)) : (i / (HEAD_DIM / KEL));
++                const int ch  = KWIDE ? ((i & 31) >> 1) : (i - key * (HEAD_DIM / KEL));
++                if (KWIDE && key >= TILE) continue;
++                const int kk  = min(k0 + key, ctx - 1);
++                const int blk = BTS ? blks[(kk - k0) / BS] : bt[kk / BS];
++                const size_t o = (size_t)blk * a.kv_block_stride
++                               + (size_t)kvh * a.kv_head_stride + (size_t)(kk % BS) * ROWB;
++                if (KVP) {
++                    const uint16_t* g = (const uint16_t*)a.kv + o + ch * KEL;
++                    #pragma unroll
++                    for (int q = 0; q < (KVP ? (KEL / 8) : 1); ++q)
++                        kreg[p * (KEL / 8) + q] = *(const uint4*)(g + 8 * q);
++                } else if (K6) {
++                    // k6_v4: the chunk's sixteen low nibbles, its high-bit word, its group's scale.
++                    const uint8_t* rp = (const uint8_t*)a.kv + o;
++                    const uint2 lo = *(const uint2*)(rp + ch * 8);
++                    kreg[p] = make_uint4(lo.x, lo.y, *(const uint32_t*)(rp + HEAD_DIM / 2 + ch * 4),
++                                         *(const uint16_t*)(rp + KSOFF + (ch >> 1) * 2));
++                } else if (KWIDE) {
++                    kreg[p] = *(const uint4*)((const uint8_t*)a.kv + o + ch * 16);
++                } else {
++                    const uint2 r = *(const uint2*)((const uint8_t*)a.kv + o + ch * 8);
++                    kreg[p] = make_uint4(r.x, r.y, 0, 0);
++                }
++            }
++        }
++    };
++
++    auto fetchV = [&](int k0, const int* blks) {
++        #pragma unroll
++        for (int r = 0; r < VREGS; ++r) {
++            const int idx = warp + r * NWARPS;
++            if (NTR % NWARPS == 0 || idx < NTR) {
++                constexpr int DG = HEAD_DIM / (KVP ? 32 : 64);
++                const int kg = idx / DG, dg = idx - kg * DG;
++                const int kk = min(k0 + kg * 8 + vj, ctx - 1);
++                const int d0 = dg * (KVP ? 32 : 64) + vg * (KVP ? 8 : 16);
++                const int blk = BTS ? blks[(kk - k0) / BS] : bt[kk / BS];
++                const size_t o = (size_t)blk * a.kv_block_stride
++                               + (size_t)kvh * a.kv_head_stride
++                               + (size_t)(kk % BS) * ROWB + d0;
++                const void* p = KVP ? (const void*)((const uint16_t*)a.v + o)
++                                    : (const void*)((const uint8_t*)a.v + o);
++                vreg[r] = __builtin_bit_cast(uint4, load_tr_b128(p));
++            }
++        }
++    };
++
++    auto storeK = [&]() {
++        #pragma unroll
++        for (int p = 0; p < KPASS; ++p) {
++            const int i = tid + p * NTHR;
++            if (KITEMS % NTHR == 0 || i < KITEMS) {
++                const int key = KWIDE ? (2 * (i >> 5) + (i & 1)) : (i / (HEAD_DIM / KEL));
++                const int ch  = KWIDE ? ((i & 31) >> 1) : (i - key * (HEAD_DIM / KEL));
++                if (KWIDE && key >= TILE) continue;
++                if constexpr (QK8 && K6) {
++                    // k6_v4: widen to f16 as below, then round each value once to e4m3
++                    const uint4 r = kreg[p];
++                    #pragma unroll
++                    for (int q = 0; q < 2; ++q) {
++                        uint32_t w4[4];
++                        k6x8_to_f16x4w(q ? r.y : r.x, r.z, q, r.w | (r.w << 16), w4);
++                        *(uint2*)(&sK8[key * KSTR8 + ch * KEL + 8 * q]) =
++                            make_uint2(pk_fp8x4_h(w4[0], w4[1]), pk_fp8x4_h(w4[2], w4[3]));
++                    }
++                    continue;
++                } else if constexpr (QK8) {
++                    *(uint4*)(&sK8[key * KSTR8 + ch * KEL]) = kreg[p];
++                    continue;
++                }
++                uint16_t* kd = &sK[key * KSTR + ch * KEL];
++                #pragma unroll
++                for (int q = 0; q < KEL / 8; ++q) {
++                    uint32_t w4[4];
++                    if (KVP) {
++                        const uint4 r = kreg[p * (KEL / 8) + q];
++                        w4[0] = D::from_bf16w(r.x); w4[1] = D::from_bf16w(r.y);
++                        w4[2] = D::from_bf16w(r.z); w4[3] = D::from_bf16w(r.w);
++                    } else {
++                        const uint4 r = kreg[p];
++                        if constexpr (K6) k6x8_to_f16x4w(q ? r.y : r.x, r.z, q, r.w | (r.w << 16), w4);
++                        else fp8x8_to_16x4w<D>(q ? make_uint2(r.z, r.w) : make_uint2(r.x, r.y), w4);
++                    }
++                    *(uint2*)(kd + 8 * q)     = make_uint2(w4[0], w4[1]);
++                    *(uint2*)(kd + 8 * q + 4) = make_uint2(w4[2], w4[3]);
++                }
++            }
++        }
++    };
++
++    auto storeV = [&]() {
++        #pragma unroll
++        for (int r = 0; r < VREGS; ++r) {
++            const int idx = warp + r * NWARPS;
++            if (NTR % NWARPS == 0 || idx < NTR) {
++                constexpr int DG = HEAD_DIM / (KVP ? 32 : 64);
++                const int kg = idx / DG, dg = idx - kg * DG;
++                const int d0 = dg * (KVP ? 32 : 64) + vg * (KVP ? 8 : 16);
++                const uint4 v = vreg[r];
++                if (KVP) {
++                    uint16_t* dst = &sV16[(d0 + vj) * VSTR + kg * 8];
++                    *(uint2*)(dst)     = make_uint2(D::from_bf16w(v.x), D::from_bf16w(v.y));
++                    *(uint2*)(dst + 4) = make_uint2(D::from_bf16w(v.z), D::from_bf16w(v.w));
++                } else {
++                    // tr_b128 transposes 16-bit lanes, so each short holds two fp8 from adjacent
++                    // dims; v_perm_b32 splits them into two dim rows.
++                    const uint32_t lo0 = byte_gather(v.x, v.y, 0), lo1 = byte_gather(v.z, v.w, 0);
++                    const uint32_t hi0 = byte_gather(v.x, v.y, 1), hi1 = byte_gather(v.z, v.w, 1);
++                    if constexpr (PV8) {
++                        *(uint2*)(&sV8[(d0 + 2 * vj)     * VSTR8 + kg * 8]) = make_uint2(lo0, lo1);
++                        *(uint2*)(&sV8[(d0 + 2 * vj + 1) * VSTR8 + kg * 8]) = make_uint2(hi0, hi1);
++                        continue;
++                    }
++                    uint32_t wl[4], wh[4];
++                    fp8x8_to_16x4w<D>(make_uint2(lo0, lo1), wl);
++                    fp8x8_to_16x4w<D>(make_uint2(hi0, hi1), wh);
++                    uint16_t* a0 = &sV16[(d0 + 2 * vj)     * VSTR + kg * 8];
++                    uint16_t* a1 = &sV16[(d0 + 2 * vj + 1) * VSTR + kg * 8];
++                    *(uint2*)(a0)     = make_uint2(wl[0], wl[1]);
++                    *(uint2*)(a0 + 4) = make_uint2(wl[2], wl[3]);
++                    *(uint2*)(a1)     = make_uint2(wh[0], wh[1]);
++                    *(uint2*)(a1 + 4) = make_uint2(wh[2], wh[3]);
++                }
++            }
++        }
++    };
++
++    // Tile ti's block-table entries are loaded during tile ti-1, off the KV address chain.
++    // A multi-block tile can run past the sequence's last block (on the last row, past the end of
++    // the table). Keys are clamped to ctx - 1, so entries past lastb are never used; only tiles
++    // reaching past lastb take the clamped load. With NB == 1 the test folds away.
++    const int lastb = (ctx - 1) / BS;
++    auto load_bt = [&](int t0, int* out) {
++        if (NB > 1 && t0 + NB - 1 > lastb) {
++            #pragma unroll
++            for (int i = 0; i < NB; ++i) out[i] = bt[min(t0 + i, lastb)];
++        } else {
++            #pragma unroll
++            for (int i = 0; i < NB; ++i) out[i] = bt[t0 + i];
++        }
++    };
++    int blk[NB];
++    if (BTS) load_bt(tstart * NB, blk);
++    if (GPREV) fetchV(tstart * TILE, blk);
++    if (V4) fetchV4(tstart * TILE, blk);
++    if (KLATE) fetchK(tstart * TILE, blk);
++
++    for (int ti = tstart; ti < ntiles; ++ti) {
++        const int k0 = ti * TILE;
++        int blkn[NB];
++        if (BTS && ti + 1 < ntiles) {
++            load_bt((ti + 1) * NB, blkn);
++        }
++        if (LDSB) lds_barrier(); else __syncthreads();
++        if (!KLATE) fetchK(k0, blk);
++        // V first: already in registers.
++        if constexpr (V4) { storeV4(); } else { if (!GPREV) fetchV(k0, blk); storeV(); }
++        storeK();
++        if (LDSB) lds_barrier(); else __syncthreads();
++        // Issue the next tile's V loads before the WMMAs below; they are consumed after the next
++        // barrier.
++        if (GPREV && ti + 1 < ntiles) fetchV(k0 + TILE, blkn);
++        if (V4 && ti + 1 < ntiles) fetchV4(k0 + TILE, blkn);
++
++        #pragma unroll 1
++        for (int mt = 0; mt < MT; ++mt) {
++            v8f s = (v8f){0,0,0,0,0,0,0,0};
++            if constexpr (QK8) {
++                const uint8_t* krow8 = &sK8[(mt * 16 + c) * KSTR8] + 8 * h;
++                #pragma unroll
++                for (int g = 0; g < NKS; g += PF) {
++                    v2i32_r4d kb8[PF];
++                    #pragma unroll
++                    for (int j = 0; j < PF; ++j)
++                        kb8[j] = *(const v2i32_r4d*)(krow8 + 16 * (g + j));
++                    if (SGB) sched_barrier();
++                    #pragma unroll
++                    for (int j = 0; j < PF; ++j)
++                        s = __builtin_amdgcn_wmma_f32_16x16x16_fp8_fp8_w32_gfx12(kb8[j], qf8[g + j], s);
++                }
++            } else {
++                const uint16_t* krow = &sK[(mt * 16 + c) * KSTR] + (CTG ? 8 * h : 0);
++                // Load PF fragments before issuing their WMMAs, so each WMMA waits on
++                // s_wait_dscnt PF-1 instead of a full drain.
++                #pragma unroll
++                for (int g = 0; g < NKS; g += PF) {
++                    frag16 kb[PF];
++                    #pragma unroll
++                    for (int j = 0; j < PF; ++j) {
++                        const uint16_t* kp = krow + 16 * (g + j);
++                        if (CTG) {
++                            const uint4 u = *(const uint4*)kp;
++                            kb[j] = D::mk(make_uint2(u.x, u.y), make_uint2(u.z, u.w));
++                        } else {
++                            kb[j] = D::mk(*(const uint2*)(kp + 4 * h),
++                                          *(const uint2*)(kp + 8 + 4 * h));
++                        }
++                    }
++                    if (SGB) sched_barrier();
++                    #pragma unroll
++                    for (int j = 0; j < PF; ++j) s = D::wmma(kb[j], qf[g + j], s);
++                }
++            }
++            if (KLATE && mt == MT - 1 && ti + 1 < ntiles) fetchK(k0 + TILE, blkn);
++            float sc[8];
++            #pragma unroll
++            for (int e = 0; e < 8; ++e) sc[e] = FOLDQ ? s[e] : s[e] * mul;
++
++            const int kbase = k0 + mt * 16 + 8 * h;
++            // Mask keys past klimit and, with WIN, before wlo. MSKIP skips tiles straddling neither.
++            if (!MSKIP || wave_any(kbase + 7 > klimit) || (WIN && wave_any(kbase < wlo))) {
++                #pragma unroll
++                for (int e = 0; e < 8; ++e) sc[e] = ((kbase + e <= klimit) && (!WIN || kbase + e >= wlo))
++                                                    ? sc[e] : -INFINITY;
++            }
++
++            float smax = sc[0];
++            #pragma unroll
++            for (int e = 1; e < 8; ++e) smax = fmaxf(smax, sc[e]);
++            // Both half-waves hold the same query and different keys. The branch must be
++            // wave-uniform, but each query may change scale only on its own growth threshold;
++            // otherwise other live query rows change its rounding when the chunk length changes.
++            const float rmax = fmaxf(smax, swap16(smax));
++            const bool row_grow = live && rmax > m_ref + PGROW;
++            if (wave_any(row_grow)) {
++                const float mnew = row_grow ? fmaxf(fmaxf(m_ref, rmax), -3.0e38f) : m_ref;
++                const float alpha = ex2(m_ref - mnew);
++                #pragma unroll
++                for (int dt = 0; dt < NKS; ++dt)
++                    #pragma unroll
++                    for (int e = 0; e < 8; ++e) acc[dt][e] *= alpha;
++                l_i *= alpha;
++                m_ref = mnew;
++                off   = PSHIFT - mnew;
++            }
++
++            float pf[8], lsum = 0.0f;
++            #pragma unroll
++            for (int e = 0; e < 8; ++e) {
++                const float p = ex2(sc[e] + off);
++                pf[e] = p;
++                if (!DOT2) lsum += p;
++            }
++            if (!DOT2) l_i += lsum;
++
++            if constexpr (PV8) {
++                const v2i32_r4d p8 = (v2i32_r4d){(int)pk_fp8x4(pf[0], pf[1], pf[2], pf[3]),
++                                                 (int)pk_fp8x4(pf[4], pf[5], pf[6], pf[7])};
++                const uint8_t* vbase8 = &sV8[c * VSTR8 + mt * 16 + 8 * h];
++                #pragma unroll
++                for (int g = 0; g < NKS; g += PF) {
++                    v2i32_r4d vb8[PF];
++                    #pragma unroll
++                    for (int j = 0; j < PF; ++j)
++                        vb8[j] = *(const v2i32_r4d*)(vbase8 + (size_t)(g + j) * 16 * VSTR8);
++                    if (SGB) sched_barrier();
++                    #pragma unroll
++                    for (int j = 0; j < PF; ++j)
++                        acc[g + j] = __builtin_amdgcn_wmma_f32_16x16x16_fp8_fp8_w32_gfx12(vb8[j], p8, acc[g + j]);
++                }
++            } else {
++                uint32_t pw[4];
++                #pragma unroll
++                for (int e = 0; e < 8; e += 2) pw[e >> 1] = D::pk(pf[e], pf[e + 1]);
++                if (DOT2) {
++                    const v2hf one = {(__fp16)1.0f, (__fp16)1.0f};
++                    #pragma unroll
++                    for (int e = 0; e < 4; ++e)
++                        l_i = __builtin_amdgcn_fdot2(__builtin_bit_cast(v2hf, pw[e]), one, l_i, false);
++                }
++                const uint2 lo  = make_uint2(pw[0], pw[1]);
++                const uint2 hi2 = make_uint2(pw[2], pw[3]);
++                // QK leaves lane (c,h) holding keys 8h+e. Under CONTIG that is already the B
++                // fragment; the split map needs a cross-half exchange.
++                frag16 p16;
++                if (CTG) {
++                    p16 = D::mk(lo, hi2);
++                } else {
++                    const uint2 y = swap16_u2p((h == 0) ? hi2 : lo);
++                    p16 = (h == 0) ? D::mk(lo, y) : D::mk(y, hi2);
++                }
++                const uint16_t* vbase = &sV16[c * VSTR + mt * 16] + (CTG ? 8 * h : 0);
++                #pragma unroll
++                for (int g = 0; g < NKS; g += PF) {
++                    frag16 vb[PF];
++                    #pragma unroll
++                    for (int j = 0; j < PF; ++j) {
++                        const uint16_t* vp = vbase + (g + j) * 16 * VSTR;
++                        if (CTG) {
++                            const uint4 u = *(const uint4*)vp;
++                            vb[j] = D::mk(make_uint2(u.x, u.y), make_uint2(u.z, u.w));
++                        } else {
++                            vb[j] = D::mk(*(const uint2*)(vp + 4 * h),
++                                          *(const uint2*)(vp + 8 + 4 * h));
++                        }
++                    }
++                    if (SGB) sched_barrier();
++                    #pragma unroll
++                    for (int j = 0; j < PF; ++j) acc[g + j] = D::wmma(vb[j], p16, acc[g + j]);
++                }
++            }
++        }
++        if (BTS) {
++            #pragma unroll
++            for (int i = 0; i < NB; ++i) blk[i] = blkn[i];
++        }
++    }
++
++    if (!live) return;
++    // fetch-inactive: the split store reads l_i under `if (h == 0)` only, so the exchange may be sunk
++    // into that half; swap16_fi still reads the partner's half of the row sum.
++    l_i += swap16_fi(l_i);
++    if constexpr (SPLIT) {
++        // Unnormalised: the merge weighs segments by 2^(m - max m) and applies v_descale itself.
++        r4d_prefill_store_partial<NKS, HEAD_DIM>(a, qoff + qpos, qhead, sp, acc, m_ref, l_i, h);
++        return;
++    }
++    const float inv = (l_i > 0.0f) ? (vdesc / l_i) : 0.0f;
++    uint16_t* op = (uint16_t*)a.out
++                 + ((size_t)(qoff + qpos) * a.q_heads + qhead) * HEAD_DIM;
++    #pragma unroll
++    for (int dt = 0; dt < NKS; ++dt) {
++        uint32_t tw[4];
++        #pragma unroll
++        for (int e = 0; e < 8; e += 2)
++            tw[e >> 1] = (uint32_t)f32_to_bf16(acc[dt][e] * inv)
++                       | ((uint32_t)f32_to_bf16(acc[dt][e + 1] * inv) << 16);
++        *(uint4*)(op + dt * 16 + 8 * h) = make_uint4(tw[0], tw[1], tw[2], tw[3]);
++    }
++}
+diff --git a/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/r4d_common.h b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/r4d_common.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..221ac160f9de3c9b9421b35b2c237b489cb4c849
+--- /dev/null
++++ b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/r4d_common.h
+@@ -0,0 +1,350 @@
++// Shared device-side machinery for R4D. The layout algebra here was verified on hardware with
++// targeted probes; do not "fix" it from a vendor doc.
++#pragma once
++#include <hip/hip_runtime.h>
++#include <cstdint>
++
++// The W4A8 scale group lives here, not in either GEMM, because both read the same packed weight and
++// a disagreement would be silently wrong, not a link error. r4d_gemm_args.h restates it and checks
++// it against the layout constant.
++#define R4D_GEMM_W4A8_GROUP 128      // K per scale
++
++// ---- ragged query batches ----------------------------------------------------------------------
++// A paged-attention batch may have a different query length per sequence (R4DArgs::cu_q in r4d.h).
++// These are the two lookups every kernel indexing the dense q or out block needs, plus the inverse
++// for the split-KV combine, which walks output rows rather than sequences. With cu_q null they
++// compile to one multiply and no load; the branch is wave-uniform (cu_q is a kernel argument).
++__device__ __forceinline__ int r4d_q_off(const int* cu_q, int seq, int q_len) {
++    return cu_q ? cu_q[seq] : seq * q_len;
++}
++__device__ __forceinline__ int r4d_q_len(const int* cu_q, int seq, int q_len) {
++    return cu_q ? (cu_q[seq + 1] - cu_q[seq]) : q_len;
++}
++// num_seqs is at most a few tens, so the search is a few scalar loads, once per block.
++__device__ __forceinline__ int r4d_q_seq(const int* cu_q, int num_seqs, int q_len, int tok) {
++    if (!cu_q) return tok / q_len;
++    int lo = 0, hi = num_seqs;                       // invariant: cu_q[lo] <= tok < cu_q[hi]
++    while (hi - lo > 1) {
++        const int mid = (lo + hi) >> 1;
++        if (cu_q[mid] <= tok) lo = mid; else hi = mid;
++    }
++    return lo;
++}
++
++// ---- the occupancy a kernel is built for ---------------------------------------------------------
++// R4D_WAVES(n) fixes the waves per SIMD the compiler schedules a kernel for. Otherwise the
++// scheduler picks that target itself and the choice moves between compiler releases (LLVM 24
++// serialises a GEMM's loads to win one more wave, paying a load round trip per WMMA). A kernel
++// whose speed rests on a register budget states it here. `n` may depend on template arguments.
++#define R4D_WAVES(n) __attribute__((amdgpu_waves_per_eu((n), (n))))
++
++typedef short    v8s __attribute__((ext_vector_type(8)));
++typedef float    v8f __attribute__((ext_vector_type(8)));
++typedef float    v2f __attribute__((ext_vector_type(2)));   // what cvt_pk_f32_fp8 actually returns
++
++/* A 16-byte staging register as a native vector. HIP's uint4 is a class template wrapping a
++ * union, and an array of them carried across a K loop (the next tile's chunks) is kept in scratch
++ * by LLVM 22 and 24, adding a scratch store and load per chunk; an ext_vector_type array is
++ * promoted to registers. Loaded and stored whole only. r4d_dflash_conv_body.h declares the same
++ * type for a source also compiled without this header. */
++typedef unsigned int r4d_u32x4 __attribute__((ext_vector_type(4)));
++
++// exp2 with the hardware transcendental.
++
++__device__ __forceinline__ float ex2(float x) {
++#if __has_builtin(__builtin_amdgcn_exp2f)
++    return __builtin_amdgcn_exp2f(x);
++#else
++    return exp2f(x);
++#endif
++}
++
++// f32 -> bf16, round-to-nearest-even, in software: gfx1201 has no v_cvt_pk_bf16_f32.
++__device__ __forceinline__ uint16_t f32_to_bf16(float f) {
++    uint32_t u = __builtin_bit_cast(uint32_t, f);
++    return (uint16_t)((u + 0x7fffu + ((u >> 16) & 1u)) >> 16);
++}
++
++// And back: a shift, since every bf16 is exactly a float.
++__device__ __forceinline__ float bf16_to_f32(uint16_t h) {
++    return __builtin_bit_cast(float, (uint32_t)h << 16);
++}
++
++// ---- 16-bit values held in whole registers -------------------------------------------------------
++// LLVM 24 gives gfx12 real 16-bit registers: a 16-bit value lives in one half of a VGPR. Packing
++// two bf16 then costs a shift and a half move per pair instead of one v_perm_b32, widening costs a
++// half move and a shift, and a 16-bit load into a half (global_load_d16_b16) depends on the
++// register's earlier contents, so the waitcnt pass waits for them. The helpers below keep bf16 data
++// in whole 32-bit registers from load to store, which compiles the same under LLVM 22 and 24 and
++// gives the same bits as the 16-bit forms.
++
++// f32 -> bf16 rounded to nearest even, as the high half of a word whose low half is not zero
++// (f32_to_bf16 before its final shift). A NaN can round to infinity, as there.
++__device__ __forceinline__ uint32_t bf16_hi_rne(float f) {
++    const uint32_t u = __float_as_uint(f);
++    return u + 0x7fffu + ((u >> 16) & 1u);
++}
++// Rounds as (__hip_bfloat16)f does (LLVM's expansion): a NaN stays NaN, quieted; everything else
++// rounds to nearest even. Both results are formed before the select so it compiles to one
++// v_cndmask; `nan ? u | 0x400000 : u + ...` makes each element an exec-masked branch.
++__device__ __forceinline__ uint32_t bf16_hi_rne_nan(float f) {
++    const uint32_t u = __float_as_uint(f);
++    const uint32_t r = u + 0x7fffu + ((u >> 16) & 1u), q = u | 0x400000u;
++    return f != f ? q : r;
++}
++// Two such words as one bf16 pair, `lo`'s high half in the low half: one byte permute.
++__device__ __forceinline__ uint32_t bf16_pack_hi(uint32_t lo, uint32_t hi) {
++    return __builtin_amdgcn_perm(hi, lo, 0x07060302u);
++}
++// Two floats as a bf16 pair (`lo` in the low half), rounded as f32_to_bf16 rounds.
++__device__ __forceinline__ uint32_t bf16x2_rne(float lo, float hi) {
++    return bf16_pack_hi(bf16_hi_rne(lo), bf16_hi_rne(hi));
++}
++// Two floats as a bf16 pair, rounded as (__hip_bfloat16) rounds.
++__device__ __forceinline__ uint32_t bf16x2_rne_nan(float lo, float hi) {
++    return bf16_pack_hi(bf16_hi_rne_nan(lo), bf16_hi_rne_nan(hi));
++}
++// A bf16 pair word's two values as floats: a shift and a mask, no conversion.
++__device__ __forceinline__ float bf16w_lo(uint32_t w) { return __uint_as_float(w << 16); }
++__device__ __forceinline__ float bf16w_hi(uint32_t w) { return __uint_as_float(w & 0xffff0000u); }
++
++// One 16-bit element of global memory, zero-extended into a whole register (global_load_u16).
++// Loaded as uint16_t it would go into a register half (global_load_d16_b16 or d16_hi_b16) and wait
++// for the other half; through a generic pointer it would also be a flat load. The pointer must
++// address global memory.
++typedef __attribute__((address_space(1))) const uint16_t* r4d_gu16;
++__device__ __forceinline__ uint32_t ldg_u16(const uint16_t* p) { return *(r4d_gu16)p; }
++
++// `lane ^ N` without the LDS pipe. `__shfl_xor` lowers to `ds_bpermute_b32` plus `s_wait_dscnt`,
++// an LDS round trip that dominates a dependency chain (e.g. a dot product closed in a token loop).
++// gfx10+ DPP16 has ROW_XMASK (0x160 | N), so for N < 16 the partner read is a modifier on the
++// consuming VALU op (`v_add_f32_dpp ... row_xmask:2`). N = 16 crosses the two 16-lane rows of a
++// wave32 and uses v_permlanex16, still one VALU op. Same lane mapping and value as the shuffle,
++// provided all lanes are active, which every caller's whole-wave butterfly guarantees.
++template <int N>
++__device__ __forceinline__ uint32_t r4d_xor_lane_u32(uint32_t v) {
++    static_assert(N >= 1 && N <= 16 && (N & (N - 1)) == 0, "a lane xor within the wave");
++    if constexpr (N < 16)
++        return (uint32_t)__builtin_amdgcn_update_dpp(0, (int)v, 0x160 | N, 0xf, 0xf, true);
++    else
++        return (uint32_t)__builtin_amdgcn_permlanex16((int)v, (int)v, 0x76543210u, 0xFEDCBA98u,
++                                                      false, false);
++}
++
++template <int N>
++__device__ __forceinline__ float r4d_xor_lane(float v) {
++    return __uint_as_float(r4d_xor_lane_u32<N>(__float_as_uint(v)));
++}
++
++// A 64-bit value's partner: the halves exchanged separately, as a 64-bit `__shfl_xor` does.
++template <int N>
++__device__ __forceinline__ unsigned long long r4d_xor_lane_u64(unsigned long long v) {
++    const uint32_t lo = r4d_xor_lane_u32<N>((uint32_t)v);
++    const uint32_t hi = r4d_xor_lane_u32<N>((uint32_t)(v >> 32));
++    return ((unsigned long long)hi << 32) | lo;
++}
++
++// Exchange between lane L and lane L^16 (the two halves a wave32 WMMA fragment splits a row
++// across). v_permlanex16_b32 swaps only with identity selectors (each 4-bit field names the source
++// lane in the other half; sel0 covers lanes 0-7, sel1 lanes 8-15); zero selectors would silently
++// broadcast lane 0.
++__device__ __forceinline__ float swap16(float x) { return r4d_xor_lane<16>(x); }
++
++// The same exchange with fetch-inactive set. swap16 assumes every lane is active; where only one half
++// consumes the result (a store under `if (h == 0)`), a compiler may sink the exchange into that half,
++// and with fi = 0 a lane then reads its own value for the inactive partner's. fi = 1 reads the
++// partner's register whatever exec says, so a pair sum stays a pair sum. Identical to swap16 with
++// every lane active.
++__device__ __forceinline__ float swap16_fi(float x) {
++    return __uint_as_float((uint32_t)__builtin_amdgcn_permlanex16(
++        (int)__float_as_uint(x), (int)__float_as_uint(x), 0x76543210u, 0xFEDCBA98u, true, false));
++}
++
++// A wave32 sum on DPP instead of the LDS crossbar. `__shfl_xor` is a `ds_bpermute_b32` on gfx1201
++// at any offset, queued behind other LDS traffic; where little arithmetic separates reductions, a
++// five-stage shuffle butterfly dominates the run. Offsets 8..1 use row_xmask (dpp_ctrl 0x160 | N)
++// as a modifier on the add; 16 uses v_permlanex16_b32 (see swap16).
++//
++// The lanes exchanged and the order of the adds match the shuffle loop, so this is bit-identical
++// and a kernel can move onto it without its output changing. Row and bank masks are all-ones since
++// every lane participates; `bound_ctrl` is moot because every lane has a partner.
++template <int CTRL>
++__device__ __forceinline__ float r4d_dpp_xor_add(float v) {
++    return v + __builtin_bit_cast(float,
++        __builtin_amdgcn_update_dpp(0, __builtin_bit_cast(int, v), CTRL, 0xF, 0xF, true));
++}
++
++__device__ __forceinline__ float r4d_wave_sum(float v) {
++    v += swap16(v);                        /* xor 16 -- crosses the two rows of sixteen */
++    v = r4d_dpp_xor_add<0x168>(v);         /* xor  8 -- row_xmask from here down */
++    v = r4d_dpp_xor_add<0x164>(v);         /* xor  4 */
++    v = r4d_dpp_xor_add<0x162>(v);         /* xor  2 */
++    v = r4d_dpp_xor_add<0x161>(v);         /* xor  1 */
++    return v;
++}
++
++// The same butterfly over a group of W lanes (W a power of two up to the wave): the exchanges of
++// `for (o = W / 2; o; o >>= 1) v = op(v, __shfl_xor(v, o))`, in its order, so bit-identical to
++// that loop.
++template <int W>
++__device__ __forceinline__ float r4d_xor_sum(float v) {
++    static_assert(W >= 1 && W <= 32 && (W & (W - 1)) == 0, "a power-of-two group within the wave");
++    if constexpr (W >= 32) v += r4d_xor_lane<16>(v);
++    if constexpr (W >= 16) v += r4d_xor_lane<8>(v);
++    if constexpr (W >= 8)  v += r4d_xor_lane<4>(v);
++    if constexpr (W >= 4)  v += r4d_xor_lane<2>(v);
++    if constexpr (W >= 2)  v += r4d_xor_lane<1>(v);
++    return v;
++}
++
++template <int W>
++__device__ __forceinline__ float r4d_xor_max(float v) {
++    static_assert(W >= 1 && W <= 32 && (W & (W - 1)) == 0, "a power-of-two group within the wave");
++    if constexpr (W >= 32) v = fmaxf(v, r4d_xor_lane<16>(v));
++    if constexpr (W >= 16) v = fmaxf(v, r4d_xor_lane<8>(v));
++    if constexpr (W >= 8)  v = fmaxf(v, r4d_xor_lane<4>(v));
++    if constexpr (W >= 4)  v = fmaxf(v, r4d_xor_lane<2>(v));
++    if constexpr (W >= 2)  v = fmaxf(v, r4d_xor_lane<1>(v));
++    return v;
++}
++
++__device__ __forceinline__ float r4d_wave_max(float v) { return r4d_xor_max<32>(v); }
++
++/* A wave's inclusive prefix and suffix sums in registers: row_shr (or row_shl) 1, 2, 4 and 8
++ * within each row of sixteen, then the other row's total from one readlane. Lane L ends with the
++ * sum over lanes 0..L (prefix) or L..31 (suffix). Replaces LDS step-doubling scans (two barriers a
++ * round); integer sums, so combine order does not matter. Every lane must be active. */
++__device__ __forceinline__ uint32_t r4d_wave_prefix_u32(uint32_t x, int lane) {
++    x += (uint32_t)__builtin_amdgcn_update_dpp(0, (int)x, 0x111, 0xF, 0xF, true);   /* row_shr:1 */
++    x += (uint32_t)__builtin_amdgcn_update_dpp(0, (int)x, 0x112, 0xF, 0xF, true);   /* row_shr:2 */
++    x += (uint32_t)__builtin_amdgcn_update_dpp(0, (int)x, 0x114, 0xF, 0xF, true);   /* row_shr:4 */
++    x += (uint32_t)__builtin_amdgcn_update_dpp(0, (int)x, 0x118, 0xF, 0xF, true);   /* row_shr:8 */
++    const uint32_t lo = (uint32_t)__builtin_amdgcn_readlane((int)x, 15);
++    return lane >= 16 ? x + lo : x;
++}
++
++__device__ __forceinline__ uint32_t r4d_wave_suffix_u32(uint32_t x, int lane) {
++    x += (uint32_t)__builtin_amdgcn_update_dpp(0, (int)x, 0x101, 0xF, 0xF, true);   /* row_shl:1 */
++    x += (uint32_t)__builtin_amdgcn_update_dpp(0, (int)x, 0x102, 0xF, 0xF, true);   /* row_shl:2 */
++    x += (uint32_t)__builtin_amdgcn_update_dpp(0, (int)x, 0x104, 0xF, 0xF, true);   /* row_shl:4 */
++    x += (uint32_t)__builtin_amdgcn_update_dpp(0, (int)x, 0x108, 0xF, 0xF, true);   /* row_shl:8 */
++    const uint32_t hi = (uint32_t)__builtin_amdgcn_readlane((int)x, 16);
++    return lane < 16 ? x + hi : x;
++}
++
++// 8x8 transpose of 16-bit elements across each group of 8 lanes. Lane j receives element j from
++// each of the 8 lanes in its group; the 8 addresses may be arbitrarily strided.
++__device__ __forceinline__ v8s load_tr_b128(const void* p) {
++    // This builtin requires a global (address_space(1)) pointer from ROCm 7.2 / LLVM 22 on; a
++    // generic pointer does not convert implicitly. Every caller passes a global address.
++    return __builtin_amdgcn_global_load_tr_b128_v8i16(
++        (__attribute__((address_space(1))) v8s*)const_cast<void*>(p));
++}
++
++// Gather the low (sel=0) or high (sel=1) byte of each of four 16-bit lanes of {w0,w1} into one
++// dword. Written so the compiler can contract each to a single v_perm_b32.
++__device__ __forceinline__ uint32_t byte_gather(uint32_t w0, uint32_t w1, int sel) {
++    uint32_t s = (uint32_t)sel * 8u;
++    return ((w0 >> s) & 0xffu)
++         | (((w0 >> (16 + s)) & 0xffu) << 8)
++         | (((w1 >> s) & 0xffu) << 16)
++         | (((w1 >> (16 + s)) & 0xffu) << 24);
++}
++
++__device__ __forceinline__ void sched_barrier() { __builtin_amdgcn_sched_barrier(0); }
++
++// __syncthreads() is a workgroup-scope acquire-release fence over all address spaces, so on gfx12
++// it emits `global_inv scope:SCOPE_SE` on both sides, discarding the L0/L1 lines the next tile's
++// KV loads would hit. These barriers only order LDS traffic, so the fence is scoped to the local
++// address space and the invalidate disappears.
++__device__ __forceinline__ void lds_barrier() {
++    __builtin_amdgcn_fence(__ATOMIC_RELEASE, "workgroup", "local");
++    __builtin_amdgcn_s_barrier();
++    __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "workgroup", "local");
++}
++
++// Two-dword form of swap16.
++__device__ __forceinline__ uint2 swap16_u2p(uint2 v) {
++    return make_uint2(__builtin_bit_cast(uint32_t, swap16(__builtin_bit_cast(float, v.x))),
++                      __builtin_bit_cast(uint32_t, swap16(__builtin_bit_cast(float, v.y))));
++}
++
++// ---------------------------------------------------------------------------------------------
++// Workgroup width for the activation-path kernels
++//
++// had_quant_act_i8, rmsnorm_had_quant_i8, gated_had_quant_i8 and gdn_gated_norm_had_quant_i8 launch
++// one workgroup per row, so at decode batch sizes the grid is a few tens of workgroups on a 64-CU
++// part and they are latency bound. Widening the workgroup is the only knob that adds parallelism,
++// and it is the large win at small M.
++//
++// It reverses once the grid alone fills the machine. At 1024 threads there is a residency cliff
++// just past M=32 where the wider workgroup stops fitting and the cost roughly doubles, so 1024 is
++// used only with clearance below it.
++//
++// Where 512 stops paying depends on K, because the K floats of LDS a row needs cap how many
++// workgroups a CU holds. At K=8704 only one fits at either width, so wider wins out to large M; at
++// K=3072 five fit, the grid fills the part, and past M~72 the narrow width is even. The thresholds
++// below are those crossovers.
++__host__ __device__ __forceinline__ int r4d_act_threads(int M, int K) {
++    if (M <= 32) return 1024;
++    const int lim = K >= 8192 ? (1 << 24) : (K >= 4096 ? 120 : 72);
++    return M <= lim ? 512 : 256;
++}
++
++// The partition a row's sum is folded over, whatever the workgroup width: lane v < kR4dSumLanes
++// adds columns v, v + kR4dSumLanes, ... in order, the lanes past it add nothing, and block_sum adds
++// the wave sums from the first. Folding over the width instead would round a row's norm by how many
++// rows its launch carries, since r4d_act_threads widens the workgroup at small M: the same token in
++// a 64-token prefill chunk and in a 2048-token one would get different bits. 256 is the narrowest
++// width, so a launch at it keeps the order it always had.
++constexpr uint32_t kR4dSumLanes = 256;
++
++// A row's sum of squares in kR4dSumLanes' partition: lane v < kR4dSumLanes adds f(row[v])^2,
++// f(row[v + 256])^2, ... in column order; the lanes past it return 0. The reads go out eight at a
++// time before their adds: one at a time, a row the block has just written and now reads back costs
++// a memory latency a column (21 in a row for a 5376-wide Gemma 3 hidden state, twice a sandwich
++// norm). The adds keep their order, so the bits are the one-at-a-time loop's.
++template <typename T, typename F>
++__device__ __forceinline__ float r4d_lanes_sumsq(const T* row, uint32_t n, F f) {
++    float ss = 0.0f;
++    if (threadIdx.x >= kR4dSumLanes) return ss;
++    uint32_t i = threadIdx.x;
++    for (; i + 7 * kR4dSumLanes < n; i += 8 * kR4dSumLanes) {
++        float v[8];
++#pragma unroll
++        for (int k = 0; k < 8; ++k) v[k] = f(row[i + k * kR4dSumLanes]);
++#pragma unroll
++        for (int k = 0; k < 8; ++k) ss += v[k] * v[k];
++    }
++    for (; i < n; i += kR4dSumLanes) { const float v = f(row[i]); ss += v * v; }
++    return ss;
++}
++
++// The full-card cliff of the R9700 (gfx1201, 64 CUs). A launch whose wavefront count falls in
++// the last 32 before a multiple of 2048 runs about five times slower than the same work one
++// workgroup wider, whatever the kernel does: 256-thread workgroups take 27.6 us at 253 to 256 of
++// them and 5.2 us at 252 or 257, for a norm, an LDS-only kernel and a copy alike.
++//
++// 2048 is every wave slot of the R9700 (64 CUs x 2 SIMDs x 16). Both numbers are that card's and
++// apply on every target libr4d builds for. They are not derived from the device: no other card has
++// been measured, and HIP's multiProcessorCount counts WGPs, not CUs, on RDNA. On an RDNA4 part with
++// fewer CUs a launch padded here costs one idle row and gives the same bytes; a cliff at that
++// part's own full-card size, if it has one, is not stepped past.
++//
++// r4d_cliff_rows() is the row count to launch for a grid of `rows` x `per_row` workgroups of
++// `waves` wavefronts each: `rows` where that is clear of the window, else the first count past it.
++// A row of `per_row * waves` wavefronts that is a multiple of 2048 lands every count on the cliff,
++// so it is launched as it is. The kernel returns at once in a row at or past `rows`, so the result
++// is unchanged.
++constexpr uint32_t kR4dCliffWaves  = 2048;   // the R9700's wave slots: 64 CUs x 2 SIMDs x 16
++constexpr uint32_t kR4dCliffWindow = 32;     // the slow window, below each multiple of it
++__host__ __device__ __forceinline__ uint32_t r4d_cliff_rows(uint32_t rows, uint32_t per_row,
++                                                            uint32_t waves) {
++    if ((uint64_t)per_row * waves % kR4dCliffWaves == 0) return rows;
++    uint32_t r = rows;
++    for (int i = 0; i < 64; ++i, ++r) {
++        const uint64_t w = (uint64_t)r * per_row * waves % kR4dCliffWaves;
++        if (w != 0 && w <= kR4dCliffWaves - kR4dCliffWindow) return r;
++    }
++    return rows;
++}
+diff --git a/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/r4d_dt16.h b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/r4d_dt16.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..9148307b05cd9cae29dd5ce05796e9c3d4d9d492
+--- /dev/null
++++ b/python/sglang/kernels/aot/csrc/attention/prefill_attn_fp8_hip/r4d_dt16.h
+@@ -0,0 +1,107 @@
++// 16-bit operand traits. The QK and PV matmuls take a 16-bit A/B pair, and both sources are exact
++// in either format: an fp8 e4m3 K/V has 3 mantissa bits (bf16 has 7, f16 10), and a bf16 query's
++// 7 bits are exact in f16 for |q| in [6.1e-5, 65504].
++// The costs differ. gfx1201 has no bf16 convert, so each f32->bf16 is ~6 VALU of software RTNE,
++// while v_cvt_pkrtz_f16_f32 converts two f32 in one; on the softmax path that is 24 VALU per
++// 8-element P fragment against 4. f16 also has 3 more mantissa bits; it gives up exponent range,
++// which GROW below accounts for.
++#pragma once
++#include "r4d_common.h"
++
++typedef __bf16   v8bf __attribute__((ext_vector_type(8)));
++typedef __fp16   v8hf __attribute__((ext_vector_type(8)));  // what the f16 WMMA builtin takes
++typedef __fp16   v2hf __attribute__((ext_vector_type(2)));  // what cvt_pkrtz returns
++
++// GROW = how many octaves the running row max may exceed the reference max before the accumulator
++// must be rescaled. p = 2^(s - m_ref) must stay inside the format, so GROW is log2(format max) with
++// margin. Eager online softmax pays 128 multiplies every m-tile; with a reference max they are paid
++// only when the max moves by more than GROW, which at long context is rare.
++template<int F16> struct DT16;
++
++template<> struct DT16<0> {                       // bf16: exponent range of f32
++    typedef v8bf frag;
++    static constexpr float SHIFT = 0.0f;
++    static constexpr float GROW  = 60.0f;         // 2^60 * |v| * n stays far under f32 max
++    __device__ __forceinline__ static frag mk(uint2 lo, uint2 hi) {
++        union { uint32_t w[4]; frag f; } u;       // union, never a pointer cast
++        u.w[0] = lo.x; u.w[1] = lo.y; u.w[2] = hi.x; u.w[3] = hi.y; return u.f;
++    }
++    __device__ __forceinline__ static v8f wmma(frag a, frag b, v8f c) {
++        return __builtin_amdgcn_wmma_f32_16x16x16_bf16_w32_gfx12(a, b, c);
++    }
++    __device__ __forceinline__ static uint32_t pk(float x, float y) {
++        return (uint32_t)f32_to_bf16(x) | ((uint32_t)f32_to_bf16(y) << 16);
++    }
++    __device__ __forceinline__ static uint32_t pkv(v2f x) {   // what cvt_pk_f32_fp8 returns
++        union { v2f f; uint32_t u[2]; } q; q.f = x;
++        return __builtin_amdgcn_perm(q.u[1], q.u[0], 0x07060302u);
++    }
++    __device__ __forceinline__ static uint32_t from_bf16w(uint32_t w) { return w; }  // identity
++};
++
++template<> struct DT16<1> {                       // f16: 3 more mantissa bits, 1 convert instead of 6
++    typedef v8hf frag;
++    static constexpr float SHIFT = 0.0f;
++    static constexpr float GROW  = 14.0f;         // p <= 2^14 = 16384 < 65504
++    __device__ __forceinline__ static frag mk(uint2 lo, uint2 hi) {
++        union { uint32_t w[4]; frag f; } u;
++        u.w[0] = lo.x; u.w[1] = lo.y; u.w[2] = hi.x; u.w[3] = hi.y; return u.f;
++    }
++    __device__ __forceinline__ static v8f wmma(frag a, frag b, v8f c) {
++        return __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(a, b, c);
++    }
++    __device__ __forceinline__ static uint32_t pk(float x, float y) {
++        union { v2hf h; uint32_t u; } q; q.h = __builtin_amdgcn_cvt_pkrtz(x, y); return q.u;
++    }
++    __device__ __forceinline__ static uint32_t pkv(v2f x) {
++        union { v2f f; float e[2]; } s; s.f = x;
++        union { v2hf h; uint32_t u; } q; q.h = __builtin_amdgcn_cvt_pkrtz(s.e[0], s.e[1]); return q.u;
++    }
++    // two bf16 in a dword -> two f16 in a dword. bf16->f32 is a shift, so this is 3 VALU.
++    __device__ __forceinline__ static uint32_t from_bf16w(uint32_t w) {
++        union { v2hf h; uint32_t u; } q;
++        q.h = __builtin_amdgcn_cvt_pkrtz(__builtin_bit_cast(float, w << 16),
++                                         __builtin_bit_cast(float, w & 0xffff0000u));
++        return q.u;
++    }
++};
++
++// Widen 8 fp8 (2 dwords) to 8 16-bit values (4 dwords) in element order.
++// Eight K dims of the k6_v4 cache as four f16 dwords, dims (2i, 2i+1) in dword i. `lo` holds
++// their low nibbles (dim 2i in bits 8i..8i+3, 2i+1 in 8i+4..8i+7) and `hb` their 16-dim chunk's
++// high-bit word (byte j: bits 0-1 dim 2j, 2-3 dim 2j+1, 4-5 dim 8+2j, 6-7 dim 9+2j); `half` says
++// which eight of the sixteen these are. One mask and shift put the high bits beside the low
++// nibbles, a byte a dim. Codes are 6-bit two's complement: ^ 32 makes them offset binary u,
++// 0x6400 | u is the f16 1024 + u, and (x - 1056) * s is the value times the group scale `s2` (the
++// f16 in both halves), rounded once.
++__device__ __forceinline__ void k6x8_to_f16x4w(uint32_t lo, uint32_t hb, int half, uint32_t s2,
++                                               uint32_t* w4) {
++    typedef _Float16 h2 __attribute__((ext_vector_type(2)));
++    const uint32_t ev = ((lo & 0x0F0F0F0Fu) | ((half ? hb : hb << 4) & 0x30303030u)) ^ 0x20202020u;
++    const uint32_t od = (((lo >> 4) & 0x0F0F0F0Fu) | ((half ? hb >> 2 : hb << 2) & 0x30303030u))
++                      ^ 0x20202020u;
++    const h2 s = __builtin_bit_cast(h2, s2);
++    const h2 bias = { (_Float16)1056.0f, (_Float16)1056.0f };
++#pragma unroll
++    for (int b = 0; b < 4; ++b) {
++        // Byte b of the even dims low, of the odd dims high; perm takes bytes 0-3 from its second
++        // operand, 4-7 from its first, and 0x0c is a zero byte.
++        const uint32_t sel = (uint32_t)b | 0x0c00u | ((uint32_t)(4 + b) << 16) | 0x0c000000u;
++        const uint32_t x = __builtin_amdgcn_perm(od, ev, sel) | 0x64006400u;
++        w4[b] = __builtin_bit_cast(uint32_t, (__builtin_bit_cast(h2, x) - bias) * s);
++    }
++}
++
++template<class D>
++__device__ __forceinline__ void fp8x8_to_16x4w(uint2 raw, uint32_t* w4) {
++    #pragma unroll
++    for (int q = 0; q < 2; ++q) {
++        const int wv = (q == 0) ? (int)raw.x : (int)raw.y;
++        w4[q * 2 + 0] = D::pkv(__builtin_amdgcn_cvt_pk_f32_fp8(wv, false));
++        w4[q * 2 + 1] = D::pkv(__builtin_amdgcn_cvt_pk_f32_fp8(wv, true));
++    }
++}
++
++__device__ __forceinline__ int wave_any(bool c) {
++    return (int)__builtin_amdgcn_ballot_w32(c);
++}
+diff --git a/python/sglang/kernels/ops/activation/softcap.py b/python/sglang/kernels/ops/activation/softcap.py
+index 98b57111c7ea4852fffb7ebfc8a4888d6de98082..04d72b3f6c98d75e2360c7b24977b25a7c9253cb 100644
+--- a/python/sglang/kernels/ops/activation/softcap.py
++++ b/python/sglang/kernels/ops/activation/softcap.py
+@@ -24,9 +24,11 @@ def softcap_inplace_logits_kernel(
+ 
+     # Load values
+     row_ptr = full_logits_ptr + row * row_stride
+-    x = tl.load(row_ptr + offsets, mask=mask)
+-    if CAST_TO_FP32:
+-        x = x.to(tl.float32)
++    x_in = tl.load(row_ptr + offsets, mask=mask)
++    # Perform softcapping in FP32 for precision (BF16 tanh is lossy) — RDNA4 patch 027,
++    # relocated here in v0.5.13 (kernel moved out of logits_processor.py). The in-place
++    # path casts back to the logits dtype; CAST_TO_FP32 stores the FP32 result as is.
++    x = x_in.to(tl.float32)
+ 
+     if APPLY_SOFTCAP:
+         x = x / softcapping_value
+@@ -37,7 +39,7 @@ def softcap_inplace_logits_kernel(
+     if CAST_TO_FP32:
+         tl.store(output_ptr + row * output_row_stride + offsets, x, mask=mask)
+     else:
+-        tl.store(row_ptr + offsets, x, mask=mask)
++        tl.store(row_ptr + offsets, x.to(x_in.dtype), mask=mask)
+ 
+ 
+ def _softcap_logits(full_logits, final_logit_softcapping, output=None):
+diff --git a/python/sglang/kernels/ops/attention/decode_attention.py b/python/sglang/kernels/ops/attention/decode_attention.py
+index 17bde72098993087f468d0ad6f1d0c72fb74113c..234e4078429af0cb55916183109062bd559c185a 100644
+--- a/python/sglang/kernels/ops/attention/decode_attention.py
++++ b/python/sglang/kernels/ops/attention/decode_attention.py
+@@ -34,6 +34,7 @@ from sglang.kernels.ops.attention.score_mod import (
+ )
+ from sglang.srt.environ import envs
+ from sglang.srt.utils import (
++    get_device_capability,
+     get_device_core_count,
+     is_gfx95_supported,
+     is_gfx1250_supported,
+@@ -44,6 +45,7 @@ from sglang.srt.utils import (
+ # of blocks per (request, head tile) instead of launching one block per split.
+ _MAX_SPLIT_PROGRAMS = 32
+ _is_hip = is_hip()
++_is_rdna4 = _is_hip and get_device_capability()[0] >= 12
+ _is_gfx1250 = _is_hip and is_gfx1250_supported()
+ # ROCm stage 2 tree-merges up to this many FP32 values (splits x padded head dim)
+ STAGE2_TREE_MAX_ELEMENTS = 16384
+@@ -72,6 +74,30 @@ def _split_programs(
+ 
+ _MIN_BLOCK_KV = 32
+ 
++_LOGGED_STAGE1_GRIDS: set = set()
++
++
++def _log_stage1_grid(
++    grid: tuple, split_stride: int, max_kv_splits: int, device_index: int
++) -> None:
++    """One line per distinct grouped stage-1 grid on gfx12: which split policy ran."""
++    key = (grid, split_stride)
++    if not _is_rdna4 or key in _LOGGED_STAGE1_GRIDS:
++        return
++    _LOGGED_STAGE1_GRIDS.add(key)
++    logger.info(
++        "[RDNA4] grouped decode stage 1: grid %s (requests, head tiles, programs), "
++        "%d-split budget, %s, %d cores",
++        grid,
++        max_kv_splits,
++        (
++            f"split loop of {split_stride} programs"
++            if split_stride
++            else "one block per split"
++        ),
++        _device_core_count(device_index),
++    )
++
+ 
+ def _rotate_batch(batch: int, uneven_batch: Optional[torch.Tensor]) -> bool:
+     # HIP hands workgroups to XCDs round-robin. With batch as the fastest grid axis,
+@@ -258,7 +284,8 @@ def _extract_kv_strides(buf, page_size: int):
+ @triton.jit
+ def tanh(x):
+     # Tanh is just a scaled sigmoid
+-    return 2 * tl.sigmoid(2 * x) - 1
++    # Compute in FP32 for precision — BF16 tanh is lossy for softcapping
++    return 2 * tl.sigmoid(2 * x.to(tl.float32)) - 1
+ 
+ 
+ @triton.jit
+@@ -478,7 +505,7 @@ def _decode_att_m_fwd(
+     BLOCK = 64
+     # [TODO] work around SGPR limit on MI3xx
+     if _is_hip:
+-        BLOCK = 8
++        BLOCK = 32 if _is_rdna4 else 8
+     MAX_KV_SPLITS = max_kv_splits
+     Lk = k_buffer.shape[-1]
+     Lv = v_buffer.shape[-1]
+@@ -494,7 +521,7 @@ def _decode_att_m_fwd(
+         num_warps = 4
+     else:
+         num_warps = 2
+-        if _is_hip:
++        if _is_hip and not _is_rdna4:
+             num_warps = 1
+ 
+     BLOCK_DMODEL = triton.next_power_of_2(Lk)
+@@ -848,7 +875,11 @@ def _fwd_grouped_kernel_stage1(
+                 if IS_GFX1250:
+                     acc += tl.dot(p, v.to(tl.float32), out_dtype=tl.float32)
+                 else:
+-                    acc += tl.dot(p.to(v.dtype), v)
++                    # gfx1201: bf16 PV (fp32 accumulate), not fp32. fp32 PV inflated VGPR pressure
++                    # -> low occupancy -> poor KV-load latency hiding, capping decode-attn at ~51%
++                    # of the KV-read roofline. bf16 measured +21% at 256K decode on coder-reap-25b
++                    # (33.2->40.2 tok/s), short ctx +~1%, deep recall unchanged. Standard flash-attn.
++                    acc += tl.dot(p.to(tl.bfloat16), v.to(tl.bfloat16))
+ 
+                 e_sum = e_sum * re_scale + tl.sum(p, 1)
+                 e_max = n_e_max
+@@ -961,7 +992,16 @@ def _decode_grouped_att_m_fwd(
+         split_stride = _split_programs(
+             batch, head_tiles, MAX_KV_SPLITS, _device_core_count(q.device.index or 0)
+         )
++        # gfx12: one block per KV split, as on v1.0.0. The card reports 32 cores, so
++        # the loop always runs 32 programs per (request, head tile) and halves the grid
++        # this stack's 64-split budget asks for. At batch 1 that costs one attention
++        # call 1.1-1.3x at 29K tokens and 1.2-1.6x at 197K with one or two head tiles
++        # per rank (no change with four), and the loop is never more than 3 % faster
++        # at 2 to 8 requests; the outputs are bit-equal either way.
++        if _is_rdna4 and not envs.SGLANG_RDNA4_DECODE_SPLIT_LOOP.get():
++            split_stride = 0
+     grid = (batch, head_tiles, forced_kv_splits or split_stride or MAX_KV_SPLITS)
++    _log_stage1_grid(grid, split_stride, MAX_KV_SPLITS, q.device.index or 0)
+ 
+     k_slot_stride, k_head_stride, k_page_stride, k_tok_stride = _extract_kv_strides(
+         k_buffer, page_size
+diff --git a/python/sglang/kernels/ops/attention/extend_attention.py b/python/sglang/kernels/ops/attention/extend_attention.py
+index 6a7bff07734ee79f8024f82ea52368c70819ebe5..26ec35f2bffbb50e25f3869901795c7bb350efa2 100644
+--- a/python/sglang/kernels/ops/attention/extend_attention.py
++++ b/python/sglang/kernels/ops/attention/extend_attention.py
+@@ -18,6 +18,7 @@ It supports page size = 1 and prefill with KV cache (i.e. extend).
+ 
+ import logging
+ import math
++import os
+ from typing import Optional
+ 
+ import torch
+@@ -33,9 +34,60 @@ from sglang.srt.utils import is_gfx95_supported, is_gfx1250_supported, is_hip
+ 
+ _is_hip = is_hip()
+ _is_gfx95 = _is_hip and is_gfx95_supported()
++
++def _parse_extend_tile():
++    v = os.environ.get("SGLANG_EXTEND_TILE", "")
++    if not v:
++        return None
++    try:
++        bm, bn, nw = (int(x) for x in v.split(","))
++        return (bm, bn, nw)
++    except ValueError:
++        return None
++
++
++_EXTEND_TILE_OVERRIDE = _parse_extend_tile()
++# RDNA4: a HIP tile per query head dim, "DIM:BM,BN,WARPS;..." (e.g. "512:16,16,4"), set by a preset whose
++# quality gate passed. SGLANG_EXTEND_TILE wins over it.
++_EXTEND_TILE_BY_DIM = {
++    int(d): tuple(int(x) for x in t.split(","))
++    for d, t in (e.split(":") for e in os.environ.get("SGLANG_EXTEND_TILE_BY_DIM", "").split(";") if e.strip())
++}
++_is_gfx120x = _is_hip and torch.cuda.get_device_properties(0).gcnArchName.startswith("gfx120")
++# RDNA4 opt-in: fp8 WMMA for the prefix QK (q downcast) instead of upcasting the fp8 cache K to bf16.
++_EXTEND_FP8_QK = os.environ.get("SGLANG_EXTEND_FP8_QK", "0") == "1"
++# gfx12 has fp8 conversion instructions that Triton 3.6 does not emit there (it casts with integer sequences, once
++# per query tile and query head). On gfx120x the prefix walk casts the fp8 K to bf16 with v_cvt_f32_fp8 and the
++# probabilities to fp8 with v_cvt_pk_fp8_f32 (inline asm): bit for bit Triton's casts (all 256 codes; every f32 from
++# 0 to 1), the kernel 0.44-0.51x at north-mini's shape, 0.84-0.99x under the fp8 QK dot. SGLANG_EXTEND_HWCVT=0 off.
++_EXTEND_HWCVT = (
++    os.environ.get("SGLANG_EXTEND_HWCVT", "1") == "1"
++    and _is_hip
++    and torch.cuda.get_device_properties(0).gcnArchName.startswith("gfx120")
++)
++# SGLANG_EXTEND_BF16_GATHER=k gathers a call's prefix K from the fp8 cache into a dense bf16 scratch once and lets
++# the kernel address it directly: the same output (the cast is exact), no per-tile cast of K (with HWCVT 0.30-0.34x
++# at north-mini's shape). "kv" also gathers V, which keeps the probabilities in bf16 (closer to fp32, not the same
++# output). Only for MIN to MAX prefix tokens a call: the scratch is 3 (k) or 4 (kv) bytes per token, head and dim.
++_EXTEND_BF16_GATHER = os.environ.get("SGLANG_EXTEND_BF16_GATHER", "0")
++_EXTEND_BF16_GATHER_MIN = int(os.environ.get("SGLANG_EXTEND_BF16_GATHER_MIN", "2048"))
++_EXTEND_BF16_GATHER_MAX = int(os.environ.get("SGLANG_EXTEND_BF16_GATHER_MAX", "262144"))
++assert _EXTEND_BF16_GATHER in ("0", "k", "kv"), "SGLANG_EXTEND_BF16_GATHER is 0, k or kv"
++
++
++def _extend_bf16_gather(k_buffer, v_buffer, kv_indices, mode):
++    # an over-allocated index tail (gpu_only metadata) holds garbage; clamp it in range, its rows are never read
++    ii = kv_indices.clamp(0, k_buffer.shape[0] - 1)
++    k = k_buffer.view(torch.uint8).index_select(0, ii).view(torch.float8_e4m3fn).to(torch.bfloat16)
++    v = v_buffer.view(torch.uint8).index_select(0, ii).view(torch.float8_e4m3fn)
++    if mode == "kv":
++        v = v.to(torch.bfloat16)
++    return k, v
+ _is_gfx1250 = _is_hip and is_gfx1250_supported()
+ 
+ logger = logging.getLogger(__name__)
++if _EXTEND_TILE_BY_DIM:
++    logger.warning("extend tile by head dim: %s", _EXTEND_TILE_BY_DIM)
+ 
+ 
+ # DFlash draft blocks (Muse Spark DFlash2 at TP8) on gfx950 take the split-KV kernel.
+@@ -112,6 +164,16 @@ def _get_block_sizes_for_extend_attention(Lq: int, Lv: int):
+         else:
+             BLOCK_M, BLOCK_N = (64, 64)
+             num_warps = 4
++            if _is_gfx120x and Lq == 512:
++                # Gemma 4 global layers (one or two KV heads per rank): 16-row query tiles over the same 64-key
++                # blocks keep the reduction order, so the output is bit-identical, in 0.82-0.85x the time
++                # (gemma4-12b cold prefill at 176K 299 -> 247 s, issue 18).
++                BLOCK_M = 16
++        # RDNA4 tile sweep hook (R97-M): SGLANG_EXTEND_TILE="BM,BN,WARPS" overrides the HIP tile for A/Bs.
++        if _EXTEND_TILE_OVERRIDE is not None:
++            BLOCK_M, BLOCK_N, num_warps = _EXTEND_TILE_OVERRIDE
++        elif Lq in _EXTEND_TILE_BY_DIM:
++            BLOCK_M, BLOCK_N, num_warps = _EXTEND_TILE_BY_DIM[Lq]
+     else:
+         arch = current_arch()
+         if arch.is_sm(12):
+@@ -226,10 +288,26 @@ def _compact_extend_q_tiles_per_head(
+     return int(compact_tiles)
+ 
+ 
++@triton.jit
++def _fp8e4nv_to_bf16_hw(x):
++    # v_cvt_f32_fp8 reads byte 0; the f32 of an e4m3 code has at most 4 significant bits, so its high half is the bf16.
++    xi = x.to(tl.uint8, bitcast=True).to(tl.uint32)
++    f = tl.inline_asm_elementwise("v_cvt_f32_fp8_e64 $0, $1", "=v,v", [xi], dtype=tl.float32, is_pure=True, pack=1)
++    return (f.to(tl.uint32, bitcast=True) >> 16).to(tl.uint16).to(tl.bfloat16, bitcast=True)
++
++
++@triton.jit
++def _f32_to_fp8e4nv_hw(x):
++    # v_cvt_pk_fp8_f32 rounds to nearest even; byte 0 of the result.
++    y = tl.inline_asm_elementwise("v_cvt_pk_fp8_f32 $0, $1, $1", "=v,v", [x], dtype=tl.uint32, is_pure=True, pack=1)
++    return y.to(tl.uint8).to(tl.float8e4nv, bitcast=True)
++
++
+ @triton.jit
+ def tanh(x):
+     # Tanh is just a scaled sigmoid
+-    return 2 * tl.sigmoid(2 * x) - 1
++    # Compute in FP32 for precision — BF16 tanh is lossy for softcapping
++    return 2 * tl.sigmoid(2 * x.to(tl.float32)) - 1
+ 
+ 
+ @triton.jit
+@@ -460,9 +538,11 @@ def _fwd_kernel(
+     USE_FP8_EXTEND: tl.constexpr,
+     FP8_MAX: tl.constexpr,
+     IS_GFX1250: tl.constexpr = False,
++    FP8_QK: tl.constexpr = False,
+     PAGE_SIZE: tl.constexpr = 1,
+     IDENTITY_KV_INDICES: tl.constexpr = False,
+     BF16_DOT: tl.constexpr = False,
++    HW_CVT: tl.constexpr = False,
+     SCORE_MOD: tl.constexpr = None,
+     Aux0=None,
+     aux0_stride_t=0,
+@@ -649,8 +729,15 @@ def _fwd_kernel(
+             # TODO: drop IS_GFX1250 here once the gfx1250 fp8 tl.dot issue is resolved.
+             if IS_GFX1250 or BF16_DOT:
+                 qk = tl.dot(q, k.to(q.dtype))
+-            else:
++            elif FP8_QK:
++                # RDNA4 opt-in (R97-M): fp8 WMMA for the prefix QK — q downcast to the cache dtype.
+                 qk = tl.dot(q.to(k.dtype), k)
++            else:
++                # RDNA4 (gfx1201): upcast K to q's dtype as on gfx1250.
++                if HW_CVT and k.dtype == tl.float8e4nv:
++                    qk = tl.dot(q, _fp8e4nv_to_bf16_hw(k))
++                else:
++                    qk = tl.dot(q, k.to(q.dtype))
+             if BLOCK_DPE > 0:
+                 if PAGE_SIZE == 1:
+                     offs_kpe = (
+@@ -744,6 +831,8 @@ def _fwd_kernel(
+                     dot = tl.dot(p, v.to(tl.float32), out_dtype=tl.float32)
+                 elif BF16_DOT:
+                     dot = tl.dot(p.to(q.dtype), v.to(q.dtype))
++                elif HW_CVT and v.dtype == tl.float8e4nv:
++                    dot = tl.dot(_f32_to_fp8e4nv_hw(p), v)
+                 else:
+                     dot = tl.dot(p.to(v.dtype), v)
+                 acc = acc * re_scale[:, None] + dot * v_scale
+@@ -1088,6 +1177,23 @@ def extend_attention_fwd(
+         )
+         return
+ 
++    if (
++        _EXTEND_BF16_GATHER != "0"
++        and page_size == 1
++        and not identity_kv_indices
++        and k_buffer.dtype == torch.float8_e4m3fn
++        and v_buffer.dtype == torch.float8_e4m3fn
++        and q_extend.dtype == torch.bfloat16
++        and k_buffer.ndim == 3
++        and custom_mask is None
++        and score_mod is None
++        and lse_extend is None
++        and not skip_prefix
++        and _EXTEND_BF16_GATHER_MIN <= kv_indices.numel() <= _EXTEND_BF16_GATHER_MAX
++    ):
++        k_buffer, v_buffer = _extend_bf16_gather(k_buffer, v_buffer, kv_indices, _EXTEND_BF16_GATHER)
++        identity_kv_indices = True
++
+     kv_group_num = q_extend.shape[1] // k_extend.shape[1]
+     zero_prefix_shape = (
+         head_num == 12
+@@ -1274,6 +1380,7 @@ def extend_attention_fwd(
+         SKIP_EXTEND=skip_extend,
+         HAS_SINK=HAS_SINK,
+         IS_GFX1250=_is_gfx1250,
++        FP8_QK=_EXTEND_FP8_QK,
+         STORE_TRANSPOSE=_is_hip,
+         USE_COMPACT_TILE_GRID=use_compact_tile_grid,
+         USE_EXP2=USE_EXP2,
+@@ -1283,6 +1390,7 @@ def extend_attention_fwd(
+         PAGE_SIZE=page_size,
+         IDENTITY_KV_INDICES=identity_kv_indices,
+         BF16_DOT=bf16_dot,
++        HW_CVT=_EXTEND_HWCVT,
+         SCORE_MOD=score_mod,
+         Aux0=aux0,
+         aux0_stride_t=aux0_stride_t,
+@@ -1338,6 +1446,7 @@ def _fwd_kernel_unified(
+     USE_CUSTOM_MASK: tl.constexpr,
+     HAS_SINK: tl.constexpr,
+     IS_GFX1250: tl.constexpr = False,
++    FP8_QK: tl.constexpr = False,
+     PAGE_SIZE: tl.constexpr = 1,
+     SCORE_MOD: tl.constexpr = None,
+     Aux0=None,
+@@ -1531,8 +1640,12 @@ def _fwd_kernel_unified(
+             # TODO: remove this branch once the gfx1250 fp8 tl.dot issue is resolved.
+             if IS_GFX1250:
+                 qk = tl.dot(q, k.to(q.dtype))
+-            else:
++            elif FP8_QK:
++                # RDNA4 opt-in (R97-M): fp8 WMMA for the prefix QK — q downcast to the cache dtype.
+                 qk = tl.dot(q.to(k.dtype), k)
++            else:
++                # RDNA4 (gfx1201): upcast K to q's dtype as on gfx1250.
++                qk = tl.dot(q, k.to(q.dtype))
+             if BLOCK_DPE > 0:
+                 if PAGE_SIZE == 1:
+                     offs_kpe = (
+@@ -1783,6 +1896,7 @@ def extend_attention_fwd_unified(
+         USE_CUSTOM_MASK=USE_CUSTOM_MASK,
+         HAS_SINK=HAS_SINK,
+         IS_GFX1250=_is_gfx1250,
++        FP8_QK=_EXTEND_FP8_QK,
+         PAGE_SIZE=page_size,
+         SCORE_MOD=score_mod,
+         Aux0=aux0,
+diff --git a/python/sglang/kernels/ops/attention/table_qk_norm_rope.py b/python/sglang/kernels/ops/attention/table_qk_norm_rope.py
+index 4fd055f3faf6e46ed686ef7b21315572c99286a0..79ee1bb85ff22893668eab4f577bfb65444c40dc 100644
+--- a/python/sglang/kernels/ops/attention/table_qk_norm_rope.py
++++ b/python/sglang/kernels/ops/attention/table_qk_norm_rope.py
+@@ -5,6 +5,9 @@ import triton
+ import triton.language as tl
+ 
+ from sglang.kernels.numerics import cuda_rsqrtf, mul_rn_f32
++from sglang.srt.utils import is_hip
++
++_is_hip = is_hip()
+ 
+ 
+ @triton.jit
+@@ -31,6 +34,7 @@ def _table_qk_norm_rope_kernel(
+     HEADS_PER_PROGRAM: tl.constexpr,
+     KV_OUT: tl.constexpr,
+     Q_OUT: tl.constexpr,
++    SPLIT_STORE: tl.constexpr,
+ ):
+     t = tl.program_id(0).to(tl.int64)
+     heads = tl.program_id(1) * HEADS_PER_PROGRAM + tl.arange(0, HEADS_PER_PROGRAM)
+@@ -97,14 +101,31 @@ def _table_qk_norm_rope_kernel(
+         # A BF16 table uses triton_mrope_fused's expression, so its codegen matches.
+         o1 = x1 * cos - x2 * sin
+         o2 = x2 * cos + x1 * sin
+-    if KV_OUT:
+-        k_row = (k_out_ptr + (t * (NH - NHQ) + heads - NHQ) * D)[:, None]
+-        row = tl.where(is_q, row, k_row)
+-    if Q_OUT:
+-        q_row = (q_out_ptr + (t * NHQ + heads) * D)[:, None]
+-        row = tl.where(is_q, q_row, row)
+-    tl.store(row + half_ar, o1.to(tl.bfloat16), mask=mask)
+-    tl.store(row + HALF + half_ar, o2.to(tl.bfloat16), mask=mask)
++    if SPLIT_STORE:
++        # Triton 3.6's AMD buffer-ops pass rejects a store through a pointer selected from two
++        # buffers (`PassManager::run failed` in TritonAMDGPUConvertToBufferOps on gfx1201), so each
++        # destination gets its own masked store. The values written are the same.
++        q_dst = row
++        kv_dst = row
++        if KV_OUT:
++            kv_dst = (k_out_ptr + (t * (NH - NHQ) + heads - NHQ) * D)[:, None]
++        if Q_OUT:
++            q_dst = (q_out_ptr + (t * NHQ + heads) * D)[:, None]
++        q_mask = mask & is_q
++        kv_mask = mask & (heads >= NHQ)[:, None]
++        tl.store(q_dst + half_ar, o1.to(tl.bfloat16), mask=q_mask)
++        tl.store(q_dst + HALF + half_ar, o2.to(tl.bfloat16), mask=q_mask)
++        tl.store(kv_dst + half_ar, o1.to(tl.bfloat16), mask=kv_mask)
++        tl.store(kv_dst + HALF + half_ar, o2.to(tl.bfloat16), mask=kv_mask)
++    else:
++        if KV_OUT:
++            k_row = (k_out_ptr + (t * (NH - NHQ) + heads - NHQ) * D)[:, None]
++            row = tl.where(is_q, row, k_row)
++        if Q_OUT:
++            q_row = (q_out_ptr + (t * NHQ + heads) * D)[:, None]
++            row = tl.where(is_q, q_row, row)
++        tl.store(row + half_ar, o1.to(tl.bfloat16), mask=mask)
++        tl.store(row + HALF + half_ar, o2.to(tl.bfloat16), mask=mask)
+ 
+ 
+ def table_qk_norm_rope_(
+@@ -206,5 +227,6 @@ def table_qk_norm_rope_(
+         HEADS_PER_PROGRAM=heads_per_program,
+         KV_OUT=kv_out is not None,
+         Q_OUT=q_out is not None,
++        SPLIT_STORE=_is_hip and (q_out is not None or kv_out is not None),
+         num_warps=num_warps,
+     )
+diff --git a/python/sglang/kernels/ops/attention/tree_verify_attention.py b/python/sglang/kernels/ops/attention/tree_verify_attention.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e92fec5ac2b207dbcfb7307d33b00b686adb4120
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/tree_verify_attention.py
+@@ -0,0 +1,360 @@
++"""Split-KV (flash-decoding) tree-verify attention for RDNA4 (task #10).
++
++The spec verify reads the deep prefix KV with NO SM-split (extend_attention_fwd parallelizes
++over query blocks; with ~D=8 draft tokens that's one block → ~15/16 of SMs idle → ~2.7s @244K).
++Decode splits the same read 16 ways (flash-decoding) → 82ms. This kernel gives verify the same
++split.
++
++Decomposition (verify uses skip_prefix_custom_mask=True, so the tree mask is extend-only):
++  prefix = D draft queries × the shared cached prefix KV, MASK-FREE, split-KV across SMs;
++  suffix = the cheap D×D tree-masked draft self-attention;
++  out    = merge_state(prefix, suffix)   (flash-attn state combine).
++
++The prefix kernel generalizes decode's grouped split-KV stage1/stage2: the row dim is
++(GRP q-heads × D draft tokens) so ONE K/V tile load serves all D tokens (the shared read).
++"""
++from typing import Optional
++
++import torch
++import triton
++import triton.language as tl
++
++from sglang.kernels.ops.attention.merge_state import merge_state_triton
++
++try:
++    from sglang.srt.utils import is_hip
++
++    _is_hip = is_hip()
++except Exception:
++    _is_hip = False
++
++_MIN_BLOCK_KV = 32
++
++
++@triton.jit
++def _tree_prefix_stage1(
++    Q,                # [N_TOK, H, DH]   N_TOK = bs*D
++    K_Buffer,         # [pool, KVH, DH]
++    V_Buffer,         # [pool, KVH, DV]
++    sm_scale,
++    kv_indptr,        # [bs+1]
++    kv_indices,       # [sum prefix lens]
++    num_kv_splits,    # [bs]
++    Att_Out,          # [N_TOK, H, MAX_KV_SPLITS, DV]
++    Att_Lse,          # [N_TOK, H, MAX_KV_SPLITS]
++    stride_qbs, stride_qh,
++    stride_kbs, stride_kh,
++    stride_vbs, stride_vh,
++    stride_ob, stride_oh, stride_os,
++    stride_lb, stride_lh,
++    D: tl.constexpr,          # draft tokens
++    GRP: tl.constexpr,        # q heads per kv head (kv_group_num)
++    BLOCK_R: tl.constexpr,    # next_pow2(GRP*D)
++    BLOCK_DMODEL: tl.constexpr,
++    BLOCK_DV: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++    MIN_BLOCK_KV: tl.constexpr,
++    logit_cap: tl.constexpr,
++    Lk: tl.constexpr,
++    Lv: tl.constexpr,
++):
++    cur_batch = tl.program_id(0)
++    cur_kv_head = tl.program_id(1)
++    split_kv_id = tl.program_id(2)
++
++    offs_d = tl.arange(0, BLOCK_DMODEL)
++    offs_dv = tl.arange(0, BLOCK_DV)
++    mask_d = offs_d < Lk
++    mask_dv = offs_dv < Lv
++
++    # row r -> (head-in-group hg = r // D, draft token t = r % D)
++    r = tl.arange(0, BLOCK_R)
++    row_mask = r < (GRP * D)
++    t = r % D
++    hg = r // D
++    tok_row = cur_batch * D + t           # row into N_TOK
++    head = cur_kv_head * GRP + hg         # absolute q head
++
++    cur_batch_kv_start = tl.load(kv_indptr + cur_batch)
++    cur_batch_seq_len = tl.load(kv_indptr + cur_batch + 1) - cur_batch_kv_start
++    kv_splits = tl.load(num_kv_splits + cur_batch)
++
++    kv_len_per_split = (
++        tl.cdiv(tl.cdiv(cur_batch_seq_len, kv_splits), MIN_BLOCK_KV) * MIN_BLOCK_KV
++    )
++    split_kv_start = kv_len_per_split * split_kv_id
++    split_kv_end = tl.minimum(split_kv_start + kv_len_per_split, cur_batch_seq_len)
++
++    e_max = tl.zeros([BLOCK_R], dtype=tl.float32) - float("inf")
++    e_sum = tl.zeros([BLOCK_R], dtype=tl.float32)
++    acc = tl.zeros([BLOCK_R, BLOCK_DV], dtype=tl.float32)
++
++    offs_q = tok_row[:, None] * stride_qbs + head[:, None] * stride_qh + offs_d[None, :]
++    base_offs_k = cur_kv_head * stride_kh + offs_d[:, None]
++    base_offs_v = cur_kv_head * stride_vh + offs_dv[None, :]
++
++    if split_kv_end > split_kv_start:
++        q = tl.load(Q + offs_q, mask=row_mask[:, None] & mask_d[None, :], other=0.0)
++        q = q.to(K_Buffer.dtype.element_ty)
++        for start_n in tl.range(split_kv_start, split_kv_end, BLOCK_N):
++            offs_n = start_n + tl.arange(0, BLOCK_N)
++            n_mask = offs_n < split_kv_end
++            kv_loc = tl.load(
++                kv_indices + cur_batch_kv_start + offs_n, mask=n_mask, other=0
++            )
++            offs_buf_k = kv_loc[None, :] * stride_kbs + base_offs_k
++            k = tl.load(
++                K_Buffer + offs_buf_k,
++                mask=n_mask[None, :] & mask_d[:, None],
++                other=0.0,
++            )
++            qk = tl.dot(q, k)              # [BLOCK_R, BLOCK_N]
++            qk *= sm_scale
++            if logit_cap > 0:
++                qk = logit_cap * tl.extra.cuda.libdevice.tanh(qk / logit_cap)
++            qk = tl.where(row_mask[:, None] & n_mask[None, :], qk, float("-inf"))
++
++            offs_buf_v = kv_loc[:, None] * stride_vbs + base_offs_v
++            v = tl.load(
++                V_Buffer + offs_buf_v,
++                mask=n_mask[:, None] & mask_dv[None, :],
++                other=0.0,
++            )
++            n_e_max = tl.maximum(tl.max(qk, 1), e_max)
++            re_scale = tl.exp(e_max - n_e_max)
++            p = tl.exp(qk - n_e_max[:, None])
++            acc *= re_scale[:, None]
++            acc += tl.dot(p.to(v.dtype), v)
++            e_sum = e_sum * re_scale + tl.sum(p, 1)
++            e_max = n_e_max
++
++    # store partial (guard empty split: lse=-inf, o=0)
++    has = e_sum > 0
++    inv = tl.where(has, 1.0 / e_sum, 0.0)
++    offs_o = (
++        tok_row[:, None] * stride_ob
++        + head[:, None] * stride_oh
++        + split_kv_id * stride_os
++        + offs_dv[None, :]
++    )
++    tl.store(Att_Out + offs_o, acc * inv[:, None], mask=row_mask[:, None] & mask_dv[None, :])
++    lse = tl.where(has, e_max + tl.log(e_sum), float("-inf"))
++    offs_l = tok_row * stride_lb + head * stride_lh + split_kv_id
++    tl.store(Att_Lse + offs_l, lse, mask=row_mask)
++
++
++@triton.jit
++def _tree_prefix_stage2(
++    Mid_O,            # [N_TOK, H, MAX_KV_SPLITS, DV]
++    Mid_Lse,          # [N_TOK, H, MAX_KV_SPLITS]
++    O,                # [N_TOK, H, DV]
++    O_Lse,            # [N_TOK, H]
++    kv_indptr,        # [bs+1]
++    num_kv_splits,    # [bs]
++    stride_mb, stride_mh, stride_ms,
++    stride_lb, stride_lh,
++    stride_ob, stride_oh,
++    stride_olb, stride_olh,
++    D: tl.constexpr,
++    MAX_KV_SPLITS: tl.constexpr,
++    MIN_BLOCK_KV: tl.constexpr,
++    BLOCK_DV: tl.constexpr,
++    Lv: tl.constexpr,
++):
++    cur_tok = tl.program_id(0)
++    cur_head = tl.program_id(1)
++    cur_batch = cur_tok // D
++
++    offs_dv = tl.arange(0, BLOCK_DV)
++    mask_dv = offs_dv < Lv
++
++    cur_batch_seq_len = tl.load(kv_indptr + cur_batch + 1) - tl.load(kv_indptr + cur_batch)
++    kv_splits = tl.load(num_kv_splits + cur_batch)
++    kv_len_per_split = (
++        tl.cdiv(tl.cdiv(cur_batch_seq_len, kv_splits), MIN_BLOCK_KV) * MIN_BLOCK_KV
++    )
++
++    e_sum = 0.0
++    e_max = -float("inf")
++    acc = tl.zeros([BLOCK_DV], dtype=tl.float32)
++    base_m = cur_tok * stride_mb + cur_head * stride_mh
++    base_l = cur_tok * stride_lb + cur_head * stride_lh
++
++    for split_kv_id in tl.range(0, MAX_KV_SPLITS):
++        split_kv_start = kv_len_per_split * split_kv_id
++        split_kv_end = tl.minimum(split_kv_start + kv_len_per_split, cur_batch_seq_len)
++        if split_kv_end > split_kv_start:
++            tlogic = tl.load(Mid_Lse + base_l + split_kv_id)
++            if tlogic > -float("inf"):
++                tv = tl.load(Mid_O + base_m + split_kv_id * stride_ms + offs_dv, mask=mask_dv, other=0.0)
++                n_e_max = tl.maximum(tlogic, e_max)
++                old_scale = tl.exp(e_max - n_e_max)
++                acc *= old_scale
++                exp_logic = tl.exp(tlogic - n_e_max)
++                acc += exp_logic * tv
++                e_sum = e_sum * old_scale + exp_logic
++                e_max = n_e_max
++
++    has = e_sum > 0
++    inv = tl.where(has, 1.0 / e_sum, 0.0)
++    tl.store(O + cur_tok * stride_ob + cur_head * stride_oh + offs_dv, acc * inv, mask=mask_dv)
++    out_lse = tl.where(has, e_max + tl.log(e_sum), float("-inf"))
++    tl.store(O_Lse + cur_tok * stride_olb + cur_head * stride_olh, out_lse)
++
++
++@triton.jit
++def _tree_suffix_kernel(
++    Q,                # [N_TOK, H, DH]
++    K_Ext,            # [N_TOK, KVH, DH]
++    V_Ext,            # [N_TOK, KVH, DV]
++    O,                # [N_TOK, H, DV]
++    O_Lse,            # [N_TOK, H]
++    Mask,             # custom_mask uint8 (flat)
++    mask_indptr,      # [bs+1]
++    kv_indptr,        # [bs+1]  (prefix lens, for the mask col offset)
++    sm_scale,
++    stride_qbs, stride_qh,
++    stride_kbs, stride_kh,
++    stride_vbs, stride_vh,
++    stride_ob, stride_oh,
++    stride_olb, stride_olh,
++    D: tl.constexpr,
++    GRP: tl.constexpr,
++    BLOCK_D: tl.constexpr,       # next_pow2(D)
++    BLOCK_DMODEL: tl.constexpr,
++    BLOCK_DV: tl.constexpr,
++    logit_cap: tl.constexpr,
++    Lk: tl.constexpr,
++    Lv: tl.constexpr,
++):
++    cur_tok = tl.program_id(0)       # query draft token (row into N_TOK)
++    cur_head = tl.program_id(1)
++    cur_batch = cur_tok // D
++    q_in_batch = cur_tok % D
++    cur_kv_head = cur_head // GRP
++
++    offs_d = tl.arange(0, BLOCK_DMODEL)
++    offs_dv = tl.arange(0, BLOCK_DV)
++    mask_d = offs_d < Lk
++    mask_dv = offs_dv < Lv
++    j = tl.arange(0, BLOCK_D)
++    j_mask = j < D
++
++    # query vector
++    q = tl.load(Q + cur_tok * stride_qbs + cur_head * stride_qh + offs_d, mask=mask_d, other=0.0)
++    # draft keys/values for this batch: rows [cur_batch*D : cur_batch*D + D]
++    k_rows = cur_batch * D + j
++    k = tl.load(
++        K_Ext + k_rows[:, None] * stride_kbs + cur_kv_head * stride_kh + offs_d[None, :],
++        mask=j_mask[:, None] & mask_d[None, :], other=0.0,
++    )                                 # [BLOCK_D, DH]
++    v = tl.load(
++        V_Ext + k_rows[:, None] * stride_vbs + cur_kv_head * stride_vh + offs_dv[None, :],
++        mask=j_mask[:, None] & mask_dv[None, :], other=0.0,
++    )                                 # [BLOCK_D, DV]
++    qk = tl.sum(q[None, :].to(tl.float32) * k.to(tl.float32), 1)   # [BLOCK_D]
++    qk *= sm_scale
++    if logit_cap > 0:
++        qk = logit_cap * tl.extra.cuda.libdevice.tanh(qk / logit_cap)
++
++    # tree mask: row q_in_batch, extend cols start at prefix_len
++    prefix_len = tl.load(kv_indptr + cur_batch + 1) - tl.load(kv_indptr + cur_batch)
++    mstart = tl.load(mask_indptr + cur_batch)
++    row_cols = prefix_len + D                  # cols per mask row
++    moff = mstart + q_in_batch * row_cols + prefix_len + j
++    allow = tl.load(Mask + moff, mask=j_mask, other=0).to(tl.int1)
++    qk = tl.where(j_mask & allow, qk, float("-inf"))
++
++    m = tl.max(qk, 0)
++    p = tl.exp(qk - m)
++    s = tl.sum(p, 0)
++    out = tl.sum(p[:, None] * v.to(tl.float32), 0) / s     # [DV]
++    tl.store(O + cur_tok * stride_ob + cur_head * stride_oh + offs_dv, out, mask=mask_dv)
++    lse = m + tl.log(s)
++    tl.store(O_Lse + cur_tok * stride_olb + cur_head * stride_olh, lse)
++
++
++def tree_verify_attention_fwd(
++    q,                # [N_TOK, H, DH]
++    k_extend,         # [N_TOK, KVH, DH]
++    v_extend,         # [N_TOK, KVH, DV]
++    o,                # [N_TOK, H, DV] (out)
++    k_buffer,         # [pool, KVH, DH]
++    v_buffer,         # [pool, KVH, DV]
++    qo_indptr,        # [bs+1]
++    kv_indptr,        # [bs+1]
++    kv_indices,
++    custom_mask,
++    mask_indptr,
++    max_len_extend,   # D
++    sm_scale,
++    logit_cap: float = 0.0,
++    k_descale: float = 1.0,   # fp8-KV recover for the POOL prefix (k_extend/v_extend are fresh bf16)
++    v_descale: float = 1.0,
++    num_kv_splits: Optional[torch.Tensor] = None,
++    max_kv_splits: int = 16,
++):
++    N_TOK, H, DH = q.shape
++    KVH = k_buffer.shape[1]
++    DV = v_buffer.shape[-1]
++    D = max_len_extend
++    bs = kv_indptr.shape[0] - 1
++    GRP = H // KVH
++    dev = q.device
++
++    BLOCK_DMODEL = triton.next_power_of_2(DH)
++    BLOCK_DV = triton.next_power_of_2(DV)
++    # >=16 so the tl.dot M-dim satisfies the AMD matrix_instr_nonkdim=16 lowering (D=1 -> GRP*D=8).
++    BLOCK_R = max(16, triton.next_power_of_2(GRP * D))
++    BLOCK_D = triton.next_power_of_2(D)
++    BLOCK_N = 32 if DH <= 128 else 16
++
++    if num_kv_splits is None:
++        num_kv_splits = torch.full((bs,), max_kv_splits, dtype=torch.int32, device=dev)
++
++    mid_o = torch.empty((N_TOK, H, max_kv_splits, DV), dtype=torch.float32, device=dev)
++    mid_lse = torch.empty((N_TOK, H, max_kv_splits), dtype=torch.float32, device=dev)
++    pre_o = torch.empty((N_TOK, H, DV), dtype=torch.float32, device=dev)
++    pre_lse = torch.empty((N_TOK, H), dtype=torch.float32, device=dev)
++    suf_o = torch.empty((N_TOK, H, DV), dtype=torch.float32, device=dev)
++    suf_lse = torch.empty((N_TOK, H), dtype=torch.float32, device=dev)
++
++    extra = {"waves_per_eu": 4, "matrix_instr_nonkdim": 16, "kpack": 2} if _is_hip else {}
++
++    # prefix reads the (possibly fp8) KV pool: fold k_descale into the score scale.
++    _tree_prefix_stage1[(bs, KVH, max_kv_splits)](
++        q, k_buffer, v_buffer, sm_scale * k_descale, kv_indptr, kv_indices, num_kv_splits,
++        mid_o, mid_lse,
++        q.stride(0), q.stride(1),
++        k_buffer.stride(0), k_buffer.stride(1),
++        v_buffer.stride(0), v_buffer.stride(1),
++        mid_o.stride(0), mid_o.stride(1), mid_o.stride(2),
++        mid_lse.stride(0), mid_lse.stride(1),
++        D=D, GRP=GRP, BLOCK_R=BLOCK_R, BLOCK_DMODEL=BLOCK_DMODEL, BLOCK_DV=BLOCK_DV,
++        BLOCK_N=BLOCK_N, MIN_BLOCK_KV=_MIN_BLOCK_KV, logit_cap=logit_cap, Lk=DH, Lv=DV,
++        num_warps=4, num_stages=1 if _is_hip else 2, **extra,
++    )
++    _tree_prefix_stage2[(N_TOK, H)](
++        mid_o, mid_lse, pre_o, pre_lse, kv_indptr, num_kv_splits,
++        mid_o.stride(0), mid_o.stride(1), mid_o.stride(2),
++        mid_lse.stride(0), mid_lse.stride(1),
++        pre_o.stride(0), pre_o.stride(1),
++        pre_lse.stride(0), pre_lse.stride(1),
++        D=D, MAX_KV_SPLITS=max_kv_splits, MIN_BLOCK_KV=_MIN_BLOCK_KV,
++        BLOCK_DV=BLOCK_DV, Lv=DV, num_warps=4, num_stages=2,
++    )
++    if v_descale != 1.0:
++        pre_o.mul_(v_descale)   # recover fp8-pool values (lse unaffected: v_scale is a constant)
++    _tree_suffix_kernel[(N_TOK, H)](
++        q, k_extend, v_extend, suf_o, suf_lse, custom_mask, mask_indptr, kv_indptr, sm_scale,
++        q.stride(0), q.stride(1),
++        k_extend.stride(0), k_extend.stride(1),
++        v_extend.stride(0), v_extend.stride(1),
++        suf_o.stride(0), suf_o.stride(1),
++        suf_lse.stride(0), suf_lse.stride(1),
++        D=D, GRP=GRP, BLOCK_D=BLOCK_D, BLOCK_DMODEL=BLOCK_DMODEL, BLOCK_DV=BLOCK_DV,
++        logit_cap=logit_cap, Lk=DH, Lv=DV, num_warps=4, num_stages=2,
++    )
++    merged, _ = merge_state_triton(pre_o, pre_lse, suf_o, suf_lse)
++    o.copy_(merged.to(o.dtype))
++    return o
+diff --git a/python/sglang/kernels/ops/attention/verify_gqa_rdna4.py b/python/sglang/kernels/ops/attention/verify_gqa_rdna4.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0c4658d91ef50ff5e1ee2805c8c3013da97645a3
+--- /dev/null
++++ b/python/sglang/kernels/ops/attention/verify_gqa_rdna4.py
+@@ -0,0 +1,501 @@
++"""GQA-grouped split-KV prefix stage for the speculative verify pass on RDNA4 (gfx1201).
++
++``verify_splitkv`` launches one prefix program per (sequence, query head, split), so the query heads that share a
++KV head each read the same K and V bytes again: six times per layer on a two-rank Qwen3.5-family target. This
++stage launches one program per (sequence, block of query heads sharing a KV head, split) and packs
++``HEADS_PER_BLOCK x L_REAL`` query rows into one dot tile, so the prefix is read once per block.
++
++Split sizing, K/V block order and the per-row arithmetic are those of ``_verify_prefix_stage1``, and the partials
++land in the same ``[BS, H_Q, N_SPLITS, L_PAD, Dv]`` / ``[BS, H_Q, N_SPLITS, L_PAD]`` scratch layout, so the combine
++stage (split merge, draft-draft causal attention, sinks) is ``verify_splitkv``'s, unchanged.
++
++Opt-in: ``SGLANG_RDNA4_VERIFY_GQA=1`` (read by ``TritonAttnBackend``). Shapes this stage does not pack fall back
++to ``verify_splitkv_fwd``.
++"""
++
++import logging
++
++import triton
++import triton.language as tl
++
++from sglang.kernels.ops.attention.verify_splitkv import (
++    _AMD_LAUNCH_KWARGS,
++    _SPLITKV_HWCVT,
++    _f32_to_fp8e4nv_hw,
++    _fp8e4nv_to_bf16_hw,
++    _MIN_BLOCK_KV,
++    _UPCAST_K,
++    VerifySplitKV,
++    _min_row_tile,
++    block_config,
++    can_handle,
++    choose_n_splits,
++    verify_splitkv_fwd,
++)
++
++logger = logging.getLogger(__name__)
++
++# Largest packed row tile. 64 rows x head_dim 256 is the tile the short-extend route already runs on gfx1201.
++MAX_ROW_TILE = 64
++
++
++# The grouped stage launches h_q / HEADS_PER_BLOCK programs per split where the per-head stage launches h_q, so
++# the split count grows by this factor to keep the card filled. A power of two: the combine stage reduces over a
++# [N_SPLITS, L_PAD] tile.
++SPLIT_MULT = 4
++
++
++def choose_n_splits_gqa(avg_seqlen, mult=None):
++    """Static-shape split count for the grouped stage: ``choose_n_splits`` times ``SPLIT_MULT``."""
++    return choose_n_splits(avg_seqlen) * (SPLIT_MULT if mult is None else int(mult))
++
++
++def pick_heads_per_block(group, l_ext, max_row_tile=MAX_ROW_TILE):
++    """Largest divisor of the GQA group whose packed rows fit one tile; 0 when grouping gains nothing."""
++    for hb in range(group, 1, -1):
++        if group % hb == 0 and hb * l_ext <= max_row_tile:
++            return hb
++    return 0
++
++
++@triton.jit
++def _verify_gqa_prefix_stage1(
++    Q,  # [extend_tokens, H_Q, D]
++    K_Buffer,  # [pool_tokens, H_KV, D]
++    V_Buffer,  # [pool_tokens, H_KV, Dv]
++    sm_scale,
++    k_scale,
++    v_scale,
++    qo_indptr,  # [BS+1] int32
++    kv_indptr,  # [BS+1] int32
++    kv_indices,  # [sum prefix] int64
++    Att_Out,  # [BS, H_Q, N_SPLITS, L_PAD, Dv]  fp32
++    Att_Lse,  # [BS, H_Q, N_SPLITS, L_PAD]      fp32
++    stride_qbs,
++    stride_qh,
++    stride_buf_kbs,
++    stride_buf_kh,
++    stride_buf_vbs,
++    stride_buf_vh,
++    stride_ob,
++    stride_oh,
++    stride_os,
++    stride_ol,
++    stride_lb,
++    stride_lh,
++    stride_ls,
++    kv_group_num: tl.constexpr,
++    HEADS_PER_BLOCK: tl.constexpr,  # divides kv_group_num: a block never crosses a KV head
++    L_REAL: tl.constexpr,  # draft rows per sequence (static: the verify length)
++    R: tl.constexpr,  # packed row tile, a power of two >= HEADS_PER_BLOCK * L_REAL
++    N_SPLITS: tl.constexpr,
++    HEAD_DIM: tl.constexpr,
++    V_HEAD_DIM: tl.constexpr,
++    BLOCK_DMODEL: tl.constexpr,
++    BLOCK_DV: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++    MIN_BLOCK_KV: tl.constexpr,
++    UPCAST_K: tl.constexpr = False,
++    HW_CVT: tl.constexpr = False,  # gfx120x: patch 172's fp8 casts (v_cvt_f32_fp8 / v_cvt_pk_fp8_f32)
++):
++    cur_batch = tl.program_id(0)
++    head_block = tl.program_id(1)
++    split_kv_id = tl.program_id(2)
++
++    head_start = head_block * HEADS_PER_BLOCK
++    cur_kv_head = head_start // kv_group_num
++
++    offs_d = tl.arange(0, BLOCK_DMODEL)
++    offs_dv = tl.arange(0, BLOCK_DV)
++    # packed rows: row r is draft row r % L_REAL of query head head_start + r // L_REAL
++    offs_r = tl.arange(0, R)
++    row_h = offs_r // L_REAL
++    row_l = offs_r - row_h * L_REAL
++    row_head = head_start + row_h
++
++    cur_q_start = tl.load(qo_indptr + cur_batch)
++    l_ext = tl.load(qo_indptr + cur_batch + 1) - cur_q_start
++    mask_r = (offs_r < HEADS_PER_BLOCK * L_REAL) & (row_l < l_ext)
++
++    cur_batch_kv_start_idx = tl.load(kv_indptr + cur_batch)
++    cur_batch_seq_len = tl.load(kv_indptr + cur_batch + 1) - cur_batch_kv_start_idx
++
++    # split sizing identical to _verify_prefix_stage1 (and the decode kernel)
++    kv_len_per_split = (
++        tl.cdiv(tl.cdiv(cur_batch_seq_len, N_SPLITS), MIN_BLOCK_KV) * MIN_BLOCK_KV
++    )
++    split_kv_start = kv_len_per_split * split_kv_id
++    split_kv_end = tl.minimum(split_kv_start + kv_len_per_split, cur_batch_seq_len)
++
++    offs_lse = (
++        cur_batch * stride_lb + row_head * stride_lh + split_kv_id * stride_ls + row_l
++    )
++
++    if split_kv_end > split_kv_start:
++        e_max = tl.zeros([R], dtype=tl.float32) - float("inf")
++        e_sum = tl.zeros([R], dtype=tl.float32)
++        acc = tl.zeros([R, BLOCK_DV], dtype=tl.float32)
++
++        # q tile: [R, D]
++        offs_q = (
++            (cur_q_start + row_l)[:, None] * stride_qbs
++            + row_head[:, None] * stride_qh
++            + offs_d[None, :]
++        )
++        q = tl.load(
++            Q + offs_q,
++            mask=mask_r[:, None] & (offs_d[None, :] < HEAD_DIM),
++            other=0.0,
++        )
++        if UPCAST_K:
++            q_k = q
++        else:
++            q_k = q.to(K_Buffer.dtype.element_ty)
++
++        base_offs_k = cur_kv_head * stride_buf_kh + offs_d[:, None]
++        base_offs_v = cur_kv_head * stride_buf_vh + offs_dv[None, :]
++
++        for start_n in tl.range(split_kv_start, split_kv_end, BLOCK_N):
++            offs_n = start_n + tl.arange(0, BLOCK_N)
++            n_mask = offs_n < split_kv_end
++            kv_loc = tl.load(
++                kv_indices + cur_batch_kv_start_idx + offs_n,
++                mask=n_mask,
++                other=0,
++            )
++            # K block: [D, BLOCK_N], read once for every query head of the block
++            offs_buf_k = kv_loc[None, :] * stride_buf_kbs + base_offs_k
++            k = tl.load(
++                K_Buffer + offs_buf_k,
++                mask=(offs_d[:, None] < HEAD_DIM) & n_mask[None, :],
++                other=0.0,
++            )
++            if UPCAST_K:
++                if HW_CVT and k.dtype == tl.float8e4nv and q_k.dtype == tl.bfloat16:
++                    qk = tl.dot(q_k, _fp8e4nv_to_bf16_hw(k))  # [R, BLOCK_N]
++                else:
++                    qk = tl.dot(q_k, k.to(q_k.dtype))  # [R, BLOCK_N]
++            else:
++                qk = tl.dot(q_k, k)  # [R, BLOCK_N]
++            qk *= sm_scale * k_scale
++            # NO causal mask: the whole prefix is visible to every draft row.
++            qk = tl.where(n_mask[None, :], qk, float("-inf"))
++
++            # V block: [BLOCK_N, Dv]
++            offs_buf_v = kv_loc[:, None] * stride_buf_vbs + base_offs_v
++            v = tl.load(
++                V_Buffer + offs_buf_v,
++                mask=n_mask[:, None] & (offs_dv[None, :] < V_HEAD_DIM),
++                other=0.0,
++            )
++
++            n_e_max = tl.maximum(tl.max(qk, 1), e_max)
++            re_scale = tl.exp(e_max - n_e_max)
++            p = tl.exp(qk - n_e_max[:, None])
++            acc *= re_scale[:, None]
++            if HW_CVT and v.dtype == tl.float8e4nv:
++                acc += tl.dot(_f32_to_fp8e4nv_hw(p), v)
++            else:
++                acc += tl.dot(p.to(v.dtype), v)
++            e_sum = e_sum * re_scale + tl.sum(p, 1)
++            e_max = n_e_max
++
++        # fp8 dequant of prefix V: scale the accumulated (pre-normalised) output.
++        acc *= v_scale
++
++        offs_o = (
++            cur_batch * stride_ob
++            + row_head[:, None] * stride_oh
++            + split_kv_id * stride_os
++            + row_l[:, None] * stride_ol
++            + offs_dv[None, :]
++        )
++        tl.store(
++            Att_Out + offs_o,
++            acc / e_sum[:, None],
++            mask=mask_r[:, None] & (offs_dv[None, :] < V_HEAD_DIM),
++        )
++        tl.store(Att_Lse + offs_lse, e_max + tl.log(e_sum), mask=mask_r)
++    else:
++        # split did not run: write a sentinel lse so the combine stage ignores it.
++        tl.store(
++            Att_Lse + offs_lse,
++            tl.zeros([R], tl.float32) - float("inf"),
++            mask=mask_r,
++        )
++
++
++class VerifyGQA(VerifySplitKV):
++    """``VerifySplitKV`` with the prefix stage grouped over the query heads of one KV head. Scratch buffers, the
++    combine stage and the call signature are inherited."""
++
++    def __init__(self, *args, heads_per_block, block_n, num_warps, **kwargs):
++        super().__init__(*args, block_n=block_n, num_warps=num_warps, **kwargs)
++        if heads_per_block < 1 or self.group % heads_per_block != 0:
++            raise ValueError(
++                f"heads_per_block {heads_per_block} must divide the GQA group {self.group}"
++            )
++        self.heads_per_block = heads_per_block
++        self.row_tile = max(
++            _min_row_tile(self.device),
++            triton.next_power_of_2(heads_per_block * self.l_ext),
++        )
++
++    def _run_prefix_kernel(
++        self,
++        bs,
++        q_extend,
++        k_buffer,
++        v_buffer,
++        qo_indptr,
++        kv_indptr,
++        kv_indices,
++        sm_scale,
++        k_scale,
++        v_scale,
++    ):
++        grid = (bs, self.h_q // self.heads_per_block, self.n_splits)
++        _verify_gqa_prefix_stage1[grid](
++            q_extend,
++            k_buffer,
++            v_buffer,
++            sm_scale,
++            k_scale,
++            v_scale,
++            qo_indptr,
++            kv_indptr,
++            kv_indices,
++            self.att_out,
++            self.att_lse,
++            q_extend.stride(0),
++            q_extend.stride(1),
++            k_buffer.stride(0),
++            k_buffer.stride(1),
++            v_buffer.stride(0),
++            v_buffer.stride(1),
++            self.att_out.stride(0),
++            self.att_out.stride(1),
++            self.att_out.stride(2),
++            self.att_out.stride(3),
++            self.att_lse.stride(0),
++            self.att_lse.stride(1),
++            self.att_lse.stride(2),
++            kv_group_num=self.group,
++            HEADS_PER_BLOCK=self.heads_per_block,
++            L_REAL=self.l_ext,
++            R=self.row_tile,
++            N_SPLITS=self.n_splits,
++            HEAD_DIM=self.head_dim,
++            V_HEAD_DIM=self.v_head_dim,
++            BLOCK_DMODEL=triton.next_power_of_2(self.head_dim),
++            BLOCK_DV=triton.next_power_of_2(self.v_head_dim),
++            BLOCK_N=self.block_n,
++            MIN_BLOCK_KV=_MIN_BLOCK_KV,
++            UPCAST_K=self.upcast_k,
++            HW_CVT=_SPLITKV_HWCVT,
++            num_warps=self.num_warps,
++            num_stages=1,
++            **_AMD_LAUNCH_KWARGS,
++        )
++
++
++_VG_CACHE = {}
++_ACTIVE_LOGGED = set()
++
++
++def _get_vg(
++    max_bs,
++    h_q,
++    h_kv,
++    head_dim,
++    v_head_dim,
++    l_ext,
++    device,
++    n_splits,
++    heads_per_block,
++    block_n=None,
++    num_warps=None,
++    upcast_k=None,
++):
++    upcast_k = _UPCAST_K if upcast_k is None else bool(upcast_k)
++    cfg_block_n, cfg_num_warps = block_config(head_dim)
++    block_n = cfg_block_n if block_n is None else block_n
++    num_warps = cfg_num_warps if num_warps is None else num_warps
++    key = (
++        h_q,
++        h_kv,
++        head_dim,
++        v_head_dim,
++        l_ext,
++        str(device),
++        n_splits,
++        heads_per_block,
++        block_n,
++        num_warps,
++        upcast_k,
++    )
++    vg = _VG_CACHE.get(key)
++    if vg is None:
++        vg = VerifyGQA(
++            max_bs,
++            h_q,
++            h_kv,
++            head_dim,
++            v_head_dim,
++            l_ext,
++            device=device,
++            n_splits=n_splits,
++            heads_per_block=heads_per_block,
++            block_n=block_n,
++            num_warps=num_warps,
++            upcast_k=upcast_k,
++        )
++        _VG_CACHE[key] = vg
++    else:
++        vg.grow_buffers(max_bs)
++    return vg
++
++
++def verify_gqa_fwd(
++    q_extend,
++    k_extend,
++    v_extend,
++    o_extend,
++    k_buffer,
++    v_buffer,
++    qo_indptr,
++    kv_indptr,
++    kv_indices,
++    custom_mask,
++    is_causal,
++    mask_indptr,
++    max_len_extend,
++    k_scale,
++    v_scale,
++    sm_scale=None,
++    logit_cap=0.0,
++    skip_prefix_custom_mask=True,
++    sliding_window_size=-1,
++    sinks=None,
++    window_kv_offsets=None,
++    xai_temperature_len=-1,
++    max_bs=None,
++    upcast_k=None,
++):
++    """Drop-in for ``verify_splitkv_fwd`` on the topk == 1 target-verify shape. Returns True if it ran (``o_extend``
++    written), False when neither this stage nor ``verify_splitkv_fwd`` serves the case and the caller must fall back
++    to ``extend_attention_fwd``."""
++    heads_per_block = 0
++    if can_handle(
++        q_extend,
++        k_extend,
++        v_extend,
++        k_buffer,
++        v_buffer,
++        qo_indptr,
++        kv_indptr,
++        kv_indices,
++        custom_mask,
++        is_causal,
++        mask_indptr,
++        max_len_extend,
++        sliding_window_size=sliding_window_size,
++        sinks=sinks,
++        logit_cap=logit_cap,
++        xai_temperature_len=xai_temperature_len,
++    ):
++        heads_per_block = pick_heads_per_block(
++            q_extend.shape[1] // k_extend.shape[1], int(max_len_extend)
++        )
++    if heads_per_block == 0:
++        return verify_splitkv_fwd(
++            q_extend,
++            k_extend,
++            v_extend,
++            o_extend,
++            k_buffer,
++            v_buffer,
++            qo_indptr,
++            kv_indptr,
++            kv_indices,
++            custom_mask,
++            is_causal,
++            mask_indptr,
++            max_len_extend,
++            k_scale,
++            v_scale,
++            sm_scale=sm_scale,
++            logit_cap=logit_cap,
++            skip_prefix_custom_mask=skip_prefix_custom_mask,
++            sliding_window_size=sliding_window_size,
++            sinks=sinks,
++            window_kv_offsets=window_kv_offsets,
++            xai_temperature_len=xai_temperature_len,
++            max_bs=max_bs,
++            upcast_k=upcast_k,
++        )
++
++    bs = qo_indptr.shape[0] - 1
++    h_q = q_extend.shape[1]
++    h_kv = k_extend.shape[1]
++    head_dim = q_extend.shape[2]
++    v_head_dim = v_extend.shape[2]
++    l_ext = int(max_len_extend)
++
++    if sm_scale is None:
++        sm_scale = 1.0 / (head_dim**0.5)
++    try:
++        k_scale = float(k_scale)
++    except (TypeError, ValueError):
++        k_scale = 1.0
++    try:
++        v_scale = float(v_scale)
++    except (TypeError, ValueError):
++        v_scale = 1.0
++
++    # STATIC shapes only (no device read): this runs inside a captured HIP graph.
++    n_splits = choose_n_splits_gqa(kv_indices.shape[0] / max(1, bs))
++    if max_bs is None or max_bs < bs:
++        max_bs = bs
++    vg = _get_vg(
++        max_bs,
++        h_q,
++        h_kv,
++        head_dim,
++        v_head_dim,
++        l_ext,
++        q_extend.device,
++        n_splits,
++        heads_per_block,
++        upcast_k=upcast_k,
++    )
++    shape = (h_q, h_kv, l_ext, n_splits)
++    if shape not in _ACTIVE_LOGGED:
++        _ACTIVE_LOGGED.add(shape)
++        logger.info(
++            "[RDNA4] verify attention: GQA-grouped split-KV prefix stage active "
++            "(%d query heads over %d KV heads, %d query heads per program, %d-row tile, "
++            "%d draft rows, %d splits)",
++            h_q,
++            h_kv,
++            heads_per_block,
++            vg.row_tile,
++            l_ext,
++            n_splits,
++        )
++    vg(
++        q_extend,
++        k_extend.contiguous(),
++        v_extend.contiguous(),
++        k_buffer,
++        v_buffer,
++        qo_indptr,
++        kv_indptr,
++        kv_indices,
++        sm_scale,
++        o_out=o_extend,
++        k_scale=k_scale,
++        v_scale=v_scale,
++        sinks=sinks,
++    )
++    return True
+diff --git a/python/sglang/kernels/ops/attention/verify_splitkv.py b/python/sglang/kernels/ops/attention/verify_splitkv.py
+index c978c55659ced3e7e7a90d38732ff5a919644d0b..b430192ab2e61b2898f31572f7c8b95964a96fd5 100644
+--- a/python/sglang/kernels/ops/attention/verify_splitkv.py
++++ b/python/sglang/kernels/ops/attention/verify_splitkv.py
+@@ -30,14 +30,21 @@ the caller falls back to ``extend_attention_fwd``. Supported case: causal
+ (topk=1) verify with a constant per-sequence extend length, optionally with
+ per-head attention sinks (gpt-oss); no sliding-window / logit-cap /
+ xai-temperature. Correctness is never violated.
++RDNA4: a causal sliding window is also served under
++``SGLANG_RDNA4_SPLITKV_WINDOW=1`` (see ``can_handle``).
+ """
+ 
++import logging
++import os
++
+ import torch
+ import triton
+ import triton.language as tl
+ 
+ from sglang.srt.utils import is_hip
+ 
++logger = logging.getLogger(__name__)
++
+ _MIN_BLOCK_KV = 32
+ 
+ # AMD/CDNA-only Triton launch hints (waves_per_eu, matrix_instr_nonkdim); NVIDIA's
+@@ -46,6 +53,48 @@ _MIN_BLOCK_KV = 32
+ _IS_HIP = is_hip()
+ _AMD_LAUNCH_KWARGS = {"waves_per_eu": 4, "matrix_instr_nonkdim": 16} if _IS_HIP else {}
+ 
++
++def _detect_rdna() -> bool:
++    if not _IS_HIP:
++        return False
++    try:
++        return torch.cuda.get_device_properties(0).gcnArchName.startswith(("gfx11", "gfx12"))
++    except Exception:
++        return False
++
++
++# RDNA (gfx11/gfx12): keep the prefix QK dot in q's dtype (bf16) with K upcast, matching extend_attention_fwd's
++# gfx1201 branch; CDNA keeps the original q->fp8 downcast.
++_IS_RDNA = _detect_rdna()
++# Default for the verify path: the original q->fp8 downcast (2x faster per layer at head_dim 256; 2026-10-31
++# harness: cos 0.99959 vs 0.99965 for the upcast against fp32 with an fp8 cache). SGLANG_SPLITKV_UPCAST_K=1
++# switches the verify path too; the short-extend route always passes upcast_k=True.
++_UPCAST_K = os.environ.get("SGLANG_SPLITKV_UPCAST_K", "0") == "1"
++# gfx120x: the prefix stages cast the fp8 cache K (UPCAST_K) and the probabilities (P.V on an fp8 cache) with
++# the gfx12 conversion instructions, patch 172's helpers, bit for bit Triton's own integer sequences. Kernel
++# 0.92x for qwen38's 8-row DSpark verify at 197K, 0.80-0.89x for flint's 16- / 64-row turn chunks, outputs
++# identical. SGLANG_SPLITKV_HWCVT=0 restores Triton's casts.
++_SPLITKV_HWCVT = (
++    os.environ.get("SGLANG_SPLITKV_HWCVT", "1") == "1"
++    and _IS_HIP
++    and torch.cuda.is_available()
++    and torch.cuda.get_device_properties(0).gcnArchName.startswith("gfx120")
++)
++# Combine-stage (stage 2) warps. 4 was the 3090 070 v2 value; on gfx1201 the [L_EXT, 256] fp32 tiles spilled
++# 346 / 2,156 registers at L_EXT 16 / 64 with 4 warps. 8 warps: 56 / 952 on qwen38 (head_dim 256), 0 / 374 on
++# Laguna (head_dim 128), numerics identical, the 64-row route chunk 2x cheaper per layer on Laguna, the 16-row
++# tile neutral; 16 warps gains nothing more and costs 8-15 % at 16 rows (benchmarks/profiling/
++# verify-combine-warps-2026-11-02.md). SGLANG_SPLITKV_COMBINE_WARPS overrides.
++_COMBINE_WARPS = int(os.environ.get("SGLANG_SPLITKV_COMBINE_WARPS", "8") or 8)
++# RDNA4 RAD-28 (opt-in): serve causal sliding-window layers too. The DSpark drafter's block forward is a
++# TARGET_VERIFY batch of 8 rows over five 2048-token sliding-window layers; can_handle() used to decline every
++# windowed layer, so the draft walked its window serially per (sequence, head) in extend_attention_fwd, whose
++# tiles are sized for prefill rows. The backend hands a windowed layer window_kv_indptr / window_kv_indices,
++# so the split stage only needs extend_attention_fwd's window rule (see _verify_prefix_stage1).
++_SPLITKV_WINDOW = os.environ.get("SGLANG_RDNA4_SPLITKV_WINDOW", "0") == "1"
++# split count of a windowed prefix stage; 0 = choose_n_splits() on the window size
++_WINDOW_SPLITS = int(os.environ.get("SGLANG_RDNA4_SPLITKV_WINDOW_SPLITS", "0") or 0)
++
+ # Block-size config keyed on head_dim. The (BLOCK_N, num_warps) tile that best
+ # hides latency depends on head_dim: at head_dim=256 (Qwen3 family) a narrower
+ # BLOCK_N with more warps wins, since the 256-wide QK/PV tiles are register
+@@ -61,6 +110,17 @@ _BLOCK_CONFIG = {
+ }
+ 
+ 
++def _min_row_tile(device) -> int:
++    """Minimum L_EXT dot tile: 16 on RDNA (WMMA 16x16x16), 1 elsewhere."""
++    if not _IS_HIP:
++        return 1
++    try:
++        arch = torch.cuda.get_device_properties(device).gcnArchName
++    except Exception:
++        return 1
++    return 16 if arch.startswith(("gfx11", "gfx12")) else 1
++
++
+ def block_config(head_dim):
+     """Return (BLOCK_N, num_warps) for a head_dim; default for untuned dims."""
+     return _BLOCK_CONFIG.get(head_dim, (DEFAULT_BLOCK_N, DEFAULT_NUM_WARPS))
+@@ -107,6 +167,21 @@ def choose_n_splits(avg_seqlen):
+     return n
+ 
+ 
++@triton.jit
++def _fp8e4nv_to_bf16_hw(x):
++    # v_cvt_f32_fp8 on the zero-extended byte; the f32's high half is the exact bf16 of every e4m3 code
++    xi = x.to(tl.uint8, bitcast=True).to(tl.uint32)
++    f = tl.inline_asm_elementwise("v_cvt_f32_fp8_e64 $0, $1", "=v,v", [xi], dtype=tl.float32, is_pure=True, pack=1)
++    return (f.to(tl.uint32, bitcast=True) >> 16).to(tl.uint16).to(tl.bfloat16, bitcast=True)
++
++
++@triton.jit
++def _f32_to_fp8e4nv_hw(x):
++    # v_cvt_pk_fp8_f32, byte 0: bit for bit Triton's cast over every f32 from 0 to 1 (the probabilities)
++    y = tl.inline_asm_elementwise("v_cvt_pk_fp8_f32 $0, $1, $1", "=v,v", [x], dtype=tl.uint32, is_pure=True, pack=1)
++    return y.to(tl.uint8).to(tl.float8e4nv, bitcast=True)
++
++
+ @triton.jit
+ def _verify_prefix_stage1(
+     Q,  # [extend_tokens, H_Q, D]
+@@ -142,6 +217,9 @@ def _verify_prefix_stage1(
+     BLOCK_DV: tl.constexpr,
+     BLOCK_N: tl.constexpr,
+     MIN_BLOCK_KV: tl.constexpr,
++    UPCAST_K: tl.constexpr = False,  # RDNA4: dot(q, k.to(q.dtype)) like extend_attention's gfx1201 branch
++    SLIDING_WINDOW_SIZE: tl.constexpr = -1,  # RDNA4 RAD-28: > 0 when kv_indptr / kv_indices span a causal window
++    HW_CVT: tl.constexpr = False,  # gfx120x: patch 172's fp8 casts (v_cvt_f32_fp8 / v_cvt_pk_fp8_f32)
+ ):
+     cur_batch = tl.program_id(0)
+     cur_head = tl.program_id(1)
+@@ -184,7 +262,13 @@ def _verify_prefix_stage1(
+             mask=mask_l[:, None] & (offs_d[None, :] < HEAD_DIM),
+             other=0.0,
+         )
+-        q_k = q.to(K_Buffer.dtype.element_ty)
++        # extend_attention_fwd's gfx1201/gfx1250 branch upcasts the fp8 prefix K to q's dtype and dots in
++        # bf16; downcasting q to fp8 instead costs ~8 bf16 ulps against that path (cos 0.9993 at head_dim 256).
++        # UPCAST_K mirrors the extend numerics so this kernel can serve ordinary cache-hit extends too.
++        if UPCAST_K:
++            q_k = q
++        else:
++            q_k = q.to(K_Buffer.dtype.element_ty)
+ 
+         base_offs_k = cur_kv_head * stride_buf_kh + offs_d[:, None]
+         base_offs_v = cur_kv_head * stride_buf_vh + offs_dv[None, :]
+@@ -204,10 +288,27 @@ def _verify_prefix_stage1(
+                 mask=(offs_d[:, None] < HEAD_DIM) & n_mask[None, :],
+                 other=0.0,
+             )
+-            qk = tl.dot(q_k, k)  # [L_EXT, BLOCK_N]
++            if UPCAST_K:
++                if HW_CVT and k.dtype == tl.float8e4nv and q_k.dtype == tl.bfloat16:
++                    qk = tl.dot(q_k, _fp8e4nv_to_bf16_hw(k))  # [L_EXT, BLOCK_N]
++                else:
++                    qk = tl.dot(q_k, k.to(q_k.dtype))  # [L_EXT, BLOCK_N]
++            else:
++                qk = tl.dot(q_k, k)  # [L_EXT, BLOCK_N]
+             qk *= sm_scale * k_scale  # fp8 dequant of prefix K (k_scale==1 if bf16)
+             # NO causal mask: full prefix is visible to all draft tokens.
+             qk = tl.where(n_mask[None, :], qk, float("-inf"))
++            if SLIDING_WINDOW_SIZE > 0:
++                # extend_attention_fwd's prefix rule, q_id <= kv_id + SLIDING_WINDOW_SIZE with q_id =
++                # window_len + row and kv_id = the index inside the window: a full window drops its first
++                # `row` keys. can_handle() bounds the row count so those keys sit in split 0's first tile
++                # and every row keeps a key there (no empty softmax).
++                qk = tl.where(
++                    (cur_batch_seq_len + offs_l[:, None])
++                    <= (offs_n[None, :] + SLIDING_WINDOW_SIZE),
++                    qk,
++                    float("-inf"),
++                )
+ 
+             # V block: [BLOCK_N, Dv]
+             offs_buf_v = kv_loc[:, None] * stride_buf_vbs + base_offs_v
+@@ -221,7 +322,10 @@ def _verify_prefix_stage1(
+             re_scale = tl.exp(e_max - n_e_max)
+             p = tl.exp(qk - n_e_max[:, None])
+             acc *= re_scale[:, None]
+-            acc += tl.dot(p.to(v.dtype), v)
++            if HW_CVT and v.dtype == tl.float8e4nv:
++                acc += tl.dot(_f32_to_fp8e4nv_hw(p), v)
++            else:
++                acc += tl.dot(p.to(v.dtype), v)
+             e_sum = e_sum * re_scale + tl.sum(p, 1)
+             e_max = n_e_max
+ 
+@@ -331,24 +435,33 @@ def _verify_combine_stage2(
+     w = tl.exp(lse - tl.where(has_prefix, m_p, 0.0)[None, :])  # [N_SPLITS, L_EXT]
+     denom_p = tl.sum(w, 0)  # [L_EXT]
+ 
+-    # weighted-sum of partial outputs: o_prefix[L_EXT, Dv]
++    # weighted-sum of partial outputs: o_prefix[L_EXT, Dv], one split at a time.
++    # The former single [N_SPLITS, L_EXT, Dv] fp32 register tile spilled ~3 KB per
++    # thread at head_dim 256 and its first launch reserved 1.3 GB of local memory
++    # (3090 070 v2, 2026-11-01; a served gemma4 died on it).
+     # Att_Out[b,h,s,l,dv]
+     offs_ao = (
+         cur_batch * stride_ob
+         + cur_head * stride_oh
+-        + offs_s[:, None, None] * stride_os
+-        + offs_l[None, :, None] * stride_ol
+-        + offs_dv[None, None, :]
++        + offs_l[:, None] * stride_ol
++        + offs_dv[None, :]
+     )
+-    # A split with no keys gets only the -inf lse sentinel from stage 1;
+-    # its Att_Out is uninitialized, and NaN there would survive the zero weight.
+-    split_ran = lse > float("-inf")  # [N_SPLITS, L_EXT]; implies mask_l
+-    ao = tl.load(
+-        offs_ao + Att_Out,
+-        mask=split_ran[:, :, None] & (offs_dv[None, None, :] < V_HEAD_DIM),
+-        other=0.0,
+-    )  # [N_SPLITS, L_EXT, Dv]
+-    o_prefix = tl.sum(ao * w[:, :, None], 0)  # [L_EXT, Dv]
++    mask_ao = mask_l[:, None] & (offs_dv[None, :] < V_HEAD_DIM)
++    offs_lse_s = cur_batch * stride_lb + cur_head * stride_lh + offs_l
++    o_prefix = tl.zeros([L_EXT, BLOCK_DV], dtype=tl.float32)
++    for s in range(N_SPLITS):
++        lse_s = tl.load(
++            Att_Lse + offs_lse_s + s * stride_ls, mask=mask_l, other=float("-inf")
++        )  # [L_EXT]
++        w_s = tl.exp(lse_s - tl.where(has_prefix, m_p, 0.0))  # [L_EXT]; -inf->0
++        # A split with no keys gets only the -inf lse sentinel from stage 1; its
++        # Att_Out is uninitialized, and NaN there would survive the zero weight.
++        ao_s = tl.load(
++            Att_Out + offs_ao + s * stride_os,
++            mask=mask_ao & (lse_s > float("-inf"))[:, None],
++            other=0.0,
++        )  # [L_EXT, Dv]
++        o_prefix += ao_s * w_s[:, None]
+     o_prefix = tl.where(has_prefix[:, None], o_prefix / denom_p[:, None], 0.0)
+     lse_prefix = m_p + tl.log(denom_p)  # [L_EXT]
+ 
+@@ -387,14 +500,22 @@ def _verify_combine_stage2(
+     ).to(tl.float32)
+ 
+     # scores[i,j] = q_i . k_j  (i query, j key)  -> [L_EXT, L_EXT]
+-    qk = tl.sum(q[:, None, :] * ke[None, :, :], 2) * sm_scale
++    # At the 16-row tile use an fp32-exact dot: the [L_EXT, L_EXT, D] broadcast
++    # product is another 256 KB register tile at head_dim 256 (3090 070 v2).
++    if L_EXT >= 16:
++        qk = tl.dot(q, tl.trans(ke), input_precision="ieee") * sm_scale
++    else:
++        qk = tl.sum(q[:, None, :] * ke[None, :, :], 2) * sm_scale
+     # causal among drafts: query i sees key j iff j <= i, and both valid
+     causal = (offs_l[None, :] <= offs_l[:, None]) & mask_l[None, :] & mask_l[:, None]
+     qk = tl.where(causal, qk, float("-inf"))
+     m_d = tl.max(qk, 1)  # [L_EXT]
+     pd = tl.exp(qk - m_d[:, None])  # [L_EXT, L_EXT]
+     denom_d = tl.sum(pd, 1)  # [L_EXT]
+-    o_draft = tl.sum(pd[:, :, None] * ve[None, :, :], 1)  # [L_EXT, Dv]
++    if L_EXT >= 16:
++        o_draft = tl.dot(pd, ve, input_precision="ieee")  # [L_EXT, Dv]
++    else:
++        o_draft = tl.sum(pd[:, :, None] * ve[None, :, :], 1)  # [L_EXT, Dv]
+     o_draft = o_draft / denom_d[:, None]
+     lse_draft = m_d + tl.log(denom_d)  # [L_EXT]
+ 
+@@ -442,14 +563,24 @@ class VerifySplitKV:
+         n_splits=DEFAULT_N_SPLITS,
+         block_n=DEFAULT_BLOCK_N,
+         num_warps=DEFAULT_NUM_WARPS,
++        upcast_k=None,
++        sliding_window_size=-1,
+     ):
++        # prefix QK numerics: dot(q, k.to(q.dtype)) (extend_attention's gfx1201 path) vs dot(q.to(k.dtype), k)
++        self.upcast_k = _UPCAST_K if upcast_k is None else bool(upcast_k)
++        # RDNA4 RAD-28: > 0 = the prefix arguments span a causal sliding window of this size
++        self.sliding_window_size = int(sliding_window_size)
+         self.h_q = h_q
+         self.h_kv = h_kv
+         self.group = h_q // h_kv
+         self.head_dim = head_dim
+         self.v_head_dim = v_head_dim
+         self.l_ext = l_ext  # real draft tokens per seq (fixed == 4)
+-        self.l_pad = triton.next_power_of_2(l_ext)
++        # RDNA (gfx11/gfx12) WMMA needs >=16-row dot tiles: Triton's AMD
++        # optimize-dot-operands pass fails ("PassManager::run failed") for
++        # L_EXT in {2,4,8} on gfx1201. Rows >= l_ext are masked on every load
++        # and store, so padding the tile to 16 changes nothing but the shape.
++        self.l_pad = max(_min_row_tile(device), triton.next_power_of_2(l_ext))
+         self.device = device
+         self.n_splits = n_splits
+         self.block_n = block_n
+@@ -522,6 +653,9 @@ class VerifySplitKV:
+             BLOCK_DV=triton.next_power_of_2(self.v_head_dim),
+             BLOCK_N=self.block_n,
+             MIN_BLOCK_KV=_MIN_BLOCK_KV,
++            UPCAST_K=self.upcast_k,
++            HW_CVT=_SPLITKV_HWCVT,
++            SLIDING_WINDOW_SIZE=self.sliding_window_size,
+             num_warps=self.num_warps,
+             num_stages=1,
+             **_AMD_LAUNCH_KWARGS,
+@@ -564,7 +698,7 @@ class VerifySplitKV:
+             BLOCK_DMODEL=triton.next_power_of_2(self.head_dim),
+             BLOCK_DV=triton.next_power_of_2(self.v_head_dim),
+             HAS_SINK=sinks is not None,
+-            num_warps=1,
++            num_warps=_COMBINE_WARPS,  # was 1 (spilled, 3090 070 v2), then 4; 8 on gfx1201 (patch 111)
+             num_stages=1,
+         )
+ 
+@@ -632,9 +766,11 @@ _VK_CACHE = {}
+ 
+ 
+ def _get_vk(
+-    max_bs, h_q, h_kv, head_dim, v_head_dim, l_ext, device, n_splits=DEFAULT_N_SPLITS
++    max_bs, h_q, h_kv, head_dim, v_head_dim, l_ext, device, n_splits=DEFAULT_N_SPLITS, upcast_k=None,
++    sliding_window_size=-1,
+ ):
+-    key = (h_q, h_kv, head_dim, v_head_dim, l_ext, str(device), n_splits)
++    upcast_k = _UPCAST_K if upcast_k is None else bool(upcast_k)
++    key = (h_q, h_kv, head_dim, v_head_dim, l_ext, str(device), n_splits, upcast_k, sliding_window_size)
+     vk = _VK_CACHE.get(key)
+     if vk is None:
+         block_n, num_warps = block_config(head_dim)
+@@ -649,7 +785,15 @@ def _get_vk(
+             n_splits=n_splits,
+             block_n=block_n,
+             num_warps=num_warps,
++            upcast_k=upcast_k,
++            sliding_window_size=sliding_window_size,
+         )
++        if sliding_window_size > 0:
++            logger.info(
++                "[RDNA4] split-KV verify: causal sliding-window prefix stage active (window %d, %d rows, "
++                "%d query heads over %d KV heads, head_dim %d, %d splits)",
++                sliding_window_size, l_ext, h_q, h_kv, head_dim, n_splits,
++            )
+         _VK_CACHE[key] = vk
+     else:
+         vk.grow_buffers(max_bs)
+@@ -686,7 +830,21 @@ def can_handle(
+     At topk > 1 the tree is not causal and this path must stay disabled."""
+     # No exotic features (sinks excepted, checked below).
+     if sliding_window_size is not None and sliding_window_size > 0:
+-        return False
++        # RDNA4 RAD-28 (opt-in): a causal sliding window is served when the caller's prefix arguments span the
++        # window (TritonAttnBackend passes window_kv_indptr / window_kv_indices for such a layer, with
++        # window_len <= sliding_window_size). A row then loses at most max_len_extend - 1 keys, all at the
++        # head of the window; both bounds below keep them inside the first tile of split 0 with a visible
++        # key left for every row, and make the window rule vacuous in the draft-draft block.
++        if not _SPLITKV_WINDOW:
++            return False
++        try:
++            rows = int(max_len_extend)
++        except (TypeError, ValueError):
++            return False
++        if rows > min(block_config(q_extend.shape[2])[0], _MIN_BLOCK_KV):
++            return False
++        if sliding_window_size < rows:
++            return False
+     if logit_cap and logit_cap > 0:
+         return False
+     if xai_temperature_len is not None and xai_temperature_len > 0:
+@@ -770,9 +928,12 @@ def verify_splitkv_fwd(
+     window_kv_offsets=None,
+     xai_temperature_len=-1,
+     max_bs=None,
++    upcast_k=None,
+ ):
+     """Drop-in for extend_attention_fwd on the EAGLE target-verify (topk=1)
+-    shape. Returns True if it ran (o_extend written), False if the case is
++    shape. ``upcast_k`` (None = SGLANG_SPLITKV_UPCAST_K / architecture default)
++    selects dot(q, k.to(q.dtype)) for the prefix QK, matching extend_attention_fwd's
++    gfx1201 numerics; the short-extend route passes True. Returns True if it ran (o_extend written), False if the case is
+     unsupported and the caller must fall back to extend_attention_fwd.
+ 
+     ``max_bs`` (optional) is the stable maximum batch size used to size the
+@@ -829,7 +990,18 @@ def verify_splitkv_fwd(
+     # mixed-length batches stay correct -- shorter seqs simply write fewer
+     # active splits (the rest emit the -inf lse sentinel, ignored in stage2).
+     avg_seqlen = kv_indices.shape[0] / max(1, bs)
+-    n_splits = choose_n_splits(avg_seqlen)
++    window = (
++        int(sliding_window_size)
++        if sliding_window_size is not None and sliding_window_size > 0
++        else -1
++    )
++    if window > 0 and _WINDOW_SPLITS > 0:
++        n_splits = _WINDOW_SPLITS
++    else:
++        if window > 0:
++            # a window never holds more than `window` keys, whatever the static buffer length
++            avg_seqlen = min(avg_seqlen, window)
++        n_splits = choose_n_splits(avg_seqlen)
+ 
+     # Size scratch by the stable max_bs (backend passes req_to_token_pool size);
+     # fall back to this call's bs if not provided / smaller.
+@@ -844,6 +1016,8 @@ def verify_splitkv_fwd(
+         l_ext,
+         q_extend.device,
+         n_splits=n_splits,
++        upcast_k=upcast_k,
++        sliding_window_size=window,
+     )
+     vk(
+         q_extend,
+diff --git a/python/sglang/srt/arg_groups/platform_hook.py b/python/sglang/srt/arg_groups/platform_hook.py
+index 7f7a616f25e1a0c4ebd83d6551f247b27ca88cce..f06190d1d796cdb37dccb5a1f8582d4a8104b357 100644
+--- a/python/sglang/srt/arg_groups/platform_hook.py
++++ b/python/sglang/srt/arg_groups/platform_hook.py
+@@ -165,8 +165,19 @@ def handle_mps_backends(server_args: Any):
+ 
+ def handle_amd_specifics(server_args: Any):
+     if get_platform().is_hip:
++        # gfx1201 R9700 = 64 CUs. The Triton flash-decode grid is
++        # head_groups x num_kv_splits at batch=1 decode, so the old default of 16
++        # under-fills the CUs (e.g. 2 head-groups -> 32 blocks) and decode attention
++        # stalls at ~21% of the KV-read roofline at long context. 64 lets
++        # get_num_kv_splits scale up to fill the CUs at depth: measured 2.14x 256K
++        # decode on coder-reap-25b (14.4 -> 30.7 tok/s), short context unregressed
++        # (the heuristic still picks few splits there). SGLANG_KV_SPLITS_OVERRIDE
++        # forces a value. A/B: benchmarks/profiling/coder-reap-25b-256k-kvsplit-ab.json
++        _kv = os.environ.get("SGLANG_KV_SPLITS_OVERRIDE")
+         declare_resolution(
+-            server_args, "_handle_amd_specifics", triton_attention_num_kv_splits=16
++            server_args,
++            "_handle_amd_specifics",
++            triton_attention_num_kv_splits=int(_kv) if _kv else 64,
+         )
+         # Above this the HIP runtime registers a pageable H2D source with the
+         # GPU rather than staging it, and the MMU notifier on that registration
+diff --git a/python/sglang/srt/environ.py b/python/sglang/srt/environ.py
+index f453a1294a98fc613e5979ff924d2aaa37d7b4b4..45d8fee096b72bb0946be3c7132330a4ca1883aa 100644
+--- a/python/sglang/srt/environ.py
++++ b/python/sglang/srt/environ.py
+@@ -1615,6 +1615,11 @@ class Envs:
+     # Triton and Torch compilation
+     # ===================================================================
+     SGLANG_TRITON_DECODE_ATTN_STATIC_KV_SPLITS = EnvBool(False)
++    # gfx12: the grouped Triton decode stage 1 launches one block per KV split, as on
++    # v1.0.0. 1 restores upstream's split loop, which caps the grid at
++    # max(32, cores / (batch x head tiles)) programs per request and head tile and
++    # walks the remaining splits inside each program.
++    SGLANG_RDNA4_DECODE_SPLIT_LOOP = EnvBool(False)
+     SGLANG_USE_CUSTOM_TRITON_KERNEL_CACHE = EnvBool(False)
+     # A-B kill-switch for Work-Centric (Lean) Attention. When True, forces the
+     # standard Triton decode kernel even if --enable-lean-attention or the auto-gate
+diff --git a/python/sglang/srt/layers/attention/triton_backend.py b/python/sglang/srt/layers/attention/triton_backend.py
+index 192001134b3009c63938ca1762fca4fe1e58192c..1c3b01de6839267e94daecac9783113d30d74be0 100644
+--- a/python/sglang/srt/layers/attention/triton_backend.py
++++ b/python/sglang/srt/layers/attention/triton_backend.py
+@@ -1,5 +1,8 @@
+ from __future__ import annotations
+ 
++import contextlib
++import logging
++import os
+ import sys
+ from dataclasses import dataclass, field
+ from types import MappingProxyType
+@@ -50,6 +53,57 @@ from sglang.srt.model_executor.cuda_graph_config import (
+ )
+ from sglang.srt.model_executor.forward_batch_info import ForwardBatch
+ from sglang.srt.model_executor.forward_mode import ForwardMode
++
++# RDNA4 (gfx1201) opt-in split-KV (flash-decoding) tree-verify for spec-decode (patch 065,
++# restored on v0.5.14). v0.5.14's native verify_splitkv is hard-gated to gfx95/CDNA4
++# (is_gfx95_supported()), so it never fires on RDNA4 — this is the gfx1201 path. The default
++# extend verify reads the deep prefix KV unsplit (~2.7s @244K); this splits it across SMs like
++# decode does. Off by default; SGLANG_TREE_VERIFY_SPLITKV=1 enables it (launch.sh --spec sets it).
++logger = logging.getLogger(__name__)
++
++_TREE_VERIFY_SPLITKV = os.environ.get("SGLANG_TREE_VERIFY_SPLITKV", "") in ("1", "true", "True")
++# RDNA4 RAD-27: the topk == 1 target verify runs the GQA-grouped split-KV prefix stage, which reads the K/V
++# prefix once per KV head instead of once per query head (verify_gqa_rdna4). Opt-in: SGLANG_RDNA4_VERIFY_GQA=1,
++# exported by the launch presets that passed the serving gate. The short-extend route and the draft worker keep the
++# per-head stage.
++_VERIFY_GQA = os.environ.get("SGLANG_RDNA4_VERIFY_GQA", "") in ("1", "true", "True")
++# RDNA4 R97-J: route short cache-hit extends (K <= MAX new tokens on a prefix >= MIN_PREFIX) through the
++# split-KV verify kernel. 0 (default) = off; the A/B receipt sets the shipped value.
++_EXTEND_SPLITKV_MAX = int(os.environ.get("SGLANG_EXTEND_SPLITKV_MAX_TOKENS", "0") or 0)
++# Rows per split-KV call. New tokens beyond one tile are served in consecutive chunks, each attending to the prefix plus
++# the new tokens before it (already in the KV pool) and causally within itself. 64 is the widest tile that compiles on
++# Triton 3.6 at head_dim 256 (128 stalls); 16 is the WMMA floor.
++_EXTEND_SPLITKV_TILE = int(os.environ.get("SGLANG_EXTEND_SPLITKV_TILE", "64") or 64)
++_EXTEND_SPLITKV_MIN_PREFIX = int(os.environ.get("SGLANG_EXTEND_SPLITKV_MIN_PREFIX", "4096") or 0)
++# RDNA4 RAD-10c: single-sequence extends on the fp8 KV pool run the one-pass HIP prefill attention kernel
++# (prefill_attn_fp8_hip_ext, built by scripts/build_prefill_attn_hip.sh from radiance's Apache-2.0 kernel source in
++# kernels/aot/csrc/attention/prefill_attn_fp8_hip) instead of the Triton extend kernel. "exact" keeps the BF16 QK
++# product, "qk8" forms it from the fp8 cache keys. Off unless SGLANG_HIP_PREFILL_ATTN is set; every other shape
++# stays on Triton.
++_HIP_PREFILL_ATTN = os.environ.get("SGLANG_HIP_PREFILL_ATTN", "").strip().lower()
++_HIP_PREFILL_ATTN_LEGS = {"exact": 0, "qk8": 1}.get(_HIP_PREFILL_ATTN)
++_HIP_PREFILL_ATTN_MIN_ROWS = int(os.environ.get("SGLANG_HIP_PREFILL_ATTN_MIN_ROWS", "1") or 1)
++_HIP_PREFILL_ATTN_STATE = {"ext": None, "tried": False, "active": False, "declined": set()}
++
++
++def _hip_prefill_attn_ext():
++    st = _HIP_PREFILL_ATTN_STATE
++    if not st["tried"]:
++        st["tried"] = True
++        try:
++            import prefill_attn_fp8_hip_ext as ext
++
++            st["ext"] = ext
++        except Exception as e:  # the Triton kernel serves when the extension is not installed
++            logger.warning("RAD-10c HIP prefill attention declined: extension not loaded (%r)", e)
++    return st["ext"]
++
++
++def _hip_prefill_attn_declined(reason):
++    st = _HIP_PREFILL_ATTN_STATE
++    if reason not in st["declined"]:
++        st["declined"].add(reason)
++        logger.warning("RAD-10c HIP prefill attention declined: %s", reason)
+ from sglang.srt.runtime_context import get_exec, get_parallel, get_schedule, get_spec
+ from sglang.srt.speculative.eagle_utils import draft_step_writes
+ from sglang.srt.speculative.spec_utils import (
+@@ -324,7 +378,10 @@ class TritonAttnBackend(AttentionBackend):
+         # verify_splitkv.py); else fall back to extend_attention_fwd. On CUDA that
+         # fallback loops the whole prefix serially per (seq, head), so long-context
+         # verify degrades linearly with prefix length.
+-        self.use_verify_splitkv = (_is_cuda or is_gfx95_supported()) and self.topk == 1
++        # RDNA4 patch 100: the kernel is plain Triton and its numerics test passes
++        # on gfx1201 (row tile floored at 16 for RDNA WMMA); without it DSpark/EAGLE
++        # verify walks the prefix serially and goes net-negative past ~32K.
++        self.use_verify_splitkv = (_is_cuda or _is_hip) and self.topk == 1
+         self.use_mla = model_runner.model_config.attention_arch == AttentionArch.MLA
+         # The grouped-head verify kernel is tuned for Kimi-K3 MLA and Qwen3.5
+         # GQA with exactly one TP-local KV head.
+@@ -334,6 +391,17 @@ class TritonAttnBackend(AttentionBackend):
+             self.use_mla,
+             self.use_verify_splitkv,
+         )
++        self.use_verify_gqa = (
++            _VERIFY_GQA
++            and _is_hip
++            and self.use_verify_splitkv
++            and not self.use_verify_shared_kv
++            and not model_runner.is_draft_worker
++        )
++        if self.use_verify_gqa:
++            from sglang.kernels.ops.attention.verify_gqa_rdna4 import verify_gqa_fwd
++
++            self.verify_gqa_fwd = torch.compiler.disable(verify_gqa_fwd)
+         # ROCm DFlash draft block (TARGET_VERIFY on the draft runner): split-KV
+         # SWA verify kernel + one-launch verify metadata.
+         self._use_dflash_draft_verify = (
+@@ -582,12 +650,15 @@ class TritonAttnBackend(AttentionBackend):
+         swa_v_head_dim = model_config.swa_v_head_dim
+         if self.sliding_window_size is not None and swa_v_head_dim != full_v_head_dim:
+             return full_v_head_dim, (swa_v_head_dim,)
+-        if mambaish_config(model_config) is not None:
++        if mambaish_config(model_config) is not None or hasattr(pool, "get_v_head_dim"):
+             # For hybrid linear models, layer_id = 0 may not be full attention
+             # (e.g. NemotronH's full-attn layers are [5,12,19,...]). mambaish_config
+             # unions mamba2 (NemotronH/FalconH1/...), hybrid-GDN, kimi-linear, and
+             # linear-attn specs, so we ask get_v_head_dim() instead of indexing
+             # layer 0, which is not guaranteed to be a full-attention layer.
++            # RDNA4 patch 047: the Nano-Omni config class (trust-remote-code) is not
++            # a mambaish_config match, so also duck-type on the pool: a hybrid
++            # linear pool exposes get_v_head_dim() from its first full layer.
+             return pool.get_v_head_dim(), ()
+         # Use start_layer instead of 0 to handle pipeline parallelism.
+         # In PP, start_layer may be > 0, so layer 0 isn't in this stage's buffer.
+@@ -1954,6 +2025,15 @@ class TritonAttnBackend(AttentionBackend):
+             layer.scaling,
+         )
+         return True
++    def _extend_splitkv_qo_indptr(self, n_pad: int, device) -> torch.Tensor:
++        """[0, n_pad] int32 on device, cached per padded row count (one small tensor per power of two)."""
++        cache = getattr(self, "_extend_splitkv_qo_cache", None)
++        if cache is None:
++            cache = self._extend_splitkv_qo_cache = {}
++        t = cache.get(n_pad)
++        if t is None:
++            t = cache[n_pad] = torch.tensor([0, n_pad], dtype=torch.int32, device=device)
++        return t
+ 
+     def _custom_mask_for_layer(self, layer):
+         metadata = self.forward_metadata
+@@ -2253,6 +2333,8 @@ class TritonAttnBackend(AttentionBackend):
+             verify_options = {"bf16_dot": self.draft_bf16_dot}
+         elif self.use_verify_shared_kv:
+             verify_fwd = self.verify_shared_kv_fwd
++        elif self.use_verify_gqa:
++            verify_fwd = self.verify_gqa_fwd
+         elif self.use_verify_splitkv:
+             verify_fwd = self.verify_splitkv_fwd
+         else:
+@@ -2321,6 +2403,209 @@ class TritonAttnBackend(AttentionBackend):
+                 self, q, k, v, o, lse, layer, kv_indptr, kv_indices, causal
+             )
+             return (o, lse) if return_lse else o
++        # RDNA4 RAD-10c (opt-in): one launch per layer for a single-sequence extend on the fp8 pool. The chunk's K/V
++        # are already in the pool (set_kv_buffer ran above), so the kernel reads prefix and chunk through one slot
++        # table, causally (row i of the chunk sees context positions 0 .. n_prefix + i).
++        if (
++            _HIP_PREFILL_ATTN_LEGS is not None
++            and not self.use_mla
++            and not self.use_sliding_window_kv_pool
++            and forward_batch.forward_mode == ForwardMode.EXTEND
++            and forward_batch.batch_size == 1
++            and sinks is None
++            and score_mod is None
++            and aux_tensors is None
++            and causal
++            and sliding_window_size == -1
++            and logits_soft_cap <= 0
++            and layer.xai_temperature_len <= 0
++            and layer.qk_head_dim == 256
++            and layer.v_head_dim == 256
++            and layer.tp_q_head_num == 6 * layer.tp_k_head_num
++            and k_descale == 1.0
++            and v_descale == 1.0
++            and self.forward_metadata.custom_mask is None
++            and forward_batch.extend_seq_lens_cpu is not None
++            and forward_batch.extend_prefix_lens_cpu is not None
++            and forward_batch.extend_seq_lens_cpu[0] >= _HIP_PREFILL_ATTN_MIN_ROWS
++            and _kv_cache_uses_fp8(self.token_to_kv_pool)
++        ):
++            n_new = int(forward_batch.extend_seq_lens_cpu[0])
++            n_prefix = int(forward_batch.extend_prefix_lens_cpu[0])
++            hip_ext = _hip_prefill_attn_ext()
++            k_buf = self.token_to_kv_pool.get_key_buffer(layer.layer_id)
++            v_buf = self.token_to_kv_pool.get_value_buffer(layer.layer_id)
++            pool_shape = (layer.tp_k_head_num, 256)
++            if hip_ext is None:
++                pass
++            elif q.dtype != torch.bfloat16 or o.dtype != torch.bfloat16 or q.shape[0] != n_new:
++                _hip_prefill_attn_declined(f"q {q.dtype} {tuple(q.shape)} out {o.dtype} for {n_new} rows")
++            elif (
++                k_buf.dim() != 3
++                or tuple(k_buf.shape[1:]) != pool_shape
++                or k_buf.shape != v_buf.shape
++                or not (k_buf.is_contiguous() and v_buf.is_contiguous() and o.is_contiguous())
++            ):
++                _hip_prefill_attn_declined(f"pool layout {tuple(k_buf.shape)} / {tuple(v_buf.shape)}")
++            elif kv_indices.shape[0] < n_prefix or forward_batch.out_cache_loc.shape[0] != n_new:
++                _hip_prefill_attn_declined(
++                    f"slot table {kv_indices.shape[0]} prefix slots for {n_prefix}, "
++                    f"{forward_batch.out_cache_loc.shape[0]} new slots for {n_new}"
++                )
++            else:
++                slots = getattr(forward_batch, "_hip_prefill_attn_slots", None)
++                if slots is None or slots.shape[0] != n_prefix + n_new:
++                    slots = torch.cat(
++                        [kv_indices[:n_prefix].to(torch.int32), forward_batch.out_cache_loc.to(torch.int32)]
++                    ).contiguous()
++                    forward_batch._hip_prefill_attn_slots = slots
++                hip_ext.prefill_attn_fp8_hip(
++                    q.contiguous().view(n_new, layer.tp_q_head_num, 256),
++                    k_buf,
++                    v_buf,
++                    slots,
++                    o.view(n_new, layer.tp_q_head_num, 256),
++                    float(layer.scaling),
++                    _HIP_PREFILL_ATTN_LEGS,
++                )
++                if not _HIP_PREFILL_ATTN_STATE["active"]:
++                    _HIP_PREFILL_ATTN_STATE["active"] = True
++                    logger.info(
++                        "RAD-10c HIP prefill attention active: mode=%s rows=%d prefix=%d q_heads=%d kv_heads=%d",
++                        _HIP_PREFILL_ATTN, n_new, n_prefix, layer.tp_q_head_num, layer.tp_k_head_num,
++                    )
++                return o
++
++        # RDNA4 R97-J (opt-in): a short cache-hit extend — the agentic tool-result turn, K new tokens on a
++        # long cached prefix — walks the whole prefix serially per (seq, head) in extend_attention_fwd
++        # (one q block, ~24 programs per rank). The patch-100 split-KV verify kernel is the same problem
++        # shape (prefix split across programs + a small causal block + LSE merge), so route to it when
++        # 0 < K <= SGLANG_EXTEND_SPLITKV_MAX_TOKENS and the prefix is long. q/k/v are zero-padded to a
++        # power-of-two row count so the kernel's L_EXT instances stay bounded (padded keys sit after
++        # every real query, so the causal block never sees them; padded outputs are discarded). Lengths
++        # come from the CPU copies, so no device sync; bs == 1 only (ragged K would need per-seq padding).
++        if (
++            _EXTEND_SPLITKV_MAX > 0
++            and not self.use_mla
++            and forward_batch.forward_mode == ForwardMode.EXTEND
++            and forward_batch.batch_size == 1
++            and score_mod is None
++            and aux_tensors is None
++            and causal
++            and sliding_window_size == -1
++            and logits_soft_cap <= 0
++            and layer.xai_temperature_len <= 0
++            and layer.qk_head_dim == layer.v_head_dim
++            and self.forward_metadata.custom_mask is None
++            and forward_batch.extend_seq_lens_cpu is not None
++            and forward_batch.extend_prefix_lens_cpu is not None
++            and 0 < forward_batch.extend_seq_lens_cpu[0] <= _EXTEND_SPLITKV_MAX
++            and forward_batch.extend_prefix_lens_cpu[0] >= _EXTEND_SPLITKV_MIN_PREFIX
++        ):
++            n_new = int(forward_batch.extend_seq_lens_cpu[0])
++            n_prefix = int(forward_batch.extend_prefix_lens_cpu[0])
++            tile = max(16, _EXTEND_SPLITKV_TILE)
++            q3 = q.view(-1, layer.tp_q_head_num, layer.qk_head_dim)
++            k3 = k.contiguous().view(-1, layer.tp_k_head_num, layer.qk_head_dim)
++            v3 = v.contiguous().view(-1, layer.tp_k_head_num, layer.v_head_dim)
++            o_full = o.view(-1, layer.tp_q_head_num, layer.v_head_dim)
++            k_buf = self.kv_layers.read(layer.layer_id).key()
++            v_buf = self.kv_layers.read(layer.layer_id).value()
++            # the extend kernel's gfx1201 prefix QK upcasts the fp8 cache K to bf16 unless patch 108's fp8 QK is on;
++            # the route follows it so the two paths stay in the same numerics class
++            from sglang.kernels.ops.attention import extend_attention as _ea
++            upcast_k = not getattr(_ea, "_EXTEND_FP8_QK", False)
++            # new tokens' K/V are already in the pool (set_kv_buffer ran above); chunk c attends to the prefix plus the
++            # new tokens before it through kv_indices, and causally to its own rows through k3/v3
++            new_slots = forward_batch.out_cache_loc.to(kv_indices.dtype)
++            ran = True
++            for start in range(0, n_new, tile):
++                n_c = min(tile, n_new - start)
++                n_pad = max(16, triton.next_power_of_2(n_c))
++                qc, kc, vc = q3[start:start + n_c], k3[start:start + n_c], v3[start:start + n_c]
++                if n_pad != n_c:
++                    pad = n_pad - n_c
++                    qc = torch.cat([qc, qc.new_zeros((pad,) + qc.shape[1:])])
++                    kc = torch.cat([kc, kc.new_zeros((pad,) + kc.shape[1:])])
++                    vc = torch.cat([vc, vc.new_zeros((pad,) + vc.shape[1:])])
++                oc = qc.new_empty((n_pad, layer.tp_q_head_num, layer.v_head_dim))
++                if start == 0:
++                    kv_indptr_c, kv_indices_c = kv_indptr, kv_indices
++                else:
++                    kv_indices_c = torch.cat([kv_indices[:n_prefix], new_slots[:start]])
++                    kv_indptr_c = torch.tensor([0, n_prefix + start], dtype=kv_indptr.dtype, device=q.device)
++                # the split-KV entry itself, not verify_fwd: that handle only exists on a topk==1 speculative server
++                if not self.verify_splitkv_fwd(
++                    qc,
++                    kc,
++                    vc,
++                    oc,
++                    k_buf,
++                    v_buf,
++                    self._extend_splitkv_qo_indptr(n_pad, q.device),
++                    kv_indptr_c,
++                    kv_indices_c,
++                    None,
++                    True,
++                    None,
++                    n_pad,
++                    k_descale,
++                    v_descale,
++                    layer.scaling,
++                    logit_cap=0.0,
++                    sinks=sinks,  # learned per-head sinks (Flint): the combine stage carries them since patch 109
++                    max_bs=1,
++                    upcast_k=upcast_k,
++                ):
++                    ran = False
++                    break
++                o_full[start:start + n_c].copy_(oc[:n_c])
++            if ran:
++                if not getattr(self, "_extend_splitkv_logged", False):
++                    self._extend_splitkv_logged = True
++                    logger.info(
++                        "extend split-KV route active: %d new tokens in %d-row chunks (upcast_k=%s) on a %d-token prefix, layer %d",
++                        n_new, tile, upcast_k, n_prefix, layer.layer_id,
++                    )
++                return o
++
++        # RDNA4 task #10 (opt-in): split-KV tree-verify reads the deep prefix KV split across
++        # SMs (decode-style flash-decoding) instead of the unsplit extend prefill kernel that
++        # leaves ~15/16 of SMs idle (~2.7s @244K). Standard GQA verify only; falls through to
++        # the stock kernel for SWA/MLA/no-mask/decoupled-head-dim. v0.5.14's native verify_splitkv
++        # above is gfx95-only, so use_verify_splitkv is False on RDNA4 — this is the gfx1201 path.
++        if (
++            _TREE_VERIFY_SPLITKV
++            and forward_batch.forward_mode.is_target_verify()
++            and sliding_window_size == -1
++            and not self.use_mla
++            and self.forward_metadata.custom_mask is not None
++            and layer.qk_head_dim == layer.v_head_dim
++        ):
++            from sglang.kernels.ops.attention.tree_verify_attention import (
++                tree_verify_attention_fwd,
++            )
++
++            tree_verify_attention_fwd(
++                q.view(-1, layer.tp_q_head_num, layer.qk_head_dim),
++                k.contiguous(),
++                v.contiguous(),
++                o.view(-1, layer.tp_q_head_num, layer.v_head_dim),
++                self.kv_layers.read(layer.layer_id).key(),
++                self.kv_layers.read(layer.layer_id).value(),
++                self.forward_metadata.qo_indptr,
++                kv_indptr,
++                kv_indices,
++                self.forward_metadata.custom_mask,
++                self.forward_metadata.mask_indptr,
++                self.forward_metadata.max_extend_len,
++                layer.scaling,
++                logit_cap=logits_soft_cap,
++                k_descale=k_descale,
++                v_descale=v_descale,
++                max_kv_splits=self.max_kv_splits,
++            )
++            return o
+ 
+         self._forward_extend_kernel(
+             layer,
+diff --git a/test/registered/attention/test_triton_attention_kernels.py b/test/registered/attention/test_triton_attention_kernels.py
+index 5616637ae10255644e1aa081a424e4abee3030e6..84b8f00bc41568a55f32ea51440a4c6341cdbc44 100644
+--- a/test/registered/attention/test_triton_attention_kernels.py
++++ b/test/registered/attention/test_triton_attention_kernels.py
+@@ -1093,6 +1093,7 @@ class TestTritonAttention(CustomTestCase):
+         from unittest import mock
+ 
+         from sglang.kernels.ops.attention import decode_attention as da
++        from sglang.srt.environ import envs
+ 
+         device = get_device()
+         dtype = torch.bfloat16
+@@ -1165,7 +1166,9 @@ class TestTritonAttention(CustomTestCase):
+             for stop in (False, True):
+                 one_block_per_split, loops = run(max_kv_splits, stop)
+                 for programs in (1, 8, 32):
+-                    o, looping_loops = run(programs, stop)
++                    # gfx12 keeps one block per split unless the loop is asked for.
++                    with envs.SGLANG_RDNA4_DECODE_SPLIT_LOOP.override(True):
++                        o, looping_loops = run(programs, stop)
+                     self.assertTrue(
+                         torch.equal(o, one_block_per_split),
+                         f"{programs} blocks per request and head tile differ "
+@@ -1177,6 +1180,75 @@ class TestTritonAttention(CustomTestCase):
+                         f"one block per split still compiles the split loop ({case})",
+                     )
+ 
++    def test_grouped_decode_rdna4_one_block_per_split(self):
++        """gfx12 launches one stage-1 block per KV split above _MAX_SPLIT_PROGRAMS: the
++        card reports 32 cores, so the split loop would halve the grid of this stack's
++        64-split budget at batch 1. SGLANG_RDNA4_DECODE_SPLIT_LOOP=1 restores the loop,
++        and the output is bitwise the same either way."""
++        from unittest import mock
++
++        from sglang.kernels.ops.attention import decode_attention as da
++        from sglang.srt.environ import envs
++
++        if not da._is_rdna4:
++            self.skipTest("gfx12 policy")
++        device = get_device()
++        H_Q, H_KV, D, max_kv_splits, depth = 16, 2, 128, 64, 20000
++        head_tiles = da._grouped_head_tiles(H_Q, H_Q // H_KV)
++        torch.manual_seed(0)
++        q = torch.randn(1, H_Q, D, dtype=torch.bfloat16, device=device)
++        k_buffer = torch.randn(depth, H_KV, D, dtype=torch.bfloat16, device=device)
++        v_buffer = torch.randn(depth, H_KV, D, dtype=torch.bfloat16, device=device)
++        kv_indptr = torch.tensor([0, depth], dtype=torch.int32, device=device)
++        kv_indices = torch.randperm(depth, device=device)
++        num_kv_splits = torch.full(
++            (1,), max_kv_splits, dtype=torch.int32, device=device
++        )
++        stage1 = da._fwd_grouped_kernel_stage1
++        stage1_run = stage1.run
++
++        def run(split_loop):
++            launches = []
++
++            def run_and_keep(*args, **kwargs):
++                launches.append((tuple(kwargs["grid"]), kwargs["SPLIT_STRIDE"]))
++                return stage1_run(*args, **kwargs)
++
++            o = torch.zeros(1, H_Q, D, dtype=torch.bfloat16, device=device)
++            attn_logits = torch.empty(
++                (1, H_Q, max_kv_splits, D), dtype=torch.float32, device=device
++            )
++            attn_lse = torch.empty(
++                (1, H_Q, max_kv_splits), dtype=torch.float32, device=device
++            )
++            with mock.patch.object(stage1, "run", run_and_keep), mock.patch.object(
++                da, "_device_core_count", lambda device_index: 32
++            ), envs.SGLANG_RDNA4_DECODE_SPLIT_LOOP.override(split_loop):
++                decode_attention_fwd_grouped(
++                    q,
++                    k_buffer,
++                    v_buffer,
++                    o,
++                    kv_indptr,
++                    kv_indices,
++                    attn_logits,
++                    attn_lse,
++                    num_kv_splits,
++                    max_kv_splits,
++                    D**-0.5,
++                    1.0,
++                )
++            (launch,) = launches
++            return o, launch
++
++        o_split, launch = run(False)
++        self.assertEqual(launch, ((1, head_tiles, max_kv_splits), 0))
++        o_loop, launch = run(True)
++        self.assertEqual(
++            launch, ((1, head_tiles, da._MAX_SPLIT_PROGRAMS), da._MAX_SPLIT_PROGRAMS)
++        )
++        self.assertTrue(torch.equal(o_split, o_loop))
++
+     def test_grouped_decode_split_programs_cover_the_device(self):
+         """Stage 1 loops over splits only while the blocks still cover the device: a
+         budget sized by the core count (normal-mode MLA) keeps one block per split at

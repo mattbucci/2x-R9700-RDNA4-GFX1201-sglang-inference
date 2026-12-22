@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version-constrained RDNA4 inference setup: SGLang v1.0.0 + numbered patch series
+# Version-constrained RDNA4 inference setup: SGLang v1.0.1 + numbered patch series
 # + system RCCL + Triton 3.6.0.
 #
 # No custom RCCL build. The repository's ordered patches are applied to a
@@ -53,11 +53,12 @@ OPENAI_VERSION="${OPENAI_VERSION:-2.8.0}"
 TML_RENDERERS_VERSION="${TML_RENDERERS_VERSION:-0.1.0}"
 
 SGLANG_REPO="https://github.com/sgl-project/sglang.git"
-SGLANG_TAG="${SGLANG_TAG:-v1.0.0}"  # overridable for version rebases
+SGLANG_TAG="${SGLANG_TAG:-v1.0.1}"  # overridable for version rebases
 SGLANG_COMMIT="${SGLANG_COMMIT:-}"
 STRICT_PATCHES="${STRICT_PATCHES:-0}"
 TRITON_PYPI_FALLBACK="${TRITON_PYPI_FALLBACK:-1}"
-REQUIRED_SECURITY_PATCH="$REPO_DIR/patches/096-sglang-api-auth-hardening.patch"
+# The API auth hardening (formerly its own patch) is part of the parsers-and-api patch.
+REQUIRED_SECURITY_PATCH="$REPO_DIR/patches/011-parsers-and-api.patch"
 
 verify_sglang_commit() {
     if [ -z "$SGLANG_COMMIT" ]; then
@@ -165,8 +166,9 @@ else
 fi
 
 if [ "$STRICT_PATCHES" = "1" ]; then
-    # v1.0.0 ships the credential redaction and the local-file / remote-URL media
-    # policy upstream (patch 096 keeps only the loopback bootstrap); check theirs.
+    # Since v1.0.0 the credential redaction and the local-file / remote-URL media
+    # policy ship upstream (the parsers-and-api patch keeps only the loopback
+    # bootstrap); check theirs.
     grep -qF "SERVER_ARGS_SECRET_FIELD_NAMES" \
         "$SGLANG_DIR/python/sglang/srt/server_args.py" \
         || { echo "FATAL: upstream server-args redaction is missing"; exit 1; }
@@ -380,7 +382,7 @@ echo "  garbage output for dense AWQ models."
 SGL_KERNEL_DIR="$SGL_KERNEL_DIR" "$SCRIPT_DIR/setup_sgl_kernel.sh" --env "$ENV_NAME" || {
     echo "FATAL: [4/5] sgl_kernel build failed."
     echo "  On gfx1201 the usual cause is sgl-kernel/setup_rocm.py rejecting the arch;"
-    echo "  patches/008-rdna4-sgl-kernel-build-arch.patch adds gfx12xx to the whitelist"
+    echo "  patches/001-rdna4-core-enablement.patch adds gfx12xx to the whitelist"
     echo "  and must have applied in step 1. Re-check the patch loop above."
     exit 1
 }
@@ -394,19 +396,19 @@ echo "  30% faster M=1 decode, fused MoE expert dispatch"
 SGL_KERNEL_DIR="$SGL_KERNEL_DIR" "$SCRIPT_DIR/build_awq_gemv.sh" --env "$ENV_NAME"
 
 # -------------------------------------------------------------------
-# Step 5b: Build wvSplitK INT4 MoE kernel (mgehre port, patches/032)
+# Step 5b: Build wvSplitK INT4 MoE kernel (mgehre port, patches/002)
 # -------------------------------------------------------------------
 echo ""
 echo "[5b/6] Building wvSplitK INT4 MoE HIP kernel for gfx1201..."
 echo "  Hybrid W4A16 MoE kernel from mgehre-amd/vllm 0b992ff."
-echo "  See patches/032-rdna4-hybrid-w4a16-moe.patch."
+echo "  See patches/002-rdna4-moe-serving.patch."
 if [ -f "$SCRIPT_DIR/build_skinny_gemms_int4.sh" ]; then
     SGL_KERNEL_DIR="$SGL_KERNEL_DIR" "$SCRIPT_DIR/build_skinny_gemms_int4.sh" --env "$ENV_NAME" || \
       echo "  WARNING: wvSplitK kernel build failed (non-fatal — Triton MoE fallback works)"
 fi
 
 # -------------------------------------------------------------------
-# Step 5c: Build block-FP8 W8A16 GEMV kernel (patches/122)
+# Step 5c: Build block-FP8 W8A16 GEMV kernel (patches/004)
 # -------------------------------------------------------------------
 echo ""
 echo "[5c/6] Building block-FP8 GEMV HIP kernel for gfx1201..."
@@ -417,7 +419,7 @@ if [ -f "$SCRIPT_DIR/build_fp8_gemv.sh" ]; then
 fi
 
 # -------------------------------------------------------------------
-# Step 5d: Build int8 LM-head arg-max filter kernel (patches/127)
+# Step 5d: Build int8 LM-head arg-max filter kernel (patches/013)
 # -------------------------------------------------------------------
 echo ""
 echo "[5d/6] Building int8 LM-head HIP kernel for gfx1201..."
@@ -428,7 +430,7 @@ if [ -f "$SCRIPT_DIR/build_lm_head_int8.sh" ]; then
 fi
 
 # -------------------------------------------------------------------
-# Step 5e: Build block-FP8 bf16 GEMM kernel (patches/128)
+# Step 5e: Build block-FP8 bf16 GEMM kernel (patches/004)
 # -------------------------------------------------------------------
 echo ""
 echo "[5e/6] Building block-FP8 bf16 GEMM HIP kernel for gfx1201..."
@@ -439,7 +441,7 @@ if [ -f "$SCRIPT_DIR/build_fp8_gemm_bf16.sh" ]; then
 fi
 
 # -------------------------------------------------------------------
-# Step 5f: Build one-pass HIP prefill attention kernel (patches/131)
+# Step 5f: Build one-pass HIP prefill attention kernel (patches/005)
 # -------------------------------------------------------------------
 echo ""
 echo "[5f/6] Building HIP prefill attention kernel for gfx1201..."
@@ -450,12 +452,14 @@ if [ -f "$SCRIPT_DIR/build_prefill_attn_hip.sh" ]; then
 fi
 
 # -------------------------------------------------------------------
-# Step 5g: Build Inkling 2 routed-expert kernel (patches/136)
+# Step 5g: Build the Inkling 2 routed-expert kernel of the v1.0.0 series, when the
+# tree carries its source. SGLang v1.0.1 ships its own Inkling 2 model and JIT
+# kernels, so on the current series this step has nothing to build.
 # -------------------------------------------------------------------
 echo ""
-echo "[5g/6] Building Inkling 2 routed-expert HIP kernel for gfx1201..."
-echo "  Per-expert NVFP4/MXFP8 expert reads and multi-row projections for decode batches, inkling2 preset."
-if [ -f "$SCRIPT_DIR/build_inkling2_moe_hip.sh" ]; then
+if [ -f "$SCRIPT_DIR/build_inkling2_moe_hip.sh" ] && [ -f "$SGL_KERNEL_DIR/csrc/quantization/nvfp4/inkling2_moe_hip.cu" ]; then
+    echo "[5g/6] Building Inkling 2 routed-expert HIP kernel for gfx1201..."
+    echo "  Per-expert NVFP4/MXFP8 expert reads and multi-row projections for decode batches, inkling2 preset."
     SGL_KERNEL_DIR="$SGL_KERNEL_DIR" "$SCRIPT_DIR/build_inkling2_moe_hip.sh" --env "$ENV_NAME" || \
       echo "  WARNING: Inkling 2 routed-expert kernel build failed (non-fatal — the Triton kernels serve those batches)"
 fi

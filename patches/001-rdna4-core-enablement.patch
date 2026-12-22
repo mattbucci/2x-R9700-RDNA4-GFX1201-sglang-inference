@@ -1,0 +1,537 @@
+diff --git a/python/sglang/kernels/aot/python/sgl_kernel/__init__.py b/python/sglang/kernels/aot/python/sgl_kernel/__init__.py
+index 11bb30c12287f0483ee6ac5ee36a1273bb116226..416db846760372aef6ac46b583189ee919b5dad7 100644
+--- a/python/sglang/kernels/aot/python/sgl_kernel/__init__.py
++++ b/python/sglang/kernels/aot/python/sgl_kernel/__init__.py
+@@ -15,8 +15,12 @@ else:
+         _preload_cuda_library,
+     )
+ 
+-    # Initialize the ops library based on current GPU
+-    common_ops = _load_architecture_specific_ops()
++    # Initialize the ops library based on current GPU.
++    # On unsupported platforms (e.g. RDNA4/gfx12xx) gracefully degrade to torch fallbacks.
++    try:
++        common_ops = _load_architecture_specific_ops()
++    except ImportError:
++        common_ops = None
+ 
+     # Preload the CUDA library to avoid the issue of libcudart.so.12 not found
+     if torch.version.cuda is not None:
+@@ -57,10 +61,17 @@ else:
+         shuffle_rows,
+     )
+     from sgl_kernel.grammar import apply_token_bitmask_inplace_cuda
+-    from sgl_kernel.infllm_v2 import (
+-        infllmv2_attn_stage1,
+-        max_pooling_1d_varlen,
+-    )
++    # RDNA4/ROCm: infllm_v2 is backed by CUDA-only kernels and may be absent
++    # from ROCm builds. Keep package import usable when that optional backend
++    # is unavailable.
++    try:
++        from sgl_kernel.infllm_v2 import (
++            infllmv2_attn_stage1,
++            max_pooling_1d_varlen,
++        )
++    except ImportError:
++        infllmv2_attn_stage1 = None
++        max_pooling_1d_varlen = None
+     from sgl_kernel.kvcacheio import (
+         copy_all_layer_kv_cache_cpu,
+         transfer_kv_all_layer,
+diff --git a/python/sglang/kernels/aot/setup_rocm.py b/python/sglang/kernels/aot/setup_rocm.py
+index dbd71555781a1772dba10bff2da85befd9dd389c..fcd9f7af983eaf1a83d5572b14d20864b1e21a66 100644
+--- a/python/sglang/kernels/aot/setup_rocm.py
++++ b/python/sglang/kernels/aot/setup_rocm.py
+@@ -74,12 +74,18 @@ if torch.cuda.is_available():
+ else:
+     print(f"Warning: torch.cuda not available. Using default target: {amdgpu_target}")
+ 
+-if amdgpu_target not in ["gfx942", "gfx950", "gfx1250"]:
++_supported_targets = ["gfx942", "gfx950", "gfx1250"]
++# RDNA4 (gfx1200, gfx1201, etc.)
++_is_rdna4_target = amdgpu_target.startswith("gfx12") and amdgpu_target != "gfx1250"
++if _is_rdna4_target:
++    _supported_targets.append(amdgpu_target)
++if amdgpu_target not in _supported_targets:
+     print(
+-        f"Warning: Unsupported GPU architecture detected '{amdgpu_target}'. Expected 'gfx942', 'gfx950', or 'gfx1250'."
++        f"Warning: Unsupported GPU architecture detected '{amdgpu_target}'. Expected one of {_supported_targets}."
+     )
+     sys.exit(1)
+ 
++# gfx942 (MI300) uses FNUZ FP8; everything else (gfx950, gfx1250, gfx12xx) uses E4M3
+ fp8_macro = (
+     "-DHIP_FP8_TYPE_FNUZ" if amdgpu_target == "gfx942" else "-DHIP_FP8_TYPE_E4M3"
+ )  # gfx950 and gfx1250 use E4M3
+@@ -89,7 +95,13 @@ fp8_macro = (
+ #   (leaves room for static shared allocations in the kernel).
+ # - gfx95x (MI350) and gfx1250: LDS is larger. Large dynamic budget wastes LDS
+ #   and pins occupancy to 1 block/CU. Keep it small (40KB) for better occupancy.
+-topk_dynamic_smem_bytes = 48 * 1024 if amdgpu_target == "gfx942" else 40 * 1024
++# - gfx12xx (RDNA4): LDS is 128KB per WGP but 48KB is safe for compatibility.
++if amdgpu_target == "gfx942":
++    topk_dynamic_smem_bytes = 48 * 1024
++elif _is_rdna4_target:
++    topk_dynamic_smem_bytes = 48 * 1024
++else:
++    topk_dynamic_smem_bytes = 40 * 1024
+ 
+ hipcc_flags = [
+     "-DNDEBUG",
+diff --git a/python/sglang/srt/configs/model_config.py b/python/sglang/srt/configs/model_config.py
+index 2b9faa135f47d83595e64126e279c1914c5dfece..2dcfce018f21652c63d5985b95640b2074299407 100644
+--- a/python/sglang/srt/configs/model_config.py
++++ b/python/sglang/srt/configs/model_config.py
+@@ -1106,9 +1106,16 @@ class ModelConfig:
+             self.hf_config.model_type == "deepseek_v41"
+             and self.hf_config.vision_n_layers > 0
+         )
++        # CausalLM architectures are text-only even if the config class has
++        # vision/audio attributes (e.g. Gemma4ForCausalLM uses Gemma4Config
++        # which always defines vision_config/audio_config as class defaults)
++        is_causal_lm_only = any(
++            "ForCausalLM" in arch for arch in self.hf_config.architectures
++        ) and not is_multimodal_model(self.hf_config.architectures)
+         self.is_multimodal = (
+             enable_multimodal
+             and not self.is_lm_only
++            and not is_causal_lm_only
+             and (
+                 is_multimodal_model(self.hf_config.architectures)
+                 or has_multimodal_subconfig
+diff --git a/python/sglang/srt/entrypoints/http_server.py b/python/sglang/srt/entrypoints/http_server.py
+index 5c65c14c456e77b72f5cda0a1748fca96dd2bdec..9543f69d20d787b08444c48cfe2395009fb36b53 100644
+--- a/python/sglang/srt/entrypoints/http_server.py
++++ b/python/sglang/srt/entrypoints/http_server.py
+@@ -2818,16 +2818,30 @@ def _freeze_gc_after_server_warmup(server_args: ServerArgs):
+     freeze_headers = {}
+     if freeze_key:
+         freeze_headers["Authorization"] = f"Bearer {freeze_key}"
+-    try:
+-        res = requests.post(
+-            server_args.url() + "/freeze_gc",
+-            headers=freeze_headers,
+-            timeout=10,
+-            verify=ssl_verify_of(server_args),
+-        )
+-        res.raise_for_status()
+-    except requests.exceptions.RequestException:
+-        logger.warning("post-warmup freeze_gc failed", exc_info=True)
++    # RDNA4: with --skip-server-warmup nothing has waited for the HTTP listener, so the post can be refused and
++    # the freeze was then skipped for the whole run. Retry a failed connection until the listener accepts.
++    no_retry = (requests.exceptions.SSLError, requests.exceptions.ProxyError)
++    deadline = time.monotonic() + 30
++    while True:
++        try:
++            res = requests.post(
++                server_args.url() + "/freeze_gc",
++                headers=freeze_headers,
++                timeout=10,
++                verify=ssl_verify_of(server_args),
++            )
++            res.raise_for_status()
++            return
++        except requests.exceptions.RequestException as e:
++            if (
++                isinstance(e, requests.exceptions.ConnectionError)
++                and not isinstance(e, no_retry)
++                and time.monotonic() < deadline
++            ):
++                time.sleep(0.25)
++                continue
++            logger.warning("post-warmup freeze_gc failed", exc_info=True)
++            return
+ 
+ 
+ def _mark_server_up(server_args: ServerArgs):
+diff --git a/python/sglang/srt/layers/layer_boundary/ops.py b/python/sglang/srt/layers/layer_boundary/ops.py
+index 8cb9d92f6dd61df48c03d83d82ecb16406549f6b..e603d2259f21f06bec010d53d3b8ab2014f836c6 100644
+--- a/python/sglang/srt/layers/layer_boundary/ops.py
++++ b/python/sglang/srt/layers/layer_boundary/ops.py
+@@ -64,6 +64,9 @@ from sglang.srt.layers.layer_boundary.residual.add_norm import PLAIN_ADD
+ from sglang.srt.layers.moe.utils import sum_post_experts_output
+ from sglang.srt.model_executor.forward_batch_info import ForwardBatch
+ from sglang.srt.runtime_context import get_exec, get_parallel
++from sglang.srt.utils import is_hip
++
++_is_hip = is_hip()
+ 
+ 
+ def tp_reduce_scatter(
+@@ -209,6 +212,16 @@ def cp_take_back_in_token_order(
+ def attn_tp_all_reduce(
+     hidden_states: torch.Tensor, forward_batch: ForwardBatch, may_quantize: bool = True
+ ) -> torch.Tensor:
++    if _is_hip:
++        # Float32 all-reduce for TP precision on HIP (prevents FP16 rounding
++        # accumulation through DeltaNet/Mamba recurrence).
++        orig_dtype = hidden_states.dtype
++        if orig_dtype != torch.float32:
++            hidden_states = hidden_states.float()
++        hidden_states = attention_tensor_model_parallel_all_reduce(hidden_states)
++        if hidden_states.dtype != orig_dtype:
++            hidden_states = hidden_states.to(orig_dtype)
++        return hidden_states
+     if (
+         may_quantize
+         and not forward_batch.forward_mode.is_decode_or_idle()
+diff --git a/python/sglang/srt/layers/layer_boundary/prepare.py b/python/sglang/srt/layers/layer_boundary/prepare.py
+index ad3815014b5f4065425bcb89aedc133574d32a97..8ea2753422fa2882b76d9b60e36b70d25a0730b8 100644
+--- a/python/sglang/srt/layers/layer_boundary/prepare.py
++++ b/python/sglang/srt/layers/layer_boundary/prepare.py
+@@ -19,7 +19,6 @@ from typing import Callable, Optional, Tuple, Union
+ import torch
+ 
+ from sglang.srt.distributed import (
+-    attention_tensor_model_parallel_all_reduce,
+     tensor_model_parallel_all_reduce,
+ )
+ from sglang.srt.distributed.device_communicators.pynccl_allocator import (
+@@ -206,7 +205,7 @@ def _reduce_update_read_dp_gather(
+     if hidden_states.shape[0] != 0:
+         if reduces_attention_tp:
+             hidden_states = (
+-                attention_tensor_model_parallel_all_reduce(hidden_states)
++                attn_tp_all_reduce(hidden_states, forward_batch, may_quantize=False)
+                 if group is SumGroup.ATTN_TP
+                 else _sum_group(group).all_reduce(hidden_states)
+             )
+diff --git a/python/sglang/srt/layers/layernorm.py b/python/sglang/srt/layers/layernorm.py
+index 690156855fed8e53f838a641d7036ac7bd6ad365..b97c18a370d4daa14d5aedb8191cc1e56660ae35 100644
+--- a/python/sglang/srt/layers/layernorm.py
++++ b/python/sglang/srt/layers/layernorm.py
+@@ -1691,6 +1691,7 @@ class Gemma4RMSNorm(BaseFusedOp):
+     ):
+         super().__init__()
+         self.with_scale = with_scale
++        self.variance_epsilon = eps
+ 
+         if self.with_scale:
+             self.weight = nn.Parameter(torch.ones(dim))
+diff --git a/python/sglang/srt/layers/moe/moe_runner/triton.py b/python/sglang/srt/layers/moe/moe_runner/triton.py
+index 202fdc1ef88a02b9625267bee5ef1a9195ad891e..40767173fe7287f4e3c91a511de2096731d6398b 100644
+--- a/python/sglang/srt/layers/moe/moe_runner/triton.py
++++ b/python/sglang/srt/layers/moe/moe_runner/triton.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import os
+ from dataclasses import dataclass
+ from typing import TYPE_CHECKING, Any, List, Optional
+ 
+@@ -16,7 +17,14 @@ from sglang.srt.layers.moe.moe_runner.base import (
+     register_pre_permute,
+ )
+ from sglang.srt.layers.moe.utils import MoeRunnerBackend
+-from sglang.srt.utils import is_cuda, is_gfx95_supported, is_hip
++from sglang.srt.utils import (
++    cpu_has_amx_support,
++    is_cpu,
++    is_cuda,
++    is_gfx95_supported,
++    is_hip,
++    is_xpu,
++)
+ 
+ if TYPE_CHECKING:
+     from sglang.srt.layers.moe.token_dispatcher.standard import (
+diff --git a/python/sglang/srt/layers/rotary_embedding/utils.py b/python/sglang/srt/layers/rotary_embedding/utils.py
+index a37ec6141b3219b8692c26dd801587f181974ae1..1192ff81c9980fa4e6bc160c343306912dfa4f0a 100644
+--- a/python/sglang/srt/layers/rotary_embedding/utils.py
++++ b/python/sglang/srt/layers/rotary_embedding/utils.py
+@@ -7,7 +7,7 @@ from typing import Tuple
+ 
+ import torch
+ 
+-from sglang.srt.utils import cpu_has_amx_support, get_compiler_backend, is_cpu, is_npu
++from sglang.srt.utils import cpu_has_amx_support, get_compiler_backend, is_cpu, is_hip, is_npu
+ 
+ _is_npu = is_npu()
+ _is_cpu = is_cpu()
+@@ -122,7 +122,7 @@ def apply_rotary_pos_emb_native_eager(
+     return q_embed, k_embed
+ 
+ 
+-@torch.compile(dynamic=True, backend=get_compiler_backend())
++@torch.compile(dynamic=True, backend=get_compiler_backend(), disable=is_hip())
+ def apply_rotary_pos_emb_native(
+     q: torch.Tensor,
+     k: torch.Tensor,
+diff --git a/python/sglang/srt/layers/sampler.py b/python/sglang/srt/layers/sampler.py
+index 37994f045899463f9144740f62e03bf5877bd9a6..5c99766135e3441cf6c430df4825bc7e27042568 100644
+--- a/python/sglang/srt/layers/sampler.py
++++ b/python/sglang/srt/layers/sampler.py
+@@ -1004,7 +1004,7 @@ def top_k_top_p_min_p_sampling_from_logits_ascend(
+     return batch_next_token_ids, filtered_probs
+ 
+ 
+-@torch.compile(dynamic=True, disable=is_npu())
++@torch.compile(dynamic=True, disable=True)  # Disabled: inductor stalls on ROCm
+ def multinomial_with_seed(
+     logprobs: torch.Tensor, seed: torch.Tensor, positions: torch.Tensor
+ ) -> torch.Tensor:
+diff --git a/python/sglang/srt/layers/vocab_parallel_embedding.py b/python/sglang/srt/layers/vocab_parallel_embedding.py
+index 3dfe47c568be231317f9f149d4027b505823a5c9..c6cd6f31fb281ff8ae659c37a06cca4bd8a4cfab 100644
+--- a/python/sglang/srt/layers/vocab_parallel_embedding.py
++++ b/python/sglang/srt/layers/vocab_parallel_embedding.py
+@@ -37,7 +37,7 @@ from sglang.srt.layers.quantization.base_config import (
+ from sglang.srt.layers.quantization.unquant import UnquantizedEmbeddingMethod
+ from sglang.srt.layers.utils.common import set_weight_attrs
+ from sglang.srt.runtime_context import get_parallel
+-from sglang.srt.utils import cpu_has_amx_support, get_compiler_backend, is_cpu, is_npu
++from sglang.srt.utils import cpu_has_amx_support, get_compiler_backend, is_cpu, is_hip, is_npu
+ from sglang.srt.utils.async_probe import maybe_detect_oob
+ 
+ if TYPE_CHECKING:
+@@ -139,7 +139,7 @@ class VocabParallelEmbeddingShardIndices:
+         assert self.num_added_elements <= self.num_added_elements_padded
+ 
+ 
+-@torch.compile(dynamic=True, backend=get_compiler_backend(), disable=_is_npu)
++@torch.compile(dynamic=True, backend=get_compiler_backend(), disable=_is_npu or is_hip())
+ def get_masked_input_and_mask(
+     input_: torch.Tensor,
+     org_vocab_start_index: int,
+diff --git a/python/sglang/srt/model_executor/model_runner.py b/python/sglang/srt/model_executor/model_runner.py
+index c766f4aae4f4b4fd85ca19b764b530326b390276..1ac0f5b8449ac2715835d20de54f05ef6d04d82a 100644
+--- a/python/sglang/srt/model_executor/model_runner.py
++++ b/python/sglang/srt/model_executor/model_runner.py
+@@ -1723,6 +1723,20 @@ class ModelRunner:
+ 
+         self.dtype = self.model_config.dtype
+ 
++        # R9700 FIX (2026-05-31): reclaim weight-loading transients BEFORE measuring
++        # available memory. Some quant load paths (notably per-tensor FP8 requantize,
++        # e.g. devstral2 / Mistral3) leave ~11 GB/card of intermediate GPU tensors held
++        # by reference CYCLES — torch.cuda.empty_cache() alone can't free them (the
++        # tensors are still referenced), so weight_load_mem_usage was inflated (23.56 GB
++        # for 12.93 GB of real params) and the KV pool was starved (devstral2 FP8 capped
++        # at ~125K instead of 256K). gc.collect() breaks the cycles; empty_cache() then
++        # returns the memory, so the KV-pool sizing below sees the true free memory.
++        import gc as _gc
++
++        torch.cuda.synchronize()
++        _gc.collect()
++        _gc.collect()
++        torch.cuda.empty_cache()
+         after_avail_memory = get_available_gpu_memory(self.device, self.gpu_id)
+         self.weight_load_mem_usage = before_avail_memory - after_avail_memory
+         self.weight_load_time = time.perf_counter() - tic_total
+diff --git a/python/sglang/srt/model_executor/model_runner_components/load_model_utils.py b/python/sglang/srt/model_executor/model_runner_components/load_model_utils.py
+index b0cf9b198fefa26b2b576a06ccd9f007ea08b803..82d349de3e0467443383ff271f9327593d8cff2e 100644
+--- a/python/sglang/srt/model_executor/model_runner_components/load_model_utils.py
++++ b/python/sglang/srt/model_executor/model_runner_components/load_model_utils.py
+@@ -55,7 +55,7 @@ logger = logging.getLogger(__name__)
+ _is_npu = is_npu()
+ 
+ 
+-UNBALANCED_MODEL_LOADING_TIMEOUT_S = 480  # leave more time for post data processing
++UNBALANCED_MODEL_LOADING_TIMEOUT_S = 1800  # leave more time for post data processing (R9700: big TP2 models on cold page cache skew >480s between ranks)
+ 
+ 
+ def reserve_rope_cache_for_long_sequences(model, model_config):
+diff --git a/python/sglang/srt/models/gemma4_causal.py b/python/sglang/srt/models/gemma4_causal.py
+index fecda1cc8adf2accda954fdb31156960b79885f6..1e17c1b48b2c6e3d4a6a77a62849af74657da636 100644
+--- a/python/sglang/srt/models/gemma4_causal.py
++++ b/python/sglang/srt/models/gemma4_causal.py
+@@ -400,7 +400,9 @@ class Gemma4Attention(nn.Module):
+             )
+         else:
+             self.total_num_heads = config.num_attention_heads
+-            self.total_num_kv_heads = config.num_key_value_heads
++            self.total_num_kv_heads = getattr(
++                config, "num_global_key_value_heads", config.num_key_value_heads
++            )
+         assert self.total_num_heads % tp_size == 0
+         self.num_heads = self.total_num_heads // tp_size
+ 
+@@ -856,12 +858,7 @@ class Gemma4DecoderLayer(nn.Module):
+                 self.mlp(hidden_states), forward_batch, SumGroup.TP
+             )
+ 
+-        if (
+-            not self.has_ple
+-            and self.moe is None
+-            and (hidden_states.is_cuda or hidden_states.is_xpu or _is_cpu)
+-            and hidden_states.dim() == 2
+-        ):
++        if False:  # Disabled on RDNA4 — the Triton fused kernel crashes on gfx1201
+             # Fused: (post_ff_norm(h) + residual) * layer_scalar in one kernel
+             norm = self.post_feedforward_layernorm
+             hidden_states = gemma_rmsnorm_residual_scalar(
+@@ -1367,10 +1364,13 @@ class Gemma4ForCausalLM(PreTrainedModel):
+ 
+     def __init__(
+         self,
+-        config: Gemma4TextConfig,
++        config,
+         quant_config: Optional[QuantizationConfig] = None,
+         prefix: str = "",
+     ) -> None:
++        # Handle multimodal config wrapper: extract text_config for the language model
++        if hasattr(config, "text_config") and getattr(config, "model_type", "") == "gemma4":
++            config = config.text_config
+         super().__init__(config=config)
+         self.pp_group = get_parallel().pp_group
+         self.config = config
+diff --git a/python/sglang/srt/models/llama.py b/python/sglang/srt/models/llama.py
+index 847f231483120deaacacbdd2ca29f8fdd3f0c872..8320399795905ff79fb14ee63f01ff93ad02f4df 100644
+--- a/python/sglang/srt/models/llama.py
++++ b/python/sglang/srt/models/llama.py
+@@ -251,6 +251,7 @@ class LlamaAttention(nn.Module):
+     def forward_prepare_native(self, positions, hidden_states):
+         qkv, _ = self.qkv_proj(hidden_states)
+         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
++        q, k, v = q.contiguous(), k.contiguous(), v.contiguous()
+         q, k = self.rotary_emb(positions, q, k)
+         return q, k, v
+ 
+diff --git a/python/sglang/srt/models/ministral3.py b/python/sglang/srt/models/ministral3.py
+index 2e980bdb0e7143453bc8917853cdc6da6ffa3620..c77a343ce4db19ae6aeb63a6e5ff486dd877c62c 100644
+--- a/python/sglang/srt/models/ministral3.py
++++ b/python/sglang/srt/models/ministral3.py
+@@ -69,6 +69,7 @@ class Ministral3Attention(LlamaAttention):
+     ) -> torch.Tensor:
+         qkv, _ = self.qkv_proj(hidden_states)
+         q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
++        q, k, v = q.contiguous(), k.contiguous(), v.contiguous()
+ 
+         # Apply RoPE
+         q, k = self.rotary_emb(positions, q, k)
+diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
+index fe7dae23ac2818c78c4fe540f4ad168c214ce6df..eaea152ce94fd39d0165a3e57c68c2811d3d070b 100644
+--- a/python/sglang/srt/models/qwen3_5.py
++++ b/python/sglang/srt/models/qwen3_5.py
+@@ -351,6 +351,21 @@ if _is_npu:
+     )
+ 
+ 
++def _should_replicate_deltanet_for_tp(
++    quant_config: Optional[QuantizationConfig],
++) -> bool:
++    """Whether to replicate DeltaNet+MLP layers across TP ranks.
++
++    FP8 models are too large to replicate everything, so only DeltaNet
++    projections are replicated while MLPs use standard TP splitting.
++    AWQ and unquantized models replicate both DeltaNet and MLP layers.
++    """
++    if quant_config is None:
++        return True
++    name = quant_config.get_name()
++    return name not in ("fp8", "mxfp8", "w8a8_fp8")
++
++
+ class Qwen3_5GatedDeltaNet(nn.Module):
+     def __init__(
+         self,
+@@ -362,7 +377,16 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+     ) -> None:
+         super().__init__()
+         self.config = config
+-        parallel_group = linear_attn_parallel_group()
++        # DeltaNet projections are always replicated (one weight partition shared
++        # by every rank of the linear-attention group) to avoid FP16 rounding
++        # errors accumulating through the recurrent state S(t). The stage
++        # boundary still sums out_proj's output over the real group, so the
++        # forward paths rescale it by that group's width.
++        base_group = linear_attn_parallel_group()
++        self.real_tp_rank, self.real_tp_size = resolve_linear_parallel_group(
++            base_group
++        )
++        parallel_group = ReplicatedParallelGroup(base_group, self.real_tp_size)
+         self.attn_tp_rank, self.attn_tp_size = resolve_linear_parallel_group(
+             parallel_group
+         )
+@@ -411,10 +435,13 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+             parallel_group=parallel_group,
+         )
+ 
++        # quant_config=None for in_proj_ba: output dim 48 is not divisible
++        # by TP=2 * 16 (hipBLASLt scaled_mm alignment), so FP8 quantization
++        # would fail. Keep projections in full precision.
+         self.in_proj_ba = self.create_ba_proj(
+             hidden_size=self.hidden_size,
+             num_v_heads=self.num_v_heads,
+-            quant_config=quant_config,
++            quant_config=None,
+             prefix=add_prefix("in_proj_ba", prefix),
+             parallel_group=parallel_group,
+         )
+@@ -1111,7 +1138,10 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+                 activation=self.norm.activation,
+                 quant_heads=nv,
+             )
+-            return self.out_proj(fp8)[0]
++            output = self.out_proj(fp8)[0]
++            if self.real_tp_size > 1:
++                output = output / self.real_tp_size
++            return output
+ 
+         core_attn_out = self.norm(core_attn_out, z)
+         core_attn_out = core_attn_out.reshape(z_shape_og)
+@@ -1121,6 +1151,8 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+         )
+ 
+         output, _ = self.out_proj(core_attn_out)
++        if self.real_tp_size > 1:
++            output = output / self.real_tp_size
+         return output
+ 
+ 
+@@ -1149,6 +1181,8 @@ class Qwen3_5LinearDecoderLayer(nn.Module):
+ 
+         # NOTE: Determine the MLP type based on the model type
+         # Qwen3.5 use all layers for MLP / Qwen3.5-MoE use sparse MoE blocks
++        self.replicate_mlp = _should_replicate_deltanet_for_tp(quant_config)
++        self.real_tp_size = get_parallel().tp_size
+         if _qwen3_5_is_moe(config):
+             self.mlp = Qwen2MoeSparseMoeBlock(
+                 layer_id=layer_id,
+@@ -1174,6 +1208,9 @@ class Qwen3_5LinearDecoderLayer(nn.Module):
+                 allow_mixed_precision=True,
+                 # The stage boundary completes this stage's sum.
+                 reduce_results=False,
++                # A replicated MLP computes the full output on every rank; the
++                # forward rescales it so the boundary's sum restores it.
++                parallel_group="replicated" if self.replicate_mlp else "tp",
+             )
+             maybe_enable_silu_fp4_quant_fusion(self.mlp)
+         else:
+@@ -1236,6 +1273,8 @@ class Qwen3_5LinearDecoderLayer(nn.Module):
+                 )
+             else:
+                 hidden_states = self.mlp(hidden_states)
++                if self.replicate_mlp and self.real_tp_size > 1:
++                    hidden_states = hidden_states / self.real_tp_size
+         return ffn_exit.finish(hidden_states)
+ 
+ 
+@@ -1379,6 +1418,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+             quant_config.init_kv_cache(self.attn, prefix, qkv_proj=self.qkv_proj)
+ 
+         # Dense MLP for non-MoE variant
++        self.replicate_mlp = _should_replicate_deltanet_for_tp(quant_config)
++        self.real_tp_size = get_parallel().tp_size
+         if _qwen3_5_is_dense(config):
+             self.mlp = Qwen2MoeMLP(
+                 hidden_size=config.hidden_size,
+@@ -1389,6 +1430,9 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+                 allow_mixed_precision=True,
+                 # The stage boundary completes this stage's sum.
+                 reduce_results=False,
++                # A replicated MLP computes the full output on every rank; the
++                # forward rescales it so the boundary's sum restores it.
++                parallel_group="replicated" if self.replicate_mlp else "tp",
+             )
+         elif _qwen3_5_is_moe(config):
+             self.mlp = Qwen2MoeSparseMoeBlock(
+@@ -1690,6 +1734,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+                 )
+             else:
+                 hidden_states = self.mlp(hidden_states)
++                if self.replicate_mlp and self.real_tp_size > 1:
++                    hidden_states = hidden_states / self.real_tp_size
+         return ffn_exit.finish(hidden_states)
+ 
+ 
