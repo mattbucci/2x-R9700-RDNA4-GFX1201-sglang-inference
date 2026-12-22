@@ -1329,7 +1329,7 @@ PYEOF
             DTYPE="auto"
             ATTN_BACKEND="sparse_mqa"   # hard-set: the launcher default is already "triton" when presets run
             KV_DTYPE="${_ENV_KV_DTYPE:-fp8_e4m3}"
-            CTX="${_ENV_CTX:-262144}"; MAX_RUNNING="${_ENV_MAX_RUNNING:-1}"; CHUNKED="${_ENV_CHUNKED:-1024}"
+            CTX="${_ENV_CTX:-262144}"; MAX_RUNNING="${_ENV_MAX_RUNNING:-1}"
             DECODE_STEPS=1
             # 24 recurrent-state slots: enough for one running request and its cached turns; more shrink the pool.
             MAMBA_CACHE="--max-mamba-cache-size ${NANO_STATE_SLOTS:-24}"
@@ -1344,12 +1344,19 @@ PYEOF
                 # a draft, and the card's default sampling carries min_p 0.005, so this mode serves the OpenAI
                 # defaults instead (temperature 1.0, top_p 1.0, no min_p).
                 MEM="${_ENV_MEM:-0.955}"
+                # The larger chunk and the Triton linear-attention kernels below are not measured beside a draft.
+                CHUNKED="${_ENV_CHUNKED:-1024}"
                 export SGLANG_PIXTRAL_ATTN_BUDGET_MB="${SGLANG_PIXTRAL_ATTN_BUDGET_MB:-64}"
                 export SGLANG_PIXTRAL_FFN_BUDGET_MB="${SGLANG_PIXTRAL_FFN_BUDGET_MB:-64}"
                 EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps ${NANO_MTP_STEPS:-3} --speculative-eagle-topk 1 --speculative-num-draft-tokens $(( ${NANO_MTP_STEPS:-3} + 1 ))"
                 [[ "${EXTRA_ARGS:-}" == *--sampling-defaults* ]] || EXTRA_ARGS="$EXTRA_ARGS --sampling-defaults openai"
             else
                 MEM="${_ENV_MEM:-0.95}"
+                # Prefill chunks of 2,048 tokens: cold prefill +5..9 %, decode equal. The linear-attention blocks on the
+                # fused Triton kernels: decode +7 %, cold prefill +10..14 %; tokens can differ from the FLA kernels
+                # (SGLANG_GDP_ROCM_KERNELS=fla restores them).
+                CHUNKED="${_ENV_CHUNKED:-2048}"
+                export SGLANG_GDP_ROCM_KERNELS="${SGLANG_GDP_ROCM_KERNELS:-triton}"
             fi
             export SGLANG_MISTRAL5_TEXT_ONLY="${SGLANG_MISTRAL5_TEXT_ONLY:-0}"
             export SGLANG_MISTRAL5_VISION_STREAM="${SGLANG_MISTRAL5_VISION_STREAM:-1}"

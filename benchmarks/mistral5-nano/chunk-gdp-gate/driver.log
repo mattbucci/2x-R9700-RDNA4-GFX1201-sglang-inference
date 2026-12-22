@@ -1,0 +1,73 @@
+[21:59:40] huge pages reserved: 0; host memory available 55 GiB
+[22:00:25] boot gdp2048: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python CHUNKED=2048 SGLANG_GDP_ROCM_KERNELS=triton
+[22:02:21] UP gdp2048: pid 2897972 max_total_num_tokens=270336 queues GPU_MAX_HW_QUEUES=4
+[22:02:21] gdp2048 env: SGLANG_GDP_ROCM_KERNELS=triton SGLANG_USE_1STAGE_ALLREDUCE=1 SGLANG_SHORTCUT_ROUTER_KERNEL=1 SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4
+[22:02:21] gdp2048 chunk: 'chunked_prefill_size': 2048
+[22:02:21] gdp2048 kernels:       2 All-reduce call path: custom|      2 decode-shaped kernel for up to 4 tokens on|      2 router kernel: on|
+[22:02:31] gdp2048 caps 1 rc=0: --- 4/4 passed in 8.4s ---|
+[22:02:41] gdp2048 caps 2 rc=0: --- 4/4 passed in 9.1s ---|
+[22:02:49] gdp2048 caps 3 rc=0: --- 4/4 passed in 7.2s ---|
+[22:03:25] gdp2048 greedy rc=0: 8192: 8075 prompt tokens, 384 out, length, 10.0 s, 11b23288e3|65536: 62989 prompt tokens, 384 out, length, 25.7 s, 82e20fbc0f|
+[22:10:01] gdp2048 needle rc=0: found 9/9  32784@0.1:ok/51t/9.9s 32784@0.5:ok/64t/10.1s 32784@0.9:ok/49t/10.0s 131089@0.1:ok/59t/41.6s 131089@0.5:ok/57t/41.6s 131089@0.9:ok/58t/41.5s 229393@0.1:ok/56t/80.2s 229393@0.5:ok/58t/80.6s 229392@0.9:ok/57t/79.7s
+[22:10:45] gdp2048 deep image 100000 rc=0: image at end: prompt 103057 completion 176 stop 34.5 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[22:11:57] gdp2048 deep image 197000 rc=0: image at end: prompt 204165 completion 223 stop 71.7 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[22:13:26] gdp2048 deep image 229000 rc=0: image at end: prompt 237515 completion 188 stop 79.1 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[22:15:42] gdp2048 branch-turn rc=0: append:256: prefix 89241 tokens, cold 26.54 s | re-reads 0 of 4 (turns []) | first-token s [0.184, 0.263, 0.258, 0.261] | cached [None, None, None, No|branch:256: prefix 89241 tokens, cold 26.48 s | re-reads 0 of 4 (turns []) | first-token s [0.189, 0.19, 0.194, 0.188] | cached [None, None, None, Non|repeat: prefix 89238 tokens, cold 26.45 s | re-reads 0 of 4 (turns []) | first-token s [0.182, 0.126, 0.081, 0.082] | cached [None, None, None, None]|
+[22:18:08] gdp2048 decode rc=0:   ctx~128: MEDIAN 53.673 tok/s  input_len~27  [53.06..53.70]  sample='|  ctx~32768: MEDIAN 53.020 tok/s  input_len~29256  [52.45..53.02]  sam|  ctx~221184: MEDIAN 50.817 tok/s  input_len~197328  [50.80..51.30]  s|
+[22:20:00] gdp2048 cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 8.00 s = 3,655 tok/s|  ctx~131072: prompt_tokens=116947 prefill 35.54 s = 3,290 tok/s|  ctx~221184: prompt_tokens=197328 prefill 66.01 s = 2,989 tok/s|
+[22:20:00] gdp2048 log: faults 0, tracebacks 0, oom 0
+[22:20:00] gdp2048 peak VRAM 31767 31633 MiB of 32624
+[22:21:31] boot c2048: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python CHUNKED=2048 SGLANG_GDP_ROCM_KERNELS=fla
+[22:23:21] UP c2048: pid 2915301 max_total_num_tokens=270336 queues GPU_MAX_HW_QUEUES=4
+[22:23:21] c2048 env: SGLANG_GDP_ROCM_KERNELS=fla SGLANG_USE_1STAGE_ALLREDUCE=1 SGLANG_SHORTCUT_ROUTER_KERNEL=1 SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4
+[22:23:21] c2048 chunk: 'chunked_prefill_size': 2048
+[22:23:21] c2048 kernels:       2 All-reduce call path: custom|      2 decode-shaped kernel for up to 4 tokens on|      2 router kernel: on|
+[22:23:31] c2048 caps 1 rc=0: --- 4/4 passed in 8.7s ---|
+[22:23:40] c2048 caps 2 rc=0: --- 4/4 passed in 7.4s ---|
+[22:23:50] c2048 caps 3 rc=0: --- 4/4 passed in 9.1s ---|
+[22:24:30] c2048 greedy rc=0: 8192: 8075 prompt tokens, 384 out, length, 10.9 s, ac8175c908|65536: 62989 prompt tokens, 384 out, length, 28.7 s, 533f0abf50|
+[22:31:52] c2048 needle rc=0: found 9/9  32784@0.1:ok/51t/11.2s 32784@0.5:ok/59t/11.4s 32784@0.9:ok/49t/11.3s 131089@0.1:ok/51t/46.7s 131089@0.5:ok/57t/46.9s 131089@0.9:ok/58t/46.8s 229393@0.1:ok/58t/89.5s 229393@0.5:ok/58t/89.8s 229392@0.9:ok/37t/88.6s
+[22:32:42] c2048 deep image 100000 rc=0: image at end: prompt 103057 completion 176 stop 38.7 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[22:34:01] c2048 deep image 197000 rc=0: image at end: prompt 204165 completion 185 stop 78.9 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[22:35:39] c2048 deep image 229000 rc=0: image at end: prompt 237515 completion 188 stop 87.4 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[22:38:09] c2048 branch-turn rc=0: append:256: prefix 89240 tokens, cold 30.06 s | re-reads 0 of 4 (turns []) | first-token s [0.201, 0.274, 0.265, 0.271] | cached [None, None, None, No|branch:256: prefix 89240 tokens, cold 30.0 s | re-reads 0 of 4 (turns []) | first-token s [0.193, 0.197, 0.201, 0.2] | cached [None, None, None, None]|repeat: prefix 89237 tokens, cold 29.96 s | re-reads 0 of 4 (turns []) | first-token s [0.186, 0.133, 0.087, 0.087] | cached [None, None, None, None]|
+[22:40:51] c2048 decode rc=0:   ctx~128: MEDIAN 50.047 tok/s  input_len~27  [49.45..50.10]  sample='|  ctx~32768: MEDIAN 49.479 tok/s  input_len~29256  [49.11..49.50]  sam|  ctx~221184: MEDIAN 47.742 tok/s  input_len~197328  [47.59..48.02]  s|
+[22:42:57] c2048 cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 9.16 s = 3,194 tok/s|  ctx~131072: prompt_tokens=116947 prefill 40.14 s = 2,914 tok/s|  ctx~221184: prompt_tokens=197328 prefill 73.55 s = 2,683 tok/s|
+[22:42:57] c2048 log: faults 0, tracebacks 0, oom 0
+[22:42:57] c2048 peak VRAM 31763 31677 MiB of 32624
+[22:44:30] boot gdp1024: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python CHUNKED=1024 SGLANG_GDP_ROCM_KERNELS=triton
+[22:46:17] UP gdp1024: pid 2933797 max_total_num_tokens=270336 queues GPU_MAX_HW_QUEUES=4
+[22:46:17] gdp1024 env: SGLANG_GDP_ROCM_KERNELS=triton SGLANG_USE_1STAGE_ALLREDUCE=1 SGLANG_SHORTCUT_ROUTER_KERNEL=1 SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4
+[22:46:17] gdp1024 chunk: 'chunked_prefill_size': 1024
+[22:46:17] gdp1024 kernels:       2 All-reduce call path: custom|      2 decode-shaped kernel for up to 4 tokens on|      2 router kernel: on|
+[22:46:29] gdp1024 caps 1 rc=0: --- 4/4 passed in 10.3s ---|
+[22:46:36] gdp1024 caps 2 rc=0: --- 4/4 passed in 6.4s ---|
+[22:46:46] gdp1024 caps 3 rc=0: --- 4/4 passed in 8.5s ---|
+[22:47:24] gdp1024 greedy rc=0: 8192: 8075 prompt tokens, 384 out, length, 10.4 s, fccfa8d211|65536: 62989 prompt tokens, 384 out, length, 27.9 s, 432c59f254|
+[22:54:26] gdp1024 needle rc=0: found 9/9  32784@0.1:ok/51t/10.6s 32784@0.5:ok/39t/10.4s 32784@0.9:ok/69t/11.1s 131089@0.1:ok/57t/44.6s 131089@0.5:ok/57t/44.7s 131089@0.9:ok/51t/44.4s 229393@0.1:ok/58t/85.2s 229393@0.5:ok/57t/85.8s 229392@0.9:ok/57t/84.6s
+[22:55:15] gdp1024 deep image 100000 rc=0: image at end: prompt 103057 completion 176 stop 37.7 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[22:56:32] gdp1024 deep image 197000 rc=0: image at end: prompt 204165 completion 185 stop 77.1 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[22:58:08] gdp1024 deep image 229000 rc=0: image at end: prompt 237515 completion 188 stop 85.6 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[23:00:31] gdp1024 branch-turn rc=0: append:256: prefix 89241 tokens, cold 28.95 s | re-reads 0 of 4 (turns []) | first-token s [0.19, 0.264, 0.262, 0.262] | cached [None, None, None, Non|branch:256: prefix 89241 tokens, cold 28.83 s | re-reads 0 of 4 (turns []) | first-token s [0.186, 0.192, 0.197, 0.188] | cached [None, None, None, No|repeat: prefix 89238 tokens, cold 28.78 s | re-reads 0 of 4 (turns []) | first-token s [0.189, 0.125, 0.083, 0.081] | cached [None, None, None, None]|
+[23:03:06] gdp1024 decode rc=0:   ctx~128: MEDIAN 53.600 tok/s  input_len~27  [52.97..53.67]  sample='|  ctx~32768: MEDIAN 52.838 tok/s  input_len~29256  [52.69..52.96]  sam|  ctx~221184: MEDIAN 50.867 tok/s  input_len~197328  [50.82..51.28]  s|
+[23:05:07] gdp1024 cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 8.74 s = 3,348 tok/s|  ctx~131072: prompt_tokens=116947 prefill 38.53 s = 3,035 tok/s|  ctx~221184: prompt_tokens=197328 prefill 70.66 s = 2,793 tok/s|
+[23:05:07] gdp1024 log: faults 0, tracebacks 0, oom 0
+[23:05:07] gdp1024 peak VRAM 31697 31611 MiB of 32624
+[23:06:41] boot c1024: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python CHUNKED=1024 SGLANG_GDP_ROCM_KERNELS=fla
+[23:08:31] UP c1024: pid 2951910 max_total_num_tokens=270336 queues GPU_MAX_HW_QUEUES=4
+[23:08:31] c1024 env: SGLANG_GDP_ROCM_KERNELS=fla SGLANG_USE_1STAGE_ALLREDUCE=1 SGLANG_SHORTCUT_ROUTER_KERNEL=1 SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4
+[23:08:31] c1024 chunk: 'chunked_prefill_size': 1024
+[23:08:31] c1024 kernels:       2 All-reduce call path: custom|      2 decode-shaped kernel for up to 4 tokens on|      2 router kernel: on|
+[23:08:42] c1024 caps 1 rc=0: --- 4/4 passed in 9.6s ---|
+[23:08:53] c1024 caps 2 rc=0: --- 4/4 passed in 10.3s ---|
+[23:09:01] c1024 caps 3 rc=0: --- 4/4 passed in 6.5s ---|
+[23:09:43] c1024 greedy rc=0: 8192: 8075 prompt tokens, 384 out, length, 11.4 s, bc77bd45df|65536: 62989 prompt tokens, 384 out, length, 30.6 s, eef7b7f217|
+[23:17:27] c1024 needle rc=0: found 9/9  32784@0.1:ok/51t/11.8s 32784@0.5:ok/39t/11.6s 32784@0.9:ok/57t/12.1s 131089@0.1:ok/57t/49.2s 131089@0.5:ok/57t/49.3s 131089@0.9:ok/58t/49.2s 229393@0.1:ok/70t/93.6s 229393@0.5:ok/58t/93.8s 229392@0.9:ok/59t/92.8s
+[23:18:21] c1024 deep image 100000 rc=0: image at end: prompt 103057 completion 192 stop 41.9 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[23:19:46] c1024 deep image 197000 rc=0: image at end: prompt 204165 completion 223 stop 85.1 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[23:21:32] c1024 deep image 229000 rc=0: image at end: prompt 237515 completion 188 stop 94.5 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[23:24:08] c1024 branch-turn rc=0: append:256: prefix 89240 tokens, cold 32.13 s | re-reads 0 of 4 (turns []) | first-token s [0.197, 0.268, 0.264, 0.268] | cached [None, None, None, No|branch:256: prefix 89240 tokens, cold 31.94 s | re-reads 0 of 4 (turns []) | first-token s [0.192, 0.197, 0.202, 0.196] | cached [None, None, None, No|repeat: prefix 89237 tokens, cold 31.9 s | re-reads 0 of 4 (turns []) | first-token s [0.188, 0.13, 0.088, 0.087] | cached [None, None, None, None]|
+[23:26:58] c1024 decode rc=0:   ctx~128: MEDIAN 50.016 tok/s  input_len~27  [49.49..50.08]  sample='|  ctx~32768: MEDIAN 49.452 tok/s  input_len~29256  [49.40..49.51]  sam|  ctx~221184: MEDIAN 47.828 tok/s  input_len~197328  [47.83..48.00]  s|
+[23:29:11] c1024 cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 9.78 s = 2,993 tok/s|  ctx~131072: prompt_tokens=116947 prefill 42.66 s = 2,742 tok/s|  ctx~221184: prompt_tokens=197328 prefill 77.54 s = 2,545 tok/s|
+[23:29:11] c1024 log: faults 0, tracebacks 0, oom 0
+[23:29:11] c1024 peak VRAM 31698 31624 MiB of 32624
