@@ -6337,3 +6337,11 @@ the preset. The same probes with the tiled GEMM on the same preset give the same
 against upstream's tile, on an earlier build of the port, both orders: cold prefill 1,741 / 1,679 tok/s against 1,518 /
 1,474 at 58K / 117K, decode 38.2 / 37.8 against 37.8 / 36.8 at 27 / 29K. Already in the port. Receipts:
 `benchmarks/mistral5-nano/fp8-tile/`.
+
+**Mistral 5 Nano: a larger prefill chunk and the Triton linear-attention kernels both speed it up; gate pending (#82).**
+One boot per arm at memory fraction 0.93, before the all-reduce, router and expert kernels: cold prefill 2,463 / 2,896 /
+3,091 / 3,135 tok/s at 58K for chunks of 512 / 1,024 / 2,048 / 4,096, with equal decode and the same three greedy
+replies; device memory in use after the runs grows by 224 MiB at 2,048 and 632 MiB at 4,096.
+`SGLANG_GDP_ROCM_KERNELS=triton` at the default chunk reads decode 47.4 / 47.0 tok/s against 44.8 / 44.3 at 27 / 29K and
+prefill 3,224 / 3,000 against 2,896 / 2,715 at 58K / 117K, and changes one of the three greedy replies. Neither is in
+the preset. Receipts: `benchmarks/mistral5-nano/prefill-chunk/`.
