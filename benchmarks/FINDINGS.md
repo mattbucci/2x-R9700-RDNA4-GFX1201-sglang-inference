@@ -6263,3 +6263,26 @@ it stays on. Decode on v1.0.1 is still 4 % under v1.0.0 (65.7 against 68.6 tok/s
 dead ends on the way: upstream's in-place split-K sparse decode is faster than this stack's packed one on v1.0.1
 (65.6 against 63.4 tok/s), and upstream's kernels carry the names of ours in the same file, so ours crashed once
 reached until renamed. Receipts: `benchmarks/rebase-v101/qwen4-hyperconnection/`.
+
+**Mistral 5 Nano: MTP runs beside images on a 155K pool (#82).** Bounding the vision tower's attention and FFN
+transients to 64 MB each (from 256 MB and unbounded) makes room for an image request beside the 3-step draft at memory
+fraction 0.955. The preset mode `NANO_MTP=1` as shipped: 154,816-token pool, decode 64.7 / 67.3 / 74.6 / 76.9 tok/s at
+27 / 29K / 117K / 146K input tokens (the no-MTP preset reads 44.5 / 44.1 / 43.5 to 117K), cold prefill 2,848 / 2,600
+tok/s at 29K / 117K, capabilities 4 of 5 (no video input in the checkpoint). A sibling boot with a 161K pool answered a
+screenshot question inside a long log at 30K, 61K, 103K, 129K and 155K prompt tokens; device memory free fell to 20 MiB
+on one card in its deepest prefill, without an error. The decode rows use repetitive filler text, which drafts well.
+SGLang refuses `min_p` with a draft and the card's default sampling carries `min_p` 0.005, so the mode serves the
+OpenAI defaults (temperature 1.0, top_p 1.0); before that change every request that named no `min_p` was answered with
+HTTP 400. Receipts: `benchmarks/mistral5-nano/mtp-images/`.
+
+**Mistral 5 Nano: the peer-to-peer all-reduce adds 3 to 4 % of decode, bit-identical (#82).**
+`SGLANG_USE_1STAGE_ALLREDUCE=1` moves the 102 reductions of a forward pass off RCCL: 46.1 and 45.8 tok/s against 44.3
+and 44.7 at 27 input tokens, 45.7 against 44.2 at 29K, arms in both orders. Tokens, logprobs and top-5 are identical
+over 36 probed positions; prefill and memory do not change. On in the `nano` preset. Receipts:
+`benchmarks/mistral5-nano/onestage-allreduce/`.
+
+**SGLang v1.0.1, Qwen4: the decode gap is an FP4 round trip that runs as PyTorch launches off gfx950.** An eager launch
+census of one decode step counts 1,717 launches on v1.0.1 against 1,416 on v1.0.0. The new ones are an upstream FP4
+round trip of K and V in every sparse-attention layer (it arrived with the `fp4_e4m3_block16` KV cache and applies to
+the other KV dtypes too): one fused Triton kernel on gfx950, a chain of about 25 PyTorch launches a call elsewhere. It
+also changes Qwen4's numerics against v1.0.0. Receipts: `benchmarks/rebase-v101/qwen4-decode-census/`.

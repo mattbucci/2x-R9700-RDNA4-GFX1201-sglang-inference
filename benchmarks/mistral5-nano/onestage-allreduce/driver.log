@@ -1,0 +1,55 @@
+[16:15:59] huge pages reserved: 0; host memory available 55 GiB
+[16:18:05] id-rccl boot ok=1 after 81 s; max_total_num_tokens=270336  available_gpu_mem=1.88 GB; fused line: 2; stable-router lines: 56; all-reduce path:       2 All-reduce call path: custom all-reduce        2 All-reduce call path: NCCL
+[16:18:19] id-rccl short prompt rc=0: prompt tokens 28, 8 runs, 24 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[16:18:33] id-rccl multi-chunk prompt rc=0: prompt tokens 3029, 6 runs, 12 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[16:20:14] id-rccl text repeat rc=0: prompt 1: distinct 1 of 6 shas ['059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908'] | logprob spread among identical texts 0.00e+00 | |prompt 2: distinct 1 of 6 shas ['e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986'] | logprob spread among identical texts 0.00e+00 | |prompt 3: distinct 1 of 6 shas ['2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5'] | logprob spread among identical texts 0.00e+00 | |
+[16:20:14] id-rccl log: faults 0, tracebacks 0, oom 0
+[16:21:25] id-rccl all-reduce lines:       2 [AR] All-reduce call path: custom all-reduce (CustomAllreduce, group tp)|      2 [AR] All-reduce call path: NCCL (custom AR disabled)|      1 [RDNA4] custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes stay on RCCL| (SGLANG_USE_1STAGE_ALLREDUCE=0)
+[16:21:25] huge pages reserved: 0; host memory available 55 GiB
+[16:23:43] id-onestage boot ok=1 after 92 s; max_total_num_tokens=270336  available_gpu_mem=1.88 GB; fused line: 2; stable-router lines: 56; all-reduce path:       2 All-reduce call path: custom all-reduce        2 All-reduce call path: NCCL
+[16:23:56] id-onestage short prompt rc=0: prompt tokens 28, 8 runs, 24 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[16:24:10] id-onestage multi-chunk prompt rc=0: prompt tokens 3029, 6 runs, 12 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[16:25:48] id-onestage text repeat rc=0: prompt 1: distinct 1 of 6 shas ['059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908'] | logprob spread among identical texts 0.00e+00 | |prompt 2: distinct 1 of 6 shas ['e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986'] | logprob spread among identical texts 0.00e+00 | |prompt 3: distinct 1 of 6 shas ['2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5'] | logprob spread among identical texts 0.00e+00 | |
+[16:25:48] id-onestage log: faults 0, tracebacks 0, oom 0
+[16:26:59] id-onestage all-reduce lines:       2 [AR] All-reduce call path: custom all-reduce (CustomAllreduce, group tp)|      2 [AR] All-reduce call path: NCCL (custom AR disabled)|      1 [RDNA4] custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes stay on RCCL| (SGLANG_USE_1STAGE_ALLREDUCE=1)
+[16:26:59] compare: short: id-rccl prompt tokens 28, own spread 0.0, own distinct texts 1
+[16:26:59] compare: short: id-onestage vs id-rccl: IDENTICAL over 24 positions (tokens, logprobs and top-5); first difference at position None, max logprob difference before a token change 0, positions with another top-5 0; id-onestage own spread 0.0, own distinct texts 1
+[16:26:59] compare: chunks: id-rccl prompt tokens 3029, own spread 0.0, own distinct texts 1
+[16:26:59] compare: chunks: id-onestage vs id-rccl: IDENTICAL over 12 positions (tokens, logprobs and top-5); first difference at position None, max logprob difference before a token change 0, positions with another top-5 0; id-onestage own spread 0.0, own distinct texts 1
+[16:26:59] compare: text: id-onestage vs id-rccl: same (1/1 distinct, 34 vs 34 tokens); same (1/1 distinct, 264 vs 264 tokens); same (1/1 distinct, 300 vs 300 tokens)
+[16:26:59] huge pages reserved: 0; host memory available 55 GiB
+[16:29:22] rccl boot ok=1 after 96 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[16:29:23] rccl chat1: 34 stop sha 059d13b908 content: '42'
+[16:29:29] rccl chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[16:29:38] rccl chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[16:30:00] rccl decode rc=0:   ctx~128: MEDIAN 44.340 tok/s  input_len~27  [44.33..44.35]  sample='|  ctx~32768: MEDIAN 44.187 tok/s  input_len~29256  [44.16..44.21]  sam|
+[16:30:21] rccl prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.23 s = 2,891 tok/s|
+[16:30:21] rccl VRAM after: 31374 MiB 31145 MiB ; log: faults 0, tracebacks 0, oom 0
+[16:31:32] rccl all-reduce lines:       2 [AR] All-reduce call path: custom all-reduce (CustomAllreduce, group tp)|      2 [AR] All-reduce call path: NCCL (custom AR disabled)|      1 [RDNA4] custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes stay on RCCL| (SGLANG_USE_1STAGE_ALLREDUCE=0)
+[16:31:32] huge pages reserved: 0; host memory available 55 GiB
+[16:33:50] onestage boot ok=1 after 91 s; VRAM 31148 MiB 30919 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[16:33:51] onestage chat1: 34 stop sha 059d13b908 content: '42'
+[16:33:57] onestage chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[16:34:06] onestage chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[16:34:27] onestage decode rc=0:   ctx~128: MEDIAN 46.122 tok/s  input_len~27  [46.10..46.15]  sample='|  ctx~32768: MEDIAN 45.685 tok/s  input_len~29256  [45.67..45.70]  sam|
+[16:34:48] onestage prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.12 s = 2,906 tok/s|
+[16:34:48] onestage VRAM after: 31375 MiB 31145 MiB ; log: faults 0, tracebacks 0, oom 0
+[16:35:59] onestage all-reduce lines:       2 [AR] All-reduce call path: custom all-reduce (CustomAllreduce, group tp)|      2 [AR] All-reduce call path: NCCL (custom AR disabled)|      1 [RDNA4] custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes stay on RCCL| (SGLANG_USE_1STAGE_ALLREDUCE=1)
+[16:35:59] huge pages reserved: 0; host memory available 55 GiB
+[16:38:07] onestage2 boot ok=1 after 82 s; VRAM 31148 MiB 30919 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[16:38:07] onestage2 chat1: 34 stop sha 059d13b908 content: '42'
+[16:38:13] onestage2 chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[16:38:22] onestage2 chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[16:38:43] onestage2 decode rc=0:   ctx~128: MEDIAN 45.845 tok/s  input_len~27  [45.80..45.89]  sample='|  ctx~32768: MEDIAN 45.698 tok/s  input_len~29256  [45.68..45.71]  sam|
+[16:39:04] onestage2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.17 s = 2,900 tok/s|
+[16:39:04] onestage2 VRAM after: 31375 MiB 31145 MiB ; log: faults 0, tracebacks 0, oom 0
+[16:40:15] onestage2 all-reduce lines:       2 [AR] All-reduce call path: custom all-reduce (CustomAllreduce, group tp)|      2 [AR] All-reduce call path: NCCL (custom AR disabled)|      1 [RDNA4] custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes stay on RCCL| (SGLANG_USE_1STAGE_ALLREDUCE=1)
+[16:40:15] huge pages reserved: 0; host memory available 55 GiB
+[16:42:26] rccl2 boot ok=1 after 86 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[16:42:27] rccl2 chat1: 34 stop sha 059d13b908 content: '42'
+[16:42:33] rccl2 chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[16:42:42] rccl2 chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[16:43:04] rccl2 decode rc=0:   ctx~128: MEDIAN 44.710 tok/s  input_len~27  [44.69..44.73]  sample='|  ctx~32768: MEDIAN 44.219 tok/s  input_len~29256  [44.19..44.25]  sam|
+[16:43:25] rccl2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.25 s = 2,888 tok/s|
+[16:43:25] rccl2 VRAM after: 31374 MiB 31145 MiB ; log: faults 0, tracebacks 0, oom 0
+[16:44:36] rccl2 all-reduce lines:       2 [AR] All-reduce call path: custom all-reduce (CustomAllreduce, group tp)|      2 [AR] All-reduce call path: NCCL (custom AR disabled)|      1 [RDNA4] custom all-reduce: uncached staging buffer on a PCIe-linked group, inputs above 16777215 bytes stay on RCCL| (SGLANG_USE_1STAGE_ALLREDUCE=0)

@@ -32,7 +32,7 @@
 #   north-mini     Cohere North-Mini-Code-1.0 FP8 (hybrid-SWA MoE, 256K)
 #   laguna         Poolside Laguna-XS.2-FP8 (hybrid-SWA MoE coding model, 256K)
 #   flint          RecursiveSI Flint FP8 (40B/2.5B-active MoE coder, SWA + learned sinks, 262K; patch 105)
-#   nano           Mistral 5 Nano 95B-A7B (hybrid MoE, packed MXFP4 experts, images, 262K; NANO_MTP=1 for MTP to 164K)
+#   nano           Mistral 5 Nano 95B-A7B (hybrid MoE, packed MXFP4 experts, images, 262K; NANO_MTP=1: MTP + images, ~155K pool)
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1331,19 +1331,29 @@ PYEOF
             # this one; the card's sampling (temperature 1.0, top_p 1.0, min_p 0.005) is the port's server default.
             [[ "${EXTRA_ARGS:-}" == *--default-chat-template-kwargs* ]] || EXTRA_ARGS="$EXTRA_ARGS --default-chat-template-kwargs {\"reasoning_effort\":\"${NANO_EFFORT:-high}\"}"
             if [[ "${NANO_MTP:-0}" == "1" ]]; then
+                # MTP (3 draft steps) beside images: the pool the memory fraction leaves is 155K to 161K tokens, and
+                # the vision tower's attention and FFN transients are bounded to 64 MB each so an image request
+                # fits beside it (screenshot questions answered to 155K prompt tokens). SGLang refuses min_p with
+                # a draft, and the card's default sampling carries min_p 0.005, so this mode serves the OpenAI
+                # defaults instead (temperature 1.0, top_p 1.0, no min_p).
                 MEM="${_ENV_MEM:-0.955}"
-                export SGLANG_MISTRAL5_TEXT_ONLY="${SGLANG_MISTRAL5_TEXT_ONLY:-1}"
+                export SGLANG_PIXTRAL_ATTN_BUDGET_MB="${SGLANG_PIXTRAL_ATTN_BUDGET_MB:-64}"
+                export SGLANG_PIXTRAL_FFN_BUDGET_MB="${SGLANG_PIXTRAL_FFN_BUDGET_MB:-64}"
                 EXTRA_ARGS="$EXTRA_ARGS --speculative-algorithm NEXTN --speculative-num-steps ${NANO_MTP_STEPS:-3} --speculative-eagle-topk 1 --speculative-num-draft-tokens $(( ${NANO_MTP_STEPS:-3} + 1 ))"
+                [[ "${EXTRA_ARGS:-}" == *--sampling-defaults* ]] || EXTRA_ARGS="$EXTRA_ARGS --sampling-defaults openai"
             else
                 MEM="${_ENV_MEM:-0.95}"
-                export SGLANG_MISTRAL5_TEXT_ONLY="${SGLANG_MISTRAL5_TEXT_ONLY:-0}"
-                export SGLANG_MISTRAL5_VISION_STREAM="${SGLANG_MISTRAL5_VISION_STREAM:-1}"
-                [[ "${EXTRA_ARGS:-}" == *--image-processor-backend* ]] || EXTRA_ARGS="$EXTRA_ARGS --image-processor-backend pil"
             fi
+            export SGLANG_MISTRAL5_TEXT_ONLY="${SGLANG_MISTRAL5_TEXT_ONLY:-0}"
+            export SGLANG_MISTRAL5_VISION_STREAM="${SGLANG_MISTRAL5_VISION_STREAM:-1}"
+            [[ "${EXTRA_ARGS:-}" == *--image-processor-backend* ]] || EXTRA_ARGS="$EXTRA_ARGS --image-processor-backend pil"
             # Wide-residual block kernels: write, clamped ReLU2 and the expert epilogue are bit-equal to their PyTorch
             # chains; the read runs on the matrix instruction and is bit-equal to the BF16 matmul it replaces (a
             # startup check turns it off otherwise): decode +6 %, cold prefill +43..46 %, identical tokens.
             export SGLANG_SHORTCUT_FUSED_BLOCK_OPS="${SGLANG_SHORTCUT_FUSED_BLOCK_OPS:-1}"
+            # The 102 reductions per forward pass on the peer-to-peer kernel instead of RCCL: identical tokens and
+            # logprobs, decode +3..4 %.
+            export SGLANG_USE_1STAGE_ALLREDUCE="${SGLANG_USE_1STAGE_ALLREDUCE:-1}"
             export SGLANG_SHORTCUT_FUSED_READ="${SGLANG_SHORTCUT_FUSED_READ:-1}"
             # The one-launch router kernel waits for its serving A/B.
             export SGLANG_SHORTCUT_ROUTER_KERNEL="${SGLANG_SHORTCUT_ROUTER_KERNEL:-0}"

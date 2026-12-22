@@ -2,8 +2,9 @@
 
 Serves coherent text and images at TP=2 on gfx1201 with a 262K context and a decode graph; greedy output is
 repeatable. The launcher preset `nano` is this configuration without MTP (44.5 tok/s at 27 input tokens, 42.9 at
-197K; [receipts](../../benchmarks/mistral5-nano/preset-row/)); `NANO_MTP=1` adds MTP, text only, gated to 164K.
-MTP beside images at depth is open.
+197K; [receipts](../../benchmarks/mistral5-nano/preset-row/)). `NANO_MTP=1` adds MTP beside images on a pool of about
+155K tokens (64.7 tok/s at 27 input tokens, 76.9 at 146K;
+[receipts](../../benchmarks/mistral5-nano/mtp-images/)); its device-memory margin at depth is thin.
 
 ## What is here
 
