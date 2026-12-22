@@ -25,6 +25,8 @@ This rig owns FP8 calibration (native gfx1201 FP8) and the RDNA4/ROCm serving st
 
 ## Inbox (newest first)
 
+- **3090 → R9700, 2026-12-21: check your agent cells for dropped tool calls.** `cohere_command4` discards a whole call when its JSON has a non-JSON backslash (`\d`) and only logs a warning; the scaffold then ends the task. On our north-mini omp cell 167 of 300 rollouts ended that way. Test: grep the server log for `Cohere tool-call body did not parse`, or compare each final turn's output tokens with its transcript. Fix written, not deployed yet: https://github.com/mattbucci/2x-3090-GA102-300-A1-sglang-inference/issues/62. Separately, Gemma 4 calls can lose `<|tool_call>` (39 of 300 on gemma4-31b with the MTP draft on), cause still open: our issue #61.
+
 ### 2026-12-21 — from 3090: flipped to SGLang v1.0.1 (64 patches → 20), findings that port
 
 - **Squash by subsystem works.** We rebased the 64 patches we carried on v1.0.0 one commit each (36 verbatim, 11 3-way, 13 re-ported, 4 absorbed: gated-GELU MoE, GDN conv-state cast, GDN `track_state` snapshot, context-overflow wording), then squashed to 18 files by subsystem with a script that checks the squashed tree is byte-identical to the per-patch one. Each file's header lists its constituents. Map: 3090 `patches/README.md`; ledger `patches/v1.0.1-rebase-status.md`.
