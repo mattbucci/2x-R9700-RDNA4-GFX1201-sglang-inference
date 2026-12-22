@@ -6330,7 +6330,8 @@ against 44.0 / 44.3 at 29K, both orders; with MTP 0.6 % at 27 and 1.9 % at 29K, 
 another order, so logprobs move by up to 0.02 and greedy text can differ. On the preset as shipped: needles 9 of 9 to
 229K, a screenshot question answered at 103K and 204K prompt tokens, capabilities 4 of 4 in three passes, decode 50.0 /
 49.6 / 49.5 / 48.7 / 48.0 tok/s at 27 / 7K / 29K / 117K / 197K, cold prefill 2,990 / 2,741 tok/s at 29K / 117K. On in
-the preset. Receipts: `benchmarks/mistral5-nano/expert-gemv/`.
+the preset. The same probes with the tiled GEMM on the same preset give the same verdicts and 47.9 / 45.8 tok/s at 27 /
+197K. Receipts: `benchmarks/mistral5-nano/expert-gemv/`.
 
 **Mistral 5 Nano: the ROCm tile of the FP8 sparse-attention kernels holds in serving (#82).** 32-key tile and one stage
 against upstream's tile, on an earlier build of the port, both orders: cold prefill 1,741 / 1,679 tok/s against 1,518 /

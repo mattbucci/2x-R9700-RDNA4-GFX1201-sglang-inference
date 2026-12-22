@@ -12,3 +12,14 @@
 [20:17:39] gemv cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 9.79 s = 2,990 tok/s|  ctx~131072: prompt_tokens=116947 prefill 42.67 s = 2,741 tok/s|
 [20:17:39] gemv log: faults 0, tracebacks 0, oom 0
 [20:19:13] boot tiled: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=0
+[20:20:58] UP tiled: pid 2798841 max_total_num_tokens=270336 queues GPU_MAX_HW_QUEUES=4
+[20:20:58] tiled kernels:       2 All-reduce call path: custom|      2 router kernel: on|
+[20:21:10] tiled caps 1 rc=0: --- 4/4 passed in 11.4s ---|
+[20:21:22] tiled caps 2 rc=0: --- 4/4 passed in 10.9s ---|
+[20:21:32] tiled caps 3 rc=0: --- 4/4 passed in 8.5s ---|
+[20:29:15] tiled needle rc=0: found 9/9  32784@0.1:ok/51t/11.9s 32784@0.5:ok/39t/11.6s 32784@0.9:ok/57t/12.1s 131089@0.1:ok/57t/49.2s 131089@0.5:ok/57t/49.4s 131089@0.9:ok/57t/49.2s 229393@0.1:ok/58t/93.3s 229393@0.5:ok/58t/93.8s 229392@0.9:ok/59t/92.7s
+[20:30:09] tiled deep image 100000 rc=0: image at end: prompt 103057 completion 176 stop 41.6 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[20:31:34] tiled deep image 197000 rc=0: image at end: prompt 204165 completion 223 stop 85.2 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[20:34:51] tiled decode rc=0:   ctx~128: MEDIAN 47.852 tok/s  input_len~27  [46.84..47.87]  sample='|  ctx~8192: MEDIAN 47.457 tok/s  input_len~7334  [47.24..47.46]  sampl|  ctx~32768: MEDIAN 47.290 tok/s  input_len~29256  [46.97..47.30]  sam|  ctx~131072: MEDIAN 46.676 tok/s  input_len~116947  [46.33..46.73]  s|  ctx~221184: MEDIAN 45.818 tok/s  input_len~197328  [43.14..45.94]  s|
+[20:35:46] tiled cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 9.77 s = 2,995 tok/s|  ctx~131072: prompt_tokens=116947 prefill 42.72 s = 2,738 tok/s|
+[20:35:46] tiled log: faults 0, tracebacks 0, oom 0
