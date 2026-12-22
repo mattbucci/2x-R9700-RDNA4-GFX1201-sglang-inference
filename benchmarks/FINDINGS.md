@@ -6338,10 +6338,26 @@ against upstream's tile, on an earlier build of the port, both orders: cold pref
 1,474 at 58K / 117K, decode 38.2 / 37.8 against 37.8 / 36.8 at 27 / 29K. Already in the port. Receipts:
 `benchmarks/mistral5-nano/fp8-tile/`.
 
-**Mistral 5 Nano: a larger prefill chunk and the Triton linear-attention kernels both speed it up; gate pending (#82).**
+**Mistral 5 Nano: a larger prefill chunk and the Triton linear-attention kernels both speed it up (#82).**
 One boot per arm at memory fraction 0.93, before the all-reduce, router and expert kernels: cold prefill 2,463 / 2,896 /
 3,091 / 3,135 tok/s at 58K for chunks of 512 / 1,024 / 2,048 / 4,096, with equal decode and the same three greedy
 replies; device memory in use after the runs grows by 224 MiB at 2,048 and 632 MiB at 4,096.
 `SGLANG_GDP_ROCM_KERNELS=triton` at the default chunk reads decode 47.4 / 47.0 tok/s against 44.8 / 44.3 at 27 / 29K and
-prefill 3,224 / 3,000 against 2,896 / 2,715 at 58K / 117K, and changes one of the three greedy replies. Neither is in
-the preset. Receipts: `benchmarks/mistral5-nano/prefill-chunk/`.
+prefill 3,224 / 3,000 against 2,896 / 2,715 at 58K / 117K, and changes one of the three greedy replies. The gate below
+adopts both. Receipts: `benchmarks/mistral5-nano/prefill-chunk/`.
+
+**Mistral 5 Nano: the Triton linear-attention kernels and a 2,048-token prefill chunk pass their gate and are in the
+`nano` preset, 53.8 tok/s (#82).** Four arms on the preset as shipped, one boot each:
+
+| Linear attention | Chunk | Decode at 27 / 29K / 197K | Cold prefill at 29K / 117K / 197K | Peak device memory, MiB |
+|---|---:|---:|---:|---:|
+| FLA | 1,024 | 50.0 / 49.5 / 47.8 | 2,993 / 2,742 / 2,545 | 31,698 |
+| FLA | 2,048 | 50.0 / 49.5 / 47.7 | 3,194 / 2,914 / 2,683 | 31,763 |
+| Triton | 1,024 | 53.6 / 52.8 / 50.9 | 3,348 / 3,035 / 2,793 | 31,697 |
+| Triton | 2,048 | 53.7 / 53.0 / 50.8 | 3,655 / 3,290 / 2,989 | 31,767 |
+
+Every arm: capabilities 4 of 4 in three passes, needles 9 of 9 to 229K, a screenshot question right at 103K, 204K and
+238K prompt tokens, no re-reads on an 89K prefix, no fault. Greedy text differs between all four arms, so neither
+setting is bit-identical. The canonical sweep on the preset reads 53.8 / 53.3 / 53.1 / 52.2 / 51.3 tok/s at 27 / 7K /
+29K / 117K / 197K. `NANO_MTP=1` keeps the earlier chunk and kernels, where neither is measured. Receipts:
+`benchmarks/mistral5-nano/chunk-gdp-gate/`.

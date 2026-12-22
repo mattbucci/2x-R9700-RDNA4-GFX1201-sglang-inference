@@ -18,7 +18,7 @@ After any live-source edit, capture the change as a numbered patch and replay th
 
 \`\`\`bash
 ./scripts/setup.sh
-./scripts/launch.sh inkling2
+./scripts/launch.sh nano
 ./scripts/launch.sh qwen38
 
 python scripts/eval/validate_capabilities.py --port 23334

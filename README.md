@@ -5,12 +5,12 @@ SGLang v1.0.1 with 14 RDNA4 patches, tuned for coherent single-user inference at
 the patch series, the preset launcher, the benchmark and evaluation harnesses, the FP8/AWQ quantization
 pipeline, and the receipts behind every number below. Multi-user throughput is secondary.
 
-The focus is FP8-class inference for coding and agentic workloads. The serving default is Inkling-2-Mini with
-DSpark speculative decoding; Qwen3.8-27B-FP8 is the dense quality reference; Qwen3.6, Flint, Gemma 4, Nemotron,
+The focus is FP8-class inference for coding and agentic workloads. The serving default is Mistral 5 Nano
+with image input; Inkling-2-Mini serves many sessions; Qwen3.8, Qwen3.6, Flint, Gemma 4, Nemotron,
 Laguna XS.2 and North-Mini Code are maintained alongside. Presets for superseded models (Qwen3-Coder, Qwen3.5,
-Devstral) still boot but are no longer tuned or re-measured. Open work and known issues are tracked in
+Devstral) boot but are no longer tuned or re-measured. Open work and known issues are in
 [GitHub issues](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues) (label `known-issue`
-for known limitations); final
+for known limitations);
 experiment dispositions are in [benchmarks/FINDINGS.md](benchmarks/FINDINGS.md); the experiment queue is
 in [experiments/](experiments/README.md).
 
@@ -18,12 +18,12 @@ in [experiments/](experiments/README.md).
 
 - **Every preset below boots and serves** on one launcher (`scripts/launch.sh`); every swept preset emits
   parsed structured tool calls at boot.
-- **Inkling-2-Mini with DSpark is the serving default**: 123.2 tok/s at 27 input tokens and 71.4 at 237K for one
+- **Mistral 5 Nano is the serving default**: 53.8 tok/s at 27 input tokens and 51.3 at 197K without a draft,
+  needles 9/9 to 229K, screenshots right at 238K; one request at a time, no SWE-bench score yet.
+- **Inkling-2-Mini with DSpark**: 123.2 tok/s at 27 input tokens and 71.4 at 237K for one
   request (77.0 and 49.1 without the draft), 792 tok/s total at 32 concurrent requests (drafting stops from 5),
   65.3 % on SWE-bench Lite at 6.9 min per session, 24/24 on the wide fan-out eval. LoopCD contrastive decoding is
-  an option (`INKLING_LOOPCD=1`, 0.85× decode, thinking rows guided): on 96 paired SWE-bench Lite instances it
-  resolved 62 against 66 without it (not significant) in 0.66× the session time, with 30 % less thinking per
-  turn and 35 % fewer turns
+  an option (`INKLING_LOOPCD=1`): 0.85× decode, 0.66× the session time, no significant SWE-bench change
   ([findings](benchmarks/FINDINGS.md), [#52](https://github.com/mattbucci/2x-R9700-RDNA4-GFX1201-sglang-inference/issues/52)).
 - **Nemotron-3-Nano-Omni is the fastest preset without a draft at depth**: 93.1 tok/s at 28 input tokens and
   84.2 at 198K. Laguna XS.2 FP8 (73.5, 54.0 at 220K) passes a 21/21 seed-rung 256K agentic ladder, North-Mini
@@ -67,7 +67,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 104.4 (34) | 98.6 (197K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 93.1 (28) | **84.2 (198K)** |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 79.1 (22) | 65.4 (197K) |
-| Mistral 5 Nano | MXFP4 MoE + vision | 50.0 (27) | 48.0 (197K) |
+| Mistral 5 Nano | MXFP4 MoE + vision | 53.8 (27) | 51.3 (197K) |
 | Gemma 4 26B-A4B | FP8 MoE + SWA + vision (local build) | 78.5 (26) | 66.6 (198K) |
 | Qwen3.6-27B | FP8 dense + vision | 19.4 (22) | 17.5 (197K) |
 | Qwen3.8-27B | official FP8 dense + DeltaNet (VL + video) | 35.6 (24) | **29.9 (197K)** |
@@ -225,7 +225,7 @@ calibration and pruning scripts; community quantizations are reference data, not
 
 ```bash
 ./scripts/setup.sh
-./scripts/launch.sh inkling2
+./scripts/launch.sh nano
 ./scripts/launch.sh qwen38
 
 python scripts/eval/validate_capabilities.py --port 23334
