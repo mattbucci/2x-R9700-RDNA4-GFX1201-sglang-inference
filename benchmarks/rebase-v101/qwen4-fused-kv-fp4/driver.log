@@ -1,0 +1,44 @@
+[17:09:12] kernel test rc=0: cuda:0 1 row x 256: torch 77.3 us a call|cuda:0 1 row x 256: fused 16.3 us a call|cuda:0 1 row x 256: torch 74.6 us a call|cuda:0 1 row x 256: fused 16.2 us a call|cuda:1 1 row x 256: torch 73.9 us a call|cuda:1 1 row x 256: fused 16.2 us a call|cuda:1 1 row x 256: torch 74.8 us a call|cuda:1 1 row x 256: fused 16.2 us a call|RESULT BIT-EQUAL|
+[17:09:12] huge pages reserved: 0; host memory available 55 GiB
+[17:09:56] boot none-v101-fused-a: qwen4  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=work/snap/6c569199ac PYTHONPATH=work/snap/6c569199ac/python QWEN4_SPEC=0 SGLANG_QWEN4_FUSED_KV_FP4=1
+[17:12:50] UP none-v101-fused-a: pid 2649768 max_total_num_tokens=630208 queues GPU_MAX_HW_QUEUES=4
+[17:12:50] none-v101-fused-a serves: QWEN4_SPEC=0 PYTHONPATH=repo/build/awq_gemv:work/snap/6c569199ac/python CONDA_DEFAULT_ENV=sglang-triton36-v101  'speculative_algorithm': None max_total_num_tokens=630208
+[17:12:50] none-v101-fused-a state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB  |  | Memory pool end. avail mem=4.84 GB
+[17:12:57] none-v101-fused-a identity rc=0: 8192: 8722 prompt tokens, 313 out, stop, 6.2 s, d3c63fa58e|
+[17:13:12] none-v101-fused-a cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.20 s = 6,093 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.00 s = 7,307 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.43 s = 6,613 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.40 s = 6,650 tok/s|
+[17:13:55] none-v101-fused-a decode rc=0:   128: 72.765 tok/s @34 [72.63..72.80]|  32768: 72.106 tok/s @29263 [72.02..72.16]|  65536: 71.795 tok/s @58493 [71.72..72.00]|  196608: 70.571 tok/s @175413 [70.34..70.77]|
+[17:13:55] none-v101-fused-a server log: faults 0, tracebacks 0, oom 0
+[17:14:58] huge pages reserved: 0; host memory available 55 GiB
+[17:15:43] boot none-v101-torch: qwen4  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=work/snap/6c569199ac PYTHONPATH=work/snap/6c569199ac/python QWEN4_SPEC=0
+[17:17:48] UP none-v101-torch: pid 2653645 max_total_num_tokens=630208 queues GPU_MAX_HW_QUEUES=4
+[17:17:48] none-v101-torch serves: QWEN4_SPEC=0 PYTHONPATH=repo/build/awq_gemv:work/snap/6c569199ac/python CONDA_DEFAULT_ENV=sglang-triton36-v101  'speculative_algorithm': None max_total_num_tokens=630208
+[17:17:48] none-v101-torch state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB  |  | Memory pool end. avail mem=4.84 GB
+[17:17:55] none-v101-torch identity rc=0: 8192: 8722 prompt tokens, 292 out, stop, 6.3 s, a0c9893449|
+[17:18:10] none-v101-torch cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.20 s = 6,108 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.01 s = 7,270 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.43 s = 6,610 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.41 s = 6,640 tok/s|
+[17:18:55] none-v101-torch decode rc=0:   128: 65.881 tok/s @34 [65.80..66.13]|  32768: 65.381 tok/s @29263 [65.28..65.43]|  65536: 65.101 tok/s @58493 [64.79..65.15]|  196608: 64.016 tok/s @175413 [63.94..64.09]|
+[17:18:55] none-v101-torch server log: faults 0, tracebacks 0, oom 0
+[17:19:45] boot none-v100: qwen4  ENV_NAME=sglang-triton36-v100 SGLANG_DIR=sglang PYTHONPATH=sglang/python QWEN4_SPEC=0
+[17:21:36] UP none-v100: pid 2656608 max_total_num_tokens=630208 queues GPU_MAX_HW_QUEUES=4
+[17:21:36] none-v100 serves: QWEN4_SPEC=0 PYTHONPATH=repo/build/awq_gemv:sglang/python CONDA_DEFAULT_ENV=sglang-triton36-v100  'speculative_algorithm': None max_total_num_tokens=630208
+[17:21:36] none-v100 state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB  |  | Memory pool end. avail mem=4.84 GB
+[17:21:42] none-v100 identity rc=0: 8192: 8722 prompt tokens, 278 out, stop, 6.4 s, 17df838ffb|
+[17:21:58] none-v100 cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.21 s = 6,064 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.01 s = 7,293 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.42 s = 6,621 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.40 s = 6,646 tok/s|
+[17:22:42] none-v100 decode rc=0:   128: 68.655 tok/s @34 [68.49..68.73]|  32768: 67.528 tok/s @29263 [67.45..67.55]|  65536: 67.198 tok/s @58493 [67.04..67.33]|  196608: 66.169 tok/s @175413 [66.07..66.29]|
+[17:22:42] none-v100 server log: faults 0, tracebacks 0, oom 0
+[17:23:42] huge pages reserved: 0; host memory available 55 GiB
+[17:24:27] boot none-v101-fused-b: qwen4  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=work/snap/6c569199ac PYTHONPATH=work/snap/6c569199ac/python QWEN4_SPEC=0 SGLANG_QWEN4_FUSED_KV_FP4=1
+[17:26:24] UP none-v101-fused-b: pid 2660981 max_total_num_tokens=630208 queues GPU_MAX_HW_QUEUES=4
+[17:26:24] none-v101-fused-b serves: QWEN4_SPEC=0 PYTHONPATH=repo/build/awq_gemv:work/snap/6c569199ac/python CONDA_DEFAULT_ENV=sglang-triton36-v101  'speculative_algorithm': None max_total_num_tokens=630208
+[17:26:24] none-v101-fused-b state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB  |  | Memory pool end. avail mem=4.84 GB
+[17:26:29] none-v101-fused-b identity rc=0: 8192: 8722 prompt tokens, 197 out, stop, 5.6 s, 573f4ae0ee|
+[17:26:45] none-v101-fused-b cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.20 s = 6,131 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.01 s = 7,302 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.41 s = 6,636 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.39 s = 6,672 tok/s|
+[17:27:30] none-v101-fused-b decode rc=0:   128: 72.769 tok/s @34 [72.66..73.02]|  32768: 72.412 tok/s @29263 [72.07..72.45]|  65536: 71.647 tok/s @58493 [49.08..71.86]|  196608: 70.810 tok/s @175413 [70.45..70.83]|
+[17:27:30] none-v101-fused-b server log: faults 0, tracebacks 0, oom 0
+[17:28:20] boot mtp-v101-fused: qwen4  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=work/snap/6c569199ac PYTHONPATH=work/snap/6c569199ac/python QWEN4_SPEC=mtp SGLANG_QWEN4_FUSED_KV_FP4=1
+[17:30:22] UP mtp-v101-fused: pid 2664009 max_total_num_tokens=452800 queues GPU_MAX_HW_QUEUES=4
+[17:30:22] mtp-v101-fused serves: QWEN4_SPEC=mtp PYTHONPATH=repo/build/awq_gemv:work/snap/6c569199ac/python CONDA_DEFAULT_ENV=sglang-triton36-v101  'speculative_algorithm': 'EAGLE' max_total_num_tokens=452800
+[17:30:22] mtp-v101-fused state cache: Mamba Cache is allocated. max_mamba_cache_size: 42, conv_state size: 0.03GB, ssm_state size: 1.26GB intermediate_ssm_state_cache size: 0.00GB intermediate_conv_window_cache size: 0.01GB  | Lossless GDN tuple cache is on: (u, k, g) ring 0 | Memory pool end. avail mem=4.73 GB
+[17:30:27] mtp-v101-fused identity rc=0: 8192: 8722 prompt tokens, 286 out, stop, 4.2 s, 69d4a52b84|
+[17:30:43] mtp-v101-fused cold prefill rc=0:  ctx~8192: prompt_tokens=7342 prefill 1.25 s = 5,868 tok/s| ctx~8192: prompt_tokens=7342 prefill 1.05 s = 6,988 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.63 s = 6,327 tok/s| ctx~32768: prompt_tokens=29264 prefill 4.60 s = 6,356 tok/s|
+[17:31:23] mtp-v101-fused decode rc=0:   128: 108.115 tok/s @34 [101.25..115.35]|  32768: 100.881 tok/s @29263 [98.06..103.49]|  65536: 103.849 tok/s @58493 [94.48..106.81]|  196608: 104.456 tok/s @175413 [102.50..105.46]|
+[17:31:23] mtp-v101-fused server log: faults 0, tracebacks 0, oom 0

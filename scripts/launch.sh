@@ -1313,8 +1313,8 @@ PYEOF
             # Default: no MTP, 262K context beside image input, FP8 KV, memory fraction 0.95 (270K-token pool), one
             # running request, decode graph. The vision tower stays in host memory and is copied to the cards one
             # unit at a time per image (SGLANG_MISTRAL5_VISION_STREAM=1): resident, it does not fit beside the pool.
-            # NANO_MTP=1: MTP at 3 draft steps with decode and verify graphs, text only (the server rejects image
-            # input), memory fraction 0.955: a 183K-token pool, gated to 164K. Faster below that depth.
+            # NANO_MTP=1: MTP at 3 draft steps with decode and verify graphs beside images, memory fraction 0.955: a
+            # pool of about 155K tokens. Faster up to that depth.
             MODEL="${MODEL:-/data/models/NemoChonk-Nano-95B-A7B-Preview}"
             TOKENIZER="--tokenizer-mode mistral"
             SGLANG_TRUST_REMOTE_CODE=0
@@ -1351,10 +1351,10 @@ PYEOF
             # chains; the read runs on the matrix instruction and is bit-equal to the BF16 matmul it replaces (a
             # startup check turns it off otherwise): decode +6 %, cold prefill +43..46 %, identical tokens.
             export SGLANG_SHORTCUT_FUSED_BLOCK_OPS="${SGLANG_SHORTCUT_FUSED_BLOCK_OPS:-1}"
+            export SGLANG_SHORTCUT_FUSED_READ="${SGLANG_SHORTCUT_FUSED_READ:-1}"
             # The 102 reductions per forward pass on the peer-to-peer kernel instead of RCCL: identical tokens and
             # logprobs, decode +3..4 %.
             export SGLANG_USE_1STAGE_ALLREDUCE="${SGLANG_USE_1STAGE_ALLREDUCE:-1}"
-            export SGLANG_SHORTCUT_FUSED_READ="${SGLANG_SHORTCUT_FUSED_READ:-1}"
             # The one-launch router kernel waits for its serving A/B.
             export SGLANG_SHORTCUT_ROUTER_KERNEL="${SGLANG_SHORTCUT_ROUTER_KERNEL:-0}"
             # Four HIP hardware queues, as for qwen4: with 8 a captured decode graph can land in a slower state.

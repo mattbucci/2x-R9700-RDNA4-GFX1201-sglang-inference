@@ -6286,3 +6286,17 @@ census of one decode step counts 1,717 launches on v1.0.1 against 1,416 on v1.0.
 round trip of K and V in every sparse-attention layer (it arrived with the `fp4_e4m3_block16` KV cache and applies to
 the other KV dtypes too): one fused Triton kernel on gfx950, a chain of about 25 PyTorch launches a call elsewhere. It
 also changes Qwen4's numerics against v1.0.0. Receipts: `benchmarks/rebase-v101/qwen4-decode-census/`.
+
+**SGLang v1.0.1, Qwen4: with the fused FP4 round trip, decode is 6 to 7 % above v1.0.0.** Upstream's fused K/V kernel
+runs on gfx1201 once it rounds with `nearbyint` (Triton 3.6's HIP library has no `rint`): bit-equal to the PyTorch
+chain on both cards over 240 cases (1 to 4,096 rows, five value ranges), 16 us a call against 75. No draft, both
+orders: 72.8 / 72.8 tok/s at 34 input tokens and 70.6 / 70.8 at 175K, against 65.9 / 64.0 on the PyTorch chain and
+68.7 / 66.2 on v1.0.0. With MTP 101 to 108 tok/s to 175K. Cold prefill equals v1.0.0 (4.40 s at 29K). This closes
+both Qwen4 regressions of the v1.0.1 series. The round trip changes K and V against v1.0.0, so the SWE-bench cell
+measured there does not carry over. Receipts: `benchmarks/rebase-v101/qwen4-fused-kv-fp4/`, check
+`scripts/bench/qwen4_kv_fp4_round_trip_check.py`.
+
+**Mistral 5 Nano, `NANO_MTP=1`: quality gate (#82).** Needles at 32K, 98K and 147K found 9 of 9; no re-read on an 89K
+prefix (appended, branched and repeated turns); four 146K cold prefills at 2,527 tok/s between image probes, without
+an error. Peak device memory in use 32,091 of 32,624 MiB. The screenshot at 150K was refused, being larger than the
+154,816-token pool. Receipts: `benchmarks/mistral5-nano/mtp-images/driver-gate.log`.
