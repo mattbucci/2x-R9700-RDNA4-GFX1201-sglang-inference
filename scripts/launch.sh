@@ -38,6 +38,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # What the caller set, before common.sh fills in the defaults: a preset may pin its own tree only when both are unset.
 _ENV_ENV_NAME="${ENV_NAME:-}"; _ENV_SGLANG_DIR="${SGLANG_DIR:-}"
+# CTX, MEM, CHUNKED, MAX_RUNNING and DECODE_STEPS as the caller set them, before the defaults below overwrite them. The
+# _ENV_ names are accepted as well (older callers use them).
+for _knob in CTX MEM CHUNKED MAX_RUNNING DECODE_STEPS; do
+    _captured="_ENV_$_knob"
+    printf -v "$_captured" '%s' "${!_captured:-${!_knob:-}}"
+done
+unset _knob _captured
 source "$SCRIPT_DIR/common.sh"
 
 # --- Defaults (overridden by model preset, then by CLI flags) ---
@@ -1515,6 +1522,12 @@ if [[ -z "$PRESET" ]]; then
 fi
 
 apply_preset "$PRESET"
+# The caller's values also win over a preset that sets these outright; the command-line flags below win over both.
+[[ -n "$_ENV_CTX" ]] && CTX="$_ENV_CTX"
+[[ -n "$_ENV_MEM" ]] && MEM="$_ENV_MEM"
+[[ -n "$_ENV_CHUNKED" ]] && CHUNKED="$_ENV_CHUNKED"
+[[ -n "$_ENV_MAX_RUNNING" ]] && MAX_RUNNING="$_ENV_MAX_RUNNING"
+[[ -n "$_ENV_DECODE_STEPS" ]] && DECODE_STEPS="$_ENV_DECODE_STEPS"
 
 # FP8 / compressed-tensors auto-detect (global, post-preset): the model's own
 # config is the source of truth for quant method. llmcompressor FP8_DYNAMIC writes
