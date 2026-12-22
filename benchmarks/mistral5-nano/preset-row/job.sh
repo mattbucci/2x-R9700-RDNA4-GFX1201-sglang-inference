@@ -2,7 +2,7 @@
 # README row and chart data of the `nano` preset (Mistral 5 Nano, no MTP, images, 262K) as shipped by the main
 # launcher on the v1.0.1 tree: capabilities, the canonical sweep settings (decode_ab, 5 runs, 80 tokens) into
 # benchmarks/mistral5-nano/results.json, cold prefill at 32K and 131K, fault counts. The launcher is a frozen copy.
-export FLEET_OUT=${JOB_OUT:-/data/logs/fleet/readme-row-mistral5-nano}; export FLEET_R=${JOB_R:-/data/fleet-work/promo-snap/m1}
+export FLEET_OUT=${JOB_OUT:-/data/logs/fleet/readme-row-mistral5-nano-arfix}; export FLEET_R=${JOB_R:-/data/fleet-work/promo-snap/m7}
 source ${JOB_F:-/data/fleet-work}/fleet_boot.sh
 trap fleet_free EXIT
 fleet_pages
@@ -13,6 +13,7 @@ fleet_up $P $tag $V; rc=$?
 [ $rc != 0 ] && { flog "no boot rc=$rc: $(tail -n 4 $FO/$tag.server.log | cut -c1-200 | tr '\n' '|')"; echo "README ROW STOPPED"; exit 2; }
 [ "$DRY" = 1 ] && { echo "README ROW DONE"; exit 0; }
 L=$FO/$tag.server.log; pid=$(cat $FO/$tag.pid)
+flog "all-reduce: $(grep -a -h -oE "All-reduce call path: [^(]*" $L | sort | uniq -c | tr "\n" "|")"
 flog "$P served: $(tr '\0' '\n' < /proc/$pid/environ 2>/dev/null | grep -E '^(PYTHONPATH|CONDA_DEFAULT_ENV|SGLANG_SHORTCUT_FUSED_READ|SGLANG_MISTRAL5_VISION_STREAM|GPU_MAX_HW_QUEUES)=' | tr '\n' ' ') $(grep -a -oE 'max_total_num_tokens=[0-9]+' $L | sort -u | tr '\n' ' ') $(grep -a -m1 -o -E "'context_length': [0-9]+" $L) $(grep -a -m1 -o -E "'speculative_algorithm': [^,]*" $L) $(grep -a -m1 -oE '\[RDNA4\] wide-residual fused kernels:.{0,60}' $L)"
 (cd $R && $PY scripts/eval/validate_capabilities.py --port 23334 --save $FO/$tag-cap.json > $FO/$tag-cap.log 2>&1)
 flog "$P caps rc=$?: $(grep -a -E 'passed|\[FAIL\]' $FO/$tag-cap.log | tail -n 3 | cut -c1-140 | tr '\n' '|')"

@@ -67,7 +67,7 @@ per-model curves are under [benchmarks/](benchmarks/README.md).
 | Qwen4-35B-A3B + MTP | FP8 MoE + DeltaNet + QSA, n-gram table in host RAM | 101.7 (34) | 93.6 (197K) |
 | Nemotron-3-Nano-Omni-30B | FP8 Mamba2 hybrid MoE | 93.1 (28) | **84.2 (198K)** |
 | Qwen3.6-35B-A3B | AWQ MoE + DeltaNet | 79.1 (22) | 65.4 (197K) |
-| Mistral 5 Nano | MXFP4 MoE + vision | 44.5 (27) | 42.9 (197K) |
+| Mistral 5 Nano | MXFP4 MoE + vision | 47.9 (27) | 45.9 (197K) |
 | Gemma 4 26B-A4B | FP8 MoE + SWA + vision (local build) | 78.5 (26) | 66.6 (198K) |
 | Qwen3.6-27B | FP8 dense + vision | 19.4 (22) | 17.5 (197K) |
 | Qwen3.8-27B | official FP8 dense + DeltaNet (VL + video) | 35.6 (24) | **29.9 (197K)** |

@@ -1,8 +1,9 @@
-[11:15:13] huge pages reserved: 0; host memory available 55 GiB
-[11:15:58] boot rebench-nano: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python
-[11:17:49] UP rebench-nano: pid 2398809 max_total_num_tokens=270336 queues GPU_MAX_HW_QUEUES=4
-[11:17:49] nano served: GPU_MAX_HW_QUEUES=4 SGLANG_MISTRAL5_VISION_STREAM=1 PYTHONPATH=work/promo-snap/m1/build/awq_gemv:sglang/python SGLANG_SHORTCUT_FUSED_READ=1 CONDA_DEFAULT_ENV=sglang-triton36-v101  max_total_num_tokens=270336  'context_length': 262144 'speculative_algorithm': None [RDNA4] wide-residual fused kernels: read+norm on (matrix instruction, bit-equal on 24999936 che
-[11:18:13] nano caps rc=1:   [FAIL] video     saw=[]  response=' [response]"a man is seen playing the piano in a room while a woman sits nearby, and both are smiling."|--- 4/5 passed in 23.7s ---|
-[11:21:35] nano decode rc=0:   ctx~128: MEDIAN 44.527 tok/s  input_len~27  [44.43..44.55]  sample='|  ctx~8192: MEDIAN 44.189 tok/s  input_len~7334  [44.19..44.21]  sampl|  ctx~32768: MEDIAN 44.080 tok/s  input_len~29256  [42.71..44.11]  sam|  ctx~131072: MEDIAN 43.509 tok/s  input_len~116947  [43.30..43.53]  s|  ctx~221184: MEDIAN 42.855 tok/s  input_len~197328  [42.73..42.89]  s|
-[11:22:30] nano cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 9.92 s = 2,950 tok/s|  ctx~131072: prompt_tokens=116947 prefill 43.27 s = 2,703 tok/s|
-[11:22:30] nano server log: faults 0, tracebacks 0, oom 0
+[18:45:07] huge pages reserved: 0; host memory available 55 GiB
+[18:45:51] boot rebench-nano: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python
+[18:47:36] UP rebench-nano: pid 2728959 max_total_num_tokens=270336 queues GPU_MAX_HW_QUEUES=4
+[18:47:36] all-reduce:       2 All-reduce call path: custom all-reduce |      2 All-reduce call path: NCCL |
+[18:47:36] nano served: GPU_MAX_HW_QUEUES=4 SGLANG_MISTRAL5_VISION_STREAM=1 PYTHONPATH=work/promo-snap/m7/build/awq_gemv:sglang/python SGLANG_SHORTCUT_FUSED_READ=1 CONDA_DEFAULT_ENV=sglang-triton36-v101  max_total_num_tokens=270336  'context_length': 262144 'speculative_algorithm': None [RDNA4] wide-residual fused kernels: read+norm on (matrix instruction, bit-equal on 24999936 che
+[18:47:57] nano caps rc=1:   [FAIL] video     saw=[]  response=' [answer]the video shows a woman cooking in a kitchen.[/answer]\n<s>[model_settings]{"reasoning_effort"|--- 4/5 passed in 19.9s ---|
+[18:51:14] nano decode rc=0:   ctx~128: MEDIAN 47.853 tok/s  input_len~27  [47.63..47.88]  sample='|  ctx~8192: MEDIAN 47.370 tok/s  input_len~7334  [47.35..47.40]  sampl|  ctx~32768: MEDIAN 47.351 tok/s  input_len~29256  [47.26..47.36]  sam|  ctx~131072: MEDIAN 46.697 tok/s  input_len~116947  [46.37..46.70]  s|  ctx~221184: MEDIAN 45.886 tok/s  input_len~197328  [45.76..45.91]  s|
+[18:52:08] nano cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 9.77 s = 2,993 tok/s|  ctx~131072: prompt_tokens=116947 prefill 42.67 s = 2,741 tok/s|
+[18:52:08] nano server log: faults 0, tracebacks 0, oom 0

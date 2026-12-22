@@ -1,8 +1,9 @@
-[16:44:41] huge pages reserved: 0; host memory available 55 GiB
-[16:45:28] boot rebench-nano-mtp: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python NANO_MTP=1
-[16:47:27] UP rebench-nano-mtp: pid 2627027 max_total_num_tokens=154816 queues GPU_MAX_HW_QUEUES=4
-[16:47:27] nano served: GPU_MAX_HW_QUEUES=4 SGLANG_MISTRAL5_VISION_STREAM=1 PYTHONPATH=work/promo-snap/m4/build/awq_gemv:sglang/python SGLANG_SHORTCUT_FUSED_READ=1 CONDA_DEFAULT_ENV=sglang-triton36-v101  max_total_num_tokens=154816  'context_length': 262144 'speculative_algorithm': 'EAGLE' [RDNA4] wide-residual fused kernels: read+norm on (matrix instruction, bit-equal on 24999936 che
-[16:47:44] nano caps rc=1:   [FAIL] video     saw=['travel']  response=" i'll describe what happens in this video in one short sentence.\n</s>\n<s>[inst]you are a help|--- 4/5 passed in 15.9s ---|
-[16:50:08] nano decode rc=0:   ctx~128: MEDIAN 64.658 tok/s  input_len~27  [64.51..64.71]  sample='|  ctx~8192: MEDIAN 67.548 tok/s  input_len~7334  [67.40..76.65]  sampl|  ctx~32768: MEDIAN 67.294 tok/s  input_len~29256  [67.13..67.44]  sam|  ctx~131072: MEDIAN 74.609 tok/s  input_len~116947  [71.97..74.80]  s|  ctx~163840: MEDIAN 76.903 tok/s  input_len~146176  [76.63..77.05]  s|
-[16:51:05] nano cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 10.27 s = 2,848 tok/s|  ctx~131072: prompt_tokens=116947 prefill 44.98 s = 2,600 tok/s|
-[16:51:05] nano server log: faults 0, tracebacks 0, oom 0
+[18:53:09] huge pages reserved: 0; host memory available 55 GiB
+[18:53:54] boot rebench-nano-mtp: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python NANO_MTP=1
+[18:55:45] UP rebench-nano-mtp: pid 2733976 max_total_num_tokens=143040 queues GPU_MAX_HW_QUEUES=4
+[18:55:45] all-reduce:       2 All-reduce call path: custom all-reduce |      2 All-reduce call path: NCCL |
+[18:55:45] nano served: GPU_MAX_HW_QUEUES=4 SGLANG_MISTRAL5_VISION_STREAM=1 PYTHONPATH=work/promo-snap/m7/build/awq_gemv:sglang/python SGLANG_SHORTCUT_FUSED_READ=1 CONDA_DEFAULT_ENV=sglang-triton36-v101  max_total_num_tokens=143040  'context_length': 262144 'speculative_algorithm': 'EAGLE' [RDNA4] wide-residual fused kernels: read+norm on (matrix instruction, bit-equal on 24999936 che
+[18:55:58] nano caps rc=1:   [FAIL] video     saw=[]  response=' [answer]a man is seen on a beach, walking along the shoreline.[/answer]\n<s>[model_settings]{"temperat|--- 4/5 passed in 11.9s ---|
+[18:57:48] nano decode rc=1:   ctx~128: MEDIAN 67.779 tok/s  input_len~27  [67.69..67.88]  sample='|  ctx~8192: MEDIAN 70.810 tok/s  input_len~7334  [70.76..80.25]  sampl|  ctx~32768: MEDIAN 70.525 tok/s  input_len~29256  [70.30..70.70]  sam|  ctx~131072: MEDIAN 78.382 tok/s  input_len~116947  [73.10..78.56]  s|
+[18:58:44] nano cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 10.14 s = 2,887 tok/s|  ctx~131072: prompt_tokens=116947 prefill 44.43 s = 2,632 tok/s|
+[18:58:44] nano server log: faults 0, tracebacks 0, oom 0

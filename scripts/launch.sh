@@ -32,7 +32,7 @@
 #   north-mini     Cohere North-Mini-Code-1.0 FP8 (hybrid-SWA MoE, 256K)
 #   laguna         Poolside Laguna-XS.2-FP8 (hybrid-SWA MoE coding model, 256K)
 #   flint          RecursiveSI Flint FP8 (40B/2.5B-active MoE coder, SWA + learned sinks, 262K; patch 105)
-#   nano           Mistral 5 Nano 95B-A7B (hybrid MoE, packed MXFP4 experts, images, 262K; NANO_MTP=1: MTP + images, ~155K pool)
+#   nano           Mistral 5 Nano 95B-A7B (hybrid MoE, packed MXFP4 experts, images, 262K; NANO_MTP=1: MTP + images, 143K+ pool)
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1314,7 +1314,7 @@ PYEOF
             # running request, decode graph. The vision tower stays in host memory and is copied to the cards one
             # unit at a time per image (SGLANG_MISTRAL5_VISION_STREAM=1): resident, it does not fit beside the pool.
             # NANO_MTP=1: MTP at 3 draft steps with decode and verify graphs beside images, memory fraction 0.955: a
-            # pool of about 155K tokens. Faster up to that depth.
+            # pool of 143K tokens or more. Faster up to that depth.
             MODEL="${MODEL:-/data/models/NemoChonk-Nano-95B-A7B-Preview}"
             TOKENIZER="--tokenizer-mode mistral"
             SGLANG_TRUST_REMOTE_CODE=0
@@ -1331,9 +1331,9 @@ PYEOF
             # this one; the card's sampling (temperature 1.0, top_p 1.0, min_p 0.005) is the port's server default.
             [[ "${EXTRA_ARGS:-}" == *--default-chat-template-kwargs* ]] || EXTRA_ARGS="$EXTRA_ARGS --default-chat-template-kwargs {\"reasoning_effort\":\"${NANO_EFFORT:-high}\"}"
             if [[ "${NANO_MTP:-0}" == "1" ]]; then
-                # MTP (3 draft steps) beside images: the pool the memory fraction leaves is 155K to 161K tokens, and
+                # MTP (3 draft steps) beside images: the pool the memory fraction leaves is 143K to 161K tokens from boot to boot, and
                 # the vision tower's attention and FFN transients are bounded to 64 MB each so an image request
-                # fits beside it (screenshot questions answered to 155K prompt tokens). SGLang refuses min_p with
+                # fits beside it (six rounds of screenshot questions at 147K prompt tokens). SGLang refuses min_p with
                 # a draft, and the card's default sampling carries min_p 0.005, so this mode serves the OpenAI
                 # defaults instead (temperature 1.0, top_p 1.0, no min_p).
                 MEM="${_ENV_MEM:-0.955}"

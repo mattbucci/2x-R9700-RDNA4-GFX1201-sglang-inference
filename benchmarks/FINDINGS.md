@@ -6313,3 +6313,12 @@ preset. Not yet measured together with the peer-to-peer all-reduce. Receipts:
 at 34 / 7K / 58K / 197K input tokens (v1.0.0 row: 101.7 short, 93.6 at 197K), cold prefill 6,283 / 5,999 / 5,867 tok/s
 at 29K / 117K / 197K, needles 9 of 9 to 197K, capabilities 5 of 5. The first appended turn after a 29K prefix is read
 again in full, on v1.0.0 as well (4.7 s there). Receipts: `benchmarks/rebase-v101/qwen4-installed/`.
+
+**Mistral 5 Nano: the `nano` preset at 47.9 tok/s, and `NANO_MTP=1` through a memory soak (#82).** With the
+peer-to-peer all-reduce and the router kernel both active as shipped: 47.9 / 47.4 / 47.4 / 46.7 / 45.9 tok/s at 27 /
+7K / 29K / 117K / 197K input tokens (44.5 to 42.9 before), cold prefill 2,993 / 2,741 tok/s at 29K / 117K. With MTP
+beside images 67.8 / 70.8 / 70.5 / 78.4 tok/s at 27 / 7K / 29K / 117K. Six rounds of a screenshot question at 147K
+prompt tokens, image probes and a 146K text prefill in the MTP mode: every answer right, no error, device memory in use
+flat at 32,072 of 32,624 MiB from round 4. The MTP pool differs from boot to boot (143,040 to 161,152 tokens over five
+boots, smallest with both kernels on), so plan for about 140K of context there. Receipts:
+`benchmarks/mistral5-nano/preset-row/`, `benchmarks/mistral5-nano/mtp-images/`.
