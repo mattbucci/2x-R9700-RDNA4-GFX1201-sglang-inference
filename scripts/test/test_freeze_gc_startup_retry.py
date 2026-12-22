@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CPU contract of the post-warmup GC freeze (patch 169): a refused connection is retried until the listener accepts.
 
-    python scripts/test/test_freeze_gc_startup_retry.py   # SGLANG_DIR selects the tree (default /data/sgl-v100)
+    python scripts/test/test_freeze_gc_startup_retry.py   # SGLANG_DIR selects the tree (default /data/sgl-v101)
 
 SGLang freezes the garbage collector of every server process by posting `/freeze_gc` to its own port at startup.
 With `--skip-server-warmup` nothing has waited for the HTTP listener first, so in about 1 boot of 10 on this rig the
@@ -22,7 +22,7 @@ from unittest import mock
 
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
 os.environ["HIP_VISIBLE_DEVICES"] = ""
-TREE = pathlib.Path(os.environ.get("SGLANG_DIR", "/data/sgl-v100"))
+TREE = pathlib.Path(os.environ.get("SGLANG_DIR", "/data/sgl-v101"))
 sys.path.insert(0, str(TREE / "python"))
 
 import requests  # noqa: E402

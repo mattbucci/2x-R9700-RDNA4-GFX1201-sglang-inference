@@ -10,7 +10,7 @@
 # What this patches (upstream sgl_kernel code):
 #   sgl-kernel/python/sgl_kernel/__init__.py — graceful degradation when
 #   optional CUDA-only extensions are unavailable. See
-#   patches/003-rdna4-sgl-kernel-fallbacks.patch for the full diff.
+#   patches/001-rdna4-core-enablement.patch for the full diff.
 #
 # Usage:
 #   ./scripts/setup_sgl_kernel.sh                    # Build + install to current env
@@ -109,7 +109,7 @@ fi
 # Step 1: Ensure sgl_kernel __init__.py patch is applied
 # -------------------------------------------------------------------
 echo "=== Checking sgl_kernel RDNA4 patch ==="
-PATCH_FILE="$PATCH_DIR/003-rdna4-sgl-kernel-fallbacks.patch"  # renumbered from 004 (issue #1 note 3)
+PATCH_FILE="$PATCH_DIR/001-rdna4-core-enablement.patch"  # holds the sgl_kernel fallbacks; git apply from the kernel directory takes only its paths
 
 if [ ! -f "$SGL_KERNEL_SRC/__init__.py" ]; then
     echo "ERROR: sgl_kernel source not found at $SGL_KERNEL_SRC"

@@ -1,0 +1,2357 @@
+diff --git a/python/sglang/kernels/aot/csrc/quantization/int8/lm_head_int8_hip.cu b/python/sglang/kernels/aot/csrc/quantization/int8/lm_head_int8_hip.cu
+new file mode 100644
+index 0000000000000000000000000000000000000000..28645dc3a17c6c31937be159dd2bdf29bfdd1c1c
+--- /dev/null
++++ b/python/sglang/kernels/aot/csrc/quantization/int8/lm_head_int8_hip.cu
+@@ -0,0 +1,453 @@
++// SPDX-License-Identifier: Apache-2.0
++//
++// Exact arg-max of the LM head from an int8 copy, for gfx1201 (RDNA4), one decode row.
++//
++// The bf16 head reads N x K x 2 bytes per token. This reads an int8 copy (one scale per row per
++// 128 columns) for every row, bounds each row's distance to the bf16 logit, and rescores in bf16
++// only the rows that the bound cannot rule out:
++//
++//   approx[i] = sum_g scale[i][g] * sum_{k in g} code[i][k] * x[k]
++//   hw[i]     = sum_g err[i][g] * ||x_g|| + arith * ||x|| * ||w_i||
++//               err[i][g] = ||w_i - code_i * scale_i|| over group g, so Cauchy-Schwarz per group
++//               bounds |approx[i] - w_i . x|; the second term covers the fp32 lane sums
++//   m         = max_i (approx[i] - hw[i])
++//   window    = rows with approx[i] + hw[i] >= m - ulp_bf16(m)
++//
++// A row outside the window is more than one bf16 step below the best row, so it is not the
++// largest bf16 logit and does not tie with it. The window rows are rescored against the bf16
++// weight and reduced to (best, second best, row of best, window size). The caller serves the
++// best row only when the window fits the slot buffer and best - second exceeds two bf16 steps;
++// otherwise it runs the bf16 head.
++//
++// One call launches five kernels on the current stream: activation norms, the int8 pass with the
++// bound, window compaction, bf16 rescoring, reduction. Nothing is read back on the host.
++//
++// The wave layout of the int8 pass (32 lanes x 16 contiguous weight bytes per pass, one scale
++// per lane per pass, a DPP wave sum, RB rows per wave) is the one of fp8_gemv_hip.cu, which
++// follows radiance's libr4d/r4d_gemm_fp8a16_nt_m1.hip (Apache-2.0, Copyright 2026 Deadcode and
++// the radiance contributors, https://codeberg.org/StillDeadcode/radiance, revision 451b1368).
++
++#ifdef USE_ROCM
++
++#include <torch/all.h>
++#include <ATen/hip/HIPContext.h>
++#include <c10/hip/HIPStream.h>
++#include <hip/hip_runtime.h>
++#include <algorithm>
++#include <climits>
++#include <cstdint>
++
++namespace {
++
++constexpr int kWave = 32;
++constexpr int kWaves = 8;  // waves per workgroup
++constexpr int kThreads = kWaves * kWave;
++constexpr uint32_t kGroup = 128;  // columns per scale and per error norm
++constexpr uint32_t kMaxGroups = 256;
++constexpr uint32_t kMaxBlocks = 2048;
++constexpr uint32_t kNegInf = 0xFF800000u;
++// Norms are rounded up: a lane-parallel sum of squares, its square root and the product stay
++// within 5e-7 relative of the real value.
++constexpr float kUp = 1.0f + 1e-6f;
++constexpr float kUpTotal = 1.0f + 4e-6f;  // the row total adds one sequential sum over the groups
++
++__device__ __forceinline__ float bf16_to_f32(uint16_t h) {
++  return __uint_as_float((uint32_t)h << 16);
++}
++
++// Round to nearest even, as a bf16 cast does for finite values, returned as fp32.
++__device__ __forceinline__ float round_bf16(float f) {
++  const uint32_t u = __float_as_uint(f);
++  return __uint_as_float(((u + 0x7fffu + ((u >> 16) & 1u)) >> 16) << 16);
++}
++
++// Spacing of bf16 numbers in the binade of v.
++__device__ __forceinline__ float bf16_ulp(float v) {
++  const uint32_t e = (__float_as_uint(v) >> 23) & 0xFFu;
++  return __uint_as_float((e > 8u ? e - 7u : 1u) << 23);
++}
++
++// fp32 -> int32 that keeps the order, and back (the bit map is its own inverse).
++__device__ __forceinline__ int32_t f32_ord(float f) {
++  const int32_t i = (int32_t)__float_as_uint(f);
++  return i >= 0 ? i : i ^ 0x7FFFFFFF;
++}
++
++__device__ __forceinline__ float ord_f32(int32_t i) {
++  return __uint_as_float((uint32_t)(i >= 0 ? i : i ^ 0x7FFFFFFF));
++}
++
++template <int CTRL>
++__device__ __forceinline__ float dpp_xor_add(float v) {
++  return v + __uint_as_float((uint32_t)__builtin_amdgcn_update_dpp(
++                 0, (int)__float_as_uint(v), CTRL, 0xF, 0xF, true));
++}
++
++// Wave32 sum without the LDS crossbar; every lane ends with the total (see fp8_gemv_hip.cu).
++__device__ __forceinline__ float wave_sum(float v) {
++  const int vi = (int)__float_as_uint(v);
++  v += __uint_as_float((uint32_t)__builtin_amdgcn_permlanex16(
++      vi, vi, 0x76543210u, 0xFEDCBA98u, false, false));
++  v = dpp_xor_add<0x168>(v);
++  v = dpp_xor_add<0x164>(v);
++  v = dpp_xor_add<0x162>(v);
++  v = dpp_xor_add<0x161>(v);
++  return v;
++}
++
++// xs[g] = ||x_g|| rounded up for each 128-column group, xs[groups] = arith * ||x|| rounded up.
++// Also resets the running maximum, the window counter and the slot buffer.
++__global__ __launch_bounds__(kThreads) void lmh_stats_kernel(
++    const uint16_t* __restrict__ x, float* __restrict__ xs, int32_t* __restrict__ ctl,
++    int32_t* __restrict__ idx, uint32_t cols, uint32_t slots, float arith) {
++  __shared__ float sq[kMaxGroups];
++  const uint32_t lane = threadIdx.x & (kWave - 1);
++  const uint32_t wave = threadIdx.x / kWave;
++  const uint32_t groups = cols / kGroup;
++  for (uint32_t g = wave; g < groups; g += kWaves) {
++    const uint16_t* p = x + g * kGroup + lane * 4u;
++    float s = 0.0f;
++#pragma unroll
++    for (int k = 0; k < 4; ++k) {
++      const float v = bf16_to_f32(p[k]);
++      s = fmaf(v, v, s);
++    }
++    s = wave_sum(s);
++    if (lane == 0) {
++      sq[g] = s;
++      xs[g] = sqrtf(s) * kUp;
++    }
++  }
++  for (uint32_t i = threadIdx.x; i < slots; i += kThreads) idx[i] = 0;
++  __syncthreads();
++  if (threadIdx.x == 0) {
++    float t = 0.0f;
++    for (uint32_t g = 0; g < groups; ++g) t += sq[g];
++    xs[groups] = sqrtf(t) * kUpTotal * arith;
++    ctl[0] = INT_MIN;
++    ctl[1] = 0;
++  }
++}
++
++// RB rows per wave. A pass reads 512 contiguous code bytes of each row (four groups: lanes 0-7
++// the first, 8-15 the second, ...), so a lane's sixteen columns share one scale. The bound is a
++// second, short dot product over the row's error norms.
++template <uint32_t RB>
++__global__ __launch_bounds__(kThreads) void lmh_filter_kernel(
++    const uint8_t* __restrict__ Q, const float* __restrict__ S,
++    const float* __restrict__ E, const float* __restrict__ RN,
++    const uint16_t* __restrict__ x, const float* __restrict__ xs,
++    float* __restrict__ approx, float* __restrict__ hw, int32_t* ctl, uint32_t rows,
++    uint32_t cols) {
++  const uint32_t lane = threadIdx.x & (kWave - 1);
++  const uint32_t wave = threadIdx.x / kWave;
++  const uint32_t stride = kWave * 16u;
++  const uint32_t full = (cols / stride) * stride;
++  const uint32_t groups = cols / kGroup;
++  const uint32_t step = gridDim.x * kWaves * RB;
++  const float slack = xs[groups];
++  float best = __uint_as_float(kNegInf);
++  for (uint32_t r0 = (blockIdx.x * kWaves + wave) * RB; r0 < rows; r0 += step) {
++    const uint32_t nr = std::min(RB, rows - r0);
++    const uint8_t* w[RB];
++    const float* s[RB];
++    const float* e[RB];
++    float acc[RB];
++    // Rows past N re-read the first row instead of branching; they are not stored.
++#pragma unroll
++    for (uint32_t r = 0; r < RB; ++r) {
++      const size_t row = r0 + (r < nr ? r : 0);
++      w[r] = Q + row * cols;
++      s[r] = S + row * groups;
++      e[r] = E + row * groups;
++      acc[r] = 0.0f;
++    }
++
++    for (uint32_t c = lane * 16u; c < full; c += stride) {
++      uint32_t p[RB][4];
++#pragma unroll
++      for (uint32_t r = 0; r < RB; ++r) __builtin_memcpy(p[r], w[r] + c, 16);
++      uint32_t xp[8];
++      __builtin_memcpy(xp, x + c, 32);
++      // bf16 -> f32 is a shift: every bf16 is exactly a float.
++      float xr[16];
++#pragma unroll
++      for (int k = 0; k < 8; ++k) {
++        xr[2 * k] = __uint_as_float(xp[k] << 16);
++        xr[2 * k + 1] = __uint_as_float(xp[k] & 0xFFFF0000u);
++      }
++      const uint32_t g = c / kGroup;
++#pragma unroll
++      for (uint32_t r = 0; r < RB; ++r) {
++        float a0 = 0.0f, a1 = 0.0f;
++#pragma unroll
++        for (int k = 0; k < 4; ++k) {
++          const uint32_t q = p[r][k];
++          a0 = fmaf((float)(int8_t)q, xr[k * 4 + 0], a0);
++          a1 = fmaf((float)(int8_t)(q >> 8), xr[k * 4 + 1], a1);
++          a0 = fmaf((float)(int8_t)(q >> 16), xr[k * 4 + 2], a0);
++          a1 = fmaf((float)(int8_t)(q >> 24), xr[k * 4 + 3], a1);
++        }
++        acc[r] = fmaf(a0 + a1, s[r][g], acc[r]);
++      }
++    }
++    // K not a multiple of 512: one column per lane per pass, same per-lane scale rule.
++    for (uint32_t c = full + lane; c < cols; c += kWave) {
++      const float xc = bf16_to_f32(x[c]);
++#pragma unroll
++      for (uint32_t r = 0; r < RB; ++r)
++        acc[r] = fmaf((float)(int8_t)w[r][c] * xc, s[r][c / kGroup], acc[r]);
++    }
++    float bnd[RB];
++#pragma unroll
++    for (uint32_t r = 0; r < RB; ++r) {
++      float b = 0.0f;
++      for (uint32_t g = lane; g < groups; g += kWave) b = fmaf(e[r][g], xs[g], b);
++      bnd[r] = wave_sum(b);
++      acc[r] = wave_sum(acc[r]);
++    }
++    if (lane == 0) {
++#pragma unroll
++      for (uint32_t r = 0; r < RB; ++r) {
++        if (r < nr) {
++          const float h = fmaf(slack, RN[r0 + r], bnd[r]);
++          approx[r0 + r] = acc[r];
++          hw[r0 + r] = h;
++          best = fmaxf(best, acc[r] - h);
++        }
++      }
++    }
++  }
++  if (lane == 0) atomicMax(&ctl[0], f32_ord(best));
++}
++
++// idx[0 .. min(count, slots)) = the rows whose upper bound reaches the best lower bound less one
++// bf16 step, in no particular order; ctl[1] = count.
++__global__ void lmh_compact_kernel(const float* __restrict__ approx,
++                                   const float* __restrict__ hw, int32_t* ctl,
++                                   int32_t* idx, uint32_t rows, uint32_t slots) {
++  const float best = ord_f32(ctl[0]);
++  const float thr = best - bf16_ulp(best);
++  const uint32_t step = gridDim.x * blockDim.x;
++  for (uint32_t i = blockIdx.x * blockDim.x + threadIdx.x; i < rows; i += step) {
++    if (approx[i] + hw[i] >= thr) {
++      const int32_t slot = atomicAdd(&ctl[1], 1);
++      if ((uint32_t)slot < slots) idx[slot] = (int32_t)i;
++    }
++  }
++}
++
++// One wave per slot: vals[slot] = bf16(w_row . x) for the window rows, -inf for unused slots.
++__global__ __launch_bounds__(kThreads) void lmh_rerank_kernel(
++    const uint16_t* __restrict__ W, const uint16_t* __restrict__ x,
++    const int32_t* __restrict__ ctl, const int32_t* __restrict__ idx,
++    float* __restrict__ vals, uint32_t cols, uint32_t slots) {
++  const uint32_t lane = threadIdx.x & (kWave - 1);
++  const uint32_t slot = blockIdx.x * kWaves + threadIdx.x / kWave;
++  if (slot >= slots) return;
++  const uint32_t n = std::min((uint32_t)ctl[1], slots);
++  if (slot >= n) {
++    if (lane == 0) vals[slot] = __uint_as_float(kNegInf);
++    return;
++  }
++  const uint16_t* w = W + (size_t)idx[slot] * cols;
++  const uint32_t stride = kWave * 16u;
++  const uint32_t full = (cols / stride) * stride;
++  float a0 = 0.0f, a1 = 0.0f;
++  for (uint32_t c = lane * 16u; c < full; c += stride) {
++    uint32_t wp[8], xp[8];
++    __builtin_memcpy(wp, w + c, 32);
++    __builtin_memcpy(xp, x + c, 32);
++#pragma unroll
++    for (int k = 0; k < 8; ++k) {
++      a0 = fmaf(__uint_as_float(wp[k] << 16), __uint_as_float(xp[k] << 16), a0);
++      a1 = fmaf(__uint_as_float(wp[k] & 0xFFFF0000u), __uint_as_float(xp[k] & 0xFFFF0000u),
++                a1);
++    }
++  }
++  for (uint32_t c = full + lane; c < cols; c += kWave)
++    a0 = fmaf(bf16_to_f32(w[c]), bf16_to_f32(x[c]), a0);
++  const float acc = wave_sum(a0 + a1);
++  if (lane == 0) vals[slot] = round_bf16(acc);
++}
++
++// pack = (best value, second best value, row of best + row_offset, window size).
++__global__ void lmh_reduce_kernel(const float* __restrict__ vals,
++                                  const int32_t* __restrict__ idx,
++                                  const int32_t* __restrict__ ctl, float* __restrict__ pack,
++                                  uint32_t slots, int32_t row_offset) {
++  __shared__ float s1[kWave];
++  __shared__ float s2[kWave];
++  __shared__ int32_t si[kWave];
++  const uint32_t n = std::min((uint32_t)ctl[1], slots);
++  float v1 = __uint_as_float(kNegInf), v2 = __uint_as_float(kNegInf);
++  int32_t i1 = -1;
++  for (uint32_t s = threadIdx.x; s < n; s += kWave) {
++    const float v = vals[s];
++    if (v > v1) {
++      v2 = v1;
++      v1 = v;
++      i1 = idx[s];
++    } else if (v > v2) {
++      v2 = v;  // an equal value lands here, so a tie shows as v1 == v2
++    }
++  }
++  s1[threadIdx.x] = v1;
++  s2[threadIdx.x] = v2;
++  si[threadIdx.x] = i1;
++  __syncthreads();
++  if (threadIdx.x == 0) {
++    float b1 = __uint_as_float(kNegInf), b2 = __uint_as_float(kNegInf);
++    int32_t bi = -1;
++    for (int l = 0; l < kWave; ++l) {
++      if (s1[l] > b1) {
++        b2 = fmaxf(b1, s2[l]);
++        b1 = s1[l];
++        bi = si[l];
++      } else {
++        b2 = fmaxf(b2, s1[l]);
++      }
++    }
++    pack[0] = b1;
++    pack[1] = b2;
++    pack[2] = (float)(bi + row_offset);
++    pack[3] = (float)ctl[1];
++  }
++}
++
++void check_f32(const torch::Tensor& t, int64_t n, const char* name) {
++  TORCH_CHECK(t.is_cuda() && t.scalar_type() == at::ScalarType::Float && t.is_contiguous() &&
++                  t.numel() >= n,
++              "lm_head_int8_argmax_hip: ", name, " must be a contiguous float32 HIP tensor of ",
++              n, " elements");
++}
++
++}  // namespace
++
++// Writes pack[0..4) = (best bf16 logit, second best, global row of best, window size) for one
++// activation row; see the header for the rule the caller applies to it.
++//   activation   bf16, K elements, contiguous
++//   codes        int8 [N][K]
++//   scale, err   float32 [N][K / 128]: code scale, and the L2 norm of (weight - code * scale)
++//                over each 128-column group, rounded up
++//   rownorm      float32 [N]: ||w_i||, rounded up
++//   weight       bf16 [N][K], the served head
++//   approx, hw   float32 [N] work buffers (the int8 logit and its half width stay readable)
++//   xs           float32 [K / 128 + 1] work buffer
++//   ctl          int32 [2] work buffer: order-mapped best lower bound, window size
++//   idx          int32 [slots], vals float32 [slots], pack float32 [4]
++//   row_offset   added to the row of the best logit (the rank's first vocabulary row)
++//   arith        slack per unit of ||x|| ||w_i||
++//   rb           rows per wave: 0 picks 1; 1, 2 and 4 pin it
++//   max_blocks   workgroup cap of the int8 pass (0 = 2048)
++//   stages       run only the first `stages` kernels (timing breakdowns); 5 = all
++void lm_head_int8_argmax_hip(torch::Tensor activation, torch::Tensor codes,
++                             torch::Tensor scale, torch::Tensor err, torch::Tensor rownorm,
++                             torch::Tensor weight, torch::Tensor approx, torch::Tensor hw,
++                             torch::Tensor xs, torch::Tensor ctl, torch::Tensor idx,
++                             torch::Tensor vals, torch::Tensor pack, int64_t row_offset,
++                             double arith, int64_t rb, int64_t max_blocks, int64_t stages) {
++  TORCH_CHECK(activation.is_cuda() && activation.scalar_type() == at::ScalarType::BFloat16 &&
++                  activation.is_contiguous(),
++              "lm_head_int8_argmax_hip: activation must be a contiguous bf16 HIP tensor");
++  TORCH_CHECK(codes.is_cuda() && codes.scalar_type() == at::ScalarType::Char &&
++                  codes.dim() == 2 && codes.is_contiguous(),
++              "lm_head_int8_argmax_hip: codes must be a contiguous int8 [N][K] HIP tensor");
++  TORCH_CHECK(weight.is_cuda() && weight.scalar_type() == at::ScalarType::BFloat16 &&
++                  weight.dim() == 2 && weight.is_contiguous(),
++              "lm_head_int8_argmax_hip: weight must be a contiguous bf16 [N][K] HIP tensor");
++  const int64_t N = codes.size(0), K = codes.size(1);
++  TORCH_CHECK(N > 0 && K > 0 && N <= INT32_MAX && K <= INT32_MAX);
++  TORCH_CHECK(K % kGroup == 0 && K / kGroup <= kMaxGroups,
++              "lm_head_int8_argmax_hip: K must be a multiple of 128, at most 32768");
++  TORCH_CHECK(weight.size(0) == N && weight.size(1) == K,
++              "lm_head_int8_argmax_hip: weight and codes must have the same shape");
++  TORCH_CHECK(activation.numel() == K,
++              "lm_head_int8_argmax_hip: activation must hold exactly K elements (M = 1)");
++  const int64_t G = K / kGroup;
++  TORCH_CHECK(scale.dim() == 2 && scale.size(0) == N && scale.size(1) == G && err.dim() == 2 &&
++                  err.size(0) == N && err.size(1) == G,
++              "lm_head_int8_argmax_hip: scale and err must be [N][K / 128]");
++  check_f32(scale, N * G, "scale");
++  check_f32(err, N * G, "err");
++  check_f32(rownorm, N, "rownorm");
++  check_f32(approx, N, "approx");
++  check_f32(hw, N, "hw");
++  check_f32(xs, G + 1, "xs");
++  check_f32(pack, 4, "pack");
++  const int64_t slots = idx.numel();
++  TORCH_CHECK(slots >= 1 && slots <= 65536, "lm_head_int8_argmax_hip: 1 to 65536 slots");
++  check_f32(vals, slots, "vals");
++  TORCH_CHECK(idx.is_cuda() && idx.scalar_type() == at::ScalarType::Int && idx.is_contiguous() &&
++                  ctl.is_cuda() && ctl.scalar_type() == at::ScalarType::Int &&
++                  ctl.is_contiguous() && ctl.numel() >= 2,
++              "lm_head_int8_argmax_hip: idx and ctl must be contiguous int32 HIP tensors");
++  TORCH_CHECK(row_offset >= 0 && row_offset + N <= (1 << 24),
++              "lm_head_int8_argmax_hip: the global row must be exact in float32");
++  TORCH_CHECK(rb == 0 || rb == 1 || rb == 2 || rb == 4,
++              "lm_head_int8_argmax_hip: rb must be 0, 1, 2 or 4");
++  TORCH_CHECK(max_blocks >= 0 && stages >= 1 && stages <= 5);
++
++  const auto stream = at::hip::getCurrentHIPStream();
++  const uint32_t rows = (uint32_t)N, cols = (uint32_t)K, nslots = (uint32_t)slots;
++  const uint16_t* x = (const uint16_t*)activation.data_ptr();
++  float* xsp = (float*)xs.data_ptr();
++  int32_t* ctlp = (int32_t*)ctl.data_ptr();
++  int32_t* idxp = (int32_t*)idx.data_ptr();
++  float* approxp = (float*)approx.data_ptr();
++  float* hwp = (float*)hw.data_ptr();
++  float* valsp = (float*)vals.data_ptr();
++
++  hipLaunchKernelGGL(lmh_stats_kernel, dim3(1), dim3(kThreads), 0, stream, x, xsp, ctlp, idxp,
++                     cols, nslots, (float)arith);
++  if (stages < 2) return;
++
++  const uint32_t r = rb ? (uint32_t)rb : 1u;
++  const uint32_t per = kWaves * r;
++  const uint32_t cap = max_blocks ? (uint32_t)max_blocks : kMaxBlocks;
++  const uint32_t blocks = std::min<uint32_t>(cap, (rows + per - 1) / per);
++#define LMH_FILTER_LAUNCH(NB)                                                        \
++  hipLaunchKernelGGL((lmh_filter_kernel<NB>), dim3(blocks), dim3(kThreads), 0, stream, \
++                     (const uint8_t*)codes.data_ptr(), (const float*)scale.data_ptr(), \
++                     (const float*)err.data_ptr(), (const float*)rownorm.data_ptr(), x, \
++                     (const float*)xsp, approxp, hwp, ctlp, rows, cols)
++  if (r == 1u) {
++    LMH_FILTER_LAUNCH(1);
++  } else if (r == 2u) {
++    LMH_FILTER_LAUNCH(2);
++  } else {
++    LMH_FILTER_LAUNCH(4);
++  }
++#undef LMH_FILTER_LAUNCH
++  if (stages < 3) return;
++
++  hipLaunchKernelGGL(lmh_compact_kernel, dim3((rows + kThreads - 1) / kThreads),
++                     dim3(kThreads), 0, stream, (const float*)approxp, (const float*)hwp, ctlp,
++                     idxp, rows, nslots);
++  if (stages < 4) return;
++
++  hipLaunchKernelGGL(lmh_rerank_kernel, dim3((nslots + kWaves - 1) / kWaves), dim3(kThreads),
++                     0, stream, (const uint16_t*)weight.data_ptr(), x, (const int32_t*)ctlp,
++                     (const int32_t*)idxp, valsp, cols, nslots);
++  if (stages < 5) return;
++
++  hipLaunchKernelGGL(lmh_reduce_kernel, dim3(1), dim3(kWave), 0, stream, (const float*)valsp,
++                     (const int32_t*)idxp, (const int32_t*)ctlp, (float*)pack.data_ptr(),
++                     nslots, (int32_t)row_offset);
++}
++
++#endif  // USE_ROCM
++
++#ifdef USE_ROCM
++#include <torch/extension.h>
++
++PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
++  m.def("lm_head_int8_argmax_hip", &lm_head_int8_argmax_hip,
++        "Exact LM-head arg-max candidates from an int8 copy for M=1 decode (HIP/ROCm)",
++        py::arg("activation"), py::arg("codes"), py::arg("scale"), py::arg("err"),
++        py::arg("rownorm"), py::arg("weight"), py::arg("approx"), py::arg("hw"),
++        py::arg("xs"), py::arg("ctl"), py::arg("idx"), py::arg("vals"), py::arg("pack"),
++        py::arg("row_offset") = 0, py::arg("arith") = 4e-6, py::arg("rb") = 0,
++        py::arg("max_blocks") = 0, py::arg("stages") = 5);
++}
++#endif
+diff --git a/python/sglang/kernels/jit/csrc/moe/paged_experts.cuh b/python/sglang/kernels/jit/csrc/moe/paged_experts.cuh
+index 9ef951badad4d9db0a7b789941209fa01e0b3a83..27afd08c42cef4af9ee3a16f880cb5ce5d60a72f 100644
+--- a/python/sglang/kernels/jit/csrc/moe/paged_experts.cuh
++++ b/python/sglang/kernels/jit/csrc/moe/paged_experts.cuh
+@@ -29,8 +29,17 @@
+ #include <climits>
+ #include <cmath>
+ #include <cstdint>
++#ifdef USE_ROCM
++#include <hip/hip_runtime.h>
++#define cudaError_t hipError_t
++#define cudaSuccess hipSuccess
++#define cudaHostGetDevicePointer hipHostGetDevicePointer
++#define PAGED_EXPERTS_FULL_MASK 0xffffffffull  // one wave32 warp (gfx11/gfx12)
++#else
+ #include <cuda_bf16.h>
+ #include <cuda_runtime.h>
++#define PAGED_EXPERTS_FULL_MASK 0xffffffffu
++#endif
+ 
+ namespace {
+ 
+@@ -97,7 +106,7 @@ __global__ void paged_experts_decide_kernel(
+       const int i = base + lane;
+       const int e = (i < T) ? s_topk[i] : -1;
+       const bool miss = (e >= 0 && e < E && s_expert_slot[e] < 0);
+-      const unsigned bits = __ballot_sync(0xffffffff, miss);
++      const unsigned bits = __ballot_sync(PAGED_EXPERTS_FULL_MASK, miss);
+       if (miss) s_miss[nmiss + __popc(bits & ((1u << lane) - 1u))] = i;
+       nmiss += __popc(bits);
+     }
+@@ -117,14 +126,14 @@ __global__ void paged_experts_decide_kernel(
+         }
+       }
+       for (int offset = 16; offset > 0; offset >>= 1) {
+-        const int other_oldest = __shfl_down_sync(0xffffffff, oldest, offset);
+-        const int other_victim = __shfl_down_sync(0xffffffff, victim, offset);
++        const int other_oldest = __shfl_down_sync(PAGED_EXPERTS_FULL_MASK, oldest, offset);
++        const int other_victim = __shfl_down_sync(PAGED_EXPERTS_FULL_MASK, victim, offset);
+         if (other_oldest < oldest || (other_oldest == oldest && other_victim < victim)) {
+           oldest = other_oldest;
+           victim = other_victim;
+         }
+       }
+-      victim = __shfl_sync(0xffffffff, victim, 0);
++      victim = __shfl_sync(PAGED_EXPERTS_FULL_MASK, victim, 0);
+       if (victim == K) continue;
+       if (lane == 0) {
+         const int old = s_slot_expert[victim];
+@@ -178,7 +187,7 @@ __global__ void paged_experts_decide_kernel(
+ // ``counts`` [4] (planned, used, wasted, predicted but below the margin or resident: cumulative) tally
+ // the previous plan first: a copied expert is used if its slot was stamped after the copy.
+ __global__ void paged_experts_precopy_plan_kernel(
+-    const __nv_bfloat16* logits,
++    const sglang::bf16_t* logits,
+     int top_k,
+     float margin,
+     int max_copies,
+@@ -231,8 +240,8 @@ __global__ void paged_experts_precopy_plan_kernel(
+     float bv = v;
+     int bi = idx;
+     for (int o = 16; o > 0; o /= 2) {
+-      const float ov = __shfl_xor_sync(0xffffffff, bv, o);
+-      const int oi = __shfl_xor_sync(0xffffffff, bi, o);
++      const float ov = __shfl_xor_sync(PAGED_EXPERTS_FULL_MASK, bv, o);
++      const int oi = __shfl_xor_sync(PAGED_EXPERTS_FULL_MASK, bi, o);
+       if (ov > bv || (ov == bv && oi < bi)) bv = ov, bi = oi;
+     }
+     if (lane == 0) warp_val[warp] = bv, warp_idx[warp] = bi;
+@@ -286,14 +295,14 @@ __global__ void paged_experts_precopy_plan_kernel(
+       }
+     }
+     for (int offset = 16; offset > 0; offset >>= 1) {
+-      const int other_oldest = __shfl_down_sync(0xffffffff, oldest, offset);
+-      const int other_victim = __shfl_down_sync(0xffffffff, victim, offset);
++      const int other_oldest = __shfl_down_sync(PAGED_EXPERTS_FULL_MASK, oldest, offset);
++      const int other_victim = __shfl_down_sync(PAGED_EXPERTS_FULL_MASK, victim, offset);
+       if (other_oldest < oldest || (other_oldest == oldest && other_victim < victim)) {
+         oldest = other_oldest;
+         victim = other_victim;
+       }
+     }
+-    victim = __shfl_sync(0xffffffff, victim, 0);
++    victim = __shfl_sync(PAGED_EXPERTS_FULL_MASK, victim, 0);
+     if (victim == K) break;  // every slot holds a predicted expert
+     if (lane == 0) {
+       const int old = slot_expert[victim];
+@@ -444,11 +453,21 @@ __global__ void paged_experts_tiered_update_kernel(
+ // ``timeout_ns`` the step runs on unchanged (an empty plan, the flags kept): the replay that
+ // follows serves the layer as before.
+ // Reply row: [ticket, n, rows[K], slots[K], maps[E + 2R + 1]].
++#ifdef USE_ROCM
++// RDNA4 patch 155: wall_clock64() runs at the device's constant wall-clock rate, 100 MHz on
++// RDNA and CDNA (hipDeviceAttributeWallClockRate); a timeout only needs the order of magnitude.
++__device__ __forceinline__ unsigned long long global_timer_ns() {
++  return static_cast<unsigned long long>(wall_clock64()) * 10ull;
++}
++#define PAGED_EXPERTS_NANOSLEEP(ns) __builtin_amdgcn_s_sleep(16)
++#else
+ __device__ __forceinline__ unsigned long long global_timer_ns() {
+   unsigned long long t;
+   asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(t));
+   return t;
+ }
++#define PAGED_EXPERTS_NANOSLEEP(ns) __nanosleep(ns)
++#endif
+ 
+ __global__ void paged_experts_await_rows_kernel(
+     int32_t* doorbell,  // [3, K]
+@@ -476,7 +495,7 @@ __global__ void paged_experts_await_rows_kernel(
+           break;
+         }
+         if (static_cast<long long>(global_timer_ns() - start) > timeout_ns) break;
+-        __nanosleep(1000);
++        PAGED_EXPERTS_NANOSLEEP(1000);
+       }
+     }
+     __threadfence_system();  // the reply's payload after its ticket
+@@ -755,7 +774,7 @@ void paged_experts_precopy_plan(
+   const int threads = static_cast<int>((e + 31) / 32 * 32);
+   LaunchKernel(1, threads, device_.unwrap())(
+       paged_experts_precopy_plan_kernel,
+-      static_cast<const __nv_bfloat16*>(logits.data_ptr()),
++      static_cast<const sglang::bf16_t*>(logits.data_ptr()),
+       static_cast<int>(top_k),
+       static_cast<float>(margin),
+       static_cast<int>(max_copies),
+diff --git a/python/sglang/kernels/ops/speculative/reconstruct_tree.py b/python/sglang/kernels/ops/speculative/reconstruct_tree.py
+index eb84644a1fa152b95e854dcd4f9aa478de6af31b..7dee8c191d0427965ea4405203f88e5577edb150 100644
+--- a/python/sglang/kernels/ops/speculative/reconstruct_tree.py
++++ b/python/sglang/kernels/ops/speculative/reconstruct_tree.py
+@@ -43,6 +43,7 @@ import triton.language as tl
+ from sglang.srt.utils import is_cuda, is_hip, is_xpu, next_power_of_2
+ 
+ _is_xpu = is_xpu()
++_is_hip = is_hip()
+ 
+ if is_cuda() or is_hip():
+     from sglang.kernels.ops.speculative.tree import reconstruct_indices_from_tree_mask
+@@ -160,6 +161,48 @@ def reconstruct_indices_from_tree_mask_triton(
+     )
+ 
+ 
++def _reconstruct_indices_from_tree_mask_torch(
++    tree_mask: torch.Tensor,
++    verified_seq_len: torch.Tensor,
++    positions: torch.Tensor,  # mutable
++    retrive_index: torch.Tensor,  # mutable
++    retrive_next_token: torch.Tensor,  # mutable
++    retrive_next_sibling: torch.Tensor,  # mutable
++    batch_size: int,
++    draft_token_num: int,
++) -> None:
++    """RDNA4 patch 058: exact pure-torch port of ``reconstruct_indices_from_tree_mask``.
++
++    Sync-FREE GPU-vectorized port (validated kernel-exact, 300/300 random trees). A .cpu()
++    round-trip stalls the busy deep-KV queue (~80ms/sync -> NGRAM net-negative at depth, ~0.8
++    t/s @244K); this stays on-device (~20 tiny kernels, no sync). D = draft_token_num (small).
++    """
++    D = draft_token_num
++    bs = batch_size
++    dev = positions.device
++    tm = tree_mask.view(bs, D, D).bool()  # tm[b, t, i]
++    vsl = verified_seq_len.view(bs).to(torch.int64)
++    r = torch.arange(D, device=dev)
++    idx = r.view(1, 1, D).expand(bs, D, D).to(torch.int64)  # [b,t,i] = i
++    lt = (r.view(1, D) < r.view(D, 1)).view(1, D, D)  # [t,i] = i < t
++    gt = (r.view(1, D) > r.view(D, 1)).view(1, D, D)  # [t,i] = i > t
++    neg1 = torch.full((bs, D, D), -1, device=dev, dtype=torch.int64)
++    big = torch.full((bs, D, D), D, device=dev, dtype=torch.int64)
++    # positions[b,t] = #{i<t : tm[b,t,i]} (tree depth) + verified_seq_len[b]
++    depth = (tm & lt).sum(-1).to(torch.int64)
++    positions.view(-1).copy_((depth + vsl.view(bs, 1)).view(-1))
++    retrive_index.view(-1).copy_(torch.arange(bs * D, device=dev, dtype=torch.int64))
++    # parent[b,t] = max i<t with tm[b,t,i] else -1
++    parent = torch.where(tm & lt, idx, neg1).amax(-1)
++    # next_token[b,t] = min i>t with tm[b,i,t] else -1
++    nt = torch.where(tm.transpose(1, 2) & gt, idx, big).amin(-1)
++    retrive_next_token.view(-1).copy_(torch.where(nt == D, neg1[:, :, 0], nt).view(-1))
++    # next_sibling[b,t] = min i>t with parent[b,i]==parent[b,t] (and parent[b,t]!=-1)
++    sib = (parent.view(bs, 1, D) == parent.view(bs, D, 1)) & gt & (parent.view(bs, D, 1) != -1)
++    sm = torch.where(sib, idx, big).amin(-1)
++    retrive_next_sibling.view(-1).copy_(torch.where(sm == D, neg1[:, :, 0], sm).view(-1))
++
++
+ def reconstruct_indices_from_tree_mask_func(
+     tree_mask: torch.Tensor,
+     verified_seq_len: torch.Tensor,
+@@ -182,6 +225,35 @@ def reconstruct_indices_from_tree_mask_func(
+             draft_token_num,
+         )
+         return
++    if _is_hip:
++        # RDNA4 (patch 058): v0.5.22+ routes HIP to the tvm_ffi JIT kernel (#43328) instead of
++        # the sgl_kernel native op our build lacked (ngram_utils.cu never compiled into the .so).
++        # Keep the exact pure-torch port as the fallback should the JIT module fail to build or
++        # load on gfx1201. Lossless by construction (temp=0 NGRAM output must equal no-spec --
++        # that gates fallback correctness). Single-user bs=1/D=8 -> ~64 element-ops/verify.
++        try:
++            reconstruct_indices_from_tree_mask(
++                tree_mask,
++                verified_seq_len,
++                positions,
++                retrieve_index,
++                retrieve_next_token,
++                retrieve_next_sibling,
++                batch_size,
++                draft_token_num,
++            )
++        except (AttributeError, RuntimeError):
++            _reconstruct_indices_from_tree_mask_torch(
++                tree_mask,
++                verified_seq_len,
++                positions,
++                retrieve_index,
++                retrieve_next_token,
++                retrieve_next_sibling,
++                batch_size,
++                draft_token_num,
++            )
++        return
+     reconstruct_indices_from_tree_mask(
+         tree_mask,
+         verified_seq_len,
+diff --git a/python/sglang/srt/batch_invariant_ops/batch_invariant_ops.py b/python/sglang/srt/batch_invariant_ops/batch_invariant_ops.py
+index cc43dc80ab67a62a3de1178fc757ed3e8cbd589d..fffe028ac689984774423c5a1dc484cc6c778cee 100644
+--- a/python/sglang/srt/batch_invariant_ops/batch_invariant_ops.py
++++ b/python/sglang/srt/batch_invariant_ops/batch_invariant_ops.py
+@@ -11,7 +11,7 @@ import triton.language as tl
+ 
+ from sglang.srt.environ import envs
+ from sglang.srt.layers.deep_gemm_wrapper.configurer import ENABLE_JIT_DEEPGEMM
+-from sglang.srt.utils import is_gfx95_supported, is_npu
++from sglang.srt.utils import is_gfx95_supported, is_hip, is_npu
+ from sglang.srt.utils.common import calc_diff
+ from sglang.srt.utils.device import (
+     get_device_core_count,
+@@ -20,6 +20,7 @@ from sglang.srt.utils.device import (
+ 
+ from .flashinfer_support import flashinfer_bi_supported
+ 
++_is_hip = is_hip()
+ _is_npu = is_npu()
+ _is_gfx95 = is_gfx95_supported()
+ if _is_npu:
+@@ -41,6 +42,48 @@ _ENABLE_MM_COMPARISON_TEST = (
+ if not _ENABLE_MM_DEEPGEMM:
+     print("Disable DeepGEMM in batch invariant ops. Performance may be suboptimal.")
+ 
++
++def _get_batch_invariant_matmul_config(dtype: torch.dtype) -> Dict[str, int]:
++    """Return the fixed MM/BMM tile while respecting the HIP LDS limit.
++
++    Triton's three-stage pipeline needs 98,816 bytes for the FP16 tile and
++    65,792 bytes for the BF16 tile on gfx1201. Both exceed its 65,536-byte
++    per-workgroup limit. Two stages preserve the fixed reduction order used
++    for batch invariance while reducing those footprints to 49,664 and 33,024
++    bytes respectively.
++    """
++    configs = {
++        torch.bfloat16: {
++            "BLOCK_SIZE_M": 128,
++            "BLOCK_SIZE_N": 128,
++            "BLOCK_SIZE_K": 64,
++            "GROUP_SIZE_M": 8,
++            "num_warps": 8,
++        },
++        torch.float16: {
++            "BLOCK_SIZE_M": 128,
++            "BLOCK_SIZE_N": 256,
++            "BLOCK_SIZE_K": 64,
++            "GROUP_SIZE_M": 8,
++            "num_warps": 8,
++        },
++        torch.float32: {
++            "BLOCK_SIZE_M": 128,
++            "BLOCK_SIZE_N": 128,
++            "BLOCK_SIZE_K": 32,
++            "GROUP_SIZE_M": 8,
++            "num_warps": 8,
++        },
++    }
++    config = configs.get(dtype)
++    if config is None:
++        raise ValueError(
++            f"Unsupported dtype {dtype} for batch-invariant matrix multiplication. "
++            f"Supported dtypes are: {list(configs.keys())}"
++        )
++    return {**config, "num_stages": 2 if _is_hip else 3}
++
++
+ __all__ = [
+     "set_batch_invariant_mode",
+     "is_batch_invariant_mode_enabled",
+@@ -212,6 +255,11 @@ def _matmul_persistent_configs() -> dict:
+             "num_warps": 8,
+             "matrix_instr_nonkdim": 16,
+         }
++    elif _is_hip:
++        # RDNA4 patch 094: three stages exceed gfx1201's 64 KiB of LDS for the
++        # BF16 and FP16 tiles; two keep the fixed reduction order and fit.
++        for config in configs.values():
++            config["num_stages"] = 2
+     return configs
+ 
+ 
+@@ -1062,40 +1110,8 @@ def bmm_batch_invariant(a, b, *, out=None):
+ 
+         NUM_SMS = get_device_core_count()
+ 
+-        # Use fixed kernel configuration for determinism
+-        configs = {
+-            torch.bfloat16: {
+-                "BLOCK_SIZE_M": 128,
+-                "BLOCK_SIZE_N": 128,
+-                "BLOCK_SIZE_K": 64,
+-                "GROUP_SIZE_M": 8,
+-                "num_stages": 3,
+-                "num_warps": 8,
+-            },
+-            torch.float16: {
+-                "BLOCK_SIZE_M": 128,
+-                "BLOCK_SIZE_N": 256,
+-                "BLOCK_SIZE_K": 64,
+-                "GROUP_SIZE_M": 8,
+-                "num_stages": 3,
+-                "num_warps": 8,
+-            },
+-            torch.float32: {
+-                "BLOCK_SIZE_M": 128,
+-                "BLOCK_SIZE_N": 128,
+-                "BLOCK_SIZE_K": 32,
+-                "GROUP_SIZE_M": 8,
+-                "num_stages": 3,
+-                "num_warps": 8,
+-            },
+-        }
+-
+-        config = configs.get(dtype)
+-        if config is None:
+-            raise ValueError(
+-                f"Unsupported dtype {dtype} for bmm_batch_invariant. "
+-                f"Supported dtypes are: {list(configs.keys())}"
+-            )
++        # Use a fixed kernel configuration and reduction order for determinism.
++        config = _get_batch_invariant_matmul_config(dtype)
+ 
+         # Grid: limit by NUM_SMS for persistent kernel approach
+         num_tiles_per_batch = triton.cdiv(M, config["BLOCK_SIZE_M"]) * triton.cdiv(
+diff --git a/python/sglang/srt/configs/qwen3_5.py b/python/sglang/srt/configs/qwen3_5.py
+index 44eb096ac25985776fd1824b556fbb3572e11601..8bf57f4d7bbd44956014d55d797399f784658886 100644
+--- a/python/sglang/srt/configs/qwen3_5.py
++++ b/python/sglang/srt/configs/qwen3_5.py
+@@ -49,6 +49,14 @@ class Qwen3_5TextConfig(Qwen3NextConfig):
+         # Keep both names for compatibility with model code paths that read either.
+         self.rope_parameters = rope_parameters or self.rope_scaling
+ 
++        # RDNA4 looped Qwen3.8 (models/qwen3_5_loop.py): the extra core passes are layers past the
++        # stock stack, so the KV pool and the DeltaNet state pool count them.
++        from sglang.srt.models import qwen3_5_loop
++
++        if qwen3_5_loop.applies(self.num_hidden_layers, self.hidden_size):
++            self.loop_base_layers = self.num_hidden_layers
++            self.num_hidden_layers = qwen3_5_loop.total_layers()
++
+     @property
+     def mamba2_cache_params(self) -> Mamba2CacheParams:
+         # Qwen3.5 RDNA4 fix replicates DeltaNet projections (attn_tp_size=1 in
+diff --git a/python/sglang/srt/layers/dcp/__init__.py b/python/sglang/srt/layers/dcp/__init__.py
+index 2ee0fbef7bfddeb454a951bf3d04ff1fc215a302..1c5aa0afdf2c4d127d0677d3d0f968790f26ae07 100644
+--- a/python/sglang/srt/layers/dcp/__init__.py
++++ b/python/sglang/srt/layers/dcp/__init__.py
+@@ -46,6 +46,7 @@ from sglang.srt.layers.dcp.layout import (
+     filter_dcp_local_kv_indices,
+     get_dcp_lens,
+     update_local_kv_lens_for_dcp,
++    validate_mha_dcp_kv_head_topology,
+ )
+ from sglang.srt.layers.dcp.metadata import (
+     DecodeContextParallelMetadata,
+@@ -75,4 +76,5 @@ __all__ = [
+     "filter_dcp_local_kv_indices",
+     "get_dcp_lens",
+     "update_local_kv_lens_for_dcp",
++    "validate_mha_dcp_kv_head_topology",
+ ]
+diff --git a/python/sglang/srt/layers/dcp/layout.py b/python/sglang/srt/layers/dcp/layout.py
+index 6eba8aaf073e57cdc4aaad4befc86aa0fd210f1a..7cafd47e51df3278128d5137189d17f5fd57a04d 100644
+--- a/python/sglang/srt/layers/dcp/layout.py
++++ b/python/sglang/srt/layers/dcp/layout.py
+@@ -62,6 +62,39 @@ def dsa_index_k_page_tokens(page_size: int) -> int:
+     return page_size
+ 
+ 
++def validate_mha_dcp_kv_head_topology(
++    *, attention_tp_size: int, total_num_kv_heads: int, dcp_size: int
++) -> None:
++    """Reject MHA DCP groups that cross TP KV-head replica blocks.
++
++    The current MHA DCP path all-gathers query heads across each DCP group but
++    keeps K/V local. Therefore, every rank in a DCP group must load the same
++    replicated KV-head shard. QKVParallelLinear lays out each replica block on
++    consecutive TP ranks, as does the DCP group construction.
++    """
++    if dcp_size <= 1:
++        return
++
++    num_kv_head_replicas = 1
++    if (
++        attention_tp_size >= total_num_kv_heads
++        and attention_tp_size % total_num_kv_heads == 0
++    ):
++        num_kv_head_replicas = attention_tp_size // total_num_kv_heads
++
++    if num_kv_head_replicas % dcp_size != 0:
++        raise ValueError(
++            "Decode context parallel MHA requires every DCP group to stay "
++            "within one replicated KV-head block. The current MHA DCP topology "
++            "requires num_kv_head_replicas % dcp_size == 0, but got "
++            f"attention_tp_size={attention_tp_size}, "
++            f"total_num_kv_heads={total_num_kv_heads}, "
++            f"num_kv_head_replicas={num_kv_head_replicas}, "
++            f"dcp_size={dcp_size}. Choose a smaller DCP size or a TP/model "
++            "topology with enough KV-head replication."
++        )
++
++
+ def get_dcp_lens(
+     lens: torch.Tensor,
+     dcp_size: int,
+diff --git a/python/sglang/srt/layers/lm_head_int8_filter.py b/python/sglang/srt/layers/lm_head_int8_filter.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..588173f692e2db4db31246f55db1cef8db48795a
+--- /dev/null
++++ b/python/sglang/srt/layers/lm_head_int8_filter.py
+@@ -0,0 +1,139 @@
++"""Exact arg-max of the LM head from an int8 copy (RDNA4, one decode row).
++
++The bf16 head reads rows x hidden x 2 bytes per token. An int8 copy with one scale per row per
++128 columns gives every row an approximate logit and a proven half width (Cauchy-Schwarz per
++128-column group on the quantisation error, plus a slack for fp32 arithmetic). Rows whose upper
++bound reaches the best lower bound less one bf16 step are rescored on the bf16 weight. The best
++row is served only when the window fits the slot buffer and best - second exceeds two bf16
++steps over all ranks; every other step runs the bf16 head, so the served token is the bf16
++head's arg-max in both cases.
++
++The kernels are in kernels/aot/csrc/quantization/int8/lm_head_int8_hip.cu
++(scripts/build_lm_head_int8.sh in the RDNA4 repository builds lm_head_int8_hip_ext).
++"""
++
++import math
++
++import torch
++
++try:
++    from lm_head_int8_hip_ext import lm_head_int8_argmax_hip
++except ImportError:
++    lm_head_int8_argmax_hip = None
++
++GROUP = 128  # columns per scale and per error norm
++QMAX = 127.0
++ARITH = 4e-6  # slack per unit of ||x|| ||w_i||: fp32 lane sums in the int8 pass and in the rescoring
++UP = 1.0 + 1e-6  # norms are rounded up
++DEFAULT_SLOTS = 256
++NEAR_TIE_ULPS = 2.0
++
++
++def quantize_head(weight, chunk=4096):
++    """int8 codes [N, K]; per (row, 128-column group) the bf16-valued scale and the rounded-up L2
++    norm of weight - code * scale; the rounded-up L2 norm of every row."""
++    n, k = weight.shape
++    if k % GROUP:
++        raise ValueError(f"hidden size {k} is not a multiple of {GROUP}")
++    g = k // GROUP
++    dev = weight.device
++    codes = torch.empty(n, k, dtype=torch.int8, device=dev)
++    scale = torch.empty(n, g, dtype=torch.float32, device=dev)
++    err = torch.empty(n, g, dtype=torch.float32, device=dev)
++    rownorm = torch.empty(n, dtype=torch.float32, device=dev)
++    for r0 in range(0, n, chunk):
++        w = weight[r0:r0 + chunk].float().reshape(-1, g, GROUP)
++        amax = w.abs().amax(-1, keepdim=True).clamp_min(1e-30)
++        s = (amax * (1.0 / QMAX)).to(torch.bfloat16).float().clamp_min(1e-30)
++        q = torch.round(w / s).clamp_(-QMAX, QMAX)
++        # code * scale and the difference are exact in fp32 (7 + 8 mantissa bits)
++        d = (w - q * s).double()
++        codes[r0:r0 + chunk] = q.reshape(-1, k).to(torch.int8)
++        scale[r0:r0 + chunk] = s.squeeze(-1)
++        err[r0:r0 + chunk] = (d.square().sum(-1).sqrt() * UP).float()
++        rownorm[r0:r0 + chunk] = (w.double().square().sum((-1, -2)).sqrt() * UP).float()
++    return codes, scale, err, rownorm
++
++
++def bf16_ulp(v):
++    """Spacing of bf16 numbers in the binade of v."""
++    return math.ldexp(1.0, math.frexp(abs(v))[1] - 8) if v else 0.0
++
++
++def decide(packs, slots, near_tie_ulps=NEAR_TIE_ULPS):
++    """packs: one (best, second, row, window size) per rank. Returns (logit, token) when the
++    bf16 arg-max is proven, None when the bf16 head has to run."""
++    values = []
++    top = None
++    for best, second, row, count in packs:
++        if not 1 <= count <= slots or not math.isfinite(best):
++            return None
++        values += [best, second]
++        if top is None or best > top[0]:
++            top = (best, int(row))
++    values.sort(reverse=True)
++    if not top[0] - values[1] > near_tie_ulps * bf16_ulp(top[0]):
++        return None
++    return top
++
++
++class Int8HeadFilter:
++    """The int8 copy of one rank's head rows and the work buffers of the kernel call."""
++
++    def __init__(self, weight, row_offset=0, slots=DEFAULT_SLOTS, chunk=4096):
++        if weight.dtype != torch.bfloat16 or weight.dim() != 2 or not weight.is_contiguous():
++            raise ValueError("the head weight must be a contiguous bf16 matrix")
++        n, k = weight.shape
++        dev = weight.device
++        self.weight = weight
++        self.rows, self.cols = n, k
++        self.row_offset = int(row_offset)
++        self.slots = int(slots)
++        self.codes, self.scale, self.err, self.rownorm = quantize_head(weight, chunk)
++        self.approx = torch.empty(n, dtype=torch.float32, device=dev)
++        self.hw = torch.empty(n, dtype=torch.float32, device=dev)
++        self.xs = torch.empty(k // GROUP + 1, dtype=torch.float32, device=dev)
++        self.ctl = torch.zeros(2, dtype=torch.int32, device=dev)
++        self.idx = torch.zeros(self.slots, dtype=torch.int32, device=dev)
++        self.vals = torch.empty(self.slots, dtype=torch.float32, device=dev)
++        self.pack = torch.empty(4, dtype=torch.float32, device=dev)
++
++    def extra_bytes(self):
++        return sum(
++            t.numel() * t.element_size()
++            for t in (self.codes, self.scale, self.err, self.rownorm, self.approx, self.hw)
++        )
++
++    def run(self, x, rb=0, max_blocks=0, stages=5):
++        """x: bf16, hidden elements. Fills and returns pack = (best, second, row, window size)."""
++        lm_head_int8_argmax_hip(
++            x, self.codes, self.scale, self.err, self.rownorm, self.weight, self.approx,
++            self.hw, self.xs, self.ctl, self.idx, self.vals, self.pack, self.row_offset,
++            ARITH, rb, max_blocks, stages,
++        )
++        return self.pack
++
++    def run_reference(self, x, chunk=8192):
++        """The same result with torch operators on any device; fills approx, hw and pack."""
++        n, k = self.rows, self.cols
++        g = k // GROUP
++        x32 = x.reshape(-1).float()
++        xg = (x32.double().reshape(g, GROUP).square().sum(-1).sqrt() * UP).float()
++        slack = float(x32.double().square().sum().sqrt() * UP) * ARITH
++        xgrp = x32.reshape(g, GROUP)
++        for r0 in range(0, n, chunk):
++            part = torch.einsum(
++                "rgk,gk->rg", self.codes[r0:r0 + chunk].float().reshape(-1, g, GROUP), xgrp)
++            self.approx[r0:r0 + chunk] = (part * self.scale[r0:r0 + chunk]).sum(-1)
++        self.hw.copy_(self.err @ xg + slack * self.rownorm)
++        best = float((self.approx - self.hw).max())
++        rows = torch.nonzero(self.approx + self.hw >= best - bf16_ulp(best))[:, 0]
++        count = int(rows.numel())
++        rows = rows[: self.slots]
++        vals = (self.weight[rows].float() @ x32).to(torch.bfloat16).float()
++        order = torch.argsort(vals, descending=True, stable=True)
++        second = float(vals[order[1]]) if rows.numel() > 1 else float("-inf")
++        self.pack.copy_(torch.tensor(
++            [float(vals[order[0]]), second, float(int(rows[order[0]]) + self.row_offset),
++             float(count)], dtype=torch.float32))
++        return self.pack
+diff --git a/python/sglang/srt/layers/lm_head_int8_tail.py b/python/sglang/srt/layers/lm_head_int8_tail.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a32131b0dbda62bc2c23323275d7855f39a0e4db
+--- /dev/null
++++ b/python/sglang/srt/layers/lm_head_int8_tail.py
+@@ -0,0 +1,327 @@
++"""Deferred LM head for one-row greedy decode on RDNA4.
++
++When this is active the decode graph ends at the last hidden state: the capture stores the
++hidden row in a persistent buffer, fills the logits buffer with -inf and skips the head. After
++every replay the head runs eagerly on the stored row:
++
++  * a greedy request with no logit processing runs the int8 arg-max filter
++    (lm_head_int8_filter). When the filter proves the bf16 arg-max on every rank, the logits
++    buffer keeps -inf everywhere except that token's bf16 logit, so the unchanged sampler picks
++    the token the bf16 head would have picked;
++  * every other step, and every step the filter cannot prove, runs the unchanged bf16 head
++    (LogitsProcessor._get_logits) on the stored row and fills the buffer as the graph used to.
++
++Opt-in: SGLANG_RDNA4_INT8_LM_HEAD=1. SGLANG_RDNA4_INT8_LM_HEAD_FULL=1 keeps the deferral and
++runs the bf16 head on every step (the plumbing-only arm of an A/B). The int8 copy is built
++after the weights are loaded and before the KV pool is sized.
++
++SGLANG_RDNA4_INT8_LM_HEAD_TIMING=1 is a diagnostic: it waits for the device after every stage of
++the eager tail and logs the mean stage times with the counters. The waits slow the step, so a
++server with the switch set is not a timing arm.
++"""
++
++import logging
++import time
++
++import torch
++
++from sglang.srt.utils import get_bool_env_var
++
++logger = logging.getLogger(__name__)
++
++_ENABLED = get_bool_env_var("SGLANG_RDNA4_INT8_LM_HEAD", "false")
++_FORCE_FULL = get_bool_env_var("SGLANG_RDNA4_INT8_LM_HEAD_FULL", "false")
++_TIMING = get_bool_env_var("SGLANG_RDNA4_INT8_LM_HEAD_TIMING", "false")
++_LOG_FIRST = 256  # counters are logged at 256 deferred steps and at every doubling
++
++# The process's deferred head (one target model runner per TP rank process), or None.
++ACTIVE = None
++
++
++class DeferredLmHead:
++    def __init__(self, model_runner, processor, lm_head, flt, decide, tp_group, capture_mode):
++        self.model_runner = model_runner
++        self.processor = processor
++        self.lm_head = lm_head
++        self.filter = flt
++        self.decide = decide
++        self.capture_mode = capture_mode
++        self.force_full = _FORCE_FULL
++        weight = flt.weight
++        self.weight_version = weight._version
++        # Allocated here, not during capture: the graph must write to memory that outlives it.
++        self.hidden = torch.zeros(1, weight.shape[1], dtype=weight.dtype, device=weight.device)
++        self.tp_group = tp_group if tp_group.world_size > 1 else None
++        self.gathered = (
++            torch.zeros(4 * tp_group.world_size, dtype=torch.float32, device=weight.device)
++            if self.tp_group is not None
++            else None
++        )
++        self._pending = None  # metadata of a capture forward that stored its hidden row
++        self._deferred = {}  # id(graph output) -> (graph output, metadata)
++        self._in_full_head = False
++        self.steps = self.fast = self.unproven = 0
++        self.laps = {} if _TIMING else None  # stage -> [seconds, calls]
++        self._left = None  # when the previous tail returned (timing diagnostic)
++
++    # -- capture ---------------------------------------------------------------------------
++
++    def stash(self, processor, hidden_states, lm_head, logits_metadata, embedding_bias,
++              use_logits_buffer):
++        """Called at the top of LogitsProcessor._get_logits. Returns the logits buffer when this
++        decode-graph capture defers the head, None when the head has to run in place."""
++        if self._in_full_head or not self.capture_mode.is_capture_mode:
++            return None
++        if processor is not self.processor or lm_head is not self.lm_head:
++            return None
++        if embedding_bias is not None or not use_logits_buffer:
++            return None
++        if not logits_metadata.forward_mode.is_decode():
++            return None
++        if hidden_states.shape != self.hidden.shape or hidden_states.dtype != self.hidden.dtype:
++            return None
++        buf = logits_metadata.next_token_logits_buffer
++        if (
++            buf is None
++            or buf.dtype != torch.float32
++            or tuple(buf.shape) != (1, processor.vocab_size)
++        ):
++            return None
++        from sglang.srt.model_executor.cuda_graph_config import (
++            Backend,
++            Phase,
++            check_cuda_graph_backend,
++        )
++
++        if not check_cuda_graph_backend(Phase.DECODE, Backend.FULL):
++            return None
++        self.hidden.copy_(hidden_states)
++        # Recorded in the graph: a replay whose eager head did not run has no finite logit.
++        buf.fill_(float("-inf"))
++        self._pending = logits_metadata
++        return buf
++
++    def capture_hook(self, runner, out, forward_batch, num_tokens):
++        """Decode-graph capture tail hook: remembers the outputs of the forwards that deferred."""
++        metadata, self._pending = self._pending, None
++        if metadata is None:
++            return
++        buf = metadata.next_token_logits_buffer
++        logits = getattr(out, "next_token_logits", None)
++        if (
++            type(runner.backend).__name__ != "FullCudaGraphBackend"
++            or logits is None
++            or logits.data_ptr() != buf.data_ptr()
++            or tuple(logits.shape) != tuple(buf.shape)
++        ):
++            raise RuntimeError(
++                "[RDNA4] LM head: the deferred head needs a 'full' decode graph whose output is "
++                "the logits buffer; unset SGLANG_RDNA4_INT8_LM_HEAD"
++            )
++        self._deferred[id(out)] = (out, metadata)
++
++    # -- replay ----------------------------------------------------------------------------
++
++    def _fast_ok(self, forward_batch):
++        if self.force_full:
++            return False
++        si = forward_batch.sampling_info
++        if si is None or not si.is_all_greedy:
++            return False
++        if (
++            forward_batch.return_logprob
++            or forward_batch.batch_size != 1
++            or not forward_batch.forward_mode.is_decode()
++        ):
++            return False
++        if (
++            si.grammars
++            or si.logit_bias is not None
++            or si.acc_additive_penalties is not None
++            or si.acc_scaling_penalties is not None
++            or si.has_custom_logit_processor
++            or si.has_watermark_candidates
++            or si.sampling_mask_batch_indices is not None
++            or si.sampling_support_logprobs_capture_indices is not None
++        ):
++            return False
++        orchestrator = si.penalizer_orchestrator
++        if orchestrator is not None and orchestrator.is_required:
++            return False
++        runner = self.model_runner
++        if runner.sampling_observer is not None or runner.watermark_state is not None:
++            return False
++        weight = self.filter.weight
++        return self.lm_head.weight is weight and weight._version == self.weight_version
++
++    def _lap(self, stage, start, wait=True):
++        """Timing diagnostic: adds the time since `start` to `stage`, after the device is idle."""
++        if wait:
++            torch.cuda.synchronize()
++        now = time.perf_counter()
++        lap = self.laps.setdefault(stage, [0.0, 0])
++        lap[0] += now - start
++        lap[1] += 1
++        return now
++
++    def after_replay(self, output, forward_batch):
++        """Called by DecodeCudaGraphRunner after each replay, inside its timer."""
++        entry = self._deferred.get(id(output))
++        if entry is None:
++            return
++        metadata = entry[1]
++        self.steps += 1
++        timed = self.laps is not None
++        if timed:
++            t = time.perf_counter()
++            if self._left is not None:
++                self._lap("outside the tail", self._left, wait=False)
++            t = self._lap("replay wait", t)
++        if self._fast_ok(forward_batch):
++            pack = self.filter.run(self.hidden)
++            if timed:
++                t = self._lap("int8 filter", t)
++            if self.tp_group is not None:
++                self.tp_group.all_gather_into_tensor(self.gathered, pack)
++                pack = self.gathered
++                if timed:
++                    t = self._lap("pack all-gather", t)
++            p = pack.tolist()
++            hit = self.decide([p[i:i + 4] for i in range(0, len(p), 4)], self.filter.slots)
++            if timed:
++                t = self._lap("readback and decision", t)
++            if hit is not None:
++                metadata.next_token_logits_buffer[0, hit[1]] = hit[0]
++                self.fast += 1
++                if timed:
++                    t = self._lap("logit write", t)
++            else:
++                self.unproven += 1
++                self._full_head(metadata)
++                if timed:
++                    t = self._lap("bf16 head", t)
++        else:
++            self._full_head(metadata)
++            if timed:
++                t = self._lap("bf16 head", t)
++        if self.steps >= _LOG_FIRST and self.steps & (self.steps - 1) == 0:
++            logger.info(
++                "[RDNA4] LM head: %d deferred steps, %d served by the int8 filter, %d unproven, "
++                "%d by the bf16 head on request",
++                self.steps, self.fast, self.unproven, self.steps - self.fast - self.unproven,
++            )
++            if timed:
++                logger.info(
++                    "[RDNA4] LM head timing (device waits after every stage, diagnostic): %s",
++                    ", ".join(
++                        f"{stage} {1e6 * seconds / calls:.0f} us x {calls}"
++                        for stage, (seconds, calls) in self.laps.items()
++                    ),
++                )
++        if timed:
++            self._left = time.perf_counter()
++
++    def _full_head(self, metadata):
++        buf = metadata.next_token_logits_buffer
++        self._in_full_head = True
++        try:
++            logits = self.processor._get_logits(self.hidden, self.lm_head, metadata)
++        finally:
++            self._in_full_head = False
++        if logits.data_ptr() != buf.data_ptr():
++            buf.copy_(logits)
++
++
++def _unsupported(model_runner, processor, lm_head):
++    if getattr(torch.version, "hip", None) is None:
++        return "not a HIP build"
++    if model_runner.is_draft_worker:
++        return "draft worker"
++    if not model_runner.spec_algorithm.is_none():
++        return "speculative decoding is on"
++    args = model_runner.server_args
++    if getattr(args, "enable_dp_attention", False) or getattr(args, "pp_size", 1) != 1:
++        return "DP attention or pipeline parallelism"
++    if processor is None or lm_head is None:
++        return "the model has no lm_head / logits_processor pair"
++    from sglang.srt.batch_invariant_ops import is_batch_invariant_mode_enabled
++
++    if is_batch_invariant_mode_enabled():
++        return "batch-invariant mode"
++    if (
++        processor.use_attn_tp_group
++        or processor.do_tensor_parallel_all_gather_dp_attn
++        or processor.use_fp32_lm_head
++        or processor.use_fp32_lm_head_output
++        or processor.use_tp_lm_head_all_to_all
++        or processor.logit_scale is not None
++        or processor.final_logit_softcapping
++        or processor.rl_on_policy_target is not None
++    ):
++        return "the logits processor post-processes or regroups the head"
++    from sglang.srt.layers.logits_processor import should_apply_lm_head_quant_method
++
++    if hasattr(lm_head, "set_lora") or should_apply_lm_head_quant_method(
++        lm_head, getattr(lm_head, "quant_method", None)
++    ):
++        return "LoRA-wrapped or quantised head"
++    weight = getattr(lm_head, "weight", None)
++    if (
++        not torch.is_tensor(weight)
++        or weight.dim() != 2
++        or weight.dtype != torch.bfloat16
++        or not weight.is_cuda
++        or not weight.is_contiguous()
++    ):
++        return "the head weight is not a contiguous bf16 matrix on the GPU"
++    if weight.shape[1] % 128 or weight.shape[1] // 128 > 256:
++        return "hidden size is not a multiple of 128 up to 32768"
++    shard = getattr(lm_head, "shard_indices", None)
++    if (
++        shard is None
++        or shard.num_added_elements != 0
++        or shard.num_org_elements != weight.shape[0]
++        or shard.num_org_elements_padded != weight.shape[0]
++        or lm_head.org_vocab_size != processor.vocab_size
++    ):
++        return "padded or extended vocabulary shard"
++    return None
++
++
++def maybe_build(model_runner):
++    """Called by ModelRunner.load_model after the weights are in place."""
++    global ACTIVE
++    if not _ENABLED:
++        return
++    model = model_runner.model
++    processor = getattr(model, "logits_processor", None)
++    lm_head = getattr(model, "lm_head", None)
++    reason = _unsupported(model_runner, processor, lm_head)
++    if reason is None:
++        from sglang.srt.layers import lm_head_int8_filter as flt
++
++        if flt.lm_head_int8_argmax_hip is None:
++            reason = "lm_head_int8_hip_ext is not installed"
++    if reason is not None:
++        logger.info("[RDNA4] LM head: int8 arg-max filter off (%s)", reason)
++        return
++    from sglang.srt.distributed import get_tp_group
++    from sglang.srt.model_executor.runner_utils import capture_mode
++
++    weight = lm_head.weight
++    row_offset = lm_head.shard_indices.org_vocab_start_index
++    head_filter = flt.Int8HeadFilter(weight, row_offset=row_offset)
++    tail = DeferredLmHead(
++        model_runner, processor, lm_head, head_filter, flt.decide, get_tp_group(), capture_mode
++    )
++    model_runner.capture_tail_hooks.append(tail.capture_hook)
++    ACTIVE = tail
++    logger.info(
++        "[RDNA4] LM head: int8 arg-max filter active (rows %d-%d of %d, %d slots, %.2f GiB "
++        "copy%s)",
++        row_offset, row_offset + weight.shape[0], processor.vocab_size, head_filter.slots,
++        head_filter.extra_bytes() / 2**30,
++        ", bf16 head on every step" if _FORCE_FULL else "",
++    )
++    if _TIMING:
++        logger.info("[RDNA4] LM head timing diagnostic on: every stage waits for the device")
+diff --git a/python/sglang/srt/layers/logits_processor.py b/python/sglang/srt/layers/logits_processor.py
+index a53512f78ddafa9f21c51dcef6a4cc1504d260b3..58ebed0671ca4ebd8494fb83299ec7e8f056ffcb 100644
+--- a/python/sglang/srt/layers/logits_processor.py
++++ b/python/sglang/srt/layers/logits_processor.py
+@@ -49,7 +49,7 @@ from sglang.srt.distributed.device_communicators.vocab_exchange import (
+ )
+ from sglang.srt.distributed.device_communicators.vocab_gather import make_vocab_gather
+ from sglang.srt.environ import envs
+-from sglang.srt.layers import layernorm_sp
++from sglang.srt.layers import layernorm_sp, lm_head_int8_tail
+ from sglang.srt.layers.aux_hidden_states import AuxHiddenStates, pack_aux_hidden_states
+ from sglang.srt.layers.dp_attention import (
+     DpPaddingMode,
+@@ -1538,6 +1538,19 @@ class LogitsProcessor(nn.Module):
+                 embedding_bias=embedding_bias,
+                 use_logits_buffer=use_logits_buffer,
+             )
++        if lm_head_int8_tail.ACTIVE is not None:
++            # RDNA4: a decode-graph capture can end at the hidden state; the head then runs
++            # eagerly after each replay (see lm_head_int8_tail).
++            deferred = lm_head_int8_tail.ACTIVE.stash(
++                self,
++                hidden_states,
++                lm_head,
++                logits_metadata,
++                embedding_bias,
++                use_logits_buffer,
++            )
++            if deferred is not None:
++                return deferred
+         _trace_e2e_logits(
+             "get_logits_enter",
+             hidden_shape=tuple(hidden_states.shape),
+diff --git a/python/sglang/srt/layers/moe/paged_experts/method.py b/python/sglang/srt/layers/moe/paged_experts/method.py
+index 4775107afabceb6e48f5a914c37de5bc97ad9910..32791101b1d5fe0843888b5061d663f0bcbc5ddf 100644
+--- a/python/sglang/srt/layers/moe/paged_experts/method.py
++++ b/python/sglang/srt/layers/moe/paged_experts/method.py
+@@ -468,6 +468,9 @@ def pooled_empty(nbytes: int, device: torch.device):
+         return torch.empty(nbytes, dtype=torch.uint8, device=device), pool
+ 
+ 
++_logged_active = False
++
++
+ def make_for_layer(layer, base_method) -> PagedExpertsMoEMethod:
+     expert_format = format_for(layer, base_method)
+     check_paged_experts_compat(layer=layer, expert_format=expert_format)
+@@ -490,6 +493,16 @@ def make_for_layer(layer, base_method) -> PagedExpertsMoEMethod:
+                 "the draft width or disable decode CUDA graphs."
+             )
+         _cap_decode_capture_batch_sizes(num_resident // entries)
++    global _logged_active
++    if not _logged_active:
++        _logged_active = True
++        logger.info(
++            "Paged experts active: %s of %d experts resident per layer (%s, base %s)",
++            num_resident if requested is not None else "auto",
++            num_experts,
++            expert_format.label,
++            type(base_method).__name__,
++        )
+     return PagedExpertsMoEMethod(
+         base_method=base_method,
+         expert_format=expert_format,
+diff --git a/python/sglang/srt/layers/moe/paged_experts/store.py b/python/sglang/srt/layers/moe/paged_experts/store.py
+index 77f529bc54e66d144bbd875eafd0f5d775392ba9..43047a711d21c103c8b6007ae1b07e627ecb5f5b 100644
+--- a/python/sglang/srt/layers/moe/paged_experts/store.py
++++ b/python/sglang/srt/layers/moe/paged_experts/store.py
+@@ -31,6 +31,19 @@ import torch
+ logger = logging.getLogger(__name__)
+ 
+ 
++
++def _memfd_create(name: str) -> int:
++    """``os.memfd_create`` with ``MFD_CLOEXEC``; Python builds against an old sysroot
++    (conda-forge) lack the binding, so call libc directly there (RDNA4 patch 156)."""
++    if hasattr(os, "memfd_create"):
++        return os.memfd_create(name, os.MFD_CLOEXEC)
++    libc = ctypes.CDLL(None, use_errno=True)
++    fd = libc.memfd_create(name.encode(), 1)  # MFD_CLOEXEC
++    if fd < 0:
++        err = ctypes.get_errno()
++        raise OSError(err, os.strerror(err))
++    return fd
++
+ def _pin_until_freed(shape, dtype: torch.dtype) -> torch.Tensor:
+     """Page-locked host memory of exactly the tensor's size (torch's pinned allocator rounds
+     every allocation up to a power of two): shared memory of that size, registered with CUDA
+@@ -42,7 +55,7 @@ def _pin_until_freed(shape, dtype: torch.dtype) -> torch.Tensor:
+     as their model, so that sync happens only at exit or in tests.
+     """
+     nbytes = math.prod(shape) * dtype.itemsize
+-    fd = os.memfd_create("sglang-paged-experts", os.MFD_CLOEXEC)
++    fd = _memfd_create("sglang-paged-experts")
+     try:
+         os.ftruncate(fd, nbytes)
+         storage = torch.UntypedStorage.from_file(
+diff --git a/python/sglang/srt/managers/mm_schedule.py b/python/sglang/srt/managers/mm_schedule.py
+index a73e97ee675850f17a25058924836609af569964..11ba5561e0dce7e14a53cbe3963994f71ea165e5 100644
+--- a/python/sglang/srt/managers/mm_schedule.py
++++ b/python/sglang/srt/managers/mm_schedule.py
+@@ -647,9 +647,19 @@ def _get_chunked_prefill_embedding(
+         )
+ 
+         # Audio items may span several runs (interleaved with transcript text).
++        # EVS items MUST take the full path: their data_embedding_func returns
++        # an EVSEmbeddingResult (pruned video embeddings + per-frame token
++        # counts), which only _get_chunked_embedding_full unwraps + redistributes;
++        # the per-image path would .reshape() the result object and crash (R9700
++        # 2026-06-15, Nemotron-Omni video — the offset-only condition omits EVS).
++        # v0.5.20 dropped the EVSDataItem subclass: EVS items are plain
++        # MultimodalDataItems tagged with "thw_grids" in model_specific_data
++        # (evs_processor.create_evs_data_items), which is what evs_module asserts on.
+         is_per_image = all(
+             len(item.offsets) == 1 or item.is_audio()
+             for item in embedding_items_per_req
++        ) and not any(
++            "thw_grids" in item.model_specific_data for item in embedding_items_per_req
+         )
+         if is_per_image:
+             if _is_hip or _is_xpu:
+diff --git a/python/sglang/srt/model_executor/model_runner.py b/python/sglang/srt/model_executor/model_runner.py
+index 27aabd5eabd86e9504d7a39eb7091f2894cabec6..9ffccc8ae7a5ae936ddb70cdc2b93c4436e6e5c5 100644
+--- a/python/sglang/srt/model_executor/model_runner.py
++++ b/python/sglang/srt/model_executor/model_runner.py
+@@ -120,7 +120,7 @@ from sglang.srt.kernel_plugins.nvidia.binding import (
+ from sglang.srt.kv_canary.api import install_canary
+ from sglang.srt.kv_canary.runner.canary_manager import CanaryManager, context_tuple
+ from sglang.srt.kv_canary.token_oracle.install import install_token_oracle_from_env
+-from sglang.srt.layers import deep_gemm_wrapper, model_parallel
++from sglang.srt.layers import deep_gemm_wrapper, lm_head_int8_tail, model_parallel
+ from sglang.srt.layers.attention.dsa.utils import is_dsa_enable_prefill_cp
+ from sglang.srt.layers.attention.linear.verify_scratch_writers import (
+     check_verify_scratch_writers,
+@@ -131,6 +131,7 @@ from sglang.srt.layers.cp.utils import (
+     is_cp_active,
+     is_mla_cp_enabled,
+ )
++from sglang.srt.layers.dcp import validate_mha_dcp_kv_head_topology
+ from sglang.srt.layers.dcp.prefill_route import init_dcp_prefill_crossover
+ from sglang.srt.layers.dp_attention import (
+     get_dp_tp_group,
+@@ -502,6 +503,15 @@ class ModelRunner:
+         self.is_hybrid_swa = model_config.is_hybrid_swa
+         self.is_hybrid_swa_compress = model_config.is_hybrid_swa_compress
+         self.use_mla_backend = self.model_config.attention_arch == AttentionArch.MLA
++        if (
++            get_parallel().dcp_size > 1
++            and self.model_config.attention_arch == AttentionArch.MHA
++        ):
++            validate_mha_dcp_kv_head_topology(
++                attention_tp_size=get_parallel().attn_tp_size,
++                total_num_kv_heads=self.model_config.get_total_num_kv_heads(),
++                dcp_size=get_parallel().dcp_size,
++            )
+         self.attention_chunk_size = model_config.attention_chunk_size
+         self.enable_elastic_ep = get_exec().moe.elastic_ep_backend is not None
+         self.forward_pass_id = 0
+@@ -1730,6 +1740,10 @@ class ModelRunner:
+ 
+         self.dtype = self.model_config.dtype
+ 
++        # RDNA4: the opt-in int8 copy of the LM head (SGLANG_RDNA4_INT8_LM_HEAD) is built
++        # here so that it counts as weight memory when the KV pool is sized.
++        lm_head_int8_tail.maybe_build(self)
++
+         # R9700 FIX (2026-05-31): reclaim weight-loading transients BEFORE measuring
+         # available memory. Some quant load paths (notably per-tensor FP8 requantize,
+         # e.g. devstral2 / Mistral3) leave ~11 GB/card of intermediate GPU tensors held
+diff --git a/python/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py b/python/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py
+index bb01c595d3405278708ffe1b650011ae82210089..a0f1999be0a1c77b28a6b13c7eecfd647306fae1 100644
+--- a/python/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py
++++ b/python/sglang/srt/model_executor/runner/decode_cuda_graph_runner.py
+@@ -46,6 +46,7 @@ from sglang.srt.kernel_plugins.nvidia.binding import (
+     megakernel_tensor_graph_variants,
+     megakernel_verify_variants,
+ )
++from sglang.srt.layers import lm_head_int8_tail
+ from sglang.srt.layers.attention.base_attn_backend import (
+     SharedReadEnds,
+ )
+@@ -2161,6 +2162,9 @@ class DecodeCudaGraphRunner(BaseCudaGraphRunner):
+ 
+     def _process_output_after_replay(self, output, forward_batch: ForwardBatch):
+         """Optional eager tail executed after graph replay and inside its timer."""
++        if lm_head_int8_tail.ACTIVE is not None:
++            # RDNA4: the LM head of a capture that deferred it (a no-op for other graphs).
++            lm_head_int8_tail.ACTIVE.after_replay(output, forward_batch)
+         return output
+ 
+     def get_spec_info(self, num_tokens: int, ragged_verify_layout=None):
+diff --git a/python/sglang/srt/model_loader/loader.py b/python/sglang/srt/model_loader/loader.py
+index cb8a285a368247b3ac0ac2dcf5b2e612312306f4..151b12c14fb04ad8b9fd49604a251d2fb7bc2e6f 100644
+--- a/python/sglang/srt/model_loader/loader.py
++++ b/python/sglang/srt/model_loader/loader.py
+@@ -1265,6 +1265,11 @@ class DefaultModelLoader(BaseModelLoader):
+             with device_loading_context(module, target_device):
+                 quant_method.process_weights_after_loading(module)
+         finalize_gfx115_weight_padding(model)
++        # RDNA4 looped Qwen3.8: the extra passes drop their copies of the core weights here, after the
++        # quantization methods have finished with them and before the KV pool is sized.
++        hook = getattr(model, "after_quant_postprocess", None)
++        if hook is not None:
++            hook()
+ 
+     @staticmethod
+     def restore_weights_before_loading(model, target_device):
+diff --git a/python/sglang/srt/models/qwen2_moe.py b/python/sglang/srt/models/qwen2_moe.py
+index 8cb14b674cd7580a74316c6072fca6d81cf78bb6..5a0dd29f4eaa1a45778e0b08938e39094a5ad56a 100644
+--- a/python/sglang/srt/models/qwen2_moe.py
++++ b/python/sglang/srt/models/qwen2_moe.py
+@@ -233,6 +233,8 @@ def num_fusable_qwen_shared_experts(
+ 
+ 
+ class Qwen2MoeMLP(nn.Module):
++    _loop_lora = None
++
+     def __init__(
+         self,
+         hidden_size: int,
+@@ -318,6 +320,13 @@ class Qwen2MoeMLP(nn.Module):
+             gate_up = torch.cat((gate, up), dim=-1)
+         else:
+             gate_up, _ = self.gate_up_proj(x)
++        lora = self._loop_lora
++        if lora is not None:
++            # RDNA4 looped Qwen3.8: low-rank deltas on up_proj and down_proj.
++            gate_up = lora.add_col("gate_up_proj", gate_up, x)
++            act = self.act_fn(gate_up)
++            x, _ = self.down_proj(act)
++            return lora.add_row("down_proj", x, act)
+         if can_run_silu_fp4_quant_fusion(self, gate_up):
+             x, _ = self.down_proj(silu_and_mul_fp4_quant(self, gate_up))
+             return x
+diff --git a/python/sglang/srt/models/qwen3_5.py b/python/sglang/srt/models/qwen3_5.py
+index 78b6f5eb2a195c2082332da85d0dbd4f4d785339..0bab32262dc0696f436a3ab19a3489047b845962 100644
+--- a/python/sglang/srt/models/qwen3_5.py
++++ b/python/sglang/srt/models/qwen3_5.py
+@@ -74,6 +74,7 @@ from sglang.srt.layers.layer_boundary import (
+ 
+ # Layers - Attention
+ from sglang.srt.layers.layer_boundary.residual import batch as residual_batch
++from sglang.srt.models import qwen3_5_loop
+ 
+ # Layers - Others
+ from sglang.srt.layers.layer_boundary.residual.add_norm import (
+@@ -459,6 +460,8 @@ def _should_replicate_deltanet_for_tp(
+ 
+ 
+ class Qwen3_5GatedDeltaNet(nn.Module):
++    _loop_lora = None
++
+     def __init__(
+         self,
+         config: Qwen3_5TextConfig,
+@@ -1151,6 +1154,11 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+         projected_states_qkvz, projected_states_ba = self._forward_input_proj(
+             hidden_states
+         )
++        lora = self._loop_lora
++        if lora is not None:
++            x_bf16 = hidden_states[0] if isinstance(hidden_states, tuple) else hidden_states
++            projected_states_qkvz = lora.add_col("in_proj_qkvz", projected_states_qkvz, x_bf16)
++            projected_states_ba = lora.add_col("in_proj_ba", projected_states_ba, x_bf16)
+ 
+         use_strided_prefill_z = False
+         packed_verify = False
+@@ -1269,6 +1277,8 @@ class Qwen3_5GatedDeltaNet(nn.Module):
+         )
+ 
+         output, _ = self.out_proj(core_attn_out)
++        if lora is not None:
++            output = lora.add_row("out_proj", output, core_attn_out)
+         if self.replicated and self.real_tp_size > 1:
+             output = output / self.real_tp_size
+         return output
+@@ -1432,6 +1442,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+ 
+     stage_facts = staticmethod(_qwen3_5_stage_facts)
+ 
++    _loop_lora = None
++
+     def __init__(
+         self,
+         config: Qwen3_5TextConfig,
+@@ -1587,6 +1599,9 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+         # Standard attention layers benefit from a fused quant epilogue only
+         # when qkv_proj can consume the returned quantized tuple.
+         accepts_fp8_input = _linear_accepts_fp8_tuple(self.qkv_proj)
++        if getattr(config, "loop_base_layers", None) and qwen3_5_loop.lora_layer(layer_id):
++            # The LoRA delta of qkv_proj reads the BF16 input.
++            accepts_fp8_input = False
+         boundary_fusions = _layer_fusions(config, is_nextn)
+         # A subclass that brings its own residual builds the stages itself.
+         if build_stages:
+@@ -1698,6 +1713,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+                 hidden_states, self.qkv_proj
+             )
+         qkv, _ = self.qkv_proj(hidden_states)
++        if self._loop_lora is not None:
++            qkv = self._loop_lora.add_col("qkv_proj", qkv, hidden_states)
+         if self.attn_output_gate:
+             q_gate, k, v = qkv.split(
+                 [self.q_size * 2, self.kv_size, self.kv_size], dim=-1
+@@ -1821,6 +1838,8 @@ class Qwen3_5AttentionDecoderLayer(nn.Module):
+                 attn_output = npu_fused_sigmoid_mul(attn_output, gate_val.contiguous())
+ 
+         output, _ = self.o_proj(attn_output)
++        if self._loop_lora is not None:
++            output = self._loop_lora.add_row("o_proj", output, attn_output)
+         return output
+ 
+     def forward(
+@@ -2044,6 +2063,11 @@ class Qwen3_5ForCausalLM(nn.Module):
+         else:
+             self.norm = PPMissingLayer()
+ 
++        self.loop = None
++        if getattr(config, "loop_base_layers", None) and not is_nextn:
++            if self.pp_group.world_size != 1:
++                raise RuntimeError("the Qwen3.8 loop needs PP=1")
++            self.loop = qwen3_5_loop.LoopAdapters(qwen3_5_loop.passes() - 1, config.hidden_size)
+         self.layers_to_capture = []
+ 
+     def _build_embed_tokens(self, config: Qwen3_5TextConfig) -> nn.Module:
+@@ -2137,8 +2161,14 @@ class Qwen3_5ForCausalLM(nn.Module):
+             )
+ 
+         aux_hidden_states = AuxHiddenStateList()
++        if self.loop is not None:
++            if input_deepstack_embeds is not None and input_deepstack_embeds.numel() > 0:
++                raise RuntimeError("the Qwen3.8 loop serves text only")
++            hidden_states = qwen3_5_loop.run(
++                self, hidden_states, positions, forward_batch, residual_batch
++            )
+         # Pass through decoder layers
+-        for layer_idx in range(self.start_layer, self.end_layer):
++        for layer_idx in range(self.start_layer, self.end_layer if self.loop is None else self.start_layer):
+             layer = self.layers[layer_idx]
+             with get_global_expert_distribution_recorder().with_current_layer(
+                 layer_idx
+@@ -2183,6 +2213,9 @@ class Qwen3_5ForCausalLM(nn.Module):
+ 
+     def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
+         weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
++        _loop_cfg = getattr(self.config, "text_config", None) or self.config
++        if getattr(_loop_cfg, "loop_base_layers", None):
++            weights = qwen3_5_loop.expand_weights(weights, qwen3_5_loop.passes() - 1)
+         stacked_params_mapping = [
+             # (param_name, shard_name, shard_id)
+             ("qkv_proj", "q_proj", "q"),
+@@ -2285,6 +2318,9 @@ class Qwen3_5MoeForCausalLM(Qwen3_5ForCausalLM):
+ 
+     def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
+         weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
++        _loop_cfg = getattr(self.config, "text_config", None) or self.config
++        if getattr(_loop_cfg, "loop_base_layers", None):
++            weights = qwen3_5_loop.expand_weights(weights, qwen3_5_loop.passes() - 1)
+         stacked_params_mapping = [
+             # (param_name, shard_name, shard_id)
+             ("qkv_proj", "q_proj", "q"),
+@@ -2612,6 +2648,11 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
+                     JointSchemaHead(**joint_head_config), lambda: self.lm_head.weight
+                 )
+ 
++    def after_quant_postprocess(self) -> None:
++        loop = getattr(self.model, "loop", None)
++        if loop is not None and loop.extra > 0:
++            qwen3_5_loop.share_core_weights(self.model, loop.extra)
++
+     def get_hidden_dim(self, module_name: str, layer_idx: int):
+         return self.model.get_hidden_dim(module_name, layer_idx)
+ 
+@@ -2652,6 +2693,9 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
+ 
+     def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
+         weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
++        _loop_cfg = getattr(self.config, "text_config", None) or self.config
++        if getattr(_loop_cfg, "loop_base_layers", None):
++            weights = qwen3_5_loop.expand_weights(weights, qwen3_5_loop.passes() - 1)
+         stacked_params_mapping = [
+             # (param_name, shard_name, shard_id)
+             ("qkv_proj", "q_proj", "q"),
+@@ -2756,6 +2800,10 @@ class Qwen3_5ForConditionalGeneration(Qwen3VLForConditionalGeneration):
+                     )
+                     weight_loader(param_lm_head, loaded_weight)
+             loaded_params.add(name)
++        loop = getattr(self.model, "loop", None)
++        if loop is not None and not loop.loaded:
++            ref = self.model.norm.weight
++            loop.load(self.model, ref.device, torch.bfloat16)
+         if bare_backbone and self.pp_group.is_last_rank:
+             self._load_decision_readout()
+             loaded_params.add("lm_head.weight")
+@@ -2861,6 +2909,9 @@ class Qwen3_5MoeForConditionalGeneration(Qwen3VLForConditionalGeneration):
+ 
+     def load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]]):
+         weights = QWEN3_5_KV_SCALE_MAPPER.apply(weights)
++        _loop_cfg = getattr(self.config, "text_config", None) or self.config
++        if getattr(_loop_cfg, "loop_base_layers", None):
++            weights = qwen3_5_loop.expand_weights(weights, qwen3_5_loop.passes() - 1)
+         stacked_params_mapping = [
+             # (param_name, shard_name, shard_id)
+             ("qkv_proj", "q_proj", "q"),
+diff --git a/python/sglang/srt/models/qwen3_5_loop.py b/python/sglang/srt/models/qwen3_5_loop.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..979e011adc3ca3acdf21a893533b25306aa7dc2c
+--- /dev/null
++++ b/python/sglang/srt/models/qwen3_5_loop.py
+@@ -0,0 +1,459 @@
++"""Looped Qwen3.8-27B (RDNA4, opt-in): a recurrent core from a frozen checkpoint plus a small adapter.
++
++Port of the gated-workspace loop of github.com/jasontitus/loopedqwen (MIT) to this tree. Layers
++CORE_START..CORE_END-1 of the stock model run once as pass 0; every further pass runs them again with
++its own KV and DeltaNet state, a workspace entry ahead of the pass, a low-rank cross-pass mixer ahead of
++each layer and rank-16 LoRA on the projections. The first CODA_LORA layers after the core carry LoRA too.
++
++The extra passes are ordinary layers with ids past the stock stack (64 + 16 (p - 1) + i reads the weights
++of layer 24 + i), so the KV pool, the DeltaNet state pool and the hybrid cache size themselves from the
++config. SGLANG_RDNA4_QWEN38_LOOP_PASSES=T (2..8) and SGLANG_RDNA4_QWEN38_LOOP_CKPT=<adapter.safetensors>
++turn it on; SGLANG_RDNA4_QWEN38_LOOP_CD=w adds LoopCD-Hidden ahead of the coda (REF=prev|first,
++RMS=1|0), on every row.
++"""
++
++import json
++import logging
++import os
++import re
++from typing import Dict, List, Tuple
++
++import torch
++
++logger = logging.getLogger(__name__)
++
++BASE_LAYERS = 64
++CORE_START = 24
++CORE_END = 40
++CORE = CORE_END - CORE_START
++
++
++def passes() -> int:
++    try:
++        t = int(os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_PASSES", "1"))
++    except ValueError:
++        t = 1
++    return t if 2 <= t <= 8 else 1
++
++
++def applies(num_hidden_layers: int, hidden_size: int) -> bool:
++    return passes() > 1 and num_hidden_layers == BASE_LAYERS and hidden_size == 5120
++
++
++def total_layers() -> int:
++    return BASE_LAYERS + CORE * (passes() - 1)
++
++
++def virtual_id(p: int, i: int) -> int:
++    """Layer id of core step i in pass p (p >= 1)."""
++    return BASE_LAYERS + CORE * (p - 1) + i
++
++
++def source_layer(layer_id: int) -> int:
++    """The stock layer whose weights layer_id holds."""
++    if layer_id < BASE_LAYERS:
++        return layer_id
++    return CORE_START + (layer_id - BASE_LAYERS) % CORE
++
++
++def lora_layer(layer_id: int, coda_lora_layers: int = 12) -> bool:
++    return layer_id >= BASE_LAYERS or CORE_END <= layer_id < CORE_END + coda_lora_layers
++
++
++_LAYER_RE = re.compile(r"(\.layers\.)(\d+)(\.)")
++
++
++def expand_weights(weights, extra_passes: int):
++    """Yield every checkpoint tensor, and each core-layer tensor again under its virtual layer names."""
++    for name, tensor in weights:
++        yield name, tensor
++        m = _LAYER_RE.search(name)
++        if m is None or "visual" in name or "mtp" in name:
++            continue
++        lid = int(m.group(2))
++        if CORE_START <= lid < CORE_END:
++            for p in range(1, extra_passes + 1):
++                vid = virtual_id(p, lid - CORE_START)
++                yield name[: m.start(2)] + str(vid) + name[m.end(2) :], tensor
++
++
++def _rms_norm(x, weight, eps=1e-5):
++    return x * torch.rsqrt(torch.mean(x * x, dim=-1, keepdim=True) + eps) * weight
++
++
++def _rms_match(src, ref, eps=1e-6):
++    s = torch.sqrt(torch.mean(src * src, dim=-1, keepdim=True) + eps)
++    r = torch.sqrt(torch.mean(ref * ref, dim=-1, keepdim=True) + eps)
++    return src * (r / s)
++
++
++class LayerLora:
++    """Low-rank deltas of one layer, already cut to this rank's shard of each projection.
++
++    col: name -> list of (start, end, a_t [in, r], b_t [r, end - start]); the delta is added to columns
++    start..end of the projection's local output. row: name -> (a_t [in_local, r], b_t [r, out]).
++    """
++
++    def __init__(self):
++        self.col: Dict[str, List[Tuple[int, int, torch.Tensor, torch.Tensor]]] = {}
++        self.row: Dict[str, Tuple[torch.Tensor, torch.Tensor]] = {}
++        # (projection, "col" | "row", local slice, checkpoint weight suffix, checkpoint slice)
++        self.checks: List[tuple] = []
++
++    def add_col(self, name: str, out: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
++        items = self.col.get(name)
++        if not items or out.shape[0] == 0:
++            return out
++        for start, end, a_t, b_t in items:
++            out[:, start:end] += (x @ a_t) @ b_t
++        return out
++
++    def add_row(self, name: str, out: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
++        item = self.row.get(name)
++        if item is None or out.shape[0] == 0:
++            return out
++        return out + (x.reshape(out.shape[0], -1) @ item[0]) @ item[1]
++
++
++def _fold(tensors, prefix, alpha, p_idx, rem_idx):
++    ka, kb = prefix + ".lora_a", prefix + ".lora_b"
++    if ka not in tensors:
++        return None
++    a = tensors[ka].float()  # (r, in)
++    b = tensors[kb].float()  # (out, r)
++    rank = a.shape[0]
++    gate = torch.ones(rank)
++    if p_idx is not None and prefix + ".pass_delta" in tensors:
++        n = tensors[prefix + ".pass_delta"].shape[0]
++        gate = gate + tensors[prefix + ".pass_delta"][min(p_idx, n - 1)].float()
++        gate = gate + tensors[prefix + ".rem_delta"][min(rem_idx, n - 1)].float()
++    b = b * (gate * (alpha / rank)).unsqueeze(0)
++    return a.t().contiguous(), b.t().contiguous()  # (in, r), (r, out)
++
++
++def _shard(n: int, rank: int, size: int) -> slice:
++    step = n // size
++    return slice(rank * step, (rank + 1) * step)
++
++
++def _build_layer_lora(layer, tensors, prefix, alpha, p_idx, rem_idx, device, dtype) -> Tuple[LayerLora, int]:
++    """Cut the LoRA pairs of one layer to this rank's shards. Returns the object and the pair count."""
++    from sglang.srt.distributed.parallel_state import get_parallel
++
++    lo = LayerLora()
++    n = 0
++
++    def put(t):
++        return t.to(device=device, dtype=dtype)
++
++    def col(name, key, start, end, rows: slice):
++        nonlocal n
++        pair = _fold(tensors, prefix + "." + key, alpha, p_idx, rem_idx)
++        if pair is None:
++            return
++        a_t, b_t = pair
++        b_local = b_t[:, rows]
++        assert b_local.shape[1] == end - start, (name, key, b_local.shape, start, end)
++        lo.col.setdefault(name, []).append((start, end, put(a_t), put(b_local)))
++        lo.checks.append((name, "col", slice(start, end), key, rows))
++        n += 1
++
++    def row(name, key, cols: slice):
++        nonlocal n
++        pair = _fold(tensors, prefix + "." + key, alpha, p_idx, rem_idx)
++        if pair is None:
++            return
++        a_t, b_t = pair
++        lo.row[name] = (put(a_t[cols]), put(b_t))
++        lo.checks.append((name, "row", slice(None), key, cols))
++        n += 1
++
++    la = getattr(layer, "linear_attn", None)
++    if la is not None:
++        r, s = la.attn_tp_rank, la.attn_tp_size
++        k, v, nv = la.key_dim, la.value_dim, la.num_v_heads
++        k_tp, v_tp, nv_tp = k // s, v // s, nv // s
++        pair = _fold(tensors, prefix + ".linear_attn.in_proj_qkv", alpha, p_idx, rem_idx)
++        if pair is not None:
++            a_t, b_t = pair  # b_t (r, 2k + v) in the order q, k, v
++            parts = [
++                b_t[:, 0:k][:, _shard(k, r, s)],
++                b_t[:, k : 2 * k][:, _shard(k, r, s)],
++                b_t[:, 2 * k : 2 * k + v][:, _shard(v, r, s)],
++            ]
++            lo.col["in_proj_qkvz"] = [(0, 2 * k_tp + v_tp, put(a_t), put(torch.cat(parts, dim=1)))]
++            for lo_s, base, size in ((0, 0, k), (k_tp, k, k), (2 * k_tp, 2 * k, v)):
++                sh = _shard(size, r, s)
++                lo.checks.append(
++                    ("in_proj_qkvz", "col", slice(lo_s, lo_s + size // s), "linear_attn.in_proj_qkv",
++                     slice(base + sh.start, base + sh.stop))
++                )
++            n += 1
++        col("in_proj_ba", "linear_attn.in_proj_b", 0, nv_tp, _shard(nv, r, s))
++        col("in_proj_ba", "linear_attn.in_proj_a", nv_tp, 2 * nv_tp, _shard(nv, r, s))
++        row("out_proj", "linear_attn.out_proj", _shard(v, r, s))
++    else:
++        r, s = layer.attn_tp_rank, layer.attn_tp_size
++        kr, ks = layer.kv_tp_rank, layer.kv_tp_size
++        q_full = layer.total_num_heads * layer.head_dim * (2 if layer.attn_output_gate else 1)
++        kv_full = layer.total_num_kv_heads * layer.head_dim
++        q_loc = q_full // s
++        kv_loc = layer.kv_size
++        col("qkv_proj", "self_attn.q_proj", 0, q_loc, _shard(q_full, r, s))
++        col("qkv_proj", "self_attn.k_proj", q_loc, q_loc + kv_loc, _shard(kv_full, kr, ks))
++        col("qkv_proj", "self_attn.v_proj", q_loc + kv_loc, q_loc + 2 * kv_loc, _shard(kv_full, kr, ks))
++        row("o_proj", "self_attn.o_proj", _shard(layer.total_num_heads * layer.head_dim, r, s))
++
++    mlp = layer.mlp
++    if getattr(layer, "replicate_mlp", False):
++        r, s = 0, 1
++    else:
++        r, s = get_parallel().tp_rank, get_parallel().tp_size
++    inter = layer.config.intermediate_size
++    i_tp = inter // s
++    col("gate_up_proj", "mlp.up_proj", i_tp, 2 * i_tp, _shard(inter, r, s))
++    row("down_proj", "mlp.down_proj", _shard(inter, r, s))
++    # The MLP reads its own entries under the same object.
++    mlp._loop_lora = lo
++    if la is not None:
++        la._loop_lora = lo
++    layer._loop_lora = lo
++    return lo, n
++
++
++def _verify_shards(model, layer_ids, model_dir: str) -> None:
++    """Compare this rank's shard of every LoRA-carrying projection with the checkpoint rows the LoRA
++    slices assume. The stock weights and the LoRA factors are cut by the same index rule, so equal bytes
++    here mean the deltas land on the rows they were trained for."""
++    import glob
++
++    from safetensors import safe_open
++
++    index = {}
++    for f in glob.glob(os.path.join(model_dir, "*.safetensors")):
++        with safe_open(f, "pt") as h:
++            for k in h.keys():
++                index[k] = f
++    ok = bad = skipped = 0
++    for lid in layer_ids:
++        layer = model.layers[lid]
++        lo = layer._loop_lora
++        src = source_layer(lid)
++        for name, kind, local, key, ck in lo.checks:
++            owner = layer
++            if name.startswith("in_proj") or name == "out_proj":
++                owner = layer.linear_attn
++            elif name in ("gate_up_proj", "down_proj"):
++                owner = layer.mlp
++            w = getattr(owner, name).weight
++            ckey = f"model.language_model.layers.{src}.{key}.weight"
++            if ckey not in index:
++                skipped += 1
++                continue
++            with safe_open(index[ckey], "pt") as h:
++                ref = h.get_tensor(ckey)
++            ref = ref[ck] if kind == "col" else ref[:, ck]
++            mine = (w[local] if kind == "col" else w).detach().cpu()
++            if mine.shape != ref.shape or mine.dtype != ref.dtype:
++                skipped += 1
++                continue
++            if torch.equal(mine.view(torch.uint8), ref.view(torch.uint8)):
++                ok += 1
++            else:
++                bad += 1
++                logger.error("[RDNA4] Qwen3.8 loop shard check: layer %d %s %s differs from %s", lid, name, key, ckey)
++    logger.info("[RDNA4] Qwen3.8 loop shard check: %d projections equal, %d differ, %d skipped", ok, bad, skipped)
++    if bad:
++        raise RuntimeError("Qwen3.8 loop: LoRA shard layout does not match the loaded weights")
++
++
++@torch.no_grad()
++def share_core_weights(model, extra_passes: int, min_numel: int = 1 << 20) -> None:
++    """Point the large parameters of every extra-pass layer at the stock layer they were loaded from."""
++    freed = shared = 0
++    for p in range(1, extra_passes + 1):
++        for i in range(CORE):
++            vlayer = model.layers[virtual_id(p, i)]
++            src = model.layers[CORE_START + i]
++            for name, mod in vlayer.named_modules():
++                src_mod = src.get_submodule(name) if name else src
++                for pname, par in list(mod._parameters.items()):
++                    if par is None or par.numel() < min_numel:
++                        continue
++                    ref = src_mod._parameters.get(pname)
++                    if ref is None or ref is par:
++                        continue
++                    if ref.shape != par.shape or ref.dtype != par.dtype or not torch.equal(
++                        ref.view(torch.uint8) if ref.dtype != torch.bfloat16 else ref,
++                        par.view(torch.uint8) if par.dtype != torch.bfloat16 else par,
++                    ):
++                        raise RuntimeError(f"Qwen3.8 loop: layer {virtual_id(p, i)} {name}.{pname} differs from its source")
++                    freed += par.numel() * par.element_size()
++                    shared += 1
++                    mod._parameters[pname] = ref
++    import gc
++
++    gc.collect()
++    if torch.cuda.is_available():
++        torch.cuda.empty_cache()
++    logger.info("[RDNA4] Qwen3.8 loop: %d core weights shared with the stock layers, %.2f GiB released on this rank", shared, freed / 2**30)
++
++
++class LoopAdapters(torch.nn.Module):
++    """Workspace entries and cross-pass mixers of every extra pass, folded for a fixed pass count."""
++
++    def __init__(self, extra: int, hidden: int):
++        super().__init__()
++        self.extra = extra
++        self.loaded = False
++        try:
++            self.cd_omega = float(os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_CD", "0") or 0)
++        except ValueError:
++            self.cd_omega = 0.0
++        self.cd_ref = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_CD_REF", "prev")
++        self.cd_rms = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_CD_RMS", "1") != "0"
++        self.identity = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_DEBUG", "") == "skip_passes"
++        self.entry: List[dict] = []
++        self.mixer: List[List[dict]] = []
++
++    @torch.no_grad()
++    def load(self, model, device, dtype) -> None:
++        from safetensors.torch import load_file
++
++        path = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_CKPT", "")
++        if not path or not os.path.isfile(path):
++            raise ValueError("SGLANG_RDNA4_QWEN38_LOOP_PASSES needs SGLANG_RDNA4_QWEN38_LOOP_CKPT=<adapter.safetensors>")
++        meta_path = os.path.splitext(path)[0] + ".json"
++        cfg = json.load(open(meta_path))["loop_config"] if os.path.isfile(meta_path) else {}
++        if (cfg.get("core_start", CORE_START), cfg.get("core_end", CORE_END)) != (CORE_START, CORE_END):
++            raise ValueError("adapter core range differs from layers 24..39")
++        if cfg.get("mode", "gated_workspace") != "gated_workspace":
++            raise ValueError("only the gated_workspace adapter mode is ported")
++        alpha = float(cfg.get("lora_alpha", 32.0))
++        per_pass = bool(cfg.get("per_pass_conditioning", True))
++        coda_layers = int(cfg.get("coda_lora_layers", 12))
++        t = load_file(path, device="cpu")
++        T = self.extra + 1
++
++        def put(x):
++            return x.float().to(device)
++
++        n_lora = 0
++        for p in range(1, T):
++            p_idx, rem_idx = (p - 1, T - 1 - p) if per_pass else (None, None)
++            gs = t["workspace_entry.g_state_base"].float().clone()
++            gm = t["workspace_entry.g_mix_base"].float().clone()
++            if per_pass and "workspace_entry.g_state_pass" in t:
++                ns = t["workspace_entry.g_state_pass"].shape[0]
++                pi, ri = min(p_idx, ns - 1), min(rem_idx, ns - 1)
++                gs = gs + t["workspace_entry.g_state_pass"][pi].float() + t["workspace_entry.g_state_rem"][ri].float()
++                gm = gm + t["workspace_entry.g_mix_pass"][pi].float() + t["workspace_entry.g_mix_rem"][ri].float()
++            self.entry.append(
++                dict(
++                    norm_s=put(t["workspace_entry.norm_s.weight"]),
++                    norm_a=put(t["workspace_entry.norm_a.weight"]),
++                    a_t=put(t["workspace_entry.entry_a"].float().t().contiguous()),
++                    b_t=put(t["workspace_entry.entry_b"].float().t().contiguous()),
++                    gs=put(torch.tanh(gs)),
++                    gm=put(gm),
++                )
++            )
++            mixers = []
++            for i in range(CORE):
++                pfx = f"core_steps.{i}.mixer."
++                g = t[pfx + "gamma"].float().clone()
++                dk = t[pfx + "delta_kappa"].float().clone()
++                if per_pass and pfx + "gamma_pass" in t:
++                    ns = t[pfx + "gamma_pass"].shape[0]
++                    pi, ri = min(p_idx, ns - 1), min(rem_idx, ns - 1)
++                    g = g + t[pfx + "gamma_pass"][pi].float() + t[pfx + "gamma_rem"][ri].float()
++                    dk = dk + t[pfx + "dkappa_pass"][pi].float() + t[pfx + "dkappa_rem"][ri].float()
++                mixers.append(
++                    dict(
++                        norm=put(t[pfx + "norm.weight"]),
++                        a_t=put(t[pfx + "mix_a"].float().t().contiguous()),
++                        b_t=put(t[pfx + "mix_b"].float().t().contiguous()),
++                        g=put(g),
++                        dk=put(dk),
++                    )
++                )
++                _, n = _build_layer_lora(
++                    model.layers[virtual_id(p, i)], t, f"core_steps.{i}.layer", alpha, p_idx, rem_idx, device, dtype
++                )
++                n_lora += n
++            self.mixer.append(mixers)
++        for j in range(0 if self.identity else coda_layers):
++            _, n = _build_layer_lora(model.layers[CORE_END + j], t, f"coda.{j}", alpha, None, None, device, dtype)
++            n_lora += n
++        self.loaded = True
++        verify_dir = os.environ.get("SGLANG_RDNA4_QWEN38_LOOP_VERIFY", "")
++        if verify_dir and not self.identity:
++            ids = [virtual_id(p, i) for p in range(1, T) for i in range(CORE)]
++            ids += [CORE_END + j for j in range(coda_layers)]
++            _verify_shards(model, ids, verify_dir)
++        logger.info(
++            "[RDNA4] Qwen3.8 loop active: %d passes over layers %d..%d (%d layers in all), %d LoRA pairs on this rank, "
++            "LoopCD-Hidden %s",
++            T, CORE_START, CORE_END - 1, total_layers(), n_lora,
++            f"strength {self.cd_omega} ref {self.cd_ref} rms_match {int(self.cd_rms)}" if self.cd_omega else "off",
++        )
++
++    def enter(self, p: int, anchor: torch.Tensor, s_prev: torch.Tensor) -> torch.Tensor:
++        e = self.entry[p - 1]
++        af, sf = anchor.float(), s_prev.float()
++        ns = _rms_norm(sf, e["norm_s"])
++        na = _rms_norm(af, e["norm_a"])
++        s_hat = _rms_match(ns, af)
++        delta = (torch.cat([ns, na], dim=-1) @ e["a_t"]) @ e["b_t"]
++        return (af + e["gs"] * (s_hat - af) + e["gm"] * delta).to(anchor.dtype)
++
++    def mix(self, p: int, i: int, x: torch.Tensor, m_prev: torch.Tensor) -> torch.Tensor:
++        m = self.mixer[p - 1][i]
++        u = _rms_norm(m_prev.float(), m["norm"])
++        delta = (u @ m["a_t"]) @ m["b_t"]
++        xf = x.float()
++        return (xf + m["dk"] * xf + m["g"] * delta).to(x.dtype)
++
++    def contrast(self, m_last: torch.Tensor, m_ref: torch.Tensor) -> torch.Tensor:
++        if not self.cd_omega:
++            return m_last
++        mf = m_last.float()
++        h = mf + self.cd_omega * (mf - m_ref.float())
++        if self.cd_rms:
++            h = _rms_match(h, mf)
++        return h.to(m_last.dtype)
++
++
++def run(model, hidden_states, positions, forward_batch, residual_batch):
++    """Layers 0..63 with the core repeated; returns the output of layer 63 for the final norm."""
++    ad: LoopAdapters = model.loop
++    T = ad.extra + 1
++
++    def layer(idx, h):
++        return model.layers[idx](positions=positions, hidden_states=h, forward_batch=forward_batch)
++
++    for idx in range(0, CORE_START):
++        hidden_states = layer(idx, hidden_states)
++    # The folded value is the stream's residual from here on, which the next stage may write in place.
++    hidden_states = residual_batch.fold(hidden_states, forward_batch)
++    anchor = hidden_states.clone()
++    for idx in range(CORE_START, CORE_END):
++        hidden_states = layer(idx, hidden_states)
++    m0 = residual_batch.fold(hidden_states, forward_batch)
++    m_prev = m0
++    m_pen = m0
++    if not ad.identity:
++        for p in range(1, T):
++            m_pen = m_prev
++            x = ad.enter(p, anchor, m_prev)
++            for i in range(CORE):
++                x = ad.mix(p, i, x, m_prev)
++                h = residual_batch.set_written(x, forward_batch)
++                h = layer(virtual_id(p, i), h)
++                x = residual_batch.fold(h, forward_batch)
++            m_prev = x
++        m_prev = ad.contrast(m_prev, m0 if ad.cd_ref == "first" else m_pen)
++    hidden_states = residual_batch.set_written(m_prev, forward_batch)
++    for idx in range(CORE_END, BASE_LAYERS):
++        hidden_states = layer(idx, hidden_states)
++    return hidden_states
+diff --git a/test/registered/dcp/test_dcp_layout_unit.py b/test/registered/dcp/test_dcp_layout_unit.py
+index 0a2a246e2d8542d16ca4c04509c65eddff86dc3d..b05252c9e05ef95e523a47d7fb23180cf17237eb 100644
+--- a/test/registered/dcp/test_dcp_layout_unit.py
++++ b/test/registered/dcp/test_dcp_layout_unit.py
+@@ -29,6 +29,7 @@ from sglang.srt.layers.dcp import all_gather_kv_cache_for_mha_extend
+ from sglang.srt.layers.dcp.layout import (
+     filter_dcp_local_chunk_kv_indices,
+     get_dcp_lens,
++    validate_mha_dcp_kv_head_topology,
+ )
+ from sglang.srt.layers.linear import QKVParallelLinear, ReplicatedParallelGroup
+ from sglang.test.ci.ci_register import register_cpu_ci
+@@ -483,5 +484,50 @@ class TestGetDcpLens(CustomTestCase):
+             self.assertEqual(local_pages * dcp_size, full_replica_pages)
+ 
+ 
++class TestMhaDcpKvHeadTopology(unittest.TestCase):
++    def test_accepts_aligned_replica_blocks(self):
++        for attention_tp_size, total_num_kv_heads, dcp_size in [
++            (8, 4, 2),
++            (8, 2, 4),
++            (2, 1, 2),
++        ]:
++            validate_mha_dcp_kv_head_topology(
++                attention_tp_size=attention_tp_size,
++                total_num_kv_heads=total_num_kv_heads,
++                dcp_size=dcp_size,
++            )
++
++    def test_dcp_size_one_needs_no_kv_replication(self):
++        validate_mha_dcp_kv_head_topology(
++            attention_tp_size=2,
++            total_num_kv_heads=4,
++            dcp_size=1,
++        )
++
++    def test_rejects_partitioned_kv_heads(self):
++        with self.assertRaisesRegex(
++            ValueError,
++            r"num_kv_head_replicas % dcp_size == 0.*"
++            r"num_kv_head_replicas=1, dcp_size=2",
++        ):
++            validate_mha_dcp_kv_head_topology(
++                attention_tp_size=2,
++                total_num_kv_heads=4,
++                dcp_size=2,
++            )
++
++    def test_rejects_dcp_group_crossing_replica_boundary(self):
++        # Replicas >= DCP is insufficient: with three replicas per KV head,
++        # adjacent DCP2 group [2, 3] crosses from KV head 0 to KV head 1.
++        with self.assertRaisesRegex(
++            ValueError, r"num_kv_head_replicas % dcp_size == 0"
++        ):
++            validate_mha_dcp_kv_head_topology(
++                attention_tp_size=6,
++                total_num_kv_heads=2,
++                dcp_size=2,
++            )
++
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/test/registered/unit/batch_invariant_ops/test_batch_invariant_ops_config.py b/test/registered/unit/batch_invariant_ops/test_batch_invariant_ops_config.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c6fe8f5909f8ab36812fb257c8be95c8835e445c
+--- /dev/null
++++ b/test/registered/unit/batch_invariant_ops/test_batch_invariant_ops_config.py
+@@ -0,0 +1,52 @@
++import unittest
++from unittest.mock import patch
++
++import torch
++
++from sglang.srt.batch_invariant_ops import batch_invariant_ops
++from sglang.test.ci.ci_register import register_cpu_ci
++
++register_cpu_ci(est_time=2, suite="base-a-test-cpu")
++
++
++class TestBatchInvariantMatmulConfig(unittest.TestCase):
++    def test_hip_uses_two_pipeline_stages_for_every_supported_dtype(self):
++        with patch.object(batch_invariant_ops, "_is_hip", True):
++            for dtype in (torch.float16, torch.bfloat16, torch.float32):
++                with self.subTest(dtype=dtype):
++                    config = batch_invariant_ops._get_batch_invariant_matmul_config(
++                        dtype
++                    )
++                    self.assertEqual(config["num_stages"], 2)
++
++    def test_non_hip_preserves_the_existing_three_stage_configs(self):
++        expected_tiles = {
++            torch.float16: (128, 256, 64),
++            torch.bfloat16: (128, 128, 64),
++            torch.float32: (128, 128, 32),
++        }
++        with patch.object(batch_invariant_ops, "_is_hip", False):
++            for dtype, expected_tile in expected_tiles.items():
++                with self.subTest(dtype=dtype):
++                    config = batch_invariant_ops._get_batch_invariant_matmul_config(
++                        dtype
++                    )
++                    self.assertEqual(config["num_stages"], 3)
++                    self.assertEqual(
++                        (
++                            config["BLOCK_SIZE_M"],
++                            config["BLOCK_SIZE_N"],
++                            config["BLOCK_SIZE_K"],
++                        ),
++                        expected_tile,
++                    )
++                    self.assertEqual(config["GROUP_SIZE_M"], 8)
++                    self.assertEqual(config["num_warps"], 8)
++
++    def test_unsupported_dtype_is_rejected_before_kernel_launch(self):
++        with self.assertRaisesRegex(ValueError, "Unsupported dtype"):
++            batch_invariant_ops._get_batch_invariant_matmul_config(torch.int32)
++
++
++if __name__ == "__main__":
++    unittest.main()

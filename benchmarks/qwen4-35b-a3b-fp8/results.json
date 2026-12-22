@@ -3,40 +3,40 @@
   "engine": "SGLang",
   "hardware": "2x R9700 TP=2",
   "method": "completion-token-counted streaming TPOT median (decode_ab, 5-run)",
-  "timestamp": "2026-12-19 canonical sweep (Dec 7 MTP head), SGLang v1.0.0 + RDNA4 series",
+  "timestamp": "2026-12-21 canonical sweep (Dec 7 MTP head), SGLang v1.0.1 + RDNA4 series",
   "output_tokens": 80,
   "context_sweep": [
     {
       "context": 128,
       "input_len": 34,
       "actual_input_tokens": 34,
-      "tpot_ms": 9.83,
-      "tok_per_sec": 101.725,
-      "ttft_ms": 103.9
+      "tpot_ms": 9.58,
+      "tok_per_sec": 104.394,
+      "ttft_ms": 105.9
     },
     {
       "context": 8192,
       "input_len": 7341,
       "actual_input_tokens": 7341,
-      "tpot_ms": 10.21,
-      "tok_per_sec": 97.897,
-      "ttft_ms": 106.3
+      "tpot_ms": 9.36,
+      "tok_per_sec": 106.882,
+      "ttft_ms": 105.9
     },
     {
       "context": 65536,
       "input_len": 58493,
       "actual_input_tokens": 58493,
-      "tpot_ms": 10.24,
-      "tok_per_sec": 97.685,
-      "ttft_ms": 89.1
+      "tpot_ms": 9.63,
+      "tok_per_sec": 103.868,
+      "ttft_ms": 107.8
     },
     {
       "context": 221184,
       "input_len": 197336,
       "actual_input_tokens": 197336,
-      "tpot_ms": 10.69,
-      "tok_per_sec": 93.582,
-      "ttft_ms": 106.9
+      "tpot_ms": 10.15,
+      "tok_per_sec": 98.56,
+      "ttft_ms": 107.6
     }
   ],
   "throughput_sweep": [
@@ -78,5 +78,5 @@
     }
   ],
   "throughput_method": "conc_probe.py: n simultaneous streamed requests, 256 tokens each (ignore_eos, T=0), median of reps",
-  "note": "canonical sweep settings, Dec 7 MTP head, preset as shipped"
+  "note": "canonical sweep settings, Dec 7 MTP head, preset as shipped; throughput_sweep measured on SGLang v1.0.0"
 }

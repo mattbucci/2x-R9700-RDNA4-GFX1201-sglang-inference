@@ -1,0 +1,1047 @@
+diff --git a/python/sglang/kernels/ops/gemm/rdna4_bf16_gemv.py b/python/sglang/kernels/ops/gemm/rdna4_bf16_gemv.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..5ad1b38ebd9b49584fb36def139c6d9af46f181d
+--- /dev/null
++++ b/python/sglang/kernels/ops/gemm/rdna4_bf16_gemv.py
+@@ -0,0 +1,123 @@
++"""bf16 GEMV for decode row counts on gfx1201: y[M, N] = x[M, K] @ w[N, K].T (+ bias), M <= 4.
++
++Inside a captured decode graph a hipBLASLt call costs about 40 us whatever its size
++(Qwen4-35B-A3B keeps everything but the routed experts in bf16: the DeltaNet
++in_proj / out_proj, the sparse-attention projections, the shared experts, the
++router, lm_head). Each program here owns BLOCK_N output columns, streams its weight
++rows once for all M input rows and accumulates in fp32 in a fixed K order. The tile
++depends on (N, K) only and every row is reduced alone, so a row's result does not
++depend on M (batch-invariant, as the skinny GEMV of issue #37).
++"""
++from __future__ import annotations
++
++import os
++
++import torch
++import triton
++import triton.language as tl
++
++RDNA4_BF16_GEMV_MAX_ROWS = 4
++# Coverage knobs (bisecting which shapes win inside a captured graph).
++RDNA4_BF16_GEMV_MIN_N = int(os.environ.get("SGLANG_RDNA4_BF16_GEMV_MIN_N", "1"))
++RDNA4_BF16_GEMV_MIN_K = int(os.environ.get("SGLANG_RDNA4_BF16_GEMV_MIN_K", "64"))
++# Below this many programs the GPU idles; BLOCK_N shrinks until the grid has them.
++_MIN_PROGRAMS = 128
++
++
++def rdna4_bf16_gemv_enabled() -> bool:
++    return os.environ.get("SGLANG_RDNA4_BF16_GEMV", "0") == "1"
++
++
++def rdna4_bf16_gemv_applies(x: torch.Tensor, w: torch.Tensor, bias) -> bool:
++    return (
++        x.dim() == 2
++        and w.dim() == 2
++        and x.dtype == torch.bfloat16
++        and w.dtype == torch.bfloat16
++        and 0 < x.shape[0] <= RDNA4_BF16_GEMV_MAX_ROWS
++        and w.shape[0] >= RDNA4_BF16_GEMV_MIN_N
++        and x.shape[1] == w.shape[1]
++        and x.shape[1] >= max(64, RDNA4_BF16_GEMV_MIN_K)
++        and x.stride(1) == 1
++        and w.stride(1) == 1
++        and (bias is None or bias.dtype == torch.bfloat16)
++    )
++
++
++@triton.jit
++def _rdna4_bf16_gemv_kernel(
++    x_ptr,
++    w_ptr,
++    b_ptr,
++    out_ptr,
++    M,
++    N,
++    K,
++    stride_xm,
++    stride_wn,
++    stride_om,
++    HAS_BIAS: tl.constexpr,
++    M_PAD: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++    BLOCK_K: tl.constexpr,
++):
++    pid = tl.program_id(0)
++    offs_n = pid * BLOCK_N + tl.arange(0, BLOCK_N)
++    offs_m = tl.arange(0, M_PAD)
++    mask_n = offs_n < N
++    acc = tl.zeros((M_PAD, BLOCK_N), dtype=tl.float32)
++    for k0 in range(0, K, BLOCK_K):
++        offs_k = k0 + tl.arange(0, BLOCK_K)
++        mask_k = offs_k < K
++        w = tl.load(
++            w_ptr + offs_n[:, None] * stride_wn + offs_k[None, :],
++            mask=mask_n[:, None] & mask_k[None, :],
++            other=0.0,
++        ).to(tl.float32)  # [BLOCK_N, BLOCK_K]
++        for m in tl.static_range(M_PAD):
++            xm = tl.load(
++                x_ptr + m * stride_xm + offs_k, mask=mask_k & (m < M), other=0.0
++            ).to(tl.float32)
++            part = tl.sum(w * xm[None, :], axis=1)  # [BLOCK_N]
++            acc += tl.where(offs_m[:, None] == m, part[None, :], 0.0)
++    if HAS_BIAS:
++        acc += tl.load(b_ptr + offs_n, mask=mask_n, other=0.0).to(tl.float32)[None, :]
++    tl.store(
++        out_ptr + offs_m[:, None] * stride_om + offs_n[None, :],
++        acc.to(out_ptr.dtype.element_ty),
++        mask=(offs_m[:, None] < M) & mask_n[None, :],
++    )
++
++
++def _tile(n: int, k: int):
++    block_k = min(256, triton.next_power_of_2(k))
++    block_n = 16
++    while block_n > 1 and triton.cdiv(n, block_n) < _MIN_PROGRAMS:
++        block_n //= 2
++    return block_n, block_k
++
++
++def rdna4_bf16_gemv(x: torch.Tensor, w: torch.Tensor, bias=None) -> torch.Tensor:
++    m, k = x.shape
++    n = w.shape[0]
++    out = torch.empty((m, n), dtype=x.dtype, device=x.device)
++    block_n, block_k = _tile(n, k)
++    m_pad = 1 if m == 1 else 2 if m == 2 else 4
++    _rdna4_bf16_gemv_kernel[(triton.cdiv(n, block_n),)](
++        x,
++        w,
++        bias if bias is not None else x,
++        out,
++        m,
++        n,
++        k,
++        x.stride(0),
++        w.stride(0),
++        out.stride(0),
++        HAS_BIAS=bias is not None,
++        M_PAD=m_pad,
++        BLOCK_N=block_n,
++        BLOCK_K=block_k,
++        num_warps=4,
++    )
++    return out
+diff --git a/python/sglang/kernels/ops/gemm/rdna4_hc_mix.py b/python/sglang/kernels/ops/gemm/rdna4_hc_mix.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a4883c07f1e9223cc0db949d8a8074160562511
+--- /dev/null
++++ b/python/sglang/kernels/ops/gemm/rdna4_hc_mix.py
+@@ -0,0 +1,106 @@
++"""Hyper-connection low-rank mix for decode rows on gfx1201, in two plain launches.
++
++Same math as GatedResidual._mix_compute (and the persistent kernel in hc_mix.py):
++    t   = silu((x @ w_down.T) / hc)                 x [M, hc*hs], w_down [R, hc*hs]
++    g   = sigmoid(t @ w_up.T)                       w_up [hc*hs, R]
++    out = mean_g(g[:, g*hs + j] * x[:, g*hs + j])   out [M, hs]
++The persistent kernel spins on software grid barriers and splits K with atomics
++(about 40 us a call on gfx1201, run-to-run summation order). Here the down
++projection is a row-parallel GEMV with a fixed K order and the up projection
++carries the gate and the stream mean in its epilogue: deterministic, and each row's
++result does not depend on how many rows share the launch.
++"""
++from __future__ import annotations
++
++import os
++
++import torch
++import triton
++import triton.language as tl
++
++RDNA4_HC_MIX_MAX_ROWS = 2  # rows 3-4 measured slower than the persistent kernel (64 vs 37 us)
++
++
++def rdna4_hc_mix_enabled() -> bool:
++    return os.environ.get("SGLANG_RDNA4_HC_MIX", "0") == "1"
++
++
++def rdna4_hc_mix_applies(x: torch.Tensor, w_down: torch.Tensor, w_up: torch.Tensor, hc: int, hs: int) -> bool:
++    return (
++        x.is_cuda
++        and x.dim() == 2
++        and 0 < x.shape[0] <= RDNA4_HC_MIX_MAX_ROWS
++        and x.dtype == torch.bfloat16
++        and w_down.dtype == torch.bfloat16
++        and w_up.dtype == torch.bfloat16
++        and x.shape[1] == hc * hs
++        and w_down.shape[1] == hc * hs
++        and w_up.shape == (hc * hs, w_down.shape[0])
++        and x.is_contiguous()
++        and w_down.is_contiguous()
++        and w_up.is_contiguous()
++        and (w_down.shape[0] & (w_down.shape[0] - 1)) == 0
++        and hc & (hc - 1) == 0
++    )
++
++
++@triton.jit
++def _hc_down_kernel(
++    x_ptr, wd_ptr, t_ptr, M, K, R, inv_hc,
++    M_PAD: tl.constexpr, BLOCK_R: tl.constexpr, BLOCK_K: tl.constexpr,
++):
++    pid = tl.program_id(0)
++    offs_r = pid * BLOCK_R + tl.arange(0, BLOCK_R)
++    offs_m = tl.arange(0, M_PAD)
++    mask_r = offs_r < R
++    acc = tl.zeros((M_PAD, BLOCK_R), dtype=tl.float32)
++    for k0 in range(0, K, BLOCK_K):
++        offs_k = k0 + tl.arange(0, BLOCK_K)
++        w = tl.load(wd_ptr + offs_r[:, None] * K + offs_k[None, :], mask=mask_r[:, None], other=0.0).to(tl.float32)
++        for m in tl.static_range(M_PAD):
++            xm = tl.load(x_ptr + m * K + offs_k, mask=(offs_k < K) & (m < M), other=0.0).to(tl.float32)
++            part = tl.sum(w * xm[None, :], axis=1)
++            acc += tl.where(offs_m[:, None] == m, part[None, :], 0.0)
++    a = acc * inv_hc
++    t = a * tl.sigmoid(a)
++    tl.store(t_ptr + offs_m[:, None] * R + offs_r[None, :], t.to(tl.bfloat16),
++             mask=(offs_m[:, None] < M) & mask_r[None, :])
++
++
++@triton.jit
++def _hc_up_combine_kernel(
++    x_ptr, wu_ptr, t_ptr, out_ptr, M, HS, inv_hc,
++    R: tl.constexpr, HC: tl.constexpr, M_PAD: tl.constexpr, BLOCK_J: tl.constexpr,
++):
++    pid = tl.program_id(0)
++    offs_j = pid * BLOCK_J + tl.arange(0, BLOCK_J)
++    offs_r = tl.arange(0, R)
++    offs_m = tl.arange(0, M_PAD)
++    mask_j = offs_j < HS
++    out = tl.zeros((M_PAD, BLOCK_J), dtype=tl.float32)
++    for g in tl.static_range(HC):
++        rows = g * HS + offs_j
++        w = tl.load(wu_ptr + rows[:, None] * R + offs_r[None, :], mask=mask_j[:, None], other=0.0).to(tl.float32)
++        for m in tl.static_range(M_PAD):
++            tm = tl.load(t_ptr + m * R + offs_r, mask=(offs_r < R) & (m < M), other=0.0).to(tl.float32)
++            gate = tl.sigmoid(tl.sum(w * tm[None, :], axis=1))  # [BLOCK_J]
++            xg = tl.load(x_ptr + m * (HC * HS) + rows, mask=mask_j & (m < M), other=0.0).to(tl.float32)
++            out += tl.where(offs_m[:, None] == m, (gate * xg)[None, :], 0.0)
++    out = out * inv_hc
++    tl.store(out_ptr + offs_m[:, None] * HS + offs_j[None, :], out.to(out_ptr.dtype.element_ty),
++             mask=(offs_m[:, None] < M) & mask_j[None, :])
++
++
++def rdna4_hc_mix(x: torch.Tensor, w_down: torch.Tensor, w_up: torch.Tensor, hc: int, hs: int) -> torch.Tensor:
++    m, k = x.shape
++    r = w_down.shape[0]
++    m_pad = 1 if m == 1 else 2 if m == 2 else 4
++    t = torch.empty((m, r), dtype=torch.bfloat16, device=x.device)
++    out = torch.empty((m, hs), dtype=x.dtype, device=x.device)
++    block_r = 2
++    _hc_down_kernel[(triton.cdiv(r, block_r),)](
++        x, w_down, t, m, k, r, 1.0 / hc, M_PAD=m_pad, BLOCK_R=block_r, BLOCK_K=256, num_warps=4)
++    block_j = 16
++    _hc_up_combine_kernel[(triton.cdiv(hs, block_j),)](
++        x, w_up, t, out, m, hs, 1.0 / hc, R=r, HC=hc, M_PAD=m_pad, BLOCK_J=block_j, num_warps=4)
++    return out
+diff --git a/python/sglang/kernels/ops/quantization/fp4_compressed_kv.py b/python/sglang/kernels/ops/quantization/fp4_compressed_kv.py
+index b07fca466fa7ccb7847a6ac1ecc9f1d68d348108..624fc5af2a573e62c4998ae7be84578ccf18a62e 100644
+--- a/python/sglang/kernels/ops/quantization/fp4_compressed_kv.py
++++ b/python/sglang/kernels/ops/quantization/fp4_compressed_kv.py
+@@ -33,7 +33,8 @@ def fp4_quant_blocks(
+     step = tl.where(mag < 2.0, 0.5, tl.where(mag < 4.0, 1.0, 2.0))
+     # torch.round is round-half-to-even; torch.sign(0) is 0
+     sgn = tl.where(s > 0, 1.0, tl.where(s < 0, -1.0, 0.0))
+-    q = libdevice.rint(mag / step) * step * sgn
++    # nearbyint, not rint: both round half to even, and Triton 3.6's HIP libdevice has only the former
++    q = libdevice.nearbyint(mag / step) * step * sgn
+     return q, scale
+ 
+ 
+diff --git a/python/sglang/srt/hf_transformers/processor.py b/python/sglang/srt/hf_transformers/processor.py
+index 63541c48193bf879508140c88cd74d8d106265d8..5ca3aaf01baacf90a78d9d075de148bbe882d00b 100644
+--- a/python/sglang/srt/hf_transformers/processor.py
++++ b/python/sglang/srt/hf_transformers/processor.py
+@@ -320,6 +320,30 @@ def _get_glm5_next_processor(
+     )
+ 
+ 
++def _get_qwen4_processor(tokenizer_name, model_name, revision):
++    """The Qwen4-35B-A3B release ships its processor as remote code (Qwen4VLProcessor,
++    whose multimodal glue is vendored from transformers' Qwen3VLProcessor) and its
++    tokenizer as remote code plus a plain fast tokenizer in tokenizer-compat/. Without
++    trust_remote_code, build the stock processor from the checkpoint's image and video
++    processor configs and the plain tokenizer."""
++    from transformers import (
++        Qwen2VLImageProcessorFast,
++        Qwen3VLProcessor,
++        Qwen3VLVideoProcessor,
++    )
++
++    root = model_name or tokenizer_name
++    tokenizer = AutoTokenizer.from_pretrained(
++        tokenizer_name, trust_remote_code=False, revision=revision
++    )
++    return Qwen3VLProcessor(
++        image_processor=Qwen2VLImageProcessorFast.from_pretrained(root, revision=revision),
++        video_processor=Qwen3VLVideoProcessor.from_pretrained(root, revision=revision),
++        tokenizer=tokenizer,
++        chat_template=getattr(tokenizer, "chat_template", None),
++    )
++
++
+ def get_processor(
+     tokenizer_name: str,
+     *args,
+@@ -445,6 +469,8 @@ def _get_processor(
+     try:
+         if config.model_type == "minimax_m3_vl":
+             processor = _get_minimax_m31_processor(tokenizer_name, config, revision)
++        elif config.model_type == "qwen4_exp" and not trust_remote_code:
++            processor = _get_qwen4_processor(tokenizer_name, model_name, revision)
+         elif "InternVL3_5" in tokenizer_name:
+             processor = AutoTokenizer.from_pretrained(
+                 tokenizer_name,
+diff --git a/python/sglang/srt/layers/attention/qsa/mqa.py b/python/sglang/srt/layers/attention/qsa/mqa.py
+index 9a92c1bf3a26ff7e12f8cc348868859de155bf43..027902edf70d18ef8b01824bb224a57e3774e377 100644
+--- a/python/sglang/srt/layers/attention/qsa/mqa.py
++++ b/python/sglang/srt/layers/attention/qsa/mqa.py
+@@ -3,6 +3,7 @@ the torch implementations are the fallback and the reference."""
+ 
+ import functools
+ import math
++import os
+ from typing import Optional
+ 
+ import torch
+@@ -824,6 +825,19 @@ def tilelang_qsa_mqa_decode(
+     return logits
+ 
+ 
++def _use_triton_mqa(q: torch.Tensor) -> bool:
++    """RDNA4: the Triton scoring kernels replace the torch fallbacks when TileLang is
++    absent (SGLANG_QSA_TRITON_MQA=0 restores them)."""
++    heads, head_dim = q.shape[1], q.shape[2]
++    return (
++        q.is_cuda
++        and not HAS_TILELANG
++        and os.environ.get("SGLANG_QSA_TRITON_MQA", "1") != "0"
++        and heads & (heads - 1) == 0
++        and head_dim & (head_dim - 1) == 0
++    )
++
++
+ def qsa_mqa_prefill(
+     q: torch.Tensor,
+     k: torch.Tensor,
+@@ -839,6 +853,10 @@ def qsa_mqa_prefill(
+         return qsa_mqa_packed(q, k, row_starts, row_ends)
+     if q.is_cuda and HAS_TILELANG:
+         return tilelang_qsa_mqa_prefill(q, k, row_starts, row_ends, score_scale)
++    if _use_triton_mqa(q):
++        from sglang.srt.layers.attention.qsa.triton_mqa import triton_qsa_mqa_prefill
++
++        return triton_qsa_mqa_prefill(q, k, row_starts, row_ends, score_scale)
+     return torch_qsa_mqa_prefill(q, k, row_starts, row_ends, score_scale)
+ 
+ 
+@@ -890,6 +908,18 @@ def qsa_mqa_decode(
+             rows_per_request=rows_per_request,
+             num_query_heads=num_query_heads,
+         )
++    if _use_triton_mqa(q):
++        from sglang.srt.layers.attention.qsa.triton_mqa import triton_qsa_mqa_decode
++
++        return triton_qsa_mqa_decode(
++            q,
++            k_cache,
++            page_table,
++            context_lens,
++            max_model_len,
++            score_scale,
++            min_scored_len=min_scored_len,
++        )
+     return torch_qsa_mqa_decode(
+         q, k_cache, page_table, context_lens, max_model_len, score_scale
+     )
+diff --git a/python/sglang/srt/layers/attention/qsa/sparse_attn.py b/python/sglang/srt/layers/attention/qsa/sparse_attn.py
+index 39a8c99b6a632aee11361a3004f2e45219700ac6..79077d1dcc7f177d36d8fde2effb1c8fb93aa406 100644
+--- a/python/sglang/srt/layers/attention/qsa/sparse_attn.py
++++ b/python/sglang/srt/layers/attention/qsa/sparse_attn.py
+@@ -1,5 +1,6 @@
+ """Validated sparse GQA operators migrated from the QSA reference branch."""
+ 
++import os
+ from typing import Optional
+ 
+ import torch
+@@ -472,6 +473,148 @@ def sparse_gqa_fwd_interface_triton_ck(
+     return out
+ 
+ 
++@triton.jit
++def _sparse_gqa_packed_decode_split(
++    q, k, v, indices, cu_q, cu_k, kv_lens, scale, topk,
++    part_acc, part_ml,
++    sq_m: tl.constexpr, sq_h: tl.constexpr, sq_d: tl.constexpr,
++    sk_n: tl.constexpr, sk_h: tl.constexpr, sk_d: tl.constexpr,
++    sv_n: tl.constexpr, sv_h: tl.constexpr, sv_d: tl.constexpr,
++    si_m: tl.constexpr, si_g: tl.constexpr, si_n: tl.constexpr,
++    NUM_KV_HEADS: tl.constexpr, GROUP_SIZE: tl.constexpr, NUM_SPLITS: tl.constexpr,
++    SPLIT_TOKENS: tl.constexpr, BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, HEAD_DIM: tl.constexpr,
++):
++    """One decode row x one KV head group x one slice of its selected tokens: the
++    flash-decoding split of _sparse_gqa_chunk_prefill at q_len 1. Writes the slice's unnormalized
++    accumulator and its (max, sum) for _sparse_gqa_packed_decode_combine."""
++    split = tl.program_id(0)
++    batch_group = tl.program_id(1)
++    group = batch_group % NUM_KV_HEADS
++    batch = batch_group // NUM_KV_HEADS
++    query = tl.load(cu_q + batch).to(tl.int64)
++    k_start = tl.load(cu_k + batch).to(tl.int64)
++    kv_len = tl.load(kv_lens + batch).to(tl.int64)
++    row_topk = tl.minimum(topk, kv_len)
++    lo = split * SPLIT_TOKENS
++    hi = tl.minimum(lo + SPLIT_TOKENS, row_topk)
++    offs_h = tl.arange(0, BLOCK_M)
++    offs_d = tl.arange(0, HEAD_DIM)
++    q_values = tl.load(
++        q + query * sq_m + (group * GROUP_SIZE + offs_h[:, None]) * sq_h + offs_d[None, :] * sq_d,
++        mask=(offs_h < GROUP_SIZE)[:, None],
++        other=0.0,
++    )
++    q_values = (q_values * scale * 1.4426950408).to(q_values.dtype)
++    k_base = k + k_start * sk_n + group * sk_h
++    v_base = v + k_start * sv_n + group * sv_h
++    idx_row = indices + query * si_m + group * si_g
++    max_value = tl.full([BLOCK_M], -float("inf"), tl.float32)
++    normalizer = tl.zeros([BLOCK_M], tl.float32)
++    accumulator = tl.zeros([BLOCK_M, HEAD_DIM], tl.float32)
++    offs_n = tl.arange(0, BLOCK_N)
++    for start in range(0, SPLIT_TOKENS, BLOCK_N):
++        current = lo + start + offs_n
++        token = tl.load(idx_row + current * si_n, mask=current < hi, other=-1)
++        valid = token >= 0
++        keys = tl.load(k_base + token[None, :] * sk_n + offs_d[:, None] * sk_d, mask=valid[None, :], other=0.0)
++        values = tl.load(v_base + token[:, None] * sv_n + offs_d[None, :] * sv_d, mask=valid[:, None], other=0.0)
++        keys = keys.to(q_values.dtype)
++        values = values.to(q_values.dtype)
++        scores = tl.where(valid[None, :], tl.dot(q_values, keys), -float("inf"))
++        next_max = tl.maximum(max_value, tl.max(scores, 1))
++        # a slice with no valid token so far keeps max -inf: guard the -inf - -inf rescale
++        alpha = tl.where(next_max == -float("inf"), 1.0, tl.math.exp2(max_value - next_max))
++        probabilities = tl.where(
++            next_max[:, None] == -float("inf"), 0.0, tl.math.exp2(scores - next_max[:, None])
++        )
++        accumulator = tl.dot(probabilities.to(values.dtype), values, accumulator * alpha[:, None])
++        normalizer = normalizer * alpha + tl.sum(probabilities, 1)
++        max_value = next_max
++    part = batch_group * NUM_SPLITS + split
++    tl.store(part_acc + (part * BLOCK_M + offs_h[:, None]) * HEAD_DIM + offs_d[None, :], accumulator)
++    tl.store(part_ml + (part * BLOCK_M + offs_h) * 2, max_value)
++    tl.store(part_ml + (part * BLOCK_M + offs_h) * 2 + 1, normalizer)
++
++
++@triton.jit
++def _sparse_gqa_packed_decode_combine(
++    part_acc, part_ml, out, cu_q,
++    so_m: tl.constexpr, so_h: tl.constexpr, so_d: tl.constexpr,
++    NUM_KV_HEADS: tl.constexpr, GROUP_SIZE: tl.constexpr, NUM_SPLITS: tl.constexpr,
++    BLOCK_M: tl.constexpr, HEAD_DIM: tl.constexpr,
++):
++    """Merge the slices of one row x KV head group (log-sum-exp in base 2)."""
++    batch_group = tl.program_id(0)
++    group = batch_group % NUM_KV_HEADS
++    batch = batch_group // NUM_KV_HEADS
++    query = tl.load(cu_q + batch).to(tl.int64)
++    offs_h = tl.arange(0, BLOCK_M)
++    offs_d = tl.arange(0, HEAD_DIM)
++    offs_s = tl.arange(0, NUM_SPLITS)
++    base = batch_group * NUM_SPLITS
++    m = tl.load(part_ml + ((base + offs_s[:, None]) * BLOCK_M + offs_h[None, :]) * 2)  # [S, M]
++    l = tl.load(part_ml + ((base + offs_s[:, None]) * BLOCK_M + offs_h[None, :]) * 2 + 1)
++    m_all = tl.max(m, 0)
++    w = tl.where(m == -float("inf"), 0.0, tl.math.exp2(m - m_all[None, :]))
++    denom = tl.sum(w * l, 0)
++    acc = tl.zeros([BLOCK_M, HEAD_DIM], tl.float32)
++    for s in range(NUM_SPLITS):
++        ws = tl.sum(tl.where(offs_s[:, None] == s, w, 0.0), 0)
++        a = tl.load(part_acc + ((base + s) * BLOCK_M + offs_h[:, None]) * HEAD_DIM + offs_d[None, :])
++        acc += a * ws[:, None]
++    output = acc / denom[:, None]
++    tl.store(
++        out + query * so_m + (group * GROUP_SIZE + offs_h[:, None]) * so_h + offs_d[None, :] * so_d,
++        output,
++        mask=(offs_h < GROUP_SIZE)[:, None],
++    )
++
++
++def sparse_gqa_packed_decode_splitk_triton(q, k, v, indices, cu_q, cu_k, kv_lens, scale, split_tokens=None):
++    """sparse_gqa_packed_decode_triton's contract, split over the selected tokens.
++
++    The chunk-prefill kernel at q_len 1 runs one CTA per (row, KV head): at TP=2 one CTA walks the whole
++    2048-token selection (133 us a layer on GA102 inside a graph; ported from the 3090 rig's qwen4 patch 004). Here each slice of SPLIT_TOKENS tokens is its
++    own CTA and a second kernel merges them. Graph-safe: no host sync, fixed grid per batch size."""
++    k, v = k.contiguous(), v.contiguous()
++    total_q, num_q_heads, head_dim = q.shape
++    num_kv_heads = k.shape[1]
++    group_size = num_q_heads // num_kv_heads
++    block_m = max(16, triton.next_power_of_2(group_size))
++    topk = indices.shape[-1]
++    # 64-token slices (one 64-token block each): 79.6 -> 17.4 us a layer in a HIP graph at top-k 2048 on gfx1201
++    # (TP=2, 8 query heads on 1 KV head); 32- and 128-token slices read 32.9 / 40.9 us. The 3090 rig's GA102 optimum
++    # is 128 (133 -> 20.5 us).
++    split_tokens = split_tokens or int(os.environ.get("SGLANG_QSA_SPLITK_TOKENS", "64"))
++    block_n = min(64, split_tokens)
++    num_splits = triton.next_power_of_2(triton.cdiv(topk, split_tokens))
++    rows = (cu_q.shape[0] - 1) * num_kv_heads
++    part_acc = torch.empty((rows * num_splits, block_m, head_dim), dtype=torch.float32, device=q.device)
++    part_ml = torch.empty((rows * num_splits, block_m, 2), dtype=torch.float32, device=q.device)
++    out = torch.empty_like(q)
++    _sparse_gqa_packed_decode_split[(num_splits, rows)](
++        q, k, v, indices, cu_q, cu_k, kv_lens, scale, topk, part_acc, part_ml,
++        q.stride(0), q.stride(1), q.stride(2),
++        k.stride(0), k.stride(1), k.stride(2),
++        v.stride(0), v.stride(1), v.stride(2),
++        indices.stride(0),
++        indices.stride(1) if indices.ndim == 3 else 0,
++        indices.stride(2) if indices.ndim == 3 else indices.stride(1),
++        NUM_KV_HEADS=num_kv_heads, GROUP_SIZE=group_size, NUM_SPLITS=num_splits,
++        SPLIT_TOKENS=split_tokens, BLOCK_M=block_m, BLOCK_N=block_n, HEAD_DIM=head_dim,
++        num_warps=4, num_stages=2,
++    )
++    _sparse_gqa_packed_decode_combine[(rows,)](
++        part_acc, part_ml, out, cu_q,
++        out.stride(0), out.stride(1), out.stride(2),
++        NUM_KV_HEADS=num_kv_heads, GROUP_SIZE=group_size, NUM_SPLITS=num_splits,
++        BLOCK_M=block_m, HEAD_DIM=head_dim,
++        num_warps=4,
++    )
++    return out
++
++
++
+ def sparse_gqa_packed_decode_triton(q, k, v, indices, cu_q, cu_k, kv_lens, scale):
+     """Run one packed sparse-attention row per request without a host sync.
+ 
+diff --git a/python/sglang/srt/layers/attention/qsa/triton_mqa.py b/python/sglang/srt/layers/attention/qsa/triton_mqa.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..1807c80aeee8b52b69b4e0a60f3217281c4ce435
+--- /dev/null
++++ b/python/sglang/srt/layers/attention/qsa/triton_mqa.py
+@@ -0,0 +1,233 @@
++"""Triton QSA indexer scoring for GPUs without TileLang (RDNA4 / gfx1201).
++
++Same contract as the TileLang kernels in ``mqa.py``: the weight-free indexer
++score of query row ``m`` against compressed key ``n`` is
++``sum_h relu(q[m, h] . k[n]) / scale``. The torch fallbacks materialize an fp32
++``[rows, keys, heads]`` product and, for decode, score every page of the static
++page table up to the model length on every step; these kernels sum the heads in
++the tile and stop at each row's context length.
++"""
++
++import math
++from typing import Optional
++
++import torch
++import triton
++import triton.language as tl
++
++# Query heads are padded to the smallest dot tile.
++_MIN_DOT = 16
++
++
++@triton.jit
++def _qsa_mqa_decode_kernel(
++    q_ptr,  # [B, H, D]
++    k_ptr,  # [pages * page_size, D] (the cache viewed flat)
++    page_table_ptr,  # [B, max_pages] int32
++    context_lens_ptr,  # [B] int32
++    out_ptr,  # [B, max_model_len] fp32
++    max_pages,
++    max_model_len,
++    scale,
++    stride_qb,
++    stride_qh,
++    stride_kn,
++    stride_pt,
++    stride_ob,
++    H: tl.constexpr,
++    H_PAD: tl.constexpr,
++    D: tl.constexpr,
++    PAGE_SIZE: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++    MIN_SCORED_LEN: tl.constexpr,
++):
++    b = tl.program_id(0)
++    nb = tl.program_id(1)
++    ctx = tl.load(context_lens_ptr + b)
++    n_start = nb * BLOCK_N
++    offs_n = n_start + tl.arange(0, BLOCK_N)
++    if MIN_SCORED_LEN > 0:
++        # The top-k selects every block of a row that fits k and reads nothing past
++        # its length: such rows and the tail past a row's length stay unset.
++        if ctx <= MIN_SCORED_LEN:
++            return
++        if n_start >= ctx:
++            return
++    else:
++        if n_start >= ctx:
++            tl.store(
++                out_ptr + b * stride_ob + offs_n,
++                tl.full([BLOCK_N], float("-inf"), tl.float32),
++                mask=offs_n < max_model_len,
++            )
++            return
++    offs_h = tl.arange(0, H_PAD)
++    offs_d = tl.arange(0, D)
++    q = tl.load(
++        q_ptr + b * stride_qb + offs_h[:, None] * stride_qh + offs_d[None, :],
++        mask=offs_h[:, None] < H,
++        other=0.0,
++    )
++    valid = offs_n < ctx
++    page_idx = offs_n // PAGE_SIZE
++    page = tl.load(
++        page_table_ptr + b * stride_pt + page_idx,
++        mask=valid & (page_idx < max_pages),
++        other=0,
++    )
++    page = tl.maximum(page, 0)
++    rows = page.to(tl.int64) * PAGE_SIZE + (offs_n % PAGE_SIZE)
++    k = tl.load(
++        k_ptr + rows[:, None] * stride_kn + offs_d[None, :],
++        mask=valid[:, None],
++        other=0.0,
++    )
++    s = tl.dot(q, tl.trans(k).to(q.dtype), out_dtype=tl.float32)  # [H_PAD, BLOCK_N]
++    s = tl.sum(tl.maximum(s, 0.0), axis=0) * scale
++    s = tl.where(valid, s, float("-inf"))
++    tl.store(out_ptr + b * stride_ob + offs_n, s, mask=offs_n < max_model_len)
++
++
++def triton_qsa_mqa_decode(
++    q: torch.Tensor,
++    k_cache: torch.Tensor,
++    page_table: torch.Tensor,
++    context_lens: torch.Tensor,
++    max_model_len: int,
++    score_scale: Optional[float] = None,
++    *,
++    min_scored_len: int = 0,
++) -> torch.Tensor:
++    batch, heads, head_dim = q.shape
++    page_size = int(k_cache.shape[1])
++    if min_scored_len > 0:
++        logits = torch.empty((batch, max_model_len), dtype=torch.float32, device=q.device)
++    else:
++        logits = torch.full(
++            (batch, max_model_len), -float("inf"), dtype=torch.float32, device=q.device
++        )
++    if not batch or not max_model_len:
++        return logits
++    max_pages = int(page_table.shape[1])
++    total = min(max_pages * page_size, max_model_len)
++    block_n = 64
++    k_flat = k_cache.reshape(-1, head_dim)
++    if k_flat.dtype != q.dtype:
++        k_flat = k_flat.to(q.dtype)
++    q = q.contiguous()
++    page_table = page_table.to(device=q.device, dtype=torch.int32)
++    context_lens = context_lens.to(device=q.device, dtype=torch.int32)
++    grid = (batch, triton.cdiv(total, block_n))
++    _qsa_mqa_decode_kernel[grid](
++        q,
++        k_flat,
++        page_table,
++        context_lens,
++        logits,
++        max_pages,
++        max_model_len,
++        1.0 / float(score_scale or math.sqrt(head_dim)),
++        q.stride(0),
++        q.stride(1),
++        k_flat.stride(0),
++        page_table.stride(0),
++        logits.stride(0),
++        H=heads,
++        H_PAD=max(_MIN_DOT, triton.next_power_of_2(heads)),
++        D=head_dim,
++        PAGE_SIZE=page_size,
++        BLOCK_N=block_n,
++        MIN_SCORED_LEN=min_scored_len,
++        num_warps=4,
++    )
++    return logits
++
++
++@triton.jit
++def _qsa_mqa_prefill_kernel(
++    q_ptr,  # [M * H, D]: the rows of each query are consecutive
++    k_ptr,  # [N, D]
++    row_starts_ptr,
++    row_ends_ptr,
++    out_ptr,  # [M, N] fp32
++    M,
++    N,
++    scale,
++    stride_q,
++    stride_k,
++    stride_o,
++    H: tl.constexpr,
++    D: tl.constexpr,
++    BLOCK_M: tl.constexpr,
++    BLOCK_N: tl.constexpr,
++):
++    pm = tl.program_id(0)
++    pn = tl.program_id(1)
++    offs_m = pm * BLOCK_M + tl.arange(0, BLOCK_M)
++    offs_n = pn * BLOCK_N + tl.arange(0, BLOCK_N)
++    starts = tl.load(row_starts_ptr + offs_m, mask=offs_m < M, other=0)
++    ends = tl.load(row_ends_ptr + offs_m, mask=offs_m < M, other=0)
++    offs_d = tl.arange(0, D)
++    # Rows (query, head) of this block, query-major.
++    offs_r = pm * BLOCK_M * H + tl.arange(0, BLOCK_M * H)
++    q = tl.load(
++        q_ptr + offs_r[:, None] * stride_q + offs_d[None, :],
++        mask=offs_r[:, None] < M * H,
++        other=0.0,
++    )
++    k = tl.load(
++        k_ptr + offs_n[:, None] * stride_k + offs_d[None, :],
++        mask=offs_n[:, None] < N,
++        other=0.0,
++    )
++    s = tl.dot(q, tl.trans(k).to(q.dtype), out_dtype=tl.float32)  # [BLOCK_M * H, BLOCK_N]
++    s = tl.maximum(s, 0.0)
++    s = tl.sum(tl.reshape(s, (BLOCK_M, H, BLOCK_N)), axis=1) * scale
++    valid = (offs_n[None, :] >= starts[:, None]) & (offs_n[None, :] < ends[:, None])
++    s = tl.where(valid, s, float("-inf"))
++    tl.store(
++        out_ptr + offs_m[:, None] * stride_o + offs_n[None, :],
++        s,
++        mask=(offs_m[:, None] < M) & (offs_n[None, :] < N),
++    )
++
++
++def triton_qsa_mqa_prefill(
++    q: torch.Tensor,
++    k: torch.Tensor,
++    row_starts: torch.Tensor,
++    row_ends: torch.Tensor,
++    score_scale: Optional[float] = None,
++) -> torch.Tensor:
++    rows, heads, head_dim = q.shape
++    keys = int(k.shape[0])
++    logits = torch.empty((rows, keys), dtype=torch.float32, device=q.device)
++    if not rows or not keys:
++        return logits.fill_(-float("inf"))
++    q_flat = q.reshape(rows * heads, head_dim).contiguous()
++    k_flat = k.reshape(keys, head_dim)
++    if k_flat.dtype != q_flat.dtype:
++        k_flat = k_flat.to(q_flat.dtype)
++    k_flat = k_flat.contiguous()
++    block_m = max(1, 64 // heads)
++    block_n = 64
++    grid = (triton.cdiv(rows, block_m), triton.cdiv(keys, block_n))
++    _qsa_mqa_prefill_kernel[grid](
++        q_flat,
++        k_flat,
++        row_starts.to(device=q.device, dtype=torch.int32),
++        row_ends.to(device=q.device, dtype=torch.int32),
++        logits,
++        rows,
++        keys,
++        1.0 / float(score_scale or math.sqrt(head_dim)),
++        q_flat.stride(0),
++        k_flat.stride(0),
++        logits.stride(0),
++        H=heads,
++        D=head_dim,
++        BLOCK_M=block_m,
++        BLOCK_N=block_n,
++        num_warps=4,
++    )
++    return logits
+diff --git a/python/sglang/srt/layers/attention/qwen_sparse_attn_backend.py b/python/sglang/srt/layers/attention/qwen_sparse_attn_backend.py
+index 28b962e3be68611f18bc1e022bed9a8895f84271..5e3a292d6042e7fe2d55194ce56583a84eb3cde3 100644
+--- a/python/sglang/srt/layers/attention/qwen_sparse_attn_backend.py
++++ b/python/sglang/srt/layers/attention/qwen_sparse_attn_backend.py
+@@ -8,6 +8,7 @@ from __future__ import annotations
+ 
+ import logging
+ import math
++import os
+ from copy import copy
+ from functools import lru_cache
+ from typing import Dict, List, Optional, Tuple
+@@ -47,6 +48,7 @@ from sglang.srt.layers.attention.qsa.sparse_attn import (
+     sparse_gqa_decode_splitk_triton,
+     sparse_gqa_fwd_interface_triton,
+     sparse_gqa_fwd_interface_triton_ck,
++    sparse_gqa_packed_decode_splitk_triton,
+     sparse_gqa_packed_decode_triton,
+     sparse_gqa_paged_prefill_triton,
+ )
+@@ -77,6 +79,7 @@ from sglang.srt.utils import (
+ from sglang.srt.utils.aiter import use_aiter
+ 
+ logger = logging.getLogger(__name__)
++_QSA_SPLITK_LOGGED = False
+ 
+ _is_npu = is_npu()
+ 
+@@ -2660,7 +2663,22 @@ class QwenSparseAttnBackend(AttentionBackend):
+             relative_indices = relative_indices.masked_fill(
+                 relative_indices >= valid_counts[:, None], -1
+             ).contiguous()
+-            output = sparse_gqa_packed_decode_triton(
++            # SGLANG_QSA_SPLITK_DECODE=1: split each (row, KV head) over slices of its selected tokens (at TP=2
++            # the chunk-prefill kernel runs one CTA per layer for a single request) and merge them in a second
++            # kernel; SGLANG_QSA_SPLITK_TOKENS sets the slice length.
++            decode_fn = (
++                sparse_gqa_packed_decode_splitk_triton
++                if os.environ.get("SGLANG_QSA_SPLITK_DECODE", "0") == "1"
++                else sparse_gqa_packed_decode_triton
++            )
++            global _QSA_SPLITK_LOGGED
++            if decode_fn is sparse_gqa_packed_decode_splitk_triton and not _QSA_SPLITK_LOGGED:
++                _QSA_SPLITK_LOGGED = True
++                logger.info(
++                    "QSA decode: split-K packed sparse decode active (%s-token slices)",
++                    os.environ.get("SGLANG_QSA_SPLITK_TOKENS", "64"),
++                )
++            output = decode_fn(
+                 q.contiguous(),
+                 packed_k,
+                 packed_v,
+diff --git a/python/sglang/srt/layers/hyperconnection.py b/python/sglang/srt/layers/hyperconnection.py
+index 5d13db02dc6926057572a9640e6d0091eb8e30ce..7e03fd38a4857f6edf11ecaf53e4617e83366e0a 100644
+--- a/python/sglang/srt/layers/hyperconnection.py
++++ b/python/sglang/srt/layers/hyperconnection.py
+@@ -14,18 +14,33 @@ from sglang.kernels.ops.elementwise.hc_triton import (
+ )
+ from sglang.kernels.ops.gemm.hc_mix import fused_hc_mix, fused_hc_mix_supported
+ from sglang.srt.environ import envs
++from sglang.kernels.ops.gemm.rdna4_hc_mix import rdna4_hc_mix, rdna4_hc_mix_applies
+ from sglang.srt.layers.hc_mix_flydsl import (
+     flydsl_hc_fused_available,
+     flydsl_hc_mix_supported,
+     flydsl_hc_mix_weights_supported,
+     weight_cache_key,
+ )
++import os
++
+ from sglang.srt.utils import is_gfx95_supported, is_hip, is_npu
+ from sglang.srt.utils.aiter import use_aiter
+ 
+ _use_aiter = use_aiter()
++# RDNA4 A/B knob: SGLANG_HC_FUSED_MIX=0 keeps decode rows on the torch.compile mix chain.
++_HC_FUSED_MIX = os.environ.get("SGLANG_HC_FUSED_MIX", "1") != "0"
++# RDNA4: decode-row mix in two plain launches (kernels/ops/gemm/rdna4_hc_mix.py).
++_RDNA4_HC_MIX = os.environ.get("SGLANG_RDNA4_HC_MIX", "0") == "1"
++
+ _is_npu = is_npu()
+ _is_hip = is_hip()
++# The prefill mix below is tuned on gfx950. On gfx1201 its kernel costs more than the GEMM plus elementwise chain
++# it replaces (Qwen4 cold prefill 4.88 s against 4.42 at 29K), so it is opt-in off gfx950. The fused combine+norm
++# is a gain on both (Qwen4 decode 65.7 tok/s against 64.6); its switch is for A/B only.
++_HIP_HC_PREFILL_MIX = os.environ.get(
++    "SGLANG_HIP_HC_PREFILL_MIX", "1" if is_gfx95_supported() else "0"
++) == "1"
++_HIP_HC_COMBINE_NORM = os.environ.get("SGLANG_HIP_HC_COMBINE_NORM", "1") == "1"
+ # Past this the fused kernel's one-program-per-branch gate loses to the JIT
+ # combine plus a separate norm (41 vs 29 us at 2048 rows on MI355X).
+ _HIP_COMBINE_NORM_MAX_ROWS = 512
+@@ -398,7 +413,21 @@ class GatedResidual(nn.Module):
+             mixed_input = hc_mix(hyper_input_normed, *self._mix_flydsl_weights).to(
+                 self.params_dtype
+             )
+-        elif fused_hc_mix_supported(
++        elif _RDNA4_HC_MIX and rdna4_hc_mix_applies(
++            hyper_input_normed,
++            self.input_mix_weight_down.weight,
++            self.input_mix_weight_up.weight,
++            self.hc_count,
++            self.hidden_size,
++        ):
++            mixed_input = rdna4_hc_mix(
++                hyper_input_normed,
++                self.input_mix_weight_down.weight,
++                self.input_mix_weight_up.weight,
++                self.hc_count,
++                self.hidden_size,
++            ).to(self.params_dtype)
++        elif _HC_FUSED_MIX and fused_hc_mix_supported(
+             hyper_input_normed,
+             self.input_mix_weight_down.weight,
+             self.input_mix_weight_up.weight,
+@@ -412,6 +441,7 @@ class GatedResidual(nn.Module):
+             ).to(self.params_dtype)
+         elif (
+             _is_hip
++            and _HIP_HC_PREFILL_MIX
+             and hyper_input_normed.shape[0] >= _HIP_PREFILL_MIX_MIN_ROWS
+             and hc_mix_prefill_supported(
+                 hyper_input_normed,
+@@ -501,6 +531,7 @@ class GatedResidual(nn.Module):
+         hyper_input_normed = residuals[1]
+         if (
+             _is_hip
++            and _HIP_HC_COMBINE_NORM
+             and partials is None
+             and next_norm is not None
+             and next_norm.group_size == self.hidden_size
+diff --git a/python/sglang/srt/layers/ple_host_table.py b/python/sglang/srt/layers/ple_host_table.py
+index 8b70c80e0350b0991e17d05effb0e7a0f6272dc8..3d468c5041f392f8ee7acfd451357383a743648d 100644
+--- a/python/sglang/srt/layers/ple_host_table.py
++++ b/python/sglang/srt/layers/ple_host_table.py
+@@ -237,6 +237,82 @@ class PleFileRssTrimmer:
+         self._stop.set()
+ 
+ 
++_HUGE_2M = 2 << 20
++_MAP_HUGETLB = 0x40000
++_HOST_TABLE_MAPPINGS: list = []  # keep the mmap objects alive for the process lifetime
++
++
++def _host_table_storage(shape: Sequence[int], dtype: torch.dtype) -> torch.Tensor:
++    """Host memory for the registered table (SGLANG_QWEN4_PLE_HOST_PAGES = default | thp | hugetlb).
++
++    A registered host range is a KFD userptr: its pages are not pinned, so compaction may migrate
++    them and khugepaged may collapse them, and every such move evicts the process's queues and
++    rebuilds the GPU mapping from the new pages. amdgpu can map a physically contiguous, aligned
++    2 MiB run as one PTE fragment; a run of scattered 4 KiB pages costs one PTE per page.
++
++    ``default``: plain ``torch.empty`` (the THP share is whatever the fault path finds free).
++    ``thp``: a 2 MiB-aligned anonymous mapping with ``MADV_HUGEPAGE``, so the faults taken during
++    registration compact for huge pages.
++    ``hugetlb``: ``MAP_HUGETLB`` 2 MiB pages from the reserved pool (``vm.nr_hugepages``); never
++    migrated or split. Falls back to ``thp`` when the pool is short.
++    """
++    import mmap
++
++    mode = os.environ.get("SGLANG_QWEN4_PLE_HOST_PAGES", "default").strip().lower()
++    numel = 1
++    for d in shape:
++        numel *= int(d)
++    nbytes = numel * torch.empty(0, dtype=dtype).element_size()
++    if mode == "default":
++        return torch.empty(tuple(int(d) for d in shape), dtype=dtype, device="cpu")
++    if mode not in ("thp", "hugetlb"):
++        raise ValueError(f"SGLANG_QWEN4_PLE_HOST_PAGES={mode!r}; choose default, thp or hugetlb")
++    size = (nbytes + _HUGE_2M - 1) // _HUGE_2M * _HUGE_2M
++    mm, offset = None, 0
++    if mode == "hugetlb":
++        try:
++            mm = mmap.mmap(
++                -1, size, flags=mmap.MAP_PRIVATE | _MAP_HUGETLB, prot=mmap.PROT_READ | mmap.PROT_WRITE
++            )
++        except OSError as exc:
++            logger.warning(
++                "PLE table: MAP_HUGETLB of %.2f GiB failed (%s); reserve vm.nr_hugepages >= %d. "
++                "Falling back to THP.",
++                size / 2**30,
++                exc,
++                size // _HUGE_2M,
++            )
++            mode = "thp"
++    if mm is None:
++        mm = mmap.mmap(-1, size + _HUGE_2M, flags=mmap.MAP_PRIVATE, prot=mmap.PROT_READ | mmap.PROT_WRITE)
++        base = ctypes.addressof(ctypes.c_char.from_buffer(mm))
++        offset = (-base) % _HUGE_2M
++        mm.madvise(mmap.MADV_HUGEPAGE)
++    _HOST_TABLE_MAPPINGS.append(mm)
++    flat = torch.frombuffer(mm, dtype=torch.uint8, count=nbytes, offset=offset)
++    table = flat.view(dtype).view(*[int(d) for d in shape])
++    logger.info("PLE table: host pages %s (%.2f GiB mapping)", mode, size / 2**30)
++    return table
++
++
++def _registered_host_table(shape: Sequence[int], dtype: torch.dtype) -> torch.Tensor:
++    """The pinned table at its exact size (SGLANG_QWEN4_PLE_HOST_REGISTER=1).
++
++    PyTorch's caching host allocator rounds every pinned block up to a power of two,
++    so a 9.5 GiB vocabulary shard pins 16 GiB per rank (two ranks ~33 GiB of a 61 GiB
++    host, past TTM's half-of-RAM page limit). Here the table is ordinary host memory
++    registered with the runtime (mapped on every device at the same address), which
++    pins only its own pages.
++    """
++    table = _host_table_storage(shape, dtype)
++    nbytes = table.numel() * table.element_size()
++    err = torch.cuda.cudart().cudaHostRegister(table.data_ptr(), nbytes, 0)
++    if int(err) != 0:
++        raise RuntimeError(f"PLE table: host register of {nbytes} bytes failed ({err})")
++    logger.info("PLE table: registered host memory (%.2f GiB, %s)", nbytes / 2**30, dtype)
++    return table
++
++
+ def allocate_ple_host_table(
+     shape: Sequence[int],
+     dtype: torch.dtype,
+@@ -256,6 +332,8 @@ def allocate_ple_host_table(
+             f"unknown PLE offload backend {backend!r}; choose from {PLE_OFFLOAD_BACKENDS}"
+         )
+     if backend == "pinned":
++        if os.environ.get("SGLANG_QWEN4_PLE_HOST_REGISTER", "0") == "1":
++            return _registered_host_table(shape, dtype)
+         if torch.version.cuda is not None:
+             if os.sysconf("SC_PAGESIZE") == _HUGEPAGE_BASE_PAGE:
+                 table = _pinned_hugepage_table(shape, dtype)
+diff --git a/python/sglang/srt/layers/quantization/unquant.py b/python/sglang/srt/layers/quantization/unquant.py
+index d7468a03a12cab92cb87cfc0417578b7f4adaec0..d9e5ab7e7bc59e22b818cb0db8fa556200d1b271 100644
+--- a/python/sglang/srt/layers/quantization/unquant.py
++++ b/python/sglang/srt/layers/quantization/unquant.py
+@@ -85,6 +85,9 @@ _is_npu = is_npu()
+ _use_aiter = use_aiter()
+ _is_gfx95 = _is_hip and is_gfx95_supported()
+ _is_gfx115 = _is_hip and is_gfx115_supported()
++# RDNA4: decode-row bf16 GEMV (kernels/ops/gemm/rdna4_bf16_gemv.py) in place of hipBLASLt.
++_rdna4_bf16_gemv_on = _is_hip and os.environ.get("SGLANG_RDNA4_BF16_GEMV", "0") == "1"
++_rdna4_bf16_gemv_lm_head = os.environ.get("SGLANG_RDNA4_BF16_GEMV_LM_HEAD", "0") == "1"  # 57.0 -> 25.0 tok/s in the stock decode graph (bisect 2026-12-05)
+ # AITER picks the GEMM kernel, tile and split-K by the number of tokens, so
+ # initialize_bf16_gemm_config sets this on gfx95 in deterministic mode and
+ # unquantized layers then skip AITER.
+@@ -1039,6 +1042,14 @@ class UnquantizedEmbeddingMethod(QuantizeMethodBase):
+         x: torch.Tensor,
+         bias: Optional[torch.Tensor] = None,
+     ) -> torch.Tensor:
++        if _is_hip and x.is_cuda and _rdna4_bf16_gemv_on and _rdna4_bf16_gemv_lm_head:
++            from sglang.kernels.ops.gemm.rdna4_bf16_gemv import (
++                rdna4_bf16_gemv,
++                rdna4_bf16_gemv_applies,
++            )
++
++            if rdna4_bf16_gemv_applies(x, layer.weight, bias):
++                return rdna4_bf16_gemv(x, layer.weight, bias)
+         return F.linear(x, layer.weight, bias)
+ 
+     def embedding(self, layer: torch.nn.Module, input_: torch.Tensor) -> torch.Tensor:
+@@ -1187,6 +1198,15 @@ class UnquantizedLinearMethod(LinearMethodBase):
+                 return bf16_gemm_dispatch(x, layer.weight, bias)
+             return _bf16_gemm_dispatch_impl(x, layer.weight, bias)
+ 
++        if _is_hip and x.is_cuda and _rdna4_bf16_gemv_on:
++            from sglang.kernels.ops.gemm.rdna4_bf16_gemv import (
++                rdna4_bf16_gemv,
++                rdna4_bf16_gemv_applies,
++            )
++
++            if rdna4_bf16_gemv_applies(x, layer.weight, bias):
++                return rdna4_bf16_gemv(x, layer.weight, bias)
++
+         # SM12x auto path; hopper_bf16_gemv is the opt-in gemv backend's 1-row kernel.
+         if _sm12x_bf16_gemv_eligible(x, layer.weight, bias):
+             return _sm12x_bf16_gemv(x, layer.weight, bias)
+diff --git a/python/sglang/srt/models/qwen4_exp.py b/python/sglang/srt/models/qwen4_exp.py
+index 914e31df4d39210064d3968eb83e77200f136958..a83a0ade9ca81b8509f86d764c18e5239bf89767 100644
+--- a/python/sglang/srt/models/qwen4_exp.py
++++ b/python/sglang/srt/models/qwen4_exp.py
+@@ -1724,7 +1724,11 @@ def _fused_kv_fp4_supported(x: torch.Tensor, head_dim: int) -> bool:
+         return False
+     if _is_cuda:
+         return torch.cuda.get_device_capability(x.device) >= (8, 9)
+-    return is_gfx95_supported()
++    # One launch for a chain of 25 PyTorch launches a call (K and V of every sparse-attention layer, every decode
++    # step), bit-equal to it on gfx1201: Qwen4 decode 72.8 tok/s against 65.9. The switch is for A/B only.
++    return (
++        is_gfx95_supported() or os.environ.get("SGLANG_QWEN4_FUSED_KV_FP4", "1") != "0"
++    )
+ 
+ 
+ def _kv_fp4_round_trip(x: torch.Tensor, head_dim: int) -> torch.Tensor:

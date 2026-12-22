@@ -8,7 +8,7 @@ switches are read at import, so the module is re-imported once per arm. The K+V 
 any scratch under the fp8 QK dot, change the arithmetic on purpose: those arms must land at least as close to an
 fp32 reference as the served kernel.
 
-    HIP_VISIBLE_DEVICES=0 PYTHONPATH=/data/sgl-v100/python python scripts/test/test_extend_fp8_cast.py
+    HIP_VISIBLE_DEVICES=0 PYTHONPATH=/data/sgl-v101/python python scripts/test/test_extend_fp8_cast.py
 """
 from __future__ import annotations
 

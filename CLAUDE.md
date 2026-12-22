@@ -1,18 +1,18 @@
 # RDNA4 inference repository
 
-This repository serves and optimizes SGLang v1.0.0 on two AMD Radeon AI PRO R9700 GPUs. The primary goal is coherent single-user performance at long context; multi-user throughput is secondary. Agentic quality is scored on SWE-bench Lite through one scaffold, oh-my-pi (`SCAFFOLDS=omp`, the `run_model_cycle.sh` default); the full seven-scaffold set is run only to investigate a hosting error.
+This repository serves and optimizes SGLang v1.0.1 on two AMD Radeon AI PRO R9700 GPUs. The primary goal is coherent single-user performance at long context; multi-user throughput is secondary. Agentic quality is scored on SWE-bench Lite through one scaffold, oh-my-pi (`SCAFFOLDS=omp`, the `run_model_cycle.sh` default); the full seven-scaffold set is run only to investigate a hosting error.
 
 ## Current environment
 
-- SGLang tree: \`/data/sgl-v100\`
-- Conda environment: \`sglang-triton36-v100\`
-- Kernel source for the native HIP builds: \`/data/sgl-v100/python/sglang/kernels/aot\`
-- Patch series: 138 numeric patches in \`patches/\`
+- SGLang tree: \`/data/sgl-v101\`
+- Conda environment: \`sglang-triton36-v101\`
+- Kernel source for the native HIP builds: \`/data/sgl-v101/python/sglang/kernels/aot\`
+- Patch series: 14 numeric patches in \`patches/\`, one per subsystem or model family
 - Hardware: 2× gfx1201, 32 GiB each
 - ROCm 7.2, PyTorch 2.11.0+rocm7.2, Triton 3.6.0
 - Use the current tree unless a task explicitly requests a version comparison.
 
-After any live-source edit, capture the change as a numbered patch and replay the complete series on pristine v1.0.0.
+After any live-source edit, capture the change as a numbered patch and replay the complete series on pristine v1.0.1. A new patch is appended after the squashed series; a rebase folds it into the patch of its subsystem.
 
 ## Key commands
 
@@ -77,15 +77,15 @@ The process should have PPID 1 and its own session. Keep a PID file and persiste
 
 The supported gate is:
 
-1. Start from the peeled v1.0.0 commit.
+1. Start from the peeled v1.0.1 commit.
 2. Apply every numeric patch with strict \`git apply\`.
 3. Require zero fallback applications and zero failures.
-4. Compare every represented path and file mode with \`/data/sgl-v100\`.
+4. Compare every represented path and file mode with \`/data/sgl-v101\`.
 5. Run \`git diff --check\` on the patched source.
 6. Confirm a second application is rejected.
 7. Run focused unit/GPU tests for changed paths.
 
-Patch 083 prevents Devstral’s special tokens from being routed through \`MistralCommonBackend\`.
+Patch 011 prevents Devstral’s special tokens from being routed through \`MistralCommonBackend\`.
 
 ## Quantization gates
 

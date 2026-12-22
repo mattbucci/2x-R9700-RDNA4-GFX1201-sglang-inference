@@ -1,0 +1,253 @@
+diff --git a/python/sglang/srt/hf_transformers/common.py b/python/sglang/srt/hf_transformers/common.py
+index a0b4113a9819f36ac3679b0db968a91b55b34e62..565ab19706cbe8f38dea9ee4ece3ddc49b7fa42d 100644
+--- a/python/sglang/srt/hf_transformers/common.py
++++ b/python/sglang/srt/hf_transformers/common.py
+@@ -301,13 +301,27 @@ except ImportError:
+     pass
+ 
+ 
++# transformers >= 5.12 ships Gemma4UnifiedConfig natively; its
++# Gemma4UnifiedVisionConfig derives `model_patch_size` (patch_size *
++# pooling_kernel_size), which the encoder-free Gemma4UnifiedVisionEmbedder
++# reads. Aliasing the model type onto Gemma4Config instead yields the SigLIP
++# Gemma4VisionConfig and the unified model fails at init with
++# "'Gemma4VisionConfig' object has no attribute 'model_patch_size'". Keep the
++# alias only as the fallback for older transformers (same shape as Mellum above).
+ try:
+-    from transformers import Gemma4Config as _HFGemma4Config
++    import transformers as _hf_transformers
++
++    _HFGemma4UnifiedConfig = getattr(_hf_transformers, "Gemma4UnifiedConfig", None)
++
++    if _HFGemma4UnifiedConfig is not None:
++        _CONFIG_REGISTRY["gemma4_unified"] = _HFGemma4UnifiedConfig
++    else:
++        from transformers import Gemma4Config as _HFGemma4Config
+ 
+-    class _Gemma4UnifiedConfigAlias(_HFGemma4Config):
+-        model_type = "gemma4_unified"
++        class _Gemma4UnifiedConfigAlias(_HFGemma4Config):
++            model_type = "gemma4_unified"
+ 
+-    _CONFIG_REGISTRY["gemma4_unified"] = _Gemma4UnifiedConfigAlias
++        _CONFIG_REGISTRY["gemma4_unified"] = _Gemma4UnifiedConfigAlias
+ except ImportError:
+     pass
+ 
+diff --git a/python/sglang/srt/layers/layernorm.py b/python/sglang/srt/layers/layernorm.py
+index 68a4eb09b508916515639e3df77c0366ca91b7c8..5b0f52981931c66328526f196d2d195818b8aace 100644
+--- a/python/sglang/srt/layers/layernorm.py
++++ b/python/sglang/srt/layers/layernorm.py
+@@ -63,6 +63,15 @@ _flashinfer_rmsnorm_quant_available = False
+ _use_triton_hip_rmsnorm = _is_hip and get_bool_env_var(
+     "SGLANG_RDNA4_TRITON_RMSNORM", "True"
+ )
++# RDNA4: GemmaRMSNorm.forward_hip takes the one-launch Triton Gemma kernels without aiter
++# too. Its native fallback is ten torch launches per call (cast, pow, mean, add eps, rsqrt,
++# mul, weight cast, 1 + w, mul, cast back), 129 calls per Qwen3.5 decode step.
++# Opt-in: SGLANG_RDNA4_TRITON_GEMMA_RMSNORM=1, exported by the launch presets that passed
++# the serving gate (the fused read normalises the fp32 sum, native the bf16-rounded one).
++_use_triton_hip_gemma_rmsnorm = _is_hip and get_bool_env_var(
++    "SGLANG_RDNA4_TRITON_GEMMA_RMSNORM", "False"
++)
++_triton_hip_gemma_rmsnorm_noted = False
+ 
+ if _is_cuda or _is_xpu or _is_musa:
+     if _is_flashinfer_available:
+@@ -1313,6 +1322,13 @@ class LayerNorm(BaseFusedOp):
+             return self.forward_native(x)
+ 
+ 
++def _note_triton_hip_gemma_rmsnorm() -> None:
++    global _triton_hip_gemma_rmsnorm_noted
++    if not _triton_hip_gemma_rmsnorm_noted:
++        _triton_hip_gemma_rmsnorm_noted = True
++        logger.info("[RDNA4] Gemma RMSNorm: one-launch Triton kernel active")
++
++
+ class GemmaRMSNorm(BaseFusedOp):
+     supports_non_attn_tp_allreduce = True
+ 
+@@ -1398,7 +1414,13 @@ class GemmaRMSNorm(BaseFusedOp):
+         residual: Optional[torch.Tensor] = None,
+         post_residual_addition: Optional[torch.Tensor] = None,
+     ) -> Union[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+-        if _use_aiter and _has_rocm_triton_gemma_rms_norm:
++        if _has_rocm_triton_gemma_rms_norm and (
++            _use_aiter
++            # an empty batch has no grid to launch: it keeps the native path
++            or (_use_triton_hip_gemma_rmsnorm and x.numel() > 0)
++        ):
++            if not _use_aiter:
++                _note_triton_hip_gemma_rmsnorm()
+             if residual is not None:
+                 if post_residual_addition is not None:
+                     residual = residual + post_residual_addition
+diff --git a/python/sglang/srt/models/gemma4_causal.py b/python/sglang/srt/models/gemma4_causal.py
+index 1e17c1b48b2c6e3d4a6a77a62849af74657da636..467dd27d2f084e1b8b23434b2aaf6f056744b69f 100644
+--- a/python/sglang/srt/models/gemma4_causal.py
++++ b/python/sglang/srt/models/gemma4_causal.py
+@@ -646,11 +646,45 @@ class Gemma4DecoderLayer(nn.Module):
+             2 if use_double_wide_mlp else 1
+         )
+ 
++        # On MoE-block layers (parallel dense+MoE Gemma 4 architecture, e.g.
++        # 26B), the dense-MLP branch CAN ship as either:
++        #   (a) PLAIN BF16 (mlp.{gate,up,down}_proj.weight) — original recipe
++        #       expectation; quant_config must be None or the AWQ loader feeds
++        #       the BF16 weight into the qweight slot and every matmul outputs
++        #       garbage (15078 NaN + 3267 inf in layer 0 gate_up_proj alone,
++        #       NaN cascades to lm_head → vocab-low <pad> spam).
++        #   (b) AWQ-packed (mlp.{gate,up,down}_proj.qweight) — what
++        #       mattbucci/gemma-4-26B-AWQ HF mirror + locally-built
++        #       21B-REAP-AWQ-thinking-vision-v3b actually ship; here
++        #       quant_config must be passed or the model creates BF16 .weight
++        #       placeholders that never match the .qweight checkpoint keys
++        #       and forward returns zeros → also <pad> spam.
++        # On Dense-only Gemma 4 (e.g. 31B), the MLP is fully AWQ-packed
++        # (mlp.*.weight_packed), so quant_config must always be passed.
++        # Detection: parse quantization_config.ignore from the model config.
++        # If a regex/string in ignore matches `mlp.*proj`, the calibration
++        # recipe deliberately kept the dense MLP BF16 → use quant_config=None.
++        # Otherwise the dense MLP was quantized → use quant_config.
++        # Bug surfaced 2026-05-03 (SGLANG_GEMMA4_TRACE), expanded to handle
++        # case (b) on 2026-05-09 after env upgrade to v0.5.11 surfaced it.
++        _enable_moe = getattr(config, "enable_moe_block", False)
++        _mlp_quant_config = quant_config
++        if _enable_moe and quant_config is not None:
++            import re as _re
++            qc = getattr(config, "quantization_config", None) or {}
++            _ignore = qc.get("ignore", []) if isinstance(qc, dict) else getattr(qc, "ignore", []) or []
++            _mlp_kept_bf16 = any(
++                _re.search(r"\.mlp\.(gate|up|down)_proj", str(x))
++                or _re.search(r"^mlp\.(gate|up|down)_proj", str(x))
++                for x in _ignore
++            )
++            if _mlp_kept_bf16:
++                _mlp_quant_config = None
+         self.mlp = Gemma4MLP(
+             hidden_size=self.hidden_size,
+             intermediate_size=layer_intermediate_size,
+             hidden_activation=config.hidden_activation,
+-            quant_config=quant_config,
++            quant_config=_mlp_quant_config,
+             prefix=add_prefix("mlp", prefix),
+             reduce_results=False,
+         )
+diff --git a/python/sglang/srt/models/gemma4_mm.py b/python/sglang/srt/models/gemma4_mm.py
+index 0700dab7d8ff7c5f5a7b43e9e30ff747343d7401..045979ee081672840c5299d5b4547a9b7267ff83 100644
+--- a/python/sglang/srt/models/gemma4_mm.py
++++ b/python/sglang/srt/models/gemma4_mm.py
+@@ -202,25 +202,25 @@ class Gemma4ForConditionalGeneration(PreTrainedModel):
+         elif self.pp_group.is_first_rank:
+             self.vision_tower = Gemma4VisionEncoder(
+                 config=config.vision_config,
+-                quant_config=quant_config,
++                quant_config=None,
+                 prefix=add_prefix("vision_tower", prefix),
+             )
+             self.embed_vision = Gemma4MultimodalEmbedder(
+                 config.vision_config,
+                 config.text_config,
+-                quant_config=quant_config,
++                quant_config=None,
+                 prefix=add_prefix("embed_vision", prefix),
+             )
+             if getattr(config, "audio_config", None) is not None:
+                 self.audio_tower = Gemma4AudioEncoder(
+                     config=config.audio_config,
+-                    quant_config=quant_config,
++                    quant_config=None,
+                     prefix=add_prefix("audio_tower", prefix),
+                 )
+                 self.embed_audio = Gemma4MultimodalEmbedder(
+                     config.audio_config,
+                     config.text_config,
+-                    quant_config=quant_config,
++                    quant_config=None,
+                     prefix=add_prefix("embed_audio", prefix),
+                 )
+             else:
+@@ -529,10 +529,26 @@ class Gemma4ForConditionalGeneration(PreTrainedModel):
+                 pv = pv.to(device=vt.device, dtype=self.language_model.dtype())
+                 pp = pp.to(device=vt.device)
+ 
+-                pooled, pooler_mask = vt(pv, pp)
+-
+-                for hs, mask in zip(pooled, pooler_mask):
+-                    real_tokens = hs[mask]
++                # Process frames one-at-a-time instead of as a single batch.
++                # The batched call (pv shape [num_frames, num_patches, ...])
++                # materializes a one_hot tensor of size num_frames *
++                # num_patches * 2 * position_embedding_size in
++                # Gemma4VisionPatchEmbedder._position_embeddings (~1.24 GB
++                # for 12 frames at pooling_kernel_size=3 / 10240 classes /
++                # bf16), which OOMs on Ampere TP=1 after the LM weights +
++                # KV pool are loaded. Per-frame keeps that allocation at
++                # 1/num_frames the size with the same total throughput
++                # cost (vt is the bottleneck either way at video time).
++                # Also avoids the bsz==1 assertion at attention/vision.py:
++                # 254 that the RDNA4 stack hit on the same model — single-
++                # batch calls satisfy both constraints. Validated 2026-05-04
++                # via gemma4 preset port 23355 — patch 026.
++                num_frames = pv.shape[0]
++                for f in range(num_frames):
++                    pooled_f, mask_f = vt(pv[f : f + 1], pp[f : f + 1])
++                    # pooled_f: [1, output_len, hidden]
++                    # mask_f:   [1, output_len]
++                    real_tokens = pooled_f[0][mask_f[0]]
+                     all_embeds.append(
+                         self.embed_vision(
+                             inputs_embeds=real_tokens.unsqueeze(0)
+@@ -592,10 +608,16 @@ class Gemma4ForConditionalGeneration(PreTrainedModel):
+                 pv = pv.to(device=vt.device, dtype=self.language_model.dtype())
+                 pp = pp.to(device=vt.device)
+ 
+-                pooled, pooler_mask = vt(pv, pp)
+-
+-                for hs, mask in zip(pooled, pooler_mask):
+-                    real_tokens = hs[mask]
++                # Same per-frame batching as get_image_feature above (patch 026):
++                # the batched call materializes the position one_hot for all
++                # frames at once (~1.15 GiB for 12 frames), which OOMs a dense
++                # 31B TP=2 server at 128K context where <1 GiB is left after
++                # weights + KV pool. Per-frame keeps it at 1/num_frames with the
++                # same total tower cost.
++                num_frames = pv.shape[0]
++                for f in range(num_frames):
++                    pooled_f, mask_f = vt(pv[f : f + 1], pp[f : f + 1])
++                    real_tokens = pooled_f[0][mask_f[0]]
+                     all_embeds.append(
+                         self.embed_vision(
+                             inputs_embeds=real_tokens.unsqueeze(0)
+diff --git a/python/sglang/srt/models/gemma4_vision.py b/python/sglang/srt/models/gemma4_vision.py
+index c1eab3a5e4023b5fa4009494b0f3a49309fb0507..516e3cc1f00991650f2b9e5f0560648e40bb6c26 100644
+--- a/python/sglang/srt/models/gemma4_vision.py
++++ b/python/sglang/srt/models/gemma4_vision.py
+@@ -497,7 +497,10 @@ class Gemma4VisionPooler(nn.Module):
+         kernel_idxs = kernel_idxs[..., 0] + (max_x // k) * kernel_idxs[..., 1]
+ 
+         weights = F.one_hot(kernel_idxs.long(), length).float() / k_squared
+-        output = weights.transpose(1, 2).to(x.dtype) @ x
++        # Match HF reference: accumulate the avg-pool in FP32, then cast back.
++        # BF16 accumulation over k**2 = 9 patches at hidden_size=1152 loses
++        # precision proportional to bucket variance; FP32 keeps the sum clean.
++        output = (weights.transpose(1, 2) @ x.float()).to(x.dtype)
+         mask = torch.logical_not((weights == 0).all(dim=1))
+         return output, mask
+ 
+@@ -522,6 +525,14 @@ class Gemma4VisionPooler(nn.Module):
+         length = output_length
+         if isinstance(length, (list, tuple)):
+             length = length[0]
++        # Zero out padding-patch hidden states before the avg-pool. Padding
++        # positions are masked in encoder attention but still accumulate non-
++        # zero values from MLPs/residual; if we don't zero them here, the
++        # avg-pool dilutes real-content buckets with padding garbage. Matches
++        # HF reference modeling_gemma4.py:621.
++        hidden_states = hidden_states.masked_fill(
++            padding_positions.unsqueeze(-1), 0.0
++        )
+         if hidden_states.shape[1] == length:
+             mask = ~padding_positions
+         else:

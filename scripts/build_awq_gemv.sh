@@ -19,7 +19,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
-# Source lives in patches/006-rdna4-awq-hip-kernels.patch and is added to the
+# Source lives in patches/003-rdna4-awq-int4.patch and is added to the
 # vendored SGLang tree at apply-time (consistent with the rest of the patch
 # stack). Was orphaned 2026-04-14 (commit 1550f38) when an over-aggressive
 # patch shrink for an unrelated Gemma 4-31B fix stripped the new-file blocks;

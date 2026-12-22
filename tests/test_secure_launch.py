@@ -108,6 +108,9 @@ class SecureLaunchTest(unittest.TestCase):
             use_ray=False,
             enable_igw=False,
             tokenizer_worker_num=1,
+            allow_local_media_files=False,
+            allow_private_media_hosts=False,
+            allowed_media_domains=[secure_launch._NO_REMOTE_MEDIA_DOMAIN],
         )
 
     def test_main_injects_secrets_in_memory_only(self):
@@ -157,6 +160,33 @@ class SecureLaunchTest(unittest.TestCase):
             self.assertEqual(stash["max_queued_requests"], 32)
             self.assertFalse(hasattr(parsed, "api_key"))
             self.assertNotIn("a" * 48, " ".join(argv))
+
+    def test_media_is_closed_by_default(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            _, _, prepared, _ = self._run_main(Path(temp_dir), self._parsed(), None)
+        self.assertIn("--no-allow-local-media-files", prepared[0])
+        self.assertIn("--no-allow-private-media-hosts", prepared[0])
+        index = prepared[0].index("--allowed-media-domains")
+        self.assertTrue(prepared[0][index + 1].endswith(".invalid"))
+
+    def test_media_policy_that_did_not_apply_stops_the_launch(self):
+        for field, value in (
+            ("allow_local_media_files", True),
+            ("allow_private_media_hosts", True),
+            ("allowed_media_domains", []),
+        ):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as temp_dir:
+                parsed = self._parsed()
+                setattr(parsed, field, value)
+                with self.assertRaises(SystemExit):
+                    self._run_main(Path(temp_dir), parsed, None)
+
+    def test_media_options_cannot_be_passed_on_the_command_line(self):
+        for argument in ("--allow-local-media-files", "--allowed-media-dom=x", "--allow-private-media-hosts"):
+            with self.subTest(argument=argument):
+                with mock.patch.object(sys, "argv", ["secure-launch.py", argument]):
+                    with self.assertRaises(SystemExit):
+                        secure_launch.main()
 
     def test_abbreviated_config_option_is_rejected(self):
         with mock.patch.object(sys, "argv", ["secure-launch.py", "--conf=x.yaml"]):
@@ -209,7 +239,12 @@ class SecureLaunchTest(unittest.TestCase):
                     "speculative_remote_instance_loader",
                 ),
             ):
-                parsed = types.SimpleNamespace(**{field: "remote_instance"})
+                parsed = types.SimpleNamespace(
+                    allow_local_media_files=False,
+                    allow_private_media_hosts=False,
+                    allowed_media_domains=[secure_launch._NO_REMOTE_MEDIA_DOMAIN],
+                    **{field: "remote_instance"},
+                )
                 with self.subTest(field=field):
                     with (
                         mock.patch.dict(sys.modules, modules),

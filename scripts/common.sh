@@ -1,7 +1,7 @@
 #!/bin/bash
 # Common configuration for rdna4-inference (triton 3.6 experiment)
 #
-# Reproducible v1.0.0 setup: numbered RDNA4 patches + system RCCL + Triton 3.6.0.
+# Reproducible v1.0.1 setup: numbered RDNA4 patches + system RCCL + Triton 3.6.0.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
@@ -28,15 +28,16 @@ if [ -z "${CONDA_BASE:-}" ]; then
 fi
 export CONDA_BASE
 
-# LIVE = v1.0.0 (promoted 2026-12-05; rebased from v0.5.23 — see patches/v100-rebase-2026-12-04.md).
-# ROLLBACK to v0.5.23: set ENV_NAME=sglang-triton36-v0523 SGLANG_DIR=/data/sgl-v0523 (retained, untouched; its
-# series is the repository at the commit before the promotion). v0.5.22: sglang-triton36-v0522 / /data/sgl-v0522;
-# v0.5.20: sglang-triton36-v0520 / /data/sgl-v0520.
+# LIVE = v1.0.1 (rebased from v1.0.0 and squashed to one patch per subsystem or model family; see
+# patches/v101-rebase-2026-12-21.md).
+# ROLLBACK to v1.0.0: set ENV_NAME=sglang-triton36-v100 SGLANG_DIR=/data/sgl-v100 (retained, untouched; its
+# series is the repository at the commit before the promotion). v0.5.23: sglang-triton36-v0523 / /data/sgl-v0523;
+# v0.5.22: sglang-triton36-v0522 / /data/sgl-v0522; v0.5.20: sglang-triton36-v0520 / /data/sgl-v0520.
 # Older rollbacks v0.5.18 / v0.5.16 / v0.5.15 / v0.5.14: ENV_NAME=sglang-triton36-v051{8,6,5,4} SGLANG_DIR=/data/sgl-v051{8,6,5,4} (retained).
 # The v0.5.12/v0.5.13 rollback envs were removed 2026-07-27 to reclaim disk; re-create via scripts/setup.sh if needed.
-ENV_NAME="${ENV_NAME:-sglang-triton36-v100}"
+ENV_NAME="${ENV_NAME:-sglang-triton36-v101}"
 ROCM_PATH="${ROCM_PATH:-/opt/rocm}"
-SGLANG_DIR="${SGLANG_DIR:-/data/sgl-v100}"
+SGLANG_DIR="${SGLANG_DIR:-/data/sgl-v101}"
 MODELS_DIR="${MODELS_DIR:-$HOME/AI/models}"
 TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-$HOME/.cache/triton_rdna4_t36}"
 PORT="${PORT:-23334}"

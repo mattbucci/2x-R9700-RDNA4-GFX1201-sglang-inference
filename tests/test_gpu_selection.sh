@@ -148,10 +148,14 @@ if SGLANG_SECURE_LAUNCH=1 SGLANG_API_KEY_FILE="$tmpdir/api-key" \
     exit 1
 fi
 
-grep -q 'websocket.close' "$repo_dir/patches/096-sglang-api-auth-hardening.patch"
-grep -q '@auth_level(AuthLevel.ADMIN_FORCE)' "$repo_dir/patches/096-sglang-api-auth-hardening.patch"
-grep -q 'SGLANG_ALLOW_REMOTE_MEDIA' "$repo_dir/patches/096-sglang-api-auth-hardening.patch"
-grep -q 'multimodal/processors/mimo_v2.py' "$repo_dir/patches/096-sglang-api-auth-hardening.patch"
-grep -q '_enforce_delegated_media_source_policy' "$repo_dir/patches/096-sglang-api-auth-hardening.patch"
-grep -q 'bootstrap_host' "$repo_dir/patches/096-sglang-api-auth-hardening.patch"
+# API hardening. Since v1.0.0 the credential redaction, the admin-only routes and the media policy ship upstream;
+# the series keeps the loopback distributed bootstrap of a single-node server (the parsers-and-api patch), and
+# scripts/setup.sh refuses a source tree without the upstream parts.
+security_patch="$repo_dir/patches/011-parsers-and-api.patch"
+grep -q 'bootstrap_host' "$security_patch"
+grep -qF 'if get_parallel().nnodes == 1' "$security_patch"
+grep -qF 'REQUIRED_SECURITY_PATCH="$REPO_DIR/patches/011-parsers-and-api.patch"' "$repo_dir/scripts/setup.sh"
+grep -qF 'grep -qF "SERVER_ARGS_SECRET_FIELD_NAMES"' "$repo_dir/scripts/setup.sh"
+grep -qF 'grep -qF "def check_local_media_file("' "$repo_dir/scripts/setup.sh"
+grep -qF "grep -qF '\"127.0.0.1\"'" "$repo_dir/scripts/setup.sh"
 python "$repo_dir/tests/test_secure_launch.py"

@@ -1,0 +1,461 @@
+diff --git a/python/sglang/srt/arg_groups/choices.py b/python/sglang/srt/arg_groups/choices.py
+index fcbf0f90738f6412d4aab50dca8ab0db41d0acc8..4877f1a165757496f652c5a2cfdb3364773430fb 100644
+--- a/python/sglang/srt/arg_groups/choices.py
++++ b/python/sglang/srt/arg_groups/choices.py
+@@ -193,7 +193,7 @@ DISAGG_TRANSFER_BACKEND_CHOICES = [
+     "mooncake_tcp",
+ ]
+ 
+-GRAMMAR_BACKEND_CHOICES = ["xgrammar", "outlines", "llguidance", "none"]
++GRAMMAR_BACKEND_CHOICES = ["xgrammar", "outlines", "llguidance", "flint", "none"]
+ 
+ BUILT_IN_SAMPLING_BACKENDS = frozenset({"flashinfer", "pytorch", "ascend", "intel_xpu"})
+ SAMPLING_BACKEND_CHOICES = set(BUILT_IN_SAMPLING_BACKENDS)
+diff --git a/python/sglang/srt/constrained/base_grammar_backend.py b/python/sglang/srt/constrained/base_grammar_backend.py
+index e25b10e212e0de2fc4d71d4aa15d1f7ac4dc3921..77e57624d2df43ef1a82dab8dd3651f11b617224 100644
+--- a/python/sglang/srt/constrained/base_grammar_backend.py
++++ b/python/sglang/srt/constrained/base_grammar_backend.py
+@@ -427,6 +427,21 @@ def create_grammar_backend(
+             )
+             get_context().override("grammar.import_fallback", grammar_backend="none")
+             return None
++    elif name == "flint":
++        # XGrammar with Flint's optional <think> block before every constraint
++        # (constrained/flint_grammar_backend.py). Pairs with --reasoning-parser
++        # flint; the model checks the combination at load.
++        from sglang.srt.constrained.flint_grammar_backend import (
++            FlintGrammarBackend,
++        )
++
++        grammar_backend = FlintGrammarBackend(
++            tokenizer,
++            vocab_size=vocab_size,
++            model_eos_token_ids=list(eos_token_ids) if eos_token_ids else None,
++            any_whitespace=not get_serving().constrained_json_disable_any_whitespace,
++            max_whitespace_cnt=get_serving().constrained_json_max_whitespace_cnt,
++        )
+     elif name == "llguidance":
+         from sglang.srt.constrained.llguidance_backend import GuidanceBackend
+ 
+diff --git a/python/sglang/srt/constrained/flint_grammar_backend.py b/python/sglang/srt/constrained/flint_grammar_backend.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a6a99b35aac37c668582e61f3aa5afb7496490fb
+--- /dev/null
++++ b/python/sglang/srt/constrained/flint_grammar_backend.py
+@@ -0,0 +1,91 @@
++# Copyright 2023-2026 SGLang Team
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++"""``--grammar-backend flint``: XGrammar with Flint's optional reasoning before
++every constraint.
++
++Flint decides on each turn whether to reason, and its chat template has no
++thinking switch. With the stock backends a constraint (response format, regex,
++EBNF, structural tag, the ``flint`` tool-call grammar included) either applies
++from the first token, so Flint cannot reason, or, when a request declares
++thinking, only after a ``</think>``, so nothing is constrained when Flint
++answers directly. This backend compiles each constraint after an optional
++``<think>...</think>`` block instead. Legacy structural tags (``structures`` /
++``triggers``) are passed through unchanged. The ``flint`` reasoning parser
++moves the block out of ``content`` and never declares a request as thinking,
++so SGLang's reasoner wrapper starts every request in generation mode and this
++backend's grammar is live from the first token.
++
++Ported from the vendor's ``flint_sglang`` 0.1.4 kit (Apache-2.0).
++"""
++
++from __future__ import annotations
++
++import json
++import logging
++
++from pydantic import ValidationError
++from xgrammar.structural_tag import (
++    Format,
++    GrammarFormat,
++    JSONSchemaFormat,
++    RegexFormat,
++    StructuralTag,
++)
++
++from sglang.srt.constrained.base_grammar_backend import (
++    BaseGrammarObject,
++    InvalidGrammarObject,
++)
++from sglang.srt.constrained.flint_structural_tags import reasoning_then
++from sglang.srt.constrained.utils import is_legacy_structural_tag
++from sglang.srt.constrained.xgrammar_backend import XGrammarGrammarBackend
++
++logger = logging.getLogger(__name__)
++
++GRAMMAR_BACKEND_NAME = "flint"
++
++
++class FlintGrammarBackend(XGrammarGrammarBackend):
++    """XGrammar backend that lets Flint reason before a json_schema, regex,
++    ebnf or structural-tag constraint."""
++
++    def __init__(self, tokenizer, **kwargs):
++        super().__init__(tokenizer, **kwargs)
++        self.tokenizer = tokenizer
++
++    def dispatch_json(self, key_string: str) -> BaseGrammarObject:
++        try:
++            schema = True if key_string == "$$ANY$$" else json.loads(key_string)
++        except json.JSONDecodeError as e:
++            logger.error(f"Hit invalid json_schema: {key_string=}, {e=}")
++            return InvalidGrammarObject(str(e))
++        return self._after_reasoning(JSONSchemaFormat(json_schema=schema))
++
++    def dispatch_regex(self, key_string: str) -> BaseGrammarObject:
++        return self._after_reasoning(RegexFormat(pattern=key_string))
++
++    def dispatch_ebnf(self, key_string: str) -> BaseGrammarObject:
++        return self._after_reasoning(GrammarFormat(grammar=key_string))
++
++    def dispatch_structural_tag(self, key_string: str) -> BaseGrammarObject:
++        try:
++            tag = json.loads(key_string)
++            if is_legacy_structural_tag(tag):
++                return super().dispatch_structural_tag(key_string)
++            self._sanitize_structural_format(tag["format"])
++            constraint = StructuralTag.model_validate(tag).format
++        except (json.JSONDecodeError, KeyError, AssertionError, ValidationError) as e:
++            logger.error(f"Hit invalid structural_tag: {key_string=}, {e=}")
++            return InvalidGrammarObject(str(e))
++        return self._after_reasoning(constraint)
++
++    def _after_reasoning(self, constraint: Format) -> BaseGrammarObject:
++        tag = reasoning_then(self.tokenizer, constraint)
++        return super().dispatch_structural_tag(tag.model_dump_json())
++
++
++__all__ = ["GRAMMAR_BACKEND_NAME", "FlintGrammarBackend"]
+diff --git a/python/sglang/srt/constrained/flint_structural_tags.py b/python/sglang/srt/constrained/flint_structural_tags.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..05d2ac9b15cb6cc92bb81a428d942aa0f4f7269b
+--- /dev/null
++++ b/python/sglang/srt/constrained/flint_structural_tags.py
+@@ -0,0 +1,200 @@
++# Copyright 2023-2026 SGLang Team
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++"""XGrammar structural tags for Flint's chat protocol.
++
++``build_flint_tool_grammar`` describes what Flint writes after its reasoning in
++a turn with tools: text free of protocol markers, then tool calls in Flint's
++format (``<tool_call>name<arg_key>k</arg_key><arg_value>v</arg_value></tool_call>``)
++to the request's tools: any number with ``tool_choice="auto"``, at least one with
++``"required"``, exactly one call of the named tool for a named choice, and at
++most one when the request sets ``parallel_tool_calls`` to false. The call tag is
++XGrammar's built-in ``glm_4_7`` structural tag, which is byte-identical to
++Flint's wire format: argument values follow a tool's JSON schema when the tool
++sets ``strict: true``; FLINT_STRICT_TOOLS (default 1) forces it on every tool so the
++parameter schema (``required`` keys included) is compiled instead of free-form JSON.
++
++``reasoning_then`` puts Flint's optional ``<think>...</think>`` block before a
++constraint; the ``flint`` grammar backend does that for every constraint, the
++tool grammar included, because Flint decides on each turn whether to reason.
++
++The grammar never names the token that ends the turn: SGLang hands XGrammar the
++model's EOS ids as stop tokens, which XGrammar allows wherever the grammar can
++end and never as grammar tokens, so ``<|observation|>`` (after tool calls),
++``<|user|>`` and end-of-text close the turn.
++
++Ported from the vendor's ``flint_sglang`` 0.1.4 kit (Apache-2.0).
++"""
++
++from __future__ import annotations
++
++import os
++from typing import Any, Dict, List, Literal, Union
++
++from transformers.tokenization_utils_base import PreTrainedTokenizerBase
++from xgrammar.builtin_structural_tag import get_model_structural_tag
++from xgrammar.structural_tag import (
++    AnyTextFormat,
++    Format,
++    OptionalFormat,
++    SequenceFormat,
++    StructuralTag,
++    TagFormat,
++    TokenFormat,
++)
++
++THINK_START = "<think>"
++THINK_END = "</think>"
++
++PROTOCOL_MARKERS = (
++    THINK_START,
++    THINK_END,
++    "<tool_call>",
++    "</tool_call>",
++    "<arg_key>",
++    "</arg_key>",
++    "<arg_value>",
++    "</arg_value>",
++    "<|begin_of_text|>",
++    "<|end_of_text|>",
++    "<|system|>",
++    "<|developer|>",
++    "<|user|>",
++    "<|assistant|>",
++    "<|observation|>",
++)
++STOP_MARKERS = ("<|end_of_text|>", "<|user|>", "<|observation|>")
++
++ToolChoiceLike = Union[Literal["auto", "required"], Dict[str, Any]]
++
++
++# Scaffold metadata keys that some schemas declare BEFORE the payload key (oh-my-pi puts its
++# ``i`` intent string first on bash/read/edit/write/grep/glob). XGrammar 0.2.7 compiles a strict
++# object schema in declaration order (``any_order=True`` would drop ``required``), so a model
++# that writes the payload first gets the metadata key forced onto the wire and puts the payload
++# in it (3090 rig 2026-10-28: 7.4 % of omp bash calls swapped, 47 % of sessions re-emitting the
++# call inside the forced value). Moving these keys last keeps required-ness and lets the model
++# write ``command`` first.
++METADATA_KEYS_LAST = ("i", "description", "intent", "explanation", "reason", "summary")
++# Tools Flint writes intent-first keep the declared order. With ``i`` last on every tool the
++# filler argument moved from bash to oh-my-pi's hashline ``edit`` (3090 rig 2026-11-11: ``input``
++# forced first, Flint writes ``x``/``true`` there, 45.7 % of edit calls, the edit fails and is
++# retried).
++DECLARED_ORDER_TOOLS = ("edit",)
++
++
++def _as_strict(tool: Dict[str, Any]) -> Dict[str, Any]:
++    """Copy of an OpenAI-style tool dict with ``function.strict`` forced True (schema-constrained
++    arguments) and the schema's metadata keys ordered after its payload keys (not for
++    DECLARED_ORDER_TOOLS)."""
++    if tool.get("type") != "function" or not isinstance(tool.get("function"), dict):
++        return tool
++    fn = dict(tool["function"])
++    fn["strict"] = True
++    params = fn.get("parameters")
++    if (
++        fn.get("name") not in DECLARED_ORDER_TOOLS
++        and isinstance(params, dict)
++        and isinstance(params.get("properties"), dict)
++    ):
++        props = params["properties"]
++        ordered = {k: v for k, v in props.items() if k not in METADATA_KEYS_LAST}
++        ordered.update({k: v for k, v in props.items() if k in METADATA_KEYS_LAST})
++        params = dict(params)
++        params["properties"] = ordered
++        fn["parameters"] = params
++    out = dict(tool)
++    out["function"] = fn
++    return out
++
++
++def build_flint_tool_grammar(
++    tools: List[Dict[str, Any]] | None = None,
++    tool_choice: ToolChoiceLike = "auto",
++    parallel_tool_calls: bool = True,
++) -> StructuralTag:
++    """The structural tag for what Flint writes after its reasoning in a turn
++    with tools.
++
++    Args:
++        tools: OpenAI-style function tool definitions (``Tool.model_dump()``).
++            Without tools the turn is plain text.
++        tool_choice: ``"auto"``, ``"required"`` or a named choice
++            (``{"type": "function", "function": {"name": ...}}``).
++        parallel_tool_calls: False allows at most one call.
++    """
++    elements: List[Format] = [AnyTextFormat(excludes=list(PROTOCOL_MARKERS))]
++    if tools:
++        # XGrammar's "required" is one or more calls; "auto" wraps them as
++        # optional after the text so a text-only answer stays legal.
++        calls_choice = "required" if tool_choice == "auto" else tool_choice
++        # SGLang's Function model defaults ``strict`` to False and XGrammar maps a
++        # non-strict tool to schema-free arguments (``_get_function_parameters``
++        # -> True): the call is well-formed JSON but ``required`` keys are not
++        # enforced. Flint drops them (3090 rig 2026-10-22: 23/24 opencode calls
++        # without the required ``description`` / with ``path`` for ``filePath``,
++        # 0/2 patches), so compile every tool's real parameter schema unless
++        # FLINT_STRICT_TOOLS=0 asks for the vendor behaviour.
++        if os.environ.get("FLINT_STRICT_TOOLS", "1") != "0":
++            tools = [_as_strict(t) for t in tools]
++        calls = get_model_structural_tag(
++            model="glm_4_7",
++            tools=tools,
++            tool_choice=calls_choice,
++            reasoning=False,
++            parallel_tool_calls=parallel_tool_calls,
++        ).format
++        elements.append(
++            OptionalFormat(content=calls) if tool_choice == "auto" else calls
++        )
++    return StructuralTag(format=SequenceFormat(elements=elements))
++
++
++def reasoning_then(
++    tokenizer: PreTrainedTokenizerBase, constraint: Format
++) -> StructuralTag:
++    """Flint's optional reasoning block followed by ``constraint``.
++
++    Raises:
++        ValueError: if ``<think>`` or ``</think>`` is not a dedicated token.
++    """
++    return StructuralTag(
++        format=SequenceFormat(
++            elements=[OptionalFormat(content=_reasoning(tokenizer)), constraint]
++        )
++    )
++
++
++def _reasoning(tokenizer: PreTrainedTokenizerBase) -> TagFormat:
++    return TagFormat(
++        begin=TokenFormat(token=dedicated_token_id(tokenizer, THINK_START)),
++        content=AnyTextFormat(excludes=[THINK_END, *STOP_MARKERS]),
++        end=TokenFormat(token=dedicated_token_id(tokenizer, THINK_END)),
++    )
++
++
++def dedicated_token_id(tokenizer: PreTrainedTokenizerBase, marker: str) -> int:
++    token_id = tokenizer.convert_tokens_to_ids(marker)
++    if (
++        not isinstance(token_id, int)
++        or tokenizer.convert_ids_to_tokens(token_id) != marker
++        or tokenizer.encode(marker, add_special_tokens=False) != [token_id]
++    ):
++        raise ValueError(
++            f"Flint grammar requires {marker!r} to be a dedicated vocabulary token"
++        )
++    return token_id
++
++
++__all__ = [
++    "PROTOCOL_MARKERS",
++    "STOP_MARKERS",
++    "THINK_END",
++    "THINK_START",
++    "build_flint_tool_grammar",
++    "dedicated_token_id",
++    "reasoning_then",
++]
+diff --git a/python/sglang/srt/function_call/flint_detector.py b/python/sglang/srt/function_call/flint_detector.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..345da2ebb29e5b0bcb3e13618c0904ca21731135
+--- /dev/null
++++ b/python/sglang/srt/function_call/flint_detector.py
+@@ -0,0 +1,92 @@
++# Copyright 2023-2026 SGLang Team
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++"""Tool-call parser for Flint (``--tool-call-parser flint``).
++
++Flint writes GLM-4.7's tool-call wire format
++(``<tool_call>name<arg_key>k</arg_key><arg_value>v</arg_value></tool_call>``),
++so parsing is the GLM-4.7 detector's. What differs is the grammar: every
++request with tools (``tool_choice`` auto, required or a named function) is
++constrained by ``build_flint_tool_grammar`` (text without protocol markers,
++then the calls), and the ``flint`` grammar backend lets Flint reason before it.
++As in OpenAI's API a tool's argument schema is enforced only when the tool is
++sent with ``strict: true``; other tools keep the call format but not the schema.
++
++Ported from the vendor's ``flint_sglang`` 0.1.4 kit (Apache-2.0).
++"""
++
++from __future__ import annotations
++
++import re
++from typing import List, Literal, Optional, Union
++
++from xgrammar import StructuralTag
++
++from sglang.srt.constrained.flint_structural_tags import build_flint_tool_grammar
++from sglang.srt.entrypoints.openai.protocol import Tool, ToolChoice
++from sglang.srt.function_call.glm47_moe_detector import Glm47MoeDetector
++
++TOOL_CALL_PARSER_NAME = "flint"
++
++
++class FlintDetector(Glm47MoeDetector):
++    """GLM-4.7 wire format with Flint's turn grammar for every tool choice."""
++
++    def __init__(self) -> None:
++        super().__init__()
++        # XGrammar's tool-call tag allows whitespace after the tool name; SGLang
++        # strips it when streaming, so strip it here too before the name is
++        # used to type the arguments.
++        self.func_detail_regex = re.compile(
++            r"<tool_call>(.*?)\s*(<arg_key>.*?)?</tool_call>", re.DOTALL
++        )
++
++    def parses_required_natively(self) -> bool:
++        # Never take the GLM full-assistant EBNF path: its special tokens are
++        # GLM's, not Flint's.
++        return False
++
++    def supports_structural_tag(self) -> bool:
++        return True
++
++    def get_structural_tag_name(self) -> Optional[str]:
++        return None
++
++    def get_structural_tag(
++        self,
++        tools: Union[List[Tool], None] = None,
++        tool_choice: Union[ToolChoice, Literal["auto", "required"]] = "auto",
++        thinking_mode: bool = False,
++        parallel_tool_calls: bool = True,
++    ) -> StructuralTag:
++        # thinking_mode is deliberately ignored: the flint grammar backend puts
++        # the optional <think> block in front of this tag itself.
++        choice = (
++            tool_choice.model_dump()
++            if isinstance(tool_choice, ToolChoice)
++            else tool_choice
++        )
++        return build_flint_tool_grammar(
++            [tool.model_dump() for tool in tools or []],
++            choice,
++            parallel_tool_calls,
++        )
++
++    def get_auto_tool_call_structural_tag(
++        self,
++        tools: Union[List[Tool], None] = None,
++        thinking_mode: bool = False,
++        parallel_tool_calls: bool = True,
++    ) -> StructuralTag:
++        return self.get_structural_tag(
++            tools=tools,
++            tool_choice="auto",
++            thinking_mode=thinking_mode,
++            parallel_tool_calls=parallel_tool_calls,
++        )
++
++
++__all__ = ["TOOL_CALL_PARSER_NAME", "FlintDetector"]
+diff --git a/python/sglang/srt/function_call/function_call_parser.py b/python/sglang/srt/function_call/function_call_parser.py
+index 00fd35169e0e493ffc41bc61d4a77c0b647461a4..786bb12a523b362e814f5abb0217175bd0f595bc 100644
+--- a/python/sglang/srt/function_call/function_call_parser.py
++++ b/python/sglang/srt/function_call/function_call_parser.py
+@@ -34,6 +34,7 @@ from sglang.srt.function_call.glm4_moe_detector import (
+     GlmSpecialTokenConfig,
+     generate_glm_grammar,
+ )
++from sglang.srt.function_call.flint_detector import FlintDetector
+ from sglang.srt.function_call.glm47_moe_detector import Glm47MoeDetector
+ from sglang.srt.function_call.gpt_oss_detector import GptOssDetector
+ from sglang.srt.function_call.granite_toolcall_detector import GraniteToolCallDetector
+@@ -96,7 +97,7 @@ class FunctionCallParser:
+         "ernie55": Ernie5_5Detector,
+         "glm": Glm4MoeDetector,
+         "glm47": Glm47MoeDetector,
+-        "flint": Glm47MoeDetector,
++        "flint": FlintDetector,
+         "ergo": ErgoDetector,
+         "gpt-oss": GptOssDetector,
+         "granite_toolcall_parser": GraniteToolCallDetector,
