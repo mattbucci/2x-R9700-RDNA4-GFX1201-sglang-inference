@@ -6278,7 +6278,9 @@ HTTP 400. Receipts: `benchmarks/mistral5-nano/mtp-images/`.
 **Mistral 5 Nano: the peer-to-peer all-reduce adds 3 to 4 % of decode, bit-identical (#82).**
 `SGLANG_USE_1STAGE_ALLREDUCE=1` moves the 102 reductions of a forward pass off RCCL: 46.1 and 45.8 tok/s against 44.3
 and 44.7 at 27 input tokens, 45.7 against 44.2 at 29K, arms in both orders. Tokens, logprobs and top-5 are identical
-over 36 probed positions; prefill and memory do not change. On in the `nano` preset. Receipts:
+over 36 probed positions; prefill and memory do not change. The first preset edit had no effect (44.65 tok/s as
+shipped): the launcher passes `--disable-custom-all-reduce` unless a preset clears `CUSTOM_AR`, and the A/B did not
+go through the launcher. The preset now clears it. Receipts:
 `benchmarks/mistral5-nano/onestage-allreduce/`.
 
 **SGLang v1.0.1, Qwen4: the decode gap is an FP4 round trip that runs as PyTorch launches off gfx950.** An eager launch

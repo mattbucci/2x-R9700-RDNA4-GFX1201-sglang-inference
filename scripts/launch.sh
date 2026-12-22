@@ -1353,8 +1353,11 @@ PYEOF
             export SGLANG_SHORTCUT_FUSED_BLOCK_OPS="${SGLANG_SHORTCUT_FUSED_BLOCK_OPS:-1}"
             export SGLANG_SHORTCUT_FUSED_READ="${SGLANG_SHORTCUT_FUSED_READ:-1}"
             # The 102 reductions per forward pass on the peer-to-peer kernel instead of RCCL: identical tokens and
-            # logprobs, decode +3..4 %.
-            export SGLANG_USE_1STAGE_ALLREDUCE="${SGLANG_USE_1STAGE_ALLREDUCE:-1}"
+            # logprobs, decode +3..4 %. ENABLE_CUSTOM_ALL_REDUCE=0 restores RCCL.
+            if [[ "${ENABLE_CUSTOM_ALL_REDUCE:-1}" == "1" ]]; then
+                CUSTOM_AR=""
+                export SGLANG_USE_1STAGE_ALLREDUCE="${SGLANG_USE_1STAGE_ALLREDUCE:-1}"
+            fi
             # The MoE router in one launch: ids and scores bit-equal to the stable sort, decode +3 %.
             export SGLANG_SHORTCUT_ROUTER_KERNEL="${SGLANG_SHORTCUT_ROUTER_KERNEL:-1}"
             # Four HIP hardware queues, as for qwen4: with 8 a captured decode graph can land in a slower state.
