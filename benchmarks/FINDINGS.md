@@ -6378,3 +6378,8 @@ On the preset, codes planted one per page all read back in order: 5 pages in 17.
 (61,639 prompt tokens) in 86.6 s, 5 pages after a long text (174,336 prompt tokens) in 74.9 s. Lowest free memory 713 MiB,
 no fault; a screenshot question at 204K and the capability probes pass. Encoding costs about 2 to 3 s per full page. Receipts:
 `benchmarks/mistral5-nano/multi-image/`, probe `experiments/21-mistral5-nano/multi_image_probe.py`.
+
+**Mistral 5 Nano misreads exact strings in small page text (#82).** Five 1,456 px pages, one planted code each, two
+seeds, greedy: 20 px text reads 5 of 5 every time, 14 px 9 of 10, 11 px 8 of 10, 9 px 0 of 10; the misses are single
+wrong characters. Text compaction is the safer choice for an agent whose history holds paths, hashes or numbers.
+Receipts: `benchmarks/mistral5-nano/multi-image/dense-*.json`.
