@@ -66,6 +66,13 @@ def _resolved_value(server_args, name):
     return getattr(server_args, name)
 
 
+def _differs(server_args, name, default) -> bool:
+    """Whether a field was set to something else than its default. SGLang v1.0.1 keeps an argument nobody passed as
+    None on the record."""
+    value = getattr(server_args, name, None)
+    return value is not None and value != default
+
+
 def _resolve_server_args(server_args, **fields):
     """Set policy/credential fields on the parsed ServerArgs.
 
@@ -267,11 +274,10 @@ def main() -> None:
         ),
         "use_ray": getattr(server_args, "use_ray", False),
         "enable_igw": getattr(server_args, "enable_igw", False),
-        "tokenizer_worker_num": getattr(server_args, "tokenizer_worker_num", 1) != 1,
+        "tokenizer_worker_num": _differs(server_args, "tokenizer_worker_num", 1),
         "enable_lora": getattr(server_args, "enable_lora", False),
         "lora_paths": bool(getattr(server_args, "lora_paths", None)),
-        "disaggregation_mode": getattr(server_args, "disaggregation_mode", "null")
-        != "null",
+        "disaggregation_mode": _differs(server_args, "disaggregation_mode", "null"),
         "kv_event_publisher": bool(getattr(server_args, "kv_events_config", None)),
         "forward_pass_metrics": getattr(
             server_args, "enable_forward_pass_metrics", False
@@ -297,15 +303,15 @@ def main() -> None:
         ),
         "elastic_ep": getattr(server_args, "elastic_ep_backend", None)
         not in (None, "none"),
-        "moe_a2a": getattr(server_args, "moe_a2a_backend", "none") != "none",
+        "moe_a2a": _differs(server_args, "moe_a2a_backend", "none"),
         "speculative_moe_a2a": getattr(
             server_args, "speculative_moe_a2a_backend", None
         )
         not in (None, "none"),
-        "pipeline_parallel": getattr(server_args, "pp_size", 1) != 1,
-        "data_parallel": getattr(server_args, "dp_size", 1) != 1,
-        "multi_node": getattr(server_args, "nnodes", 1) != 1
-        or getattr(server_args, "node_rank", 0) != 0,
+        "pipeline_parallel": _differs(server_args, "pp_size", 1),
+        "data_parallel": _differs(server_args, "dp_size", 1),
+        "multi_node": _differs(server_args, "nnodes", 1)
+        or _differs(server_args, "node_rank", 0),
         "external_dist_init": bool(getattr(server_args, "dist_init_addr", None)),
         "fixed_nccl_port": getattr(server_args, "nccl_port", None) is not None,
     }
