@@ -6300,3 +6300,14 @@ measured there does not carry over. Receipts: `benchmarks/rebase-v101/qwen4-fuse
 prefix (appended, branched and repeated turns); four 146K cold prefills at 2,527 tok/s between image probes, without
 an error. Peak device memory in use 32,091 of 32,624 MiB. The screenshot at 150K was refused, being larger than the
 154,816-token pool. Receipts: `benchmarks/mistral5-nano/mtp-images/driver-gate.log`.
+
+**Mistral 5 Nano: the one-launch MoE router kernel adds 3 % of decode, bit-identical (#82).** 46.1 / 46.4 tok/s
+against 44.8 / 44.7 at 27 input tokens, 45.8 / 45.8 against 44.3 / 43.6 at 29K, arms in both orders; ids and scores
+equal the stable sort, and tokens, logprobs and top-5 are identical over 36 probed positions. On in the `nano`
+preset. Not yet measured together with the peer-to-peer all-reduce. Receipts:
+`benchmarks/mistral5-nano/router-kernel/`.
+
+**SGLang v1.0.1, Qwen4 from the installed tree.** Preset as shipped with MTP: decode 104.4 / 106.9 / 103.9 / 98.6 tok/s
+at 34 / 7K / 58K / 197K input tokens (v1.0.0 row: 101.7 short, 93.6 at 197K), cold prefill 6,283 / 5,999 / 5,867 tok/s
+at 29K / 117K / 197K, needles 9 of 9 to 197K, capabilities 5 of 5. The first appended turn after a 29K prefix is read
+again in full, on v1.0.0 as well (4.7 s there). Receipts: `benchmarks/rebase-v101/qwen4-installed/`.

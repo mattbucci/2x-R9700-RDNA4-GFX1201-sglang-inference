@@ -1,0 +1,23 @@
+[18:02:20] huge pages reserved: 0; host memory available 55 GiB
+[18:03:07] boot promo-qwen4: launch.sh qwen4
+[18:05:19] UP promo-qwen4: pid 2688432 max_total_num_tokens=452800
+[18:05:19] qwen4 serves from: env sglang-triton36-v101 tree sglang |  | version  | Qwen4-35B-A3B-FP8' 'quantization': 'fp8' 'context_length': 262144 queues GPU_MAX_HW_QUEUES=4
+[18:05:19] qwen4 kernel lines: 4 | [RDNA4] attention-TP sum: BF16 wire on a two-rank group active ;[RDNA4] DeltaNet projections: TP-split over 2 ranks;
+[18:05:25] qwen4 caps rc=0: --- 5/5 passed in 4.6s ---|
+[18:05:30] qwen4 identity rc=0: 8192: 8722 prompt tokens, 384 out, length, 4.9 s, 7ae23f1b66|
+[18:05:40] qwen4 decode rc=0:   ctx~128: MEDIAN 104.306 tok/s  input_len~34  [101.42..104.41]  sample=|  ctx~32768: MEDIAN 103.686 tok/s  input_len~29263  [97.39..103.75]  sam|
+[18:05:46] qwen4 cold prefill rc=0:   ctx~32768: prompt_tokens=29264 prefill 4.63 s = 6,315 tok/s|
+[18:06:01] qwen4 branch-turn rc=0: append: prefix 29273 tokens, cold 4.81 s | re-reads 1 of 4 (turns [1]) | first-token s [4.672, 0.128, 0.12, 0.12] | cached [None, None, None, None]|
+[18:06:02] qwen4 overflow 400s rc=0: ok   prompt longer than the context: HTTP 400, read as overflow True: "Input length (262231 tokens) exceeds the maximum allowed length (262135 tokens). This model's maximum context length is 262135 tokens on this server. Use a shorter input or enable --allow-auto-truncat"|ok   prompt fits, max_tokens does not: HTTP 400, read as overflow True: "Requested token count exceeds the model's maximum context length. This model's maximum context length is 262144 tokens on this server. You requested a total of 262172 tokens: 28 tokens from the input "|OVERFLOW WORDING PASS (model models/Qwen4-35B-A3B-FP8, context 262144)|
+[18:06:02] qwen4 server log: faults 0, tracebacks 0, oom 0, import errors 39
+[18:06:52] boot promo-qwen38: launch.sh qwen38
+[18:08:00] UP promo-qwen38: pid 2691569 max_total_num_tokens=491515
+[18:08:00] qwen38 serves from: env sglang-triton36-v101 tree sglang |  | version  | Qwen3.8-27B-FP8' 'quantization': 'fp8' 'context_length': 262144 queues GPU_MAX_HW_QUEUES=8
+[18:08:00] qwen38 kernel lines: 573 | [RDNA4] attention-TP sum: BF16 wire on a two-rank group active ;[RDNA4] block-FP8 M=1 decode: native HIP W8A16 GEMV active;[RDNA4] block-FP8 M=2..32 rows: native HIP W8A16 WMMA GEMM active;[RDNA4] custom all-reduce: uncached staging buffer on a PCIe-linked group, in;[RDNA4] DeltaNet in_proj_ba: one-launch Triton GEMV active;[RDNA4] DeltaNet in_proj_ba: row-invariant Triton GEMM active above 16 rows;[RDNA4] DeltaNet projections: TP-split over 2 ranks;[RDNA4] dense MLP: TP-split over 2 ranks;[RDNA4] Gemma RMSNorm: one-launch Triton kernel active;[RDNA4] split-KV verify: causal sliding-window prefix stage active ;[RDNA4] Using triton_w8a8_block_fp8_linear for dense FP8;[RDNA4] verify attention: GQA-grouped split-KV prefix stage active ;
+[18:08:05] qwen38 caps rc=0: --- 5/5 passed in 4.4s ---|
+[18:08:12] qwen38 identity rc=0: 8192: 8752 prompt tokens, 384 out, length, 6.7 s, dc923d478d|
+[18:08:30] qwen38 decode rc=0:   ctx~128: MEDIAN 72.507 tok/s  input_len~64  [72.44..72.64]  sample='We|  ctx~32768: MEDIAN 82.518 tok/s  input_len~29293  [75.65..82.85]  sampl|
+[18:08:42] qwen38 cold prefill rc=0:   ctx~32768: prompt_tokens=29253 prefill 10.83 s = 2,701 tok/s|
+[18:09:10] qwen38 branch-turn rc=0: append: prefix 29304 tokens, cold 10.9 s | re-reads 1 of 4 (turns [1]) | first-token s [10.809, 0.208, 0.206, 0.161] | cached [None, None, None, None]|
+[18:09:11] qwen38 overflow 400s rc=0: ok   prompt longer than the context: HTTP 400, read as overflow True: "Input length (262260 tokens) exceeds the maximum allowed length (262138 tokens). This model's maximum context length is 262138 tokens on this server. Use a shorter input or enable --allow-auto-truncat"|ok   prompt fits, max_tokens does not: HTTP 400, read as overflow True: "Requested token count exceeds the model's maximum context length. This model's maximum context length is 262144 tokens on this server. You requested a total of 262199 tokens: 55 tokens from the input "|OVERFLOW WORDING PASS (model models/Qwen3.8-27B-FP8, context 262144)|
+[18:09:11] qwen38 server log: faults 0, tracebacks 0, oom 0, import errors 39

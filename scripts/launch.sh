@@ -1355,8 +1355,8 @@ PYEOF
             # The 102 reductions per forward pass on the peer-to-peer kernel instead of RCCL: identical tokens and
             # logprobs, decode +3..4 %.
             export SGLANG_USE_1STAGE_ALLREDUCE="${SGLANG_USE_1STAGE_ALLREDUCE:-1}"
-            # The one-launch router kernel waits for its serving A/B.
-            export SGLANG_SHORTCUT_ROUTER_KERNEL="${SGLANG_SHORTCUT_ROUTER_KERNEL:-0}"
+            # The MoE router in one launch: ids and scores bit-equal to the stable sort, decode +3 %.
+            export SGLANG_SHORTCUT_ROUTER_KERNEL="${SGLANG_SHORTCUT_ROUTER_KERNEL:-1}"
             # Four HIP hardware queues, as for qwen4: with 8 a captured decode graph can land in a slower state.
             export GPU_MAX_HW_QUEUES="${GPU_MAX_HW_QUEUES:-4}"
             REASONING="--reasoning-parser mistral"

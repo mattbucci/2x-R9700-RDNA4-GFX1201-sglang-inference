@@ -1,0 +1,76 @@
+[17:32:26] huge pages reserved: 0; host memory available 55 GiB
+[17:33:20] router kernel gpu test rc=0
+[17:33:20]   Failed to import amdsmi with ModuleNotFoundError("No module named 'amdsmi'")
+[17:33:20]   score space: ids {'kernel sigmoid': 45, 'PyTorch sigmoid': 45} of 45 cases, scores {'kernel sigmoid': 39, 'PyTorch sigmoid': 45} of 45; in-kernel renormalization bit-equal per order {'kernel sigmoid': {1: 13, 2: 14, 3: 18, 4: 18, 5: 39}, 'PyTorch sigmoid': {1: 13, 2: 14, 3: 18, 4: 18, 5: 45}}; rows with equal keys inside the selection 11546; first misses {('renorm', 1): ('random', 1, 10, 1.4901161193847656e-08), ('renorm', 2): ('coarse', 1, 10, 1.4901161193847656e-08), ('renorm', 3): ('coarse', 1, 10, 1.4901161193847656e-08), ('renorm', 4): ('coarse', 1,
+[17:33:20]   score space: ids equal and in the stable order on all 45 cases, either sigmoid: PASS
+[17:33:20]   score space: unnormalized scores bit-equal on all 45 cases with PyTorch's sigmoid passed in: PASS
+[17:33:20]   score space: the kernel's own sigmoid returns PyTorch's bits on all cases: False (reported: without it the kernel reads PyTorch's sigmoid)
+[17:33:20]   score space: an in-kernel summation order matches PyTorch on all cases: True (reported: without one the renormalization stays in PyTorch)
+[17:33:20]   logit space: ids {'kernel sigmoid': 45, 'PyTorch sigmoid': 45} of 45 cases, scores {'kernel sigmoid': 40, 'PyTorch sigmoid': 45} of 45; in-kernel renormalization bit-equal per order {'kernel sigmoid': {1: 22, 2: 20, 3: 21, 4: 21, 5: 40}, 'PyTorch sigmoid': {1: 22, 2: 20, 3: 21, 4: 21, 5: 45}}; rows with equal keys inside the selection 11546; first misses {('renorm', 1): ('coarse, zero bias', 1, 10, 1.4901161193847656e-08), ('renorm', 2): ('coarse, zero bias', 1, 10, 1.4901161193847656e-08), ('renorm', 3): ('coarse, zero bias', 1, 10, 1.4901161193847656e-
+[17:33:20]   logit space: ids equal and in the stable order on all 45 cases, either sigmoid: PASS
+[17:33:20]   logit space: unnormalized scores bit-equal on all 45 cases with PyTorch's sigmoid passed in: PASS
+[17:33:20]   logit space: the kernel's own sigmoid returns PyTorch's bits on all cases: False (reported: without it the kernel reads PyTorch's sigmoid)
+[17:33:20]   logit space: an in-kernel summation order matches PyTorch on all cases: True (reported: without one the renormalization stays in PyTorch)
+[17:33:20]   50 calls on one [1024, 512] input, distinct id orders: kernel 1, stable sort 1, torch.topk(sorted=False) 50
+[17:33:20]   the kernel returns one id order over 50 calls: PASS
+[17:33:20]   resolve_router_kernel: {'renorm': 5, 'sigmoid': False, 'resolved': True}
+[17:33:20]   resolver enables the router kernel: PASS
+[17:33:20]   1 rows, microseconds per route (eager): torch.topk 39.4, stable sort 45.9, served route with the kernel 20.0, kernel launch alone (own sigmoid) 16.5
+[17:33:20]   4 rows, microseconds per route (eager): torch.topk 39.2, stable sort 46.3, served route with the kernel 20.0, kernel launch alone (own sigmoid) 16.5
+[17:33:20]   1024 rows, microseconds per route (eager): torch.topk 172.1, stable sort 109.9, served route with the kernel 29.6, kernel launch alone (own sigmoid) 25.9
+[17:33:20]   SHORTCUT ROUTER GPU TEST PASS
+[17:33:20] huge pages reserved: 0; host memory available 55 GiB
+[17:35:41] id-sort boot ok=1 after 96 s; max_total_num_tokens=270336  available_gpu_mem=1.88 GB; fused line: 2; stable-router lines: 56; all-reduce path:       2 All-reduce call path: custom all-reduce        2 All-reduce call path: NCCL
+[17:35:55] id-sort short prompt rc=0: prompt tokens 28, 8 runs, 24 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[17:36:09] id-sort multi-chunk prompt rc=0: prompt tokens 3029, 6 runs, 12 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[17:37:50] id-sort text repeat rc=0: prompt 1: distinct 1 of 6 shas ['059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908'] | logprob spread among identical texts 0.00e+00 | |prompt 2: distinct 1 of 6 shas ['e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986'] | logprob spread among identical texts 0.00e+00 | |prompt 3: distinct 1 of 6 shas ['2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5'] | logprob spread among identical texts 0.00e+00 | |
+[17:37:50] id-sort log: faults 0, tracebacks 0, oom 0
+[17:39:00] id-sort router line:  (SGLANG_SHORTCUT_ROUTER_KERNEL=0)
+[17:39:00] huge pages reserved: 0; host memory available 55 GiB
+[17:41:17] id-kernel boot ok=1 after 92 s; max_total_num_tokens=270336  available_gpu_mem=1.85 GB; fused line: 2; stable-router lines: 56; all-reduce path:       2 All-reduce call path: custom all-reduce        2 All-reduce call path: NCCL
+[17:41:30] id-kernel short prompt rc=0: prompt tokens 28, 8 runs, 24 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[17:41:44] id-kernel multi-chunk prompt rc=0: prompt tokens 3029, 6 runs, 12 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[17:43:22] id-kernel text repeat rc=0: prompt 1: distinct 1 of 6 shas ['059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908'] | logprob spread among identical texts 0.00e+00 | |prompt 2: distinct 1 of 6 shas ['e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986'] | logprob spread among identical texts 0.00e+00 | |prompt 3: distinct 1 of 6 shas ['2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5'] | logprob spread among identical texts 0.00e+00 | |
+[17:43:22] id-kernel log: faults 0, tracebacks 0, oom 0
+[17:44:33] id-kernel router line: [RDNA4] shortcut MoE router kernel: on (ids equal, scores bit-equal, sigmoid from PyTorch, in-kernel renormalization order 5) (SGLANG_SHORTCUT_ROUTER_KERNEL=1)
+[17:44:33] compare: short: id-sort prompt tokens 28, own spread 0.0, own distinct texts 1
+[17:44:33] compare: short: id-kernel vs id-sort: IDENTICAL over 24 positions (tokens, logprobs and top-5); first difference at position None, max logprob difference before a token change 0, positions with another top-5 0; id-kernel own spread 0.0, own distinct texts 1
+[17:44:33] compare: chunks: id-sort prompt tokens 3029, own spread 0.0, own distinct texts 1
+[17:44:33] compare: chunks: id-kernel vs id-sort: IDENTICAL over 12 positions (tokens, logprobs and top-5); first difference at position None, max logprob difference before a token change 0, positions with another top-5 0; id-kernel own spread 0.0, own distinct texts 1
+[17:44:33] compare: text: id-kernel vs id-sort: same (1/1 distinct, 34 vs 34 tokens); same (1/1 distinct, 264 vs 264 tokens); same (1/1 distinct, 300 vs 300 tokens)
+[17:44:33] huge pages reserved: 0; host memory available 55 GiB
+[17:46:56] sort boot ok=1 after 96 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[17:46:57] sort chat1: 34 stop sha 059d13b908 content: '42'
+[17:47:03] sort chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[17:47:12] sort chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[17:47:33] sort decode rc=0:   ctx~128: MEDIAN 44.751 tok/s  input_len~27  [44.75..44.75]  sample='|  ctx~32768: MEDIAN 44.278 tok/s  input_len~29256  [44.26..44.30]  sam|
+[17:47:54] sort prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.21 s = 2,894 tok/s|
+[17:47:54] sort VRAM after: 31374 MiB 31145 MiB ; log: faults 0, tracebacks 0, oom 0
+[17:49:05] sort router line:  (SGLANG_SHORTCUT_ROUTER_KERNEL=0)
+[17:49:05] huge pages reserved: 0; host memory available 55 GiB
+[17:51:18] kernel boot ok=1 after 86 s; VRAM 31149 MiB 30920 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.85 GB; graph lines: 1
+[17:51:19] kernel chat1: 34 stop sha 059d13b908 content: '42'
+[17:51:25] kernel chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[17:51:33] kernel chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[17:51:54] kernel decode rc=0:   ctx~128: MEDIAN 46.076 tok/s  input_len~27  [46.06..46.09]  sample='|  ctx~32768: MEDIAN 45.829 tok/s  input_len~29256  [45.80..45.85]  sam|
+[17:52:16] kernel prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.08 s = 2,912 tok/s|
+[17:52:16] kernel VRAM after: 31378 MiB 31149 MiB ; log: faults 0, tracebacks 0, oom 0
+[17:53:26] kernel router line: [RDNA4] shortcut MoE router kernel: on (ids equal, scores bit-equal, sigmoid from PyTorch, in-kernel renormalization order 5) (SGLANG_SHORTCUT_ROUTER_KERNEL=1)
+[17:53:26] huge pages reserved: 0; host memory available 55 GiB
+[17:55:45] kernel2 boot ok=1 after 92 s; VRAM 31149 MiB 30920 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.85 GB; graph lines: 1
+[17:55:45] kernel2 chat1: 34 stop sha 059d13b908 content: '42'
+[17:55:51] kernel2 chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[17:56:00] kernel2 chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[17:56:21] kernel2 decode rc=0:   ctx~128: MEDIAN 46.385 tok/s  input_len~27  [46.37..46.40]  sample='|  ctx~32768: MEDIAN 45.841 tok/s  input_len~29256  [45.83..45.85]  sam|
+[17:56:42] kernel2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.09 s = 2,912 tok/s|
+[17:56:42] kernel2 VRAM after: 31378 MiB 31149 MiB ; log: faults 0, tracebacks 0, oom 0
+[17:57:53] kernel2 router line: [RDNA4] shortcut MoE router kernel: on (ids equal, scores bit-equal, sigmoid from PyTorch, in-kernel renormalization order 5) (SGLANG_SHORTCUT_ROUTER_KERNEL=1)
+[17:57:53] huge pages reserved: 0; host memory available 55 GiB
+[18:00:11] sort2 boot ok=1 after 91 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[18:00:12] sort2 chat1: 34 stop sha 059d13b908 content: '42'
+[18:00:18] sort2 chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[18:00:27] sort2 chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[18:00:48] sort2 decode rc=0:   ctx~128: MEDIAN 44.746 tok/s  input_len~27  [44.73..44.77]  sample='|  ctx~32768: MEDIAN 43.587 tok/s  input_len~29256  [42.91..44.28]  sam|
+[18:01:10] sort2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.22 s = 2,892 tok/s|
+[18:01:10] sort2 VRAM after: 31374 MiB 31145 MiB ; log: faults 0, tracebacks 0, oom 0
+[18:02:20] sort2 router line:  (SGLANG_SHORTCUT_ROUTER_KERNEL=0)
