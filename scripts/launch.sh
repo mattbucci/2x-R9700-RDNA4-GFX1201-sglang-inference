@@ -1360,6 +1360,9 @@ PYEOF
             fi
             # The MoE router in one launch: ids and scores bit-equal to the stable sort, decode +3 %.
             export SGLANG_SHORTCUT_ROUTER_KERNEL="${SGLANG_SHORTCUT_ROUTER_KERNEL:-1}"
+            # Batches of up to 4 tokens run the routed experts one route per program row: decode +4.5 %. It adds the
+            # same products in another order, so tokens can differ from the tiled GEMM (0 restores it).
+            export SGLANG_MISTRAL5_EXPERT_GEMV_ROWS="${SGLANG_MISTRAL5_EXPERT_GEMV_ROWS:-4}"
             # Four HIP hardware queues, as for qwen4: with 8 a captured decode graph can land in a slower state.
             export GPU_MAX_HW_QUEUES="${GPU_MAX_HW_QUEUES:-4}"
             REASONING="--reasoning-parser mistral"

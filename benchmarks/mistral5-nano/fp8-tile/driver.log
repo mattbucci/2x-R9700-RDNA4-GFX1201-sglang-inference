@@ -1,0 +1,32 @@
+[19:35:46] huge pages reserved: 0; host memory available 55 GiB
+[19:37:59] upstream-tile boot ok=1 after 86 s; VRAM 31265 MiB 31036 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.87 GB; graph lines: 1
+[19:38:00] upstream-tile chat1: 34 stop sha 059d13b908 content: '42'
+[19:38:07] upstream-tile chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:38:18] upstream-tile chat3: 400 length sha d86d3c5354 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[19:38:50] upstream-tile decode rc=0:   ctx~128: MEDIAN 37.808 tok/s  input_len~27  [37.80..37.82]  sample='|  ctx~32768: MEDIAN 36.794 tok/s  input_len~29256  [36.74..36.84]  sam|
+[19:40:50] upstream-tile prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 38.53 s = 1,518 tok/s|  ctx~131072: prompt_tokens=116947 prefill 79.40 s = 1,473 tok/s|
+[19:40:50] upstream-tile VRAM after: 31812 MiB 31583 MiB ; log: faults 0, tracebacks 0, oom 0
+[19:42:01] huge pages reserved: 0; host memory available 55 GiB
+[19:44:19] rocm-tile boot ok=1 after 91 s; VRAM 31112 MiB 30883 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.91 GB; graph lines: 1
+[19:44:20] rocm-tile chat1: 34 stop sha 059d13b908 content: '42'
+[19:44:27] rocm-tile chat2: 255 stop sha 56e7216b8e content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:44:38] rocm-tile chat3: 400 length sha 167bf8ae4c content: '```python\ndef merge_sorted(a, b):\n    """Merge two sorted lists into a new sorted list."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j <'
+[19:45:08] rocm-tile decode rc=0:   ctx~128: MEDIAN 38.237 tok/s  input_len~27  [38.24..38.24]  sample='|  ctx~32768: MEDIAN 37.840 tok/s  input_len~29256  [37.83..37.85]  sam|
+[19:46:53] rocm-tile prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 33.59 s = 1,741 tok/s|  ctx~131072: prompt_tokens=116947 prefill 69.66 s = 1,679 tok/s|
+[19:46:53] rocm-tile VRAM after: 31581 MiB 31351 MiB ; log: faults 0, tracebacks 0, oom 0
+[19:48:04] huge pages reserved: 0; host memory available 55 GiB
+[19:50:22] upstream-tile2 boot ok=1 after 91 s; VRAM 31265 MiB 31036 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.87 GB; graph lines: 1
+[19:50:23] upstream-tile2 chat1: 34 stop sha 059d13b908 content: '42'
+[19:50:30] upstream-tile2 chat2: 255 stop sha 56e7216b8e content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:50:41] upstream-tile2 chat3: 400 length sha e0f934f23e content: '```python\ndef merge_sorted(a, b):\n    """Merge two sorted lists into a new sorted list."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j <'
+[19:51:13] upstream-tile2 decode rc=0:   ctx~128: MEDIAN 37.803 tok/s  input_len~27  [37.80..37.81]  sample='|  ctx~32768: MEDIAN 36.807 tok/s  input_len~29256  [36.76..36.85]  sam|
+[19:53:13] upstream-tile2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 38.55 s = 1,517 tok/s|  ctx~131072: prompt_tokens=116947 prefill 79.29 s = 1,475 tok/s|
+[19:53:13] upstream-tile2 VRAM after: 31812 MiB 31583 MiB ; log: faults 0, tracebacks 0, oom 0
+[19:54:24] huge pages reserved: 0; host memory available 55 GiB
+[19:56:37] rocm-tile2 boot ok=1 after 86 s; VRAM 31112 MiB 30882 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.91 GB; graph lines: 1
+[19:56:38] rocm-tile2 chat1: 34 stop sha 059d13b908 content: '42'
+[19:56:45] rocm-tile2 chat2: 264 stop sha a24979f12c content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:56:56] rocm-tile2 chat3: 400 length sha a1e38597c6 content: '```python\ndef merge_sorted(a, b):\n    """Merge two sorted lists into a new sorted list."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j <'
+[19:57:26] rocm-tile2 decode rc=0:   ctx~128: MEDIAN 38.252 tok/s  input_len~27  [38.24..38.26]  sample='|  ctx~32768: MEDIAN 37.864 tok/s  input_len~29256  [37.86..37.87]  sam|
+[19:59:11] rocm-tile2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 33.57 s = 1,742 tok/s|  ctx~131072: prompt_tokens=116947 prefill 69.63 s = 1,679 tok/s|
+[19:59:11] rocm-tile2 VRAM after: 31581 MiB 31351 MiB ; log: faults 0, tracebacks 0, oom 0

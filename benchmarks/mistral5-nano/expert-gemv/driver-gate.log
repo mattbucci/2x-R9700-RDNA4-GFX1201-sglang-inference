@@ -1,0 +1,14 @@
+[20:00:22] huge pages reserved: 0; host memory available 55 GiB
+[20:01:07] boot gemv: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4
+[20:02:52] UP gemv: pid 2787400 max_total_num_tokens=270336 queues GPU_MAX_HW_QUEUES=4
+[20:02:52] gemv kernels:       2 All-reduce call path: custom|      2 decode-shaped kernel for up to 4 tokens on|      2 router kernel: on|
+[20:03:03] gemv caps 1 rc=0: --- 4/4 passed in 10.1s ---|
+[20:03:14] gemv caps 2 rc=0: --- 4/4 passed in 10.3s ---|
+[20:03:25] gemv caps 3 rc=0: --- 4/4 passed in 10.0s ---|
+[20:11:10] gemv needle rc=0: found 9/9  32784@0.1:ok/51t/12.3s 32784@0.5:ok/39t/11.5s 32784@0.9:ok/57t/11.9s 131089@0.1:ok/57t/49.1s 131089@0.5:ok/57t/49.2s 131089@0.9:ok/58t/49.1s 229393@0.1:ok/70t/94.4s 229393@0.5:ok/58t/94.0s 229392@0.9:ok/59t/93.0s
+[20:12:04] gemv deep image 100000 rc=0: image at end: prompt 103057 completion 192 stop 41.9 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[20:13:30] gemv deep image 197000 rc=0: image at end: prompt 204165 completion 223 stop 85.6 s; expected 3 of 3 missing [] | answer: 'CEDAR-7719\neu-west-3\nQuota exceeded: 3 of 3 slots in use'
+[20:16:45] gemv decode rc=0:   ctx~128: MEDIAN 50.039 tok/s  input_len~27  [50.04..50.10]  sample='|  ctx~8192: MEDIAN 49.632 tok/s  input_len~7334  [49.38..49.64]  sampl|  ctx~32768: MEDIAN 49.466 tok/s  input_len~29256  [49.18..49.48]  sam|  ctx~131072: MEDIAN 48.734 tok/s  input_len~116947  [48.34..48.77]  s|  ctx~221184: MEDIAN 47.976 tok/s  input_len~197328  [47.79..47.98]  s|
+[20:17:39] gemv cold prefill rc=0:   ctx~32768: prompt_tokens=29256 prefill 9.79 s = 2,990 tok/s|  ctx~131072: prompt_tokens=116947 prefill 42.67 s = 2,741 tok/s|
+[20:17:39] gemv log: faults 0, tracebacks 0, oom 0
+[20:19:13] boot tiled: nano  ENV_NAME=sglang-triton36-v101 SGLANG_DIR=sglang PYTHONPATH=sglang/python SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=0

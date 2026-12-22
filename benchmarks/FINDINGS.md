@@ -6322,3 +6322,17 @@ prompt tokens, image probes and a 146K text prefill in the MTP mode: every answe
 flat at 32,072 of 32,624 MiB from round 4. The MTP pool differs from boot to boot (143,040 to 161,152 tokens over five
 boots, smallest with both kernels on), so plan for about 140K of context there. Receipts:
 `benchmarks/mistral5-nano/preset-row/`, `benchmarks/mistral5-nano/mtp-images/`.
+
+**Mistral 5 Nano: the decode-shaped expert kernel adds 4.5 % and passes its gate; the `nano` preset reads 50.0 tok/s
+(#82).** One route per program row in place of the tiled GEMM for batches of up to 4 tokens
+(`SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4`): 46.9 / 46.8 tok/s against 44.8 / 44.8 at 27 input tokens and 46.3 / 45.9
+against 44.0 / 44.3 at 29K, both orders; with MTP 0.6 % at 27 and 1.9 % at 29K, one pair. It adds the same products in
+another order, so logprobs move by up to 0.02 and greedy text can differ. On the preset as shipped: needles 9 of 9 to
+229K, a screenshot question answered at 103K and 204K prompt tokens, capabilities 4 of 4 in three passes, decode 50.0 /
+49.6 / 49.5 / 48.7 / 48.0 tok/s at 27 / 7K / 29K / 117K / 197K, cold prefill 2,990 / 2,741 tok/s at 29K / 117K. On in
+the preset. Receipts: `benchmarks/mistral5-nano/expert-gemv/`.
+
+**Mistral 5 Nano: the ROCm tile of the FP8 sparse-attention kernels holds in serving (#82).** 32-key tile and one stage
+against upstream's tile, on an earlier build of the port, both orders: cold prefill 1,741 / 1,679 tok/s against 1,518 /
+1,474 at 58K / 117K, decode 38.2 / 37.8 against 37.8 / 36.8 at 27 / 29K. Already in the port. Receipts:
+`benchmarks/mistral5-nano/fp8-tile/`.

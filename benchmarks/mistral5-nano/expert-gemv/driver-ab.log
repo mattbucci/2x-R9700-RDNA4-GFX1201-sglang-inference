@@ -1,0 +1,73 @@
+[18:59:43] huge pages reserved: 0; host memory available 55 GiB
+[19:01:49] id-tiled boot ok=1 after 82 s; max_total_num_tokens=270336  available_gpu_mem=1.88 GB; fused line: 2; stable-router lines: 56; all-reduce path:       2 All-reduce call path: custom all-reduce        2 All-reduce call path: NCCL
+[19:02:02] id-tiled short prompt rc=0: prompt tokens 28, 8 runs, 24 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[19:02:16] id-tiled multi-chunk prompt rc=0: prompt tokens 3029, 6 runs, 12 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[19:03:57] id-tiled text repeat rc=0: prompt 1: distinct 1 of 6 shas ['059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908'] | logprob spread among identical texts 0.00e+00 | |prompt 2: distinct 1 of 6 shas ['e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986', 'e2c4320986'] | logprob spread among identical texts 0.00e+00 | |prompt 3: distinct 1 of 6 shas ['2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5', '2336fd8be5'] | logprob spread among identical texts 0.00e+00 | |
+[19:03:57] id-tiled log: faults 0, tracebacks 0, oom 0
+[19:05:08] id-tiled expert line:  (SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=0)
+[19:05:08] huge pages reserved: 0; host memory available 55 GiB
+[19:07:24] id-gemv boot ok=1 after 91 s; max_total_num_tokens=270336  available_gpu_mem=1.87 GB; fused line: 2; stable-router lines: 56; all-reduce path:       2 All-reduce call path: custom all-reduce        2 All-reduce call path: NCCL
+[19:07:38] id-gemv short prompt rc=0: prompt tokens 28, 8 runs, 24 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[19:07:51] id-gemv multi-chunk prompt rc=0: prompt tokens 3029, 6 runs, 12 positions: distinct texts 1; first position with a difference None; position 0: distinct top-5 1, max logprob diff 0.0; max diff by position [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]|
+[19:09:28] id-gemv text repeat rc=0: prompt 1: distinct 1 of 6 shas ['059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908', '059d13b908'] | logprob spread among identical texts 0.00e+00 | |prompt 2: distinct 1 of 6 shas ['56e7216b8e', '56e7216b8e', '56e7216b8e', '56e7216b8e', '56e7216b8e', '56e7216b8e'] | logprob spread among identical texts 0.00e+00 | |prompt 3: distinct 1 of 6 shas ['29d3f0f736', '29d3f0f736', '29d3f0f736', '29d3f0f736', '29d3f0f736', '29d3f0f736'] | logprob spread among identical texts 0.00e+00 | |
+[19:09:28] id-gemv log: faults 0, tracebacks 0, oom 0
+[19:10:39] id-gemv expert line: [RDNA4] Mistral 5 experts: decode-shaped kernel for up to 4 tokens on (0 of 1280 check elements differ from the tiled GEMM, by at most 0.0e+00 of the output row's RMS) (SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4)
+[19:10:39] compare: short: id-tiled prompt tokens 28, own spread 0.0, own distinct texts 1
+[19:10:39] compare: short: id-gemv vs id-tiled: DIFFERENT over 24 positions (tokens, logprobs and top-5); first difference at position 1, max logprob difference before a token change 0.0204214, positions with another top-5 23; id-gemv own spread 0.0, own distinct texts 1
+[19:10:39] compare: chunks: id-tiled prompt tokens 3029, own spread 0.0, own distinct texts 1
+[19:10:39] compare: chunks: id-gemv vs id-tiled: DIFFERENT over 12 positions (tokens, logprobs and top-5); first difference at position 1, max logprob difference before a token change 0.0226907, positions with another top-5 11; id-gemv own spread 0.0, own distinct texts 1
+[19:10:39] compare: text: id-gemv vs id-tiled: same (1/1 distinct, 34 vs 34 tokens); other (1/1 distinct, 264 vs 255 tokens); other (1/1 distinct, 300 vs 300 tokens)
+[19:10:39] huge pages reserved: 0; host memory available 55 GiB
+[19:12:52] tiled boot ok=1 after 87 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[19:12:52] tiled chat1: 34 stop sha 059d13b908 content: '42'
+[19:12:58] tiled chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:13:07] tiled chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[19:13:29] tiled decode rc=0:   ctx~128: MEDIAN 44.801 tok/s  input_len~27  [44.80..44.80]  sample='|  ctx~32768: MEDIAN 44.020 tok/s  input_len~29256  [44.00..44.04]  sam|
+[19:13:50] tiled prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.21 s = 2,894 tok/s|
+[19:13:50] tiled VRAM after: 31374 MiB 31145 MiB ; log: faults 0, tracebacks 0, oom 0
+[19:15:01] tiled expert line:  (SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=0)
+[19:15:01] huge pages reserved: 0; host memory available 55 GiB
+[19:17:03] gemv boot ok=1 after 76 s; VRAM 31149 MiB 30920 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.87 GB; graph lines: 1
+[19:17:04] gemv chat1: 34 stop sha 059d13b908 content: '42'
+[19:17:09] gemv chat2: 255 stop sha 56e7216b8e content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:17:18] gemv chat3: 400 length sha 2df8c83a3e content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[19:17:38] gemv decode rc=0:   ctx~128: MEDIAN 46.862 tok/s  input_len~27  [46.86..46.86]  sample='|  ctx~32768: MEDIAN 46.273 tok/s  input_len~29256  [46.26..46.29]  sam|
+[19:18:00] gemv prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.19 s = 2,897 tok/s|
+[19:18:00] gemv VRAM after: 31378 MiB 31149 MiB ; log: faults 0, tracebacks 0, oom 0
+[19:19:10] gemv expert line: [RDNA4] Mistral 5 experts: decode-shaped kernel for up to 4 tokens on (0 of 1280 check elements differ from the tiled GEMM, by at most 0.0e+00 of the output row's RMS) (SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4)
+[19:19:11] huge pages reserved: 0; host memory available 55 GiB
+[19:21:08] gemv2 boot ok=1 after 71 s; VRAM 31149 MiB 30920 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.87 GB; graph lines: 1
+[19:21:09] gemv2 chat1: 34 stop sha 059d13b908 content: '42'
+[19:21:14] gemv2 chat2: 255 stop sha 56e7216b8e content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:21:23] gemv2 chat3: 400 length sha 2df8c83a3e content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[19:21:44] gemv2 decode rc=0:   ctx~128: MEDIAN 46.815 tok/s  input_len~27  [46.81..46.82]  sample='|  ctx~32768: MEDIAN 45.853 tok/s  input_len~29256  [45.84..45.86]  sam|
+[19:22:06] gemv2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 21.12 s = 2,769 tok/s|
+[19:22:06] gemv2 VRAM after: 31378 MiB 31149 MiB ; log: faults 0, tracebacks 0, oom 0
+[19:23:17] gemv2 expert line: [RDNA4] Mistral 5 experts: decode-shaped kernel for up to 4 tokens on (0 of 1280 check elements differ from the tiled GEMM, by at most 0.0e+00 of the output row's RMS) (SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4)
+[19:23:17] huge pages reserved: 0; host memory available 55 GiB
+[19:25:19] tiled2 boot ok=1 after 76 s; VRAM 31145 MiB 30916 MiB ;  max_total_num_tokens=270336 available_gpu_mem=1.88 GB; graph lines: 1
+[19:25:20] tiled2 chat1: 34 stop sha 059d13b908 content: '42'
+[19:25:25] tiled2 chat2: 264 stop sha e2c4320986 content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:25:35] tiled2 chat3: 400 length sha 878632d1a2 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[19:25:56] tiled2 decode rc=0:   ctx~128: MEDIAN 44.842 tok/s  input_len~27  [44.84..44.84]  sample='|  ctx~32768: MEDIAN 44.313 tok/s  input_len~29256  [44.30..44.33]  sam|
+[19:26:17] tiled2 prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 20.18 s = 2,899 tok/s|
+[19:26:17] tiled2 VRAM after: 31374 MiB 31145 MiB ; log: faults 0, tracebacks 0, oom 0
+[19:27:28] tiled2 expert line:  (SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=0)
+[19:27:28] huge pages reserved: 0; host memory available 55 GiB
+[19:29:29] mtp3-tiled boot ok=1 after 76 s; VRAM 31614 MiB 31385 MiB ;  max_total_num_tokens=137920 available_gpu_mem=1.42 GB; graph lines: 2
+[19:29:30] mtp3-tiled chat1: 36 stop sha 27993d15e7 content: '42'
+[19:29:33] mtp3-tiled chat2: 264 stop sha a24979f12c content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:29:38] mtp3-tiled chat3: 400 length sha 3c454c7b22 content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[19:29:56] mtp3-tiled decode rc=0:   ctx~128: MEDIAN 62.776 tok/s  input_len~27  [62.76..62.80]  sample='|  ctx~32768: MEDIAN 68.709 tok/s  input_len~29256  [68.70..68.72]  sam|
+[19:30:18] mtp3-tiled prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 21.04 s = 2,780 tok/s|
+[19:30:18] mtp3-tiled VRAM after: 31823 MiB 31594 MiB ; log: faults 0, tracebacks 0, oom 0
+[19:31:29] mtp3-tiled expert line:  (SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=0)
+[19:31:29] huge pages reserved: 0; host memory available 55 GiB
+[19:33:46] mtp3-gemv boot ok=1 after 91 s; VRAM 31617 MiB 31388 MiB ;  max_total_num_tokens=135296 available_gpu_mem=1.40 GB; graph lines: 2
+[19:33:46] mtp3-gemv chat1: 34 stop sha 059d13b908 content: '42'
+[19:33:50] mtp3-gemv chat2: 264 stop sha a24979f12c content: 'The prime numbers below 60 are:\n\n**2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59**\n\nTheir sum is **440**.'
+[19:33:54] mtp3-gemv chat3: 400 length sha 8650e6195d content: '```python\ndef merge_sorted(a, b):\n    """Merge two lists sorted in ascending order."""\n    i = j = 0\n    merged = []\n\n    while i < len(a) and j < len'
+[19:34:13] mtp3-gemv decode rc=0:   ctx~128: MEDIAN 63.163 tok/s  input_len~27  [63.11..63.22]  sample='|  ctx~32768: MEDIAN 70.043 tok/s  input_len~29256  [69.39..70.70]  sam|
+[19:34:35] mtp3-gemv prefill rc=0:   ctx~65536: prompt_tokens=58486 prefill 21.08 s = 2,774 tok/s|
+[19:34:35] mtp3-gemv VRAM after: 31825 MiB 31596 MiB ; log: faults 0, tracebacks 0, oom 0
+[19:35:46] mtp3-gemv expert line: [RDNA4] Mistral 5 experts: decode-shaped kernel for up to 4 tokens on (0 of 1280 check elements differ from the tiled GEMM, by at most 0.0e+00 of the output row's RMS) (SGLANG_MISTRAL5_EXPERT_GEMV_ROWS=4)
